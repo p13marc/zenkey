@@ -1,0 +1,1199 @@
+{
+ "run": "rc-023-soak-face-3",
+ "hours": 2.17,
+ "reopens": [
+  {
+   "reopen": 1,
+   "kind": "driver-a",
+   "at": 600.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 18,
+     "passed": 18,
+     "bytes": 1709,
+     "first_s": 181.4,
+     "last_s": 540.6
+    },
+    "ba": {
+     "sdus": 14,
+     "passed": 14,
+     "bytes": 633,
+     "first_s": 55.0,
+     "last_s": 542.4
+    }
+   },
+   "frames": 6,
+   "first_frame_s": 241.4,
+   "far_keys": {
+    "modem.v3/events/face/device_fault/000000b6": 1,
+    "modem.v3/events/face/device_fault/000000bv": 1,
+    "modem.v3/events/face/device_fault/000000cg": 1,
+    "modem.v3/events/face/device_fault/000000d6": 1,
+    "modem.v3/events/face/device_fault/000000dt": 1,
+    "modem.v3/events/face/device_fault/000000ef": 1,
+    "modem.v3/stream/frames/fast": 6
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 2,
+   "kind": "zenohd-a",
+   "at": 1200.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 18,
+     "passed": 17,
+     "bytes": 1686,
+     "first_s": 181.4,
+     "last_s": 540.6
+    },
+    "ba": {
+     "sdus": 14,
+     "passed": 14,
+     "bytes": 625,
+     "first_s": 2.4,
+     "last_s": 542.4
+    }
+   },
+   "frames": 6,
+   "first_frame_s": 241.4,
+   "far_keys": {
+    "modem.v3/events/face/device_fault/000000hj": 1,
+    "modem.v3/events/face/device_fault/000000j7": 1,
+    "modem.v3/events/face/device_fault/000000jw": 1,
+    "modem.v3/events/face/device_fault/000000kh": 1,
+    "modem.v3/events/face/device_fault/000000m6": 1,
+    "modem.v3/events/face/device_fault/000000mv": 1,
+    "modem.v3/stream/frames/fast": 6
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 3,
+   "kind": "driver-b",
+   "at": 1800.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 28,
+     "passed": 27,
+     "bytes": 2522,
+     "first_s": 0.4,
+     "last_s": 540.6
+    },
+    "ba": {
+     "sdus": 16,
+     "passed": 14,
+     "bytes": 636,
+     "first_s": 1.4,
+     "last_s": 545.0
+    }
+   },
+   "frames": 8,
+   "first_frame_s": 60.8,
+   "far_keys": {
+    "modem.v3/events/face/device_fault/000000p4": 1,
+    "modem.v3/events/face/device_fault/000000pj": 1,
+    "modem.v3/events/face/device_fault/000000q9": 1,
+    "modem.v3/events/face/device_fault/000000qy": 1,
+    "modem.v3/events/face/device_fault/000000rk": 1,
+    "modem.v3/events/face/device_fault/000000s7": 1,
+    "modem.v3/events/face/device_fault/000000t1": 1,
+    "modem.v3/events/face/device_fault/000000tf": 1,
+    "modem.v3/events/face/device_fault/000000v4": 1,
+    "modem.v3/stream/frames/fast": 8
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 4,
+   "kind": "zenohd-b",
+   "at": 2400.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 27,
+     "passed": 27,
+     "bytes": 2718,
+     "first_s": 0.5,
+     "last_s": 540.6
+    },
+    "ba": {
+     "sdus": 17,
+     "passed": 16,
+     "bytes": 704,
+     "first_s": 0.2,
+     "last_s": 543.2
+    }
+   },
+   "frames": 9,
+   "first_frame_s": 60.8,
+   "far_keys": {
+    "modem.v3/events/face/device_fault/000000we": 1,
+    "modem.v3/events/face/device_fault/000000x3": 1,
+    "modem.v3/events/face/device_fault/000000xv": 1,
+    "modem.v3/events/face/device_fault/000000yg": 1,
+    "modem.v3/events/face/device_fault/000000z2": 1,
+    "modem.v3/events/face/device_fault/000000zq": 1,
+    "modem.v3/events/face/device_fault/0000010e": 1,
+    "modem.v3/events/face/device_fault/00000112": 1,
+    "modem.v3/events/face/device_fault/0000011r": 1,
+    "modem.v3/stream/frames/fast": 9
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 5,
+   "kind": "driver-a",
+   "at": 3000.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 18,
+     "passed": 15,
+     "bytes": 1420,
+     "first_s": 181.4,
+     "last_s": 540.2
+    },
+    "ba": {
+     "sdus": 14,
+     "passed": 14,
+     "bytes": 636,
+     "first_s": 3.2,
+     "last_s": 542.4
+    }
+   },
+   "frames": 4,
+   "first_frame_s": 241.5,
+   "far_keys": {
+    "modem.v3/events/face/device_fault/0000014z": 1,
+    "modem.v3/events/face/device_fault/0000015m": 1,
+    "modem.v3/events/face/device_fault/0000016b": 1,
+    "modem.v3/events/face/device_fault/0000016y": 1,
+    "modem.v3/stream/frames/fast": 4
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 6,
+   "kind": "zenohd-a",
+   "at": 3600.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 20,
+     "passed": 17,
+     "bytes": 1208,
+     "first_s": 192.0,
+     "last_s": 540.3
+    },
+    "ba": {
+     "sdus": 19,
+     "passed": 19,
+     "bytes": 913,
+     "first_s": 2.4,
+     "last_s": 579.0
+    }
+   },
+   "frames": 6,
+   "first_frame_s": 241.1,
+   "far_keys": {
+    "modem.v3/stream/frames/fast": 6
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 7,
+   "kind": "driver-b",
+   "at": 4200.0,
+   "restart_s": 0.05,
+   "span_s": 680.8,
+   "air": {
+    "ab": {
+     "sdus": 17,
+     "passed": 16,
+     "bytes": 592,
+     "first_s": 0.9,
+     "last_s": 664.4
+    },
+    "ba": {
+     "sdus": 18,
+     "passed": 17,
+     "bytes": 605,
+     "first_s": 1.1,
+     "last_s": 664.6
+    }
+   },
+   "frames": 0,
+   "first_frame_s": null,
+   "far_keys": {},
+   "link_back": false
+  },
+  {
+   "reopen": 8,
+   "kind": "zenohd-b",
+   "at": 4880.8,
+   "restart_s": 0.05,
+   "span_s": 519.1,
+   "air": {
+    "ab": {
+     "sdus": 19,
+     "passed": 17,
+     "bytes": 1146,
+     "first_s": 43.6,
+     "last_s": 459.5
+    },
+    "ba": {
+     "sdus": 18,
+     "passed": 17,
+     "bytes": 806,
+     "first_s": 0.2,
+     "last_s": 469.4
+    }
+   },
+   "frames": 7,
+   "first_frame_s": 99.6,
+   "far_keys": {
+    "modem.v3/stream/frames/fast": 7
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 9,
+   "kind": "driver-a",
+   "at": 5400.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 17,
+     "passed": 15,
+     "bytes": 1071,
+     "first_s": 181.2,
+     "last_s": 540.4
+    },
+    "ba": {
+     "sdus": 14,
+     "passed": 13,
+     "bytes": 610,
+     "first_s": 10.2,
+     "last_s": 482.2
+    }
+   },
+   "frames": 5,
+   "first_frame_s": 241.1,
+   "far_keys": {
+    "modem.v3/stream/frames/fast": 5
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 10,
+   "kind": "zenohd-a",
+   "at": 6000.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 17,
+     "passed": 17,
+     "bytes": 1120,
+     "first_s": 181.2,
+     "last_s": 540.4
+    },
+    "ba": {
+     "sdus": 16,
+     "passed": 16,
+     "bytes": 681,
+     "first_s": 2.2,
+     "last_s": 542.2
+    }
+   },
+   "frames": 6,
+   "first_frame_s": 241.1,
+   "far_keys": {
+    "modem.v3/stream/frames/fast": 6
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 11,
+   "kind": "driver-b",
+   "at": 6600.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 27,
+     "passed": 26,
+     "bytes": 1730,
+     "first_s": 0.2,
+     "last_s": 540.4
+    },
+    "ba": {
+     "sdus": 16,
+     "passed": 13,
+     "bytes": 650,
+     "first_s": 1.1,
+     "last_s": 544.8
+    }
+   },
+   "frames": 8,
+   "first_frame_s": 60.5,
+   "far_keys": {
+    "modem.v3/stream/frames/fast": 8
+   },
+   "link_back": true
+  },
+  {
+   "reopen": 12,
+   "kind": "zenohd-b",
+   "at": 7200.0,
+   "restart_s": 0.05,
+   "span_s": 599.9,
+   "air": {
+    "ab": {
+     "sdus": 26,
+     "passed": 25,
+     "bytes": 1693,
+     "first_s": 0.3,
+     "last_s": 540.4
+    },
+    "ba": {
+     "sdus": 16,
+     "passed": 16,
+     "bytes": 694,
+     "first_s": 0.2,
+     "last_s": 543.1
+    }
+   },
+   "frames": 8,
+   "first_frame_s": 60.5,
+   "far_keys": {
+    "modem.v3/stream/frames/fast": 8
+   },
+   "link_back": true
+  }
+ ],
+ "probes": {
+  "0": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "1": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "2": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "3": {
+   "telemetry": {
+    "exit": 2,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "unobservable",
+     "reason": "51 counter or histogram member(s) read could not tell whether they went backwards within one epoch: no pair formed, or only pairs whose epoch was assumed, so no decrease could have been found (telemetry.v1 \u00a75); zk2/h-3fa9c2d41b7e/rf0/modem.v3/stream/frames/fast field sdu_tx_sdus_total: no pair formed: 1 sample(s) of it in the window, and a pair needs two; 2 of its records were no sample: 2 absent"
+    },
+    "stderr": "odem.v3/stream/frames/fast field sdu_tx_sdus_total: no pair formed: 1 sample(s) of it in the window, and a pair needs two; 2 of its records were no sample: 2 absent \u2014 exit 2, the reserved non-verdict\n"
+   }
+  },
+  "4": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "5": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "6": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "7": {
+   "telemetry": {
+    "exit": 2,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "unobservable",
+     "reason": "no sample of the 1 metric resource(s) in scope arrived in 260.0s: silence is never a verdict"
+    },
+    "stderr": "_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\ntelemetry: no sample of the 1 metric resource(s) in scope arrived in 260.0s: silence is never a verdict \u2014 exit 2, the reserved non-verdict\n"
+   }
+  },
+  "8": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "9": {
+   "telemetry": {
+    "exit": 2,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "unobservable",
+     "reason": "51 counter or histogram member(s) read could not tell whether they went backwards within one epoch: no pair formed, or only pairs whose epoch was assumed, so no decrease could have been found (telemetry.v1 \u00a75); zk2/h-3fa9c2d41b7e/rf0/modem.v3/stream/frames/fast field sdu_tx_sdus_total: no pair formed: 1 sample(s) of it in the window, and a pair needs two; 2 of its records were no sample: 2 absent"
+    },
+    "stderr": "odem.v3/stream/frames/fast field sdu_tx_sdus_total: no pair formed: 1 sample(s) of it in the window, and a pair needs two; 2 of its records were no sample: 2 absent \u2014 exit 2, the reserved non-verdict\n"
+   }
+  },
+  "10": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "11": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  },
+  "12": {
+   "telemetry": {
+    "exit": 0,
+    "seconds": 260.3,
+    "verdict": {
+     "answer": "not_established",
+     "reason": "every one of the 146 sample(s) of 73 member(s) conforms; 51 pair(s), none decreased within an established epoch (51 established, 0 assumed); every counter or histogram read formed an established pair"
+    }
+   }
+  }
+ },
+ "probe_exits": {
+  "telemetry": {
+   "0": 10,
+   "2": 3
+  }
+ },
+ "readers": {
+  "far-modem": {
+   "rows": 125,
+   "first_frame_s": {
+    "1": 241.4,
+    "2": 241.4,
+    "3": 60.8,
+    "4": 60.8,
+    "5": 241.5,
+    "6": 241.1,
+    "7": null,
+    "8": 99.6,
+    "9": 241.1,
+    "10": 241.1,
+    "11": 60.5,
+    "12": 60.5
+   },
+   "counts": {
+    "redeclared": 4,
+    "repaired": 0,
+    "failed": 0
+   },
+   "acts": [
+    {
+     "at_s": 4741.3,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/events/face/device_fault/*"
+    },
+    {
+     "at_s": 4741.3,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/events/face/identity_change/*"
+    },
+    {
+     "at_s": 4741.3,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/events/face/oper_change/*"
+    },
+    {
+     "at_s": 4741.3,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/stream/frames/fast"
+    }
+   ],
+   "silences": {
+    "modem.v3/events/face/device_fault": {
+     "rows": 44,
+     "last_s": 3420.7,
+     "longest_s": 4379.3,
+     "longest_from_s": 3420.7,
+     "events_cap": 60,
+     "over": [
+      {
+       "from_s": 3420.7,
+       "to_s": 7800.0,
+       "s": 4379.3,
+       "to_end": true,
+       "reopens": [
+        5,
+        12
+       ]
+      }
+     ]
+    },
+    "modem.v3/stream/frames/fast": {
+     "rows": 81,
+     "last_s": 7740.6,
+     "longest_s": 840.0,
+     "longest_from_s": 4140.5,
+     "over": [
+      {
+       "from_s": 4140.5,
+       "to_s": 4980.5,
+       "s": 840.0,
+       "to_end": false,
+       "reopens": [
+        6,
+        8
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "far-modem-2": {
+   "rows": 125,
+   "first_frame_s": {
+    "1": 241.4,
+    "2": 241.4,
+    "3": 60.8,
+    "4": 60.8,
+    "5": 241.5,
+    "6": 241.1,
+    "7": null,
+    "8": 99.6,
+    "9": 241.1,
+    "10": 241.1,
+    "11": 60.5,
+    "12": 60.5
+   },
+   "counts": {
+    "redeclared": 4,
+    "repaired": 0,
+    "failed": 0
+   },
+   "acts": [
+    {
+     "at_s": 4741.2,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/events/face/device_fault/*"
+    },
+    {
+     "at_s": 4741.2,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/events/face/identity_change/*"
+    },
+    {
+     "at_s": 4741.2,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/events/face/oper_change/*"
+    },
+    {
+     "at_s": 4741.2,
+     "reopen": 7,
+     "act": "redeclared",
+     "key": "zk2/h-3fa9c2d41b7e/rf0/modem.v3/stream/frames/fast"
+    }
+   ],
+   "silences": {
+    "modem.v3/events/face/device_fault": {
+     "rows": 44,
+     "last_s": 3420.7,
+     "longest_s": 4379.3,
+     "longest_from_s": 3420.7,
+     "events_cap": 60,
+     "over": [
+      {
+       "from_s": 3420.7,
+       "to_s": 7800.0,
+       "s": 4379.3,
+       "to_end": true,
+       "reopens": [
+        5,
+        12
+       ]
+      }
+     ]
+    },
+    "modem.v3/stream/frames/fast": {
+     "rows": 81,
+     "last_s": 7740.6,
+     "longest_s": 840.0,
+     "longest_from_s": 4140.5,
+     "over": [
+      {
+       "from_s": 4140.5,
+       "to_s": 4980.5,
+       "s": 840.0,
+       "to_end": false,
+       "reopens": [
+        6,
+        8
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "rss": [
+  {
+   "name": "counters-a",
+   "comm": "zenctl",
+   "pid": 1799023,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 3948,
+   "at_10min_kb": 35500,
+   "last_kb": 44132,
+   "max_kb": 44644,
+   "slope_first_half_kb_h": 13359.5,
+   "slope_second_half_kb_h": 1501.9,
+   "median_by_third_kb": [
+    39568,
+    43104,
+    44644
+   ],
+   "grows_without_levelling": true
+  },
+  {
+   "name": "counters-a",
+   "comm": "python3",
+   "pid": 1799024,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 5040,
+   "at_10min_kb": 5356,
+   "last_kb": 5572,
+   "max_kb": 5572,
+   "slope_first_half_kb_h": 221.8,
+   "slope_second_half_kb_h": 53.8,
+   "median_by_third_kb": [
+    5404,
+    5500,
+    5556
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "counters-b",
+   "comm": "zenctl",
+   "pid": 1799034,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 3968,
+   "at_10min_kb": 36832,
+   "last_kb": 44524,
+   "max_kb": 46520,
+   "slope_first_half_kb_h": 14254.5,
+   "slope_second_half_kb_h": 2218.5,
+   "median_by_third_kb": [
+    38924,
+    44440,
+    46500
+   ],
+   "grows_without_levelling": true
+  },
+  {
+   "name": "counters-b",
+   "comm": "python3",
+   "pid": 1799038,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 4716,
+   "at_10min_kb": 5056,
+   "last_kb": 5224,
+   "max_kb": 5224,
+   "slope_first_half_kb_h": 185.6,
+   "slope_second_half_kb_h": 67.7,
+   "median_by_third_kb": [
+    5100,
+    5144,
+    5212
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-a",
+   "comm": "modem-driver",
+   "pid": 1798984,
+   "minutes": 12.0,
+   "samples": 13,
+   "first_kb": 5136,
+   "at_10min_kb": 5228,
+   "last_kb": 5232,
+   "max_kb": 5232,
+   "slope_first_half_kb_h": 788.5,
+   "slope_second_half_kb_h": 25.7,
+   "median_by_third_kb": [
+    5228,
+    5228,
+    5228
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-a.r1",
+   "comm": "modem-driver",
+   "pid": 1799668,
+   "minutes": 38.0,
+   "samples": 39,
+   "first_kb": 4824,
+   "at_10min_kb": 5028,
+   "last_kb": 5092,
+   "max_kb": 5092,
+   "slope_first_half_kb_h": 560.1,
+   "slope_second_half_kb_h": 89.3,
+   "median_by_third_kb": [
+    5000,
+    5072,
+    5092
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-a.r5",
+   "comm": "modem-driver",
+   "pid": 1801274,
+   "minutes": 39.0,
+   "samples": 40,
+   "first_kb": 4444,
+   "at_10min_kb": 5016,
+   "last_kb": 5104,
+   "max_kb": 5104,
+   "slope_first_half_kb_h": 1104.9,
+   "slope_second_half_kb_h": 0.0,
+   "median_by_third_kb": [
+    5008,
+    5104,
+    5104
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-a.r9",
+   "comm": "modem-driver",
+   "pid": 1811268,
+   "minutes": 39.0,
+   "samples": 40,
+   "first_kb": 4544,
+   "at_10min_kb": 4956,
+   "last_kb": 5084,
+   "max_kb": 5084,
+   "slope_first_half_kb_h": 1015.5,
+   "slope_second_half_kb_h": 0.0,
+   "median_by_third_kb": [
+    4956,
+    5084,
+    5084
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-b",
+   "comm": "modem-driver",
+   "pid": 1798986,
+   "minutes": 31.0,
+   "samples": 32,
+   "first_kb": 5112,
+   "at_10min_kb": 5176,
+   "last_kb": 5276,
+   "max_kb": 5276,
+   "slope_first_half_kb_h": 162.0,
+   "slope_second_half_kb_h": 232.9,
+   "median_by_third_kb": [
+    5176,
+    5232,
+    5276
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-b.r11",
+   "comm": "modem-driver",
+   "pid": 1812025,
+   "minutes": 19.0,
+   "samples": 20,
+   "first_kb": 4520,
+   "at_10min_kb": 4956,
+   "last_kb": 4956,
+   "max_kb": 4956,
+   "slope_first_half_kb_h": 1693.0,
+   "slope_second_half_kb_h": 0.0,
+   "median_by_third_kb": [
+    4952,
+    4956,
+    4956
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-b.r3",
+   "comm": "modem-driver",
+   "pid": 1800546,
+   "minutes": 38.0,
+   "samples": 39,
+   "first_kb": 5000,
+   "at_10min_kb": 5016,
+   "last_kb": 5076,
+   "max_kb": 5076,
+   "slope_first_half_kb_h": 64.6,
+   "slope_second_half_kb_h": 208.6,
+   "median_by_third_kb": [
+    5008,
+    5020,
+    5024
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "driver-b.r7",
+   "comm": "modem-driver",
+   "pid": 1810464,
+   "minutes": 39.0,
+   "samples": 40,
+   "first_kb": 4512,
+   "at_10min_kb": 4964,
+   "last_kb": 5052,
+   "max_kb": 5052,
+   "slope_first_half_kb_h": 640.6,
+   "slope_second_half_kb_h": 181.9,
+   "median_by_third_kb": [
+    4964,
+    5004,
+    5004
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "far-modem",
+   "comm": "zenctl",
+   "pid": 1799092,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 5148,
+   "at_10min_kb": 5272,
+   "last_kb": 5828,
+   "max_kb": 5828,
+   "slope_first_half_kb_h": 374.2,
+   "slope_second_half_kb_h": 272.7,
+   "median_by_third_kb": [
+    5324,
+    5564,
+    5812
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "far-modem",
+   "comm": "python3",
+   "pid": 1799093,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 3924,
+   "at_10min_kb": 4024,
+   "last_kb": 4160,
+   "max_kb": 4160,
+   "slope_first_half_kb_h": 61.2,
+   "slope_second_half_kb_h": 44.4,
+   "median_by_third_kb": [
+    4024,
+    4060,
+    4116
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "far-modem-2",
+   "comm": "zenctl",
+   "pid": 1799111,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 5144,
+   "at_10min_kb": 5272,
+   "last_kb": 5716,
+   "max_kb": 5716,
+   "slope_first_half_kb_h": 307.4,
+   "slope_second_half_kb_h": 209.3,
+   "median_by_third_kb": [
+    5320,
+    5508,
+    5696
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "far-modem-2",
+   "comm": "python3",
+   "pid": 1799112,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 3920,
+   "at_10min_kb": 4640,
+   "last_kb": 4784,
+   "max_kb": 4784,
+   "slope_first_half_kb_h": 110.8,
+   "slope_second_half_kb_h": 47.8,
+   "median_by_third_kb": [
+    4656,
+    4680,
+    4740
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "gen",
+   "comm": "zenctl",
+   "pid": 1799128,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 1320,
+   "at_10min_kb": 8496,
+   "last_kb": 9016,
+   "max_kb": 9016,
+   "slope_first_half_kb_h": 1155.8,
+   "slope_second_half_kb_h": 56.2,
+   "median_by_third_kb": [
+    8636,
+    8964,
+    9012
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "relay",
+   "comm": "python3",
+   "pid": 1798980,
+   "minutes": 131.0,
+   "samples": 132,
+   "first_kb": 11864,
+   "at_10min_kb": 11864,
+   "last_kb": 11872,
+   "max_kb": 11872,
+   "slope_first_half_kb_h": 4.5,
+   "slope_second_half_kb_h": 3.0,
+   "median_by_third_kb": [
+    11868,
+    11868,
+    11868
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-a",
+   "comm": "zenohd",
+   "pid": 1799004,
+   "minutes": 21.0,
+   "samples": 22,
+   "first_kb": 3452,
+   "at_10min_kb": 3836,
+   "last_kb": 3872,
+   "max_kb": 3872,
+   "slope_first_half_kb_h": 1047.2,
+   "slope_second_half_kb_h": 242.2,
+   "median_by_third_kb": [
+    3836,
+    3836,
+    3872
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-a.r10",
+   "comm": "zenohd",
+   "pid": 1811657,
+   "minutes": 29.0,
+   "samples": 30,
+   "first_kb": 3176,
+   "at_10min_kb": 3828,
+   "last_kb": 3968,
+   "max_kb": 3968,
+   "slope_first_half_kb_h": 2029.7,
+   "slope_second_half_kb_h": 92.6,
+   "median_by_third_kb": [
+    3828,
+    3952,
+    3968
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-a.r2",
+   "comm": "zenohd",
+   "pid": 1800123,
+   "minutes": 38.0,
+   "samples": 39,
+   "first_kb": 3680,
+   "at_10min_kb": 3904,
+   "last_kb": 4036,
+   "max_kb": 4036,
+   "slope_first_half_kb_h": 653.0,
+   "slope_second_half_kb_h": 185.7,
+   "median_by_third_kb": [
+    3852,
+    3904,
+    4024
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-a.r6",
+   "comm": "zenohd",
+   "pid": 1801732,
+   "minutes": 39.0,
+   "samples": 40,
+   "first_kb": 3180,
+   "at_10min_kb": 3944,
+   "last_kb": 4052,
+   "max_kb": 4052,
+   "slope_first_half_kb_h": 1257.0,
+   "slope_second_half_kb_h": 130.6,
+   "median_by_third_kb": [
+    3944,
+    4012,
+    4032
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-b",
+   "comm": "zenohd",
+   "pid": 1799012,
+   "minutes": 41.0,
+   "samples": 42,
+   "first_kb": 1368,
+   "at_10min_kb": 1508,
+   "last_kb": 1780,
+   "max_kb": 1780,
+   "slope_first_half_kb_h": 1013.3,
+   "slope_second_half_kb_h": 184.5,
+   "median_by_third_kb": [
+    1504,
+    1732,
+    1780
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-b.r12",
+   "comm": "zenohd",
+   "pid": 1812425,
+   "minutes": 9.0,
+   "samples": 10,
+   "first_kb": 868,
+   "at_10min_kb": null,
+   "last_kb": 1516,
+   "max_kb": 1516,
+   "slope_first_half_kb_h": 8543.8,
+   "slope_second_half_kb_h": 48.0,
+   "median_by_third_kb": [
+    1504,
+    1512,
+    1516
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-b.r4",
+   "comm": "zenohd",
+   "pid": 1800913,
+   "minutes": 41.0,
+   "samples": 42,
+   "first_kb": 828,
+   "at_10min_kb": 1516,
+   "last_kb": 1760,
+   "max_kb": 1760,
+   "slope_first_half_kb_h": 1036.0,
+   "slope_second_half_kb_h": 394.6,
+   "median_by_third_kb": [
+    1516,
+    1624,
+    1748
+   ],
+   "grows_without_levelling": false
+  },
+  {
+   "name": "zenohd-b.r8",
+   "comm": "zenohd",
+   "pid": 1810914,
+   "minutes": 37.0,
+   "samples": 38,
+   "first_kb": 1252,
+   "at_10min_kb": 1528,
+   "last_kb": 1684,
+   "max_kb": 1684,
+   "slope_first_half_kb_h": 528.8,
+   "slope_second_half_kb_h": 391.1,
+   "median_by_third_kb": [
+    1528,
+    1564,
+    1684
+   ],
+   "grows_without_levelling": false
+  }
+ ]
+}

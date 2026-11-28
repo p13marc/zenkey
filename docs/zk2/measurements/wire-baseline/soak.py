@@ -19,7 +19,12 @@ With --face (and wire.sh's FACE_POLICY, rf0's), the path is W1-73's instead: rou
 rf0's plan and the far side opens the lane, authenticated; gen runs as `rf-node`, and the far
 frame reader and the probe as the ground's tools (`local`). The plan lets modem.v3's frames
 and its `face/` events cross and nothing of the device's, so no device, no author, and
-`telemetry` the one probe: it tells the lane's reopens from the W2 device's load.
+`telemetry` the one probe: it tells the lane's reopens from the W2 device's load. --readers 2
+(rc-023-soak-face-3, #1185) starts a second far frame reader beside the first, the same
+command on a session of its own, so two readers share router B for the whole run: a lost
+declaration is then the shared case, which declaring again cannot repair (core §8.5). Each
+far frame reader logs its re-declarations and repairs (READER_LOG, `zenkey::redeclare` at
+info) to its own log, far-modem.log, far-modem-2.log.
 
 Every --every-s, the link is reopened by one restart, in turn: driver A, router A, driver B,
 router B (each its timeout's PID, which wire.sh started for this run, then a new one with the
@@ -33,7 +38,8 @@ reopen. Every minute each process's memory is read from /proc: VmRSS, RssAnon an
 
 Writes, in LOGS: marks.json, acts.jsonl (each reopen and each probe, its exit and the tail of
 its output), probe-<round>-<tool>.{json,err}, rss.jsonl, device.out and author.out (stamped),
-far.jsonl, and wire.sh's logs, counters and air.jsonl. soak-analyze.py reads them.
+far.jsonl (far-2.jsonl the second frame reader's), and wire.sh's logs, counters and air.jsonl.
+soak-analyze.py reads them.
 Standard library only.
 """
 import argparse
@@ -141,6 +147,8 @@ def main():
     ap.add_argument("--rss-every-s", type=float, default=60)
     ap.add_argument("--timeout-s", type=int, default=30, help="each tool's --timeout")
     ap.add_argument("--face", action="store_true", help="W1-73's path across rf0's plan (above)")
+    ap.add_argument("--readers", type=int, default=1,
+                    help="with --face, the far frame readers on router B for the whole run (above)")
     a = ap.parse_args()
     env = os.environ
     work, inst, base = env["WORK"], env["INST"], int(env["BASE"])
@@ -162,6 +170,9 @@ def main():
     a_conn, b_conn = f"tcp/127.0.0.1:{base + 1}", f"tcp/127.0.0.1:{base + 2}"
     if a.face and not env.get("FACE_POLICY"):
         sys.exit("--face needs wire.sh's FACE_POLICY")
+    if a.readers < 1 or (a.readers > 1 and not a.face):
+        sys.exit("--readers: one or more, and more than one with --face alone")
+    reader_log = env.get("READER_LOG", "warn,zenkey::redeclare=info")
     auth = f"{work}/cfg/auth"
     # Under the face every client of a router presents a user (wire.sh's credentials).
     near_cfg = ["--zenoh-config", f"{auth}/rf-node.json5"] if a.face else []
@@ -198,11 +209,17 @@ def main():
               f"{logs}/counters-{d}.jsonl")
         time.sleep(10)
         stamp = f"python3 -I -u {here}/stamp.py {logs}/far.jsonl"
-        # W1-73's frame reader, rf0's face policy its scope (measure.sh, W1=73).
-        w("start", "far-modem", "bash", "-c",
-          f"{zenctl} echo --namespace '' --across-face {DEV} --face-policy {rf0} --face rf "
-          f"--contracts {modem} --catalog {modem}/catalog.json {' '.join(far_cfg)} --format ndjson "
-          f"-c {b_conn} | {stamp} --all")
+        # W1-73's frame reader, rf0's face policy its scope (measure.sh, W1=73); with --readers,
+        # more of it, each on a session of its own and stamped into a file of its own.
+        for k in range(a.readers):
+            name, rows = ("far-modem", stamp) if k == 0 else (
+                f"far-modem-{k + 1}", f"python3 -I -u {here}/stamp.py {logs}/far-{k + 1}.jsonl")
+            w("start", name, "bash", "-c",
+              f"RUST_LOG='{reader_log}' {zenctl} echo --namespace '' --across-face {DEV} "
+              f"--face-policy {rf0} --face rf --contracts {modem} --catalog {modem}/catalog.json "
+              f"{' '.join(far_cfg)} --format ndjson -c {b_conn} | {rows} --all")
+            if k + 1 < a.readers:
+                time.sleep(2)
         # measure-w2.sh's V2 readers: each interface's resources by their exact keys.
         for name, contract in () if a.face else (("health", health_toml), ("alarms", alarms_toml),
                                                  ("rfcfg", rfcfg), ("worker", worker)):
