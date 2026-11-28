@@ -125,7 +125,7 @@ def reader_acts(path):
             act = "repaired"
         elif "declared a silent subscription again" in line:
             act = "redeclared"
-        elif "failed" in line:
+        elif "declaring a silent subscription again failed" in line:
             act = "failed"
         else:
             continue
@@ -227,6 +227,10 @@ def main():
         got = [r for r in jsonl(path) if r.get("key") and soak_start <= r["t"] <= end]
         first = {}
         for i, t0, r in spans:
+            if t0 is None:
+                # A reopen with no restart mark: a restart that failed, or a run cut short.
+                first[str(i)] = None
+                continue
             t1 = t0 + r["span_s"]
             fr = [x["t"] for x in got if t0 <= x["t"] < t1 and x["key"].endswith("/frames/fast")]
             first[str(i)] = round(fr[0] - t0, 1) if fr else None
