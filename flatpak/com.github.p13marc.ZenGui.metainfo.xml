@@ -53,6 +53,11 @@
     <keyword>iced</keyword>
   </keywords>
   <releases>
+    <release version="0.23.0" date="2026-11-28">
+      <description>
+        <p>zengui 0.23.0, the first release on zk2: the deployment, its services and their health, read from what each owner declares. It adds contract-aware inspection, sends and calls, the Config tool, and replay of a recording. Across a constrained link, the explorer reads by the link's own plan.</p>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-10-06">
       <description>
         <p>zengui 0.7.0: a visual system (bundled type, one palette, chips and cards), a Traffic tab and a Mesh tool; rows that hold their line at any width; a command palette sectioned and keyed from the shortcut map; labelled fields throughout; and a Config tool that reads and changes a producer's configuration through RFC 05 §5.1 — a hot change at once, a reach change only with a rollback window and a person's yes.</p>

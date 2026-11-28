@@ -4,7 +4,14 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
-## Unreleased (`main`, zk2) — the scope across a face repaired, and an event's watched again (#1185)
+## 0.23.0 (2026-11-28) — the first release from `main`, on zk2
+
+The first `zengui` built from `main`, zk2's, released with zenkey 0.23.0 at the
+`0.23.0` tag. From here `zengui` takes the workspace's version. v1's `zengui`
+stays at 0.7.0 on the `v1` branch. The sections that follow are what `main` changed since
+then, newest first.
+
+### The scope across a face repaired, and an event's watched again (#1185)
 
 Core 0.121 §8.5: the Deployment pane's scope across a face whose medium
 repairs no lost frame is declared again after two silent horizons, as
@@ -12,7 +19,7 @@ before, and repaired each later two. An event's selector is declared
 again and repaired beside the others, where it was declared once. No
 flag, file or scene changed, so no pixel moved.
 
-## Unreleased (`main`, zk2) — the archive's compact attachment (#980's C3)
+### The archive's compact attachment (#980's C3)
 
 Core 0.120 §4.4: an archive given a catalog answers with a 3-byte
 attachment. No flag or file changed. No scene changed, so no pixel moved.
@@ -22,7 +29,7 @@ attachment. No flag or file changed. No scene changed, so no pixel moved.
 | the Inspector's last-known read: the identity and `confirmed` from a JSON attachment | either form: `confirmed` from the compact bit, the identity through the window's catalogs | given none, the identity is unknown, never guessed |
 | the attachment pane: 3 bytes sniffed as text | on an archive's own key, the compact form by its fields (`index`, `resource`, `confirmed`), or its refusal | |
 
-## Unreleased (`main`, zk2) — the compact descriptor read (#980's C5b, C5b2)
+### The compact descriptor read (#980's C5b, C5b2)
 
 Core 0.120 §3.3. A descriptor under `zenoh/bytes` is the compact form,
 which no owner writes before C5c. Every reader of the window reads one
@@ -33,7 +40,7 @@ changed. No scene changed, so no pixel moved.
 |---|---|---|
 | a compact descriptor read as JSON: invalid | the lens, the nodes pane, its `redundancy.v1` and `arbitration.v1` readings, the Why ladder and the admin sweep's join read it through the window's catalogs: the nodes pane shows its decoding (its zid, what it implements, its standby marks) | given no catalog that reads it: "descriptor: compact, not read — unknown_catalog …", and its interfaces are not listed, never guessed |
 
-## Unreleased (`main`, zk2) — zenoh 1.10.2, and `--binding zenoh-1.10.2` (#1165)
+### zenoh 1.10.2, and `--binding zenoh-1.10.2` (#1165)
 
 Core 0.114; `link.v2` 0.25 §2.4, §2.19. No rule changed. No pixel moved.
 
@@ -42,7 +49,7 @@ Core 0.114; `link.v2` 0.25 §2.4, §2.19. No rule changed. No pixel moved.
 | built on zenoh 1.10.1 | built on zenoh 1.10.2 (the lock) | a `--zenoh-config` file reads as before: zenoh's loader is 1.10.1's |
 | `--binding zenoh-1.10.2`: refused at launch | taken: stock 1.10.2, read by 1.10.1's defaults, a 5 s `wait_before_close` | any other name is refused at launch, as before |
 
-## Unreleased (`main`, zk2) — an owner that sends owner heartbeats (#1110's H3)
+### An owner that sends owner heartbeats (#1110's H3)
 
 `freshness.v2` 0.10 §2.4; observer 0.34 §7.5. The runtime's owner sends
 owner heartbeats with `ServiceConfig::owner_heartbeat` set, off by
@@ -55,7 +62,7 @@ default. No flag, badge or file of zengui's changed.
 
 One scene is new. No other scene's pixels move.
 
-## Unreleased (`main`, zk2) — an owner heartbeat's groups (#1110)
+### An owner heartbeat's groups (#1110)
 
 Core §7.5; `freshness.v2` §2.5; observer 0.34 §7.3, §7.5. No owner sends
 one until #1110's next chunk.
@@ -69,7 +76,7 @@ one until #1110's next chunk.
 No scene's pixels move: the new section and words show only for a class
 key or a group, which no scene holds yet.
 
-## Unreleased (`main`, zk2) — `--binding`: the routers' zenoh (#1011)
+### `--binding`: the routers' zenoh (#1011)
 
 No rule changed (observer §5.2; `link.v2` §2.19). No pixel moved.
 
@@ -78,7 +85,7 @@ No rule changed (observer §5.2; `link.v2` §2.19). No pixel moved.
 | a budget badge's stall bound and lease, and the arbitration view's stall bound: zenoh 1.10.1's, whatever zenoh the routers run | `--binding zenoh-1.10.1` or `zm-1.10.2-r1`: read by its defaults; omitted, zenoh 1.10.1's, as before | on `zm-1.10.2-r1`, which waits 10 s before it closes a transport, a window may stall 7.5 s (its lease less a keep-alive) before a badge reads "lossy", where 5 s was read. A launch flag only, not remembered; any other name is refused at launch |
 | — | no routers' face policy is read | `--face-policy` stays the face the owners sit across; the bound is the binding's defaults with it too |
 
-## Unreleased (`main`, zk2) — the freshness book's bounds, said (#1120)
+### The freshness book's bounds, said (#1120)
 
 No rule changed.
 
@@ -87,7 +94,7 @@ No rule changed.
 | an owner interface past the freshness book's 256: its heartbeats counted nowhere a person sees | the status strip says how many, "freshness.v2: N interfaces past the 256 followed — their heartbeats not read", a caution | its own number, beside the strip's other bounds |
 | a member held before its key resolved: kept until forgotten past 4,096, even when its owner's revision turned out to use no freshness.v2 | dropped once that revision resolves, or once its owner's view is refused | the earliest held is still forgotten first past 4,096 |
 
-## Unreleased (`main`, zk2) — a quiet collection's heartbeats read (#1113)
+### A quiet collection's heartbeats read (#1113)
 
 No rule changed.
 
@@ -96,7 +103,7 @@ No rule changed.
 | FRESHNESS · THIS WINDOW'S VIEW: made at an owner's first collection member the lens resolved, a heartbeat before it dropped unseen | made at the owner's first member the lens resolves or at its first heartbeat, through the revision the lens reads that heartbeat's body with; a member heard before its key resolved (a seed that outran the presence read) held and taken in, so a collection whose owner only heartbeats reads vouched | at most 4,096 members held before their view, the earliest forgotten first and counted; shots scene `inspector-freshness-quiet` |
 | — | a heartbeat no revision in hand reads: counted "not read", and the section says "its heartbeats are heard, not read yet: <why>", the lens's word | never dropped (review-bot on #1112) |
 
-## Unreleased (`main`, zk2) — a heartbeat's collections, vouched, lost or diverged (#990 V6)
+### A heartbeat's collections, vouched, lost or diverged (#990 V6)
 
 No rule changed.
 
@@ -104,7 +111,7 @@ No rule changed.
 |---|---|---|
 | the Inspector of a heartbeat or a collection member: the heartbeat's body as its value | also FRESHNESS · THIS WINDOW'S VIEW: the heartbeats read, how many after one lost and how many diverged, and at the latest each collection vouched (with its members confirmed), "diverged from this window's view", absent or not followed | the window's own `freshness.v2` view per owner interface, fed by the live ticks (`zengui::freshness::Book`); the reader's word, no finding about the owner (freshness.v2 §5); none during a replay; shots scene `inspector-freshness` |
 
-## Unreleased (`main`, zk2) — across a constrained face (#990 V7)
+### Across a constrained face (#990 V7)
 
 No rule changed.
 
@@ -114,14 +121,14 @@ No rule changed.
 | — | `--face-policy F --face N` (with `--across-face`): the scope is what the face's plan lets cross, every session runs the face's `[transport]`, the default `--timeout` its `reply_timeout_ms` (a flag or a context still wins), and a selector with a horizon is declared again after two horizons of silence where the face says `arq = false` | a policy the linter refuses, a `link.v1` one or a face it does not name is refused at launch |
 | the strip's scope: the preset's | across a face, "across a face" and how many selectors under which addresses, or why there is no scope | shots scene `across-face` |
 
-## Unreleased (`main`, zk2) — two doctor checks, and a heartbeat's own key held (#990 V5)
+### Two doctor checks, and a heartbeat's own key held (#990 V5)
 
 | Before | Now | Notes |
 |---|---|---|
 | the doctor pane: thirty-five checks | thirty-seven: `packed-refused` (an error) and `state-unconfirmed` (a warning, only with "clocks synced"), both on a deep run | |
 | a replay's heartbeat key whose pair the header does not list, `freshness.v2` not among the offline contracts: `none left (not held)` | its identity is `freshness.v2`'s standard revision, the one every tool holds compiled in; its body still reads with the covered revision | |
 
-## Unreleased (`main`, zk2) — the catalog in health, a replay by its header (#1087, #990 V4's follow-ups)
+### The catalog in health, a replay by its header (#1087, #990 V4's follow-ups)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -129,7 +136,7 @@ No rule changed.
 | a replay of a version-4 `.zrec`: its catalog alone | also its `revisions` and `bundles`, read in presence's place (`ReplayLens::recorded`); a pair the header does not list through the offline contracts, as before | the tooling guide's §5 |
 | the Inspector's S4 dates: the epoch alone | name the catalog too | O8 |
 
-## Unreleased (`main`, zk2) — an event keyed by its run and seq, and the ULID refused (#980 C2c, C2d)
+### An event keyed by its run and seq, and the ULID refused (#980 C2c, C2d)
 
 Core 0.103: an owner keys each occurrence by the run and the seq it took,
 and writes §7.5's form 4, its time inside. A key that ends in a ULID is
@@ -146,7 +153,7 @@ occurrence an owner of core 0.103 writes: its grammar refuses the key,
 and its envelope refuses form 4 as `form`. Move the tools and the
 consumers before the owners.
 
-## Unreleased (`main`, zk2) — a value dated and bounded, a replay under `--catalog` (#990 V3, V4)
+### A value dated and bounded, a replay under `--catalog` (#990 V3, V4)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -154,7 +161,7 @@ consumers before the owners.
 | a replay: its epoch assumed, its lens holding no catalog | the window's `--catalog`, else a version-4 file's header catalog, the recorder's word | `ReplayLens::catalogs` |
 | `.zrec` written by "save the retained window": version 3 | version 4, no revision named | the header's members are §5's |
 
-## Unreleased (`main`, zk2) — a packed record never sniffed, the revision of a key in a replay (#990 V2)
+### A packed record never sniffed, the revision of a key in a replay (#990 V2)
 
 Observer 0.29 §7.3 and §7.5, through the fleet's lens.
 
@@ -165,7 +172,7 @@ Observer 0.29 §7.3 and §7.5, through the fleet's lens.
 | a replay with several revisions of an interface in its contracts: every key `ambiguous`; a catalog given beside them read for the epoch alone | the revision of the key by step: the one held that gives the key a resource, then CH's tag (a replay's lens holds no catalog, so step 3 never chooses; a live window's offline lens takes the Settings' catalogs, and one that lists no revision held reads the key `not_listed`) | a key read with no record takes any the first step leaves |
 | — | `none_left` is badged by the rung it stopped short of: `not_held` as presence not read, as before, `no_resource` as no resource, `not_listed` and `tag` as no revision | `Rung::ALL` stays fourteen |
 
-## Unreleased (`main`, zk2) — a call in its forms alone, the bare wire removed (#985 C4d)
+### A call in its forms alone, the bare wire removed (#985 C4d)
 
 Core 0.99 removes the bare wire: a call with no form, its error in a
 JSON, CBOR or protobuf envelope.
@@ -176,14 +183,14 @@ JSON, CBOR or protobuf envelope.
 | Send: a value under an `Encoding` other than `zenoh/bytes` decoded as its type | undecodable, "no call form under …", no mark | core §5.1: an answer all the same |
 | Send and the Config tool: a "malformed envelope" card | gone: no reply has read so since core 0.95 | |
 
-## Unreleased (`main`, zk2) — an event's key from its run and seq, read (#980 C2b)
+### An event's key from its run and seq, read (#980 C2b)
 
 | Before | Now | Notes |
 |---|---|---|
 | an event key ending in an occurrence chunk: no zk2 key, and its put undecodable | read: its record a mutation's, its stamp its key's | core 0.101 §1.2, §7.5's form 4; owners still write ULIDs until C2c |
 | an event replay's retention judged by the key's ULID, else the Zenoh timestamp | by the occurrence's time, its event's under its owner's epoch where its key ends in an occurrence chunk; an unknown time is never counted older | core §2.6 |
 
-## Unreleased (`main`, zk2) — the omission rule in the tree's seed (#977 E4)
+### The omission rule in the tree's seed (#977 E4)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -191,14 +198,14 @@ JSON, CBOR or protobuf envelope.
 | a snapshot with a page lost seeded what arrived | the same, then the subtree is read again once, and that snapshot, complete, applies the rule | core §4.2's SHOULD |
 | a `reply_del` on a collection's member deleted the key | neither shown nor merged where the contract in hand answers the key by snapshot | core S2, S3: no owner sends one |
 
-## Unreleased (`main`, zk2) — state read in snapshots (#977 E2)
+### State read in snapshots (#977 E2)
 
 | Before | Now | Notes |
 |---|---|---|
 | a state key's owner read: a snapshot's page undecodable | the entry on its key read as its value, a chip "snapshot as of seq N" (", incomplete" when a page was lost); a snapshot of no entry is "its snapshot lists no member", never silence | core §7.5's form 7; `Latest` kept until E3 |
 | a seeded watch's state leg | reads a page's entries as per-key samples; its coverage carries each snapshot heard | |
 
-## Unreleased (`main`, zk2) — a put's run read once, its GET outside the lens's lock (#1079)
+### A put's run read once, its GET outside the lens's lock (#1079)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -206,13 +213,13 @@ JSON, CBOR or protobuf envelope.
 | a silent GET took the reused descriptor off trust: no later run was read against it until a token moved | it stays held and on trust (a silent GET proves nothing, §3.3): a later run asks once more | two instances of one address putting under two runs cost one GET per instance per run heard; a put names its address, never its instance (§1.1) |
 | — | a GET's answer is dropped when the instance's token went or came, or a re-read replaced the read, while it was out | the GET no longer holds the read, so something newer can land first |
 
-## Unreleased (`main`, zk2) — a descriptor kept is by instance and run (#1074)
+### A descriptor kept is by instance and run (#1074)
 
 | Before | Now | Notes |
 |---|---|---|
 | a first-hop device's descriptor, kept across its token's return, read again only at the next full read | read again at the first live put stating another run than the one kept, one descriptor GET; a put under the run kept reads nothing | observer §3.11's MAY; core §4.3: a run moves within an instance with no token moving, and its descriptor put does not cross a closed link |
 
-## Unreleased (`main`, zk2) — a `config.v2` refusal in its own words (#609, F-485)
+### A `config.v2` refusal in its own words (#609, F-485)
 
 zk2py's round 102 read the Config tool's engine cold.
 
@@ -221,14 +228,14 @@ zk2py's round 102 read the Config tool's engine cold.
 | a `config.v2` owner's refusal: "ConfigError device-refused", `config.v1`'s spelling | "Error device_refused", the packed enum's own name; its escape "the escape: a code this revision does not name", no longer undecodable | v2 §2.5, §4 |
 | a refusal whose error form carried no message: an empty caption | "no message", never an empty string | core §7.5; v2 §2.15 sends none for a change carrying a sensitive value |
 
-## Unreleased (`main`, zk2) — a first hop's link closed (#982 H3)
+### A first hop's link closed (#982 H3)
 
 | Before | Now | Notes |
 |---|---|---|
 | an address up, down or unobservable | also "link closed", for a device a face policy lists on a device face with no instance token in a complete read: the unobservable tone, never down, and "N link closed" in the status cell when there is one | observer §3.11; zengui takes no `--face-policy` yet, so it shows it only where its projection is given one |
 | the doctor pane: thirty-four checks | thirty-five, `first-hop-token` among them | |
 
-## Unreleased (`main`, zk2) — the Config tool on a `config.v2` owner (#985 G3)
+### The Config tool on a `config.v2` owner (#985 G3)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -238,7 +245,7 @@ zk2py's round 102 read the Config tool's engine cold.
 | an idempotency key a ULID | for `config.v2`, a 32-bit nonce | v2 §2.14 |
 | — | shots scene `workbench-config-v2` | `lab/rf0` on the spec's `rfcfg.v1` |
 
-## Unreleased (`main`, zk2) — Send calls a packed operation (#609, #985)
+### Send calls a packed operation (#609, #985)
 
 Core 0.95 answers zk2py's round 101 (F-472 to F-479).
 
@@ -248,7 +255,7 @@ Core 0.95 answers zk2py's round 101 (F-472 to F-479).
 | a CBOR operation's reply and `app` detail: undecodable where another operation shares its types | read on the operation's own `encoding` | F-478 |
 | a bare-wire envelope its decoding refuses: a malformed reply | the transport's, silence | F-473 |
 
-## Unreleased (`main`, zk2) — the Send tool writes the request form (#985 C4c, for #980)
+### The Send tool writes the request form (#985 C4c, for #980)
 
 Core 0.94: a caller writes its request as `CH · record` under
 `zenoh/bytes`, and owners answer in the value and error forms.
@@ -258,7 +265,7 @@ Core 0.94: a caller writes its request as `CH · record` under
 | Send's call: the request bare, under its type's `Encoding` | `CH · record` under `zenoh/bytes`, through the fleet's `call_operation` and the runtime's client | core §5.1 |
 | a reference owner's reply card: no mark | its as-of mark, since every reference owner answers in the forms | no scene moves: the scenes' replies are the `World`'s |
 
-## Unreleased (`main`, zk2) — the Send tool reads both wires (#985 C4b, for #980)
+### The Send tool reads both wires (#985 C4b, for #980)
 
 A call's reply is read by its `Encoding` alone, through the fleet's
 `call_operation`: under `zenoh/bytes` core §7.5's value or error form, and
@@ -270,7 +277,7 @@ until C4c, so no scene moves.
 | a refusal's card: its code, message, cause and detail | an error form's also says its as-of mark, `as of run r, seq s`, and its detail is decoded as the `error` type | core §5.1, §5.2 |
 | a value's card | a value form's says its mark under the value; a replier's card the mark of each reply | absent on the bare wire |
 
-## Unreleased (`main`, zk2) — the Series plots a frame's fields (#983, T2)
+### The Series plots a frame's fields (#983, T2)
 
 `telemetry.v2` 0.1 binds a frame resource's fields to metric series.
 
@@ -281,7 +288,7 @@ until C4c, so no scene moves.
 | a narrow counter's change outside its serial window: not counted (no frame was read) | counted, a gap in the rate, said `wrap_or_decrease` | §2.20 |
 | — | the shots scenes `inspector-frame-series` and `inspector-frame-series-scheduled` (`World::meterframed`, `lab/meterframe` on `meterframe.v1`) | |
 
-## Unreleased (`main`, zk2) — the spray writes frames (#981, K3)
+### The spray writes frames (#981, K3)
 
 Core 0.87 has owners write frames (§7.7), through the runtime's frame
 writer, which `zenctl gen` and the spray's owners use.
@@ -290,7 +297,7 @@ writer, which `zenctl gen` and the spray's owners use.
 |---|---|---|
 | no owner in the spray writes a frame | `lab/modem` implements `linkframes.v1` (`--frames`, `zenkey/tests/contracts/frames/linkframes.v1.toml` by default): `frames/link` one record a frame, `frames/sample` three records 10 s apart | the shots scenes keep `World::framed`'s hand-written frames, so a scene renders the same twice |
 
-## Unreleased (`main`, zk2) — the Inspector shows a frame's fields (#981, K2)
+### The Inspector shows a frame's fields (#981, K2)
 
 Core 0.83 §7.7 defines frames, and observer text 0.21 §7.6 says how a tool
 shows them.
@@ -301,7 +308,7 @@ shows them.
 | — | a FRAME section for a key resolving to a frame resource: its type and table, then the newest frame's head, each record's seq and time (a scheduled one `scheduled ±<jitter> ms`), and a chip per field, `known <v>`, `within <v> ±<delta>`, `absent` or `unknown (<why>)`, read over the slot's history ring by one reader (`zengui::frame`) | the window's own view: the ring's oldest kept frame is the reader's first, and a frame the ring lacks turns the next one's omitted fields `unknown` |
 | — | the shots scenes `inspector-frame-lost` and `inspector-frame-scheduled` (`World::framed`, `lab/modem` on `zenkey/tests/contracts/frames/linkframes.v1.toml`) | |
 
-## Unreleased (`main`, zk2) — `--catalog`: the deployment catalog (#980, C1c)
+### `--catalog`: the deployment catalog (#980, C1c)
 
 Core 0.79 §8.6: a deployment provisions a catalog, a file stating the
 epoch §7.6's packed `time` fields count from. No rule changed.
@@ -312,7 +319,7 @@ epoch §7.6's packed `time` fields count from. No rule changed.
 | — | remembered in `zengui.toml` (`catalogs`) when applied from the overlay, as the contracts are; a flag wins its launch without becoming the default | a catalog refused is a contracts problem on the status strip, by its path; applying a change reloads it with the contracts |
 | a replay | unchanged: its lens holds no catalog yet | |
 
-## Unreleased (`main`, zk2) — the History shows the in-band stamp, and diffs records (#976, A4)
+### The History shows the in-band stamp, and diffs records (#976, A4)
 
 No rule changed: observer §7.3 reads an envelope's record as the payload,
 and §8.3 shows an in-band stamp as a run and a seq.
@@ -324,7 +331,7 @@ and §8.3 shows an in-band stamp as a run and a seq.
 | the snapshot comparison: holder and Zenoh stamper lines | "stamped in band `<run>·<seq>` — the owner's run and seq: its order, never a time (core §4.3)" first, where the row kept one (`.zsnap` rows' `inband`, a deletion's included) | the newest sample compared with the row's record |
 | — | the shots scene `inspector-history-inband` (tall, 1440×2000): `host-a/tc`'s eth0 in its owner's envelope, put again unchanged each tick | |
 
-## Unreleased (`main`, zk2) — the Inspector shows an in-band stamp (#976, A3)
+### The Inspector shows an in-band stamp (#976, A3)
 
 Since core 0.73 an owner orders its values by the run and seq it writes in
 its zk2c envelope (§4.3, §7.5), and sets a Zenoh timestamp only on the
@@ -336,20 +343,20 @@ resources §4.3's table lists. Its session runs with timestamping off
 | a value's stamp chip: "stamped by the owner's clock (S1)", "stamped by another clock (O7)", "stamp unattributable (O7)" or "unstamped" | a value carrying an envelope shows "`<run>·<seq>` (in band)", the owner's run and seq; the Zenoh stamp's chip and its "stamp … · clock …" line only where a Zenoh timestamp rides the value; "unstamped" only for one with neither | observer §8.3: an in-band stamp orders and has no time, so it is shown as a run and a seq, never a time. The owner GET's row, an archive's last-known row, and a raw, history, event or recorded reply alike |
 | the tree across an owner's restart: a new epoch's values, on a clock behind, older by the merge, not shown, and counted superseded | the later arrival across two runs, then by seq within the new run: the tree shows rev 11, then rev 12 | core §4.2, observer §4.1, `state.md` §7 step 4: nothing orders two runs. A value of the old run still in transit can then show after the new run's first, until the key's next value (§4.3's residual risk). A stream key's seqs are merged by serial order, across their wrap (`state.md` §13) |
 
-## Unreleased (`main`, zk2) — a seeded watch's merge lasts, and says what its bound forgot (#926)
+### A seeded watch's merge lasts, and says what its bound forgot (#926)
 
 | Before | Now | Notes |
 |---|---|---|
 | a seeded watch merged by the owner's stamp until its boundary, then showed each live sample as it arrived | the merge lasts for the watch's life: a live sample older than what its key holds is not shown, a new epoch's on a clock behind among them | observer §4.1 (text 0.10, core 0.68): a tool keeps core §4.2's merge for as long as it follows; through the fleet's `Monitor::watch_seeded`, bounded at its `max_keys` |
 | the seed strip: "seeded N watches: h history · s state · k superseded" | the same, and once the merge's bound has forgotten a key, "· n keys forgotten by the merge's bound", as a caution | `Monitor::merge_evicted`, on each tick; a forgotten key's next sample is kept whatever its stamp, so the strip says the merge did not order every key (O6) |
 
-## Unreleased (`main`, zk2) — the Workbench reads an arbitrated consumer (#909, BC)
+### The Workbench reads an arbitrated consumer (#909, BC)
 
 | Before | Now | Notes |
 |---|---|---|
 | — | an address whose descriptor requires a role: ARBITRATION (ARBITRATION.V1) under REDUNDANCY on its nodes card and the Inspector's address view, read once the selection settles (300 ms, the latest's only, beside `redundancy.v1`), "read again" re-asking; per arbitrated role its declaration (`yes (valid)` with policy, stream and deadline, or `no (invalid)` with its reasons), "the tool's own view: follows <provider>" (or its other answers), and its binding naming wildcard and shadowed entries | through the engine's `run_arbitration` on the session in the namespace, its view's watch on the presence monitor's watch session, listening two of each role's deadlines; every answer the fleet's judge's; the shots scene `workbench-arbitration` |
 
-## Unreleased (`main`, zk2) — a deny block refuses the declared entities (#894, WL)
+### A deny block refuses the declared entities (#894, WL)
 
 Since core 0.50, `zenctl acl gen`'s admin read grants a tool the three reads
 the tools make, and none of a router's declaration records: under `deny`, a
@@ -363,7 +370,7 @@ them back.
 | `--admin-declared`'s help and the Settings switch's cost | name the refusal under a generated deny block | |
 | the mesh under a generated `deny` block: `@/*/*` refused | answered | the admin read now includes it |
 
-## Unreleased (`main`, zk2) — the declared entities are asked only on opt-in (#890, WJ)
+### The declared entities are asked only on opt-in (#890, WJ)
 
 zenoh 1.10.1 answers the admin space's declaration records,
 `@/<zid>/<whatami>/{subscriber,publisher,queryable,querier,token}/**`, while
@@ -379,19 +386,19 @@ asked them at every boot.
 | the admin pane's declared entities: "n/a — not read yet, or nothing answered" | off: "not asked — off by default, since asking can freeze a zenoh 1.10 router … (#890)"; on, as before | not asked is never "nothing declared" (O4) |
 | the admin sweep's storages read `@/*/router/**/storage_manager/storages/**` | `@/*/router/status/plugins/storage_manager/storages/**` | the old `**` reached the declaration records too; the engine's `STORAGES`, spec §4.2 |
 
-## Unreleased (`main`, zk2) — the presence link after a reopen (#882, WF)
+### The presence link after a reopen (#882, WF)
 
 | Before | Now | Notes |
 |---|---|---|
 | the presence link's re-read, dropped by its coalescing timer, started again from the start at the next call, the dropped read still answered in full | taken up by the next call: one read asked per re-read, its round trip shared | `PresenceFeed`, core §8.1, 0.44, F-239 |
 
-## Unreleased (`main`, zk2) — the redundancy reading waits for the selection to settle (#841, RD)
+### The redundancy reading waits for the selection to settle (#841, RD)
 
 | Before | Now | Notes |
 |---|---|---|
 | a `redundancy.v1` reading asked at every address selection | asked 300 ms after the selection settles, the latest selection's only: "who serves it is read once the selection settles" meanwhile | "read again" asks at once; the landing's guard is unchanged |
 
-## Unreleased (`main`, zk2) — who serves a governed address (#841, RC)
+### Who serves a governed address (#841, RC)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -399,7 +406,7 @@ asked them at every boot.
 | a descriptor's interfaces | and `<iface> marked standby`, the descriptor's own mark, in the card and the Inspector's address view | the mark is the descriptor's word; the role is the reading's |
 | "2 instances — … (the doctor tells them apart)" | "(the doctor and redundancy.v1 tell them apart)" | |
 
-## Unreleased (`main`, zk2) — presence reads where they can be complete (#830, #839, PS)
+### Presence reads where they can be complete (#830, #839, PS)
 
 A liveliness GET from a session that holds a liveliness subscriber, history
 or not, can complete without a token that is live (zenoh 1.10.1 and main,
@@ -412,7 +419,7 @@ The presence link seeded beside its own monitor's subscribers.
 | an address heard withdrawn under a complete seed: down | unobservable, "heard withdrawn, awaiting a read — not down (§8.1)", until the read the withdrawal owes says down or up (core §8.1, 0.37) | a router's restart reads nobody down |
 | a presence read through a session cut off from every router: complete and empty, everything down | not made: every address unobservable, "no read made: this window reaches no router — not down", the strip saying so | the read is made again once a token is heard, or after a backoff |
 
-## Unreleased (`main`, zk2) — zengui on zk2 (#614)
+### zengui on zk2 (#614)
 
 zengui reads a zk2 deployment. v1's zengui, which the `v1` branch still
 builds and releases as 0.14.x, read the keyspace-v2 grammar
@@ -433,7 +440,7 @@ deleted, not stubbed: no zk2 profile serves blobs or media yet (#613). The
 port landed in chunks FL5 to FL12 of #614 (epic #585). The Config tool,
 deleted with them, is back on `config.v1` (#768, CD).
 
-### Flags and the deployment
+#### Flags and the deployment
 
 | Before | Now | Notes |
 |---|---|---|
@@ -445,7 +452,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | registry slices from introspection (RFC 08 §6), and the v1 roster from `alive` tokens and `@catalog` | the contract store (offline contracts plus bundles retrieved by fingerprint), and presence on a monitor of its own on the namespaced session, coalesced to four snapshots a second | Presence runs apart from the pump, so the pump's `Dropped(n)` cannot knock it to lost |
 | status strip: `base:`, `registry: bus · n slices`, `facts: n cached`, `seeded n: … storage` | `namespace:`, `contracts: n offline · m retrieved · k unavailable`, `presence: n up · n down · n unobservable`, `skeleton: n revisions · n addresses · admin …`, `identities: n cached`, `seeded n: h history · s state · …`, `fetched <key>: <read>` | |
 
-### Scopes
+#### Scopes
 
 | Before | Now | Notes |
 |---|---|---|
@@ -456,7 +463,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | — | `explicit`: `@stream/**` and `@state/**`, named one by one | No ambient selector ever delivers a verbatim kind; spelling one is the only way in |
 | `custom` | `custom` | |
 
-### Badges
+#### Badges
 
 | Before | Now | Notes |
 |---|---|---|
@@ -465,7 +472,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | payload verdict, three poles: valid ✓, invalid ✗, not validated · | conformance, four poles: valid ✓, invalid ✗, undecodable ⚠, not checked · (with the rung where resolution stopped) | Plus the verdict cache's own "not yet checked", which is never a verdict. Checked through `Lens::check` against the contract the descriptor names. A resolved rung gives way to the verdict beside it in a narrow row |
 | budget: `over budget: observed n of d declared`, `exempt: rest-variable`, from v1's `cardinality` per origin | `exceeds budget: n of b` ⚠, `within budget: n of b` ✓, `budget unobservable (<why>)` ~, `budget not asked (<why>)` ·, from `zenkey_model::budget` (core §2.7) | Judged every 16 live ticks over a window built from each member's last sighting, when a covering watch began, drops and evictions, the longest gap between ticks, presence and the descriptor's bound. Most read unobservable and say why (`window too short`, `lossy`, `owner absent`, `a window does not count state`). None without a presence read, so none offline or in a replay |
 
-### Tree
+#### Tree
 
 | Before | Now | Notes |
 |---|---|---|
@@ -474,7 +481,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | the declared skeleton from v1's registry slices, origins symbolic (`{origin}`) | the contract skeleton from the lens: every resource of every address presence names, declared before a byte arrives, templates symbolic | Explicit `@stream` and `@state` leaves stay declared-only under `**`. A declared `@op` row offers no watch, and no watch, seed or fetch ever GETs under `@op`, because a GET there is a call. Rebuilt when the lens's inputs or the admin answer move, never on a tick |
 | the late-joiner seed: an `@adv` history GET and a storage GET (consolidation `None`) | the history leg, and a state leg: one GET with target `All` and consolidation `Latest` (S4), merged with live samples by stamp | Seeds count `history`, `state`, `incomplete` and `superseded` |
 
-### Nodes
+#### Nodes
 
 | Before | Now | Notes |
 |---|---|---|
@@ -483,7 +490,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | — | a "clocks synced" toggle, off by default | Without it a health status's age reads "age unobservable — …", as `zenctl health` does without `--clocks-synced` |
 | the origin subject | the address subject: the Inspector's address sections, including why and consumers | The watched-freshness join stays, with `state/**` and `@state/**` named apart |
 
-### Doctor
+#### Doctor
 
 | Before | Now | Notes |
 |---|---|---|
@@ -493,7 +500,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | `deep` | `deep: GET every owner's state`, and a "clocks synced" toggle of its own | Its own toggle, as `zenctl doctor` and `zenctl health` each take `--clocks-synced` |
 | a finding targets a v1 key or a node | a zk2 key, or a `<system>/<service>` address | |
 
-### Admin and mesh
+#### Admin and mesh
 
 | Before | Now | Notes |
 |---|---|---|
@@ -501,7 +508,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | the topology with origin attachments | `topology_with_instances`, trust off: only verified routers attach instances | The topology line carries instance counts |
 | the mesh: routers with origin satellites | `render_dot(&topology)`: instances drawn beside their router; unattached and unattributable ones counted | |
 
-### Send
+#### Send
 
 | Before | Now | Notes |
 |---|---|---|
@@ -511,7 +518,7 @@ deleted with them, is back on `config.v1` (#768, CD).
 | retire | a tombstone through zk2's `check_retire`: any concrete key needs `--i-know`, a wildcard is refused | |
 | the body as typed, or encoded by the ladder | the body as typed, or hex (two digits a byte, spaces ignored); bad hex is refused before anything is sent. The wire `Encoding` is what the form names, or none | The repeat stream and its matching badge stay; the send log stays bounded |
 
-### Config (#768, CD)
+#### Config (#768, CD)
 
 The Config tool is back, on `config.v1` (`spec/profiles/config/v1.md`,
 text 0.3). FL11a deleted v1's (#481), which spoke RFC 05 §5.1; this one is
@@ -532,7 +539,7 @@ built on the engine's reading, acts and §5 judgement
 | — | every act refused during a replay, in every window, as publish and call are | Reads stay allowed |
 | the change events: none | the change events a reading heard (a window, a replay), kept for the service shown, bounded at 16, newest first | |
 
-### Value (the Inspector)
+#### Value (the Inspector)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -548,7 +555,7 @@ built on the engine's reading, acts and §5 judgement
 | fields: `run_field` through v1 slices and schemas | `run_field(raw, &Lens, &FieldSpec)`, its window and bounds stated | |
 | consumers: an admin-space join | R3 edges from descriptors (`Catalog::graph()`), for a key's interface or an address, with no bus | "R3: from descriptors"; never a matching status (D13) |
 
-### Metrics (`telemetry.v1`, #819 TD)
+#### Metrics (`telemetry.v1`, #819 TD)
 
 A key that resolves to a `telemetry.v1` metric resource (a stream or a
 state whose annotations hold the profile's vocabulary, or whose type is
@@ -570,7 +577,7 @@ window's presence and its samples arrive on two monitors (§2.9).
 | the verdict batch and the Inspector's decode checked the payload alone (`Lens::check`) | with the sample's attachment (`Lens::check_sample`) | A bare counter's Epoch attachment is read there (§2.4) |
 | the test world: walkthrough and tcgui | `World::metered()` beside it: `lab/meter` (meter.v1) and `site-a/rf0` (modem.v3); scenes `inspector-metric-counter`, `-decreased`, `-unit-unknown`, `-histogram`, `-tag-disagrees`, `watch-metric-invalid`, `inspector-modem-units` | The spray runs `lab/meter` (`--meter`) |
 
-### Files
+#### Files
 
 | Before | Now | Notes |
 |---|---|---|
@@ -578,7 +585,7 @@ window's presence and its samples arrive on two monitors (§2.9).
 | the `.zsnap` compare: v1 rows (registration, verdict, holder) | `.zsnap` version 2 (`ZsnapReader`): each row's identity, conformance, stamper and holder | A version-1 file is refused, naming the `v1` branch, which reads it |
 | echo export: NDJSON rows with `origin` and `subject` | zk2 `SampleRow`s with `identity`, resolved through the live lens, or the replay's while one runs | `origin` and `subject` are gone. The row leaves out `type`, `typed`, a verdict and `qos_axes`, which zenctl's rows carry, because the echo ring keeps none of them |
 
-### Replay
+#### Replay
 
 | Before | Now | Notes |
 |---|---|---|
@@ -588,7 +595,7 @@ window's presence and its samples arrive on two monitors (§2.9).
 | a file's rows all arrived at the load instant | each row arrives at the load instant plus its `t`, the capture's receipt (#819, TD), or at the load where this host's clock cannot add it | A bare counter's §2.11 rate is timed by it. A row's stamp is the file's text, never resurrected, so a state counter is timed by `t` too; a row with no attachment gives a bare counter no in-band epoch, and its decrease reads as a reset, assumed |
 | recording refused during a replay; publish still possible | publish, retire, call and recording refused during a replay in every window, their controls disabled; why, fields and consumers refused too (O4) | Entering a replay stops an armed repeat publication |
 
-### Removed
+#### Removed
 
 | Before | Now | Notes |
 |---|---|---|
@@ -597,7 +604,7 @@ window's presence and its samples arrive on two monitors (§2.9).
 | the Media viewer (#69): RFC 07 §1's `@media` | deleted | No `media.v1` yet (#613). An explicit `@stream` is the zk2 counterpart, reachable with the `explicit` scope |
 | `examples/spray_v1.rs` (the v1 demo traffic), and the `spray-v1`, `gui-demo-v1` and `gui-demo-no-registry` recipes | `examples/spray.rs`, a zk2 deployment in namespace `spray`; `gui-demo` (`--namespace spray --contracts examples/zk2/.history`), `gui-demo-no-contracts`, `gui-demo-bounded` | The spray serves its own bundles, so `gui-demo-no-contracts` shows retrieval from the bus |
 
-### Benches
+#### Benches
 
 | Before | Now | Notes |
 |---|---|---|

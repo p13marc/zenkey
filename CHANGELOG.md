@@ -4,16 +4,36 @@ Releases of the workspace as a whole. The convention's own amendment ledger
 is [`rfcs/CHANGELOG.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/v1/rfcs/CHANGELOG.md) on the `v1` branch; `zenctl`'s command-tree cut has
 its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 
-Versions per crate, because they move independently:
+Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
+crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** |
+
+---
+
+## 0.23.0 — zk2, the first release from `main` (2026-11-28)
+
+**Release commit** on 2026-11-28, with the `0.23.0` tag:
+- **To crates.io, from 07a9bd8d (#1184):** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.23.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.23.0.
+
+Every crate in the workspace now takes this one version.
+
+`main` is zk2, the keyspace-v2 convention (epic #585), and its bandwidth-first wire, zk2c (epic #975).
+- **The texts:** the normative texts are `spec/core.md` (0.121), `spec/observer.md` (0.39) and the profiles under `spec/profiles/`. Each has its own changelog.
+- **v1** (the RFC set at v1.50, `zenkey` 0.11.x and `zenkey-fleet` 0.18.x, the tools at `zenctl` 0.12.x, `zengui` 0.7.x and `zenwatch` 0.5.x) stays on the `v1` branch.
+- **The library crates' 0.20.0, 0.21.0 and 0.22.0** went to crates.io from `main` without a tag. Each crate's README lists what changed, under "Changes since 0.22" and its earlier sections. It also says what 0.23 does not promise: the zk2c wire is not frozen.
+- **The tools:** what changed since v1 is in `zenctl/CHANGELOG.md`, `zengui/CHANGELOG.md` and `zenwatch/CHANGELOG.md`, under 0.23.0. They read and judge zk2 deployments only.
+- **Proved before release:** the release candidate ran on zenoh-modem's shape over simulated RF and LoRa links, with three soaks of about two hours each across a face at 5 % loss (`docs/zk2/measurements/wire-baseline/README.md`, "Release candidate 0.23.0").
+- **The stack:** zenoh 1.10.2 and Rust 1.98.
 
 ---
 

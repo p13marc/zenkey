@@ -7,7 +7,14 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
-## Unreleased (`main`, zk2) — the compact descriptor read (#980's C5b2)
+## 0.23.0 (2026-11-28) — the first release from `main`, on zk2
+
+The first `zenwatch` built from `main`, zk2's, released with zenkey 0.23.0 at the
+`0.23.0` tag. From here `zenwatch` takes the workspace's version. v1's `zenwatch`
+stays at 0.5.0 on the `v1` branch. The sections that follow are what `main` changed since
+then, newest first.
+
+### The compact descriptor read (#980's C5b2)
 
 Core 0.120 §3.3. A descriptor under `zenoh/bytes` is the compact form,
 which no owner writes before C5c. zenwatch reads one through the
@@ -18,7 +25,7 @@ top-level `catalog`. No key of the config changed.
 | a rule on a tokenless interface's tokens: refused when a JSON descriptor marks it `"token": false` | also when a compact one does, read through `catalog` | with no `catalog` that reads it, nothing says the interface is tokenless, so the rule is not refused on a guess (`tests/liveliness.rs`' `a_compact_descriptors_tokenless_interface_is_refused_through_the_catalog`) |
 | `alerts`, `alert-firing` and the doctor's rules: a compact descriptor not read | read through `catalog`, the fleet's readers' | |
 
-## Unreleased (`main`, zk2) — zenoh 1.10.2, and `binding: "zenoh-1.10.2"` (#1165)
+### zenoh 1.10.2, and `binding: "zenoh-1.10.2"` (#1165)
 
 Core 0.114; `link.v2` 0.25 §2.4, §2.19. No rule changed.
 
@@ -27,7 +34,7 @@ Core 0.114; `link.v2` 0.25 §2.4, §2.19. No rule changed.
 | built on zenoh 1.10.1 | built on zenoh 1.10.2 (the lock) | a `bus.zenoh_config` file reads as before: zenoh's loader is 1.10.1's |
 | `binding: "zenoh-1.10.2"`: refused at the parse, exit 2 | taken: stock 1.10.2, its readers by 1.10.1's defaults, a 5 s `wait_before_close` | any other name is refused at the parse, as before |
 
-## Unreleased (`main`, zk2) — an owner heartbeat's key across a face (#1110)
+### An owner heartbeat's key across a face (#1110)
 
 Observer 0.34 §7.5. zenwatch reads no heartbeat's bytes itself: its
 `alerts` and `alert-firing` readers are the fleet's alarm book, which
@@ -38,7 +45,7 @@ reads an owner heartbeat's group for `alarms.v1` through the top-level
 |---|---|---|
 | `across_face` with a top-level `catalog`: the scope held each heartbeat's key | also each owner heartbeat key a collection in hand has a class for, with a `policy` the `link` class's alone, where the face's plan lets it cross | a rule on `…/freshness.v2/stream/heartbeats/link` loads; with no `catalog`, and on the `host` key, it meets no scope and is refused, exit 2 (`tests/refusals.rs`' `across_a_face_a_catalog_adds_the_link_owner_heartbeat_key`) |
 
-## Unreleased (`main`, zk2) — `binding`: the routers' zenoh (#1011)
+### `binding`: the routers' zenoh (#1011)
 
 No rule changed (observer §5.2; `link.v2` §2.19).
 
@@ -47,7 +54,7 @@ No rule changed (observer §5.2; `link.v2` §2.19).
 | `alerts` and `alert-firing` readers: zenoh 1.10.1's 10 s lease, 4 keep-alives and 5 s `wait_before_close`, whatever zenoh the routers run | `binding: "zenoh-1.10.1"` or `"zm-1.10.2-r1"` (top level): the readers read by its defaults; absent, zenoh 1.10.1's, as before | on `zm-1.10.2-r1`, which waits 10 s before it closes a transport, a reader may stall 7.5 s (its lease less a keep-alive) before it counts a loss, where 5 s was read; the watch past a window is 10 s and the timeout on both, since both default to a 10 s lease. Any other name is refused at the parse, exit 2 |
 | — | no routers' face policy is read, and there is no key for a lease | a deployment whose routers state their own lease or `wait_before_close` is read by the binding's defaults; `across_face.policy` is the face the owners sit across |
 
-## Unreleased (`main`, zk2) — `across_face` (#990 V7)
+### `across_face` (#990 V7)
 
 No rule changed.
 
@@ -56,7 +63,7 @@ No rule changed.
 | — | `across_face: { addresses, contracts, policy, face }`: the owners read across a constrained face, no presence read, each engine rule's selector narrowed to the face's scope (the fleet's `FaceScope`: one selector per resource of the contracts in hand under each address, or what a `link.v2` face's plan lets cross) and watched in its place; with a face, the sessions run its `[transport]` and the timeout is at least its `reply_timeout_ms` | core §8.5, observer §7.5; the block's `contracts` load beside the top-level ones |
 | — | refused by `check-config` and `run`, exit 2, under `across_face`: a wildcard address, `policy` without `face` or the reverse, a policy the linter refuses or a face it does not name, a scope with nothing in it, an engine rule whose selector meets none of the scope, `instance-gone`, `liveliness-gone`, `alerts`, `alert-firing` and `doctor` rules, and the `doctor` block | each names where it was written |
 
-## Unreleased (`main`, zk2) — the doctor's `packed-refused` and `state-unconfirmed` (#990 V5)
+### The doctor's `packed-refused` and `state-unconfirmed` (#990 V5)
 
 No rule changed.
 
@@ -64,70 +71,70 @@ No rule changed.
 |---|---|---|
 | the scheduled doctor: thirty-five checks | thirty-seven: `packed-refused` (an error: a packed state value its layout refuses under CH's tag) and `state-unconfirmed` (a warning: a `freshness.v2` member last confirmed longer ago than its horizon), both read off `state-stamp-foreign`'s GET | `state-unconfirmed` is asked only under the top-level `clocks_synced`, and dates through the top-level `catalog`; the `zenwatch.v1` schema's check id stays an open string |
 
-## Unreleased (`main`, zk2) — `alerts` rules read the deployment catalog (#1087)
+### `alerts` rules read the deployment catalog (#1087)
 
 | Before | Now | Notes |
 |---|---|---|
 | `alerts` and `alert-firing` readers: no catalog, so a GET's confirmations went undated for an owner whose descriptor names one | the top-level `catalog`: each confirmation dated under the catalog the owner's descriptor names | zenwatch has no `health` rule, and its scheduled doctor read the catalog already |
 
-## Unreleased (`main`, zk2) — a GET's alarm attributed by its snapshot's run (zk2py rounds 105, 106)
+### A GET's alarm attributed by its snapshot's run (zk2py rounds 105, 106)
 
 | Before | Now | Notes |
 |---|---|---|
 | `alarms` rules and `alert-firing`: a GET's alarm, a snapshot's entry, never read as an earlier instance's | under a run no present descriptor of the owner states, `previous_instance`, not asked | `alarms.v1` 0.14 §2.14 step 5; a subscription's delivery stays unattributable |
 | the scheduled doctor's `alarm-*`, `health` and `config` reads: a `reply_del` judged a stray by the profile's head revision | by the owner's revision under the deletion's run (core 0.102 §4.2) | an owner on `health.v1` 1.0 answers per key: its `reply_del` is a deletion |
 
-## Unreleased (`main`, zk2) — a failed read for the tokenless refusal is said (#1074)
+### A failed read for the tokenless refusal is said (#1074)
 
 | Before | Now | Notes |
 |---|---|---|
 | `run`'s start: a presence read for the tokenless refusal that failed, skipped in silence | said at warn, naming the `liveliness-gone` rules it leaves unchecked; it still refuses nothing | those rules run, and one on a tokenless interface never fires |
 
-## Unreleased (`main`, zk2) — `liveliness-gone` on a tokenless interface (#982 H3)
+### `liveliness-gone` on a tokenless interface (#982 H3)
 
 | Before | Now | Notes |
 |---|---|---|
 | `liveliness-gone <ns>/zk2/<sys>/<svc>/@zk/alive/<iface>/**` on an interface whose provider is tokenless: ran, and never fired | refused at `run`'s start, exit 2, when an instance present marks the interface `"token": false`, naming the rule, the owner and `instance-gone <system>/<service>` to write instead | core §8.1, observer §3.6: an owner on a first hop holds no interface token; a selector not naming one interface (`alive/**`) is not refused |
 | the scheduled doctor: thirty-four checks | thirty-five: `first-hop-token`, never asked here, since zenwatch takes no face policy | the `zenwatch.v1` schema's check id stays an open string |
 
-## Unreleased (`main`, zk2) — `catalog`: the deployment catalog, and the doctor's `catalog-missing` (#980, C1c)
+### `catalog`: the deployment catalog, and the doctor's `catalog-missing` (#980, C1c)
 
 | Before | Now | Notes |
 |---|---|---|
 | — | `catalog: [<PATH>]`, top-level beside `contracts`: `zk2-catalog/1` files the deployment provisions (core §8.6) | a file not there, or one a reader refuses, is refused by `check-config` and `run`, exit 2, named `catalog[i]` |
 | the scheduled doctor: thirty-three checks | thirty-four: `catalog-missing` (warning: a running revision the catalog its descriptor names lacks, or every one given lacks where it names none; or a descriptor naming a catalog none given is or succeeds), asked only with a `catalog` | not asked without one; a `doctor` rule reads no catalog, so asks it not. The `zenwatch.v1` schema's check id stays an open string, so its contract is unchanged |
 
-## Unreleased (`main`, zk2) — the doctor reads `arbitration.v1` declarations (#909, BC)
+### The doctor reads `arbitration.v1` declarations (#909, BC)
 
 | Before | Now | Notes |
 |---|---|---|
 | the scheduled doctor and a `doctor` rule: thirty-two checks | thirty-three: `arbitration-declaration` (error: a running consumer's arbitrated role whose declaration is invalid; warning: a wildcard or shadowed entry in its binding) | the `zenwatch.v1` schema's check id stays an open string, so its contract is unchanged; no rule of zenwatch's own follows a role's selection (`zenctl arbitration` is the tool's view) |
 
-## Unreleased (`main`, zk2) — the doctor reads `timing.v1` declarations (#908, MC)
+### The doctor reads `timing.v1` declarations (#908, MC)
 
 | Before | Now | Notes |
 |---|---|---|
 | the scheduled doctor and a `doctor` rule: thirty-one checks | thirty-two: `timing-declaration` (warning: an invalid timing value, a deadline below its period, or timing keys where they mean nothing) | the `zenwatch.v1` schema's check id stays an open string, so its contract is unchanged; no rule of zenwatch's own reads a deadline yet (`silent-for` watches a selector's silence) |
 
-## Unreleased (`main`, zk2) — the scheduled doctor's storages read reaches no declaration record (#890, WJ)
+### The scheduled doctor's storages read reaches no declaration record (#890, WJ)
 
 | Before | Now | Notes |
 |---|---|---|
 | the `doctor` block and the `doctor` rule read the storages from `@/*/router/**/storage_manager/storages/**` | from `@/*/router/status/plugins/storage_manager/storages/**` | the old `**` reached the routers' declaration records, which zenoh 1.10.1 answers under its routing tables' read lock, so a run could freeze the router beside another client's declaration; zenctl's row says more |
 
-## Unreleased (`main`, zk2) — a reopen beside a large population (#882, WF)
+### A reopen beside a large population (#882, WF)
 
 | Before | Now | Notes |
 |---|---|---|
 | presence rules, `liveliness-gone` on foreign tokens and the engine's `instance-gone`: a re-read dropped whenever another branch of the daemon's loop won, and asked again from the start, so beside a population whose read outlasts the loop's wakes no re-read was folded after a link's cut and heal, and every dropped read was answered in full | a re-read's round trip and read run on tasks of their own and are taken up by the next call; complete again after the reopen once the round trip stands and one read is | core §8.1, 0.44, F-239; a read not made through a session cut off is asked again a second later, never on a doubling backoff |
 
-## Unreleased (`main`, zk2) — the doctor reads `redundancy.v1` (#841, RC)
+### The doctor reads `redundancy.v1` (#841, RC)
 
 | Before | Now | Notes |
 |---|---|---|
 | the scheduled doctor and a `doctor` rule: thirty checks | thirty-one: `redundancy-vacancy` (warning) | `split-brain` reads a governed interface by `redundancy.v1`'s first question, `token-missing` never finds a standby, `hostid-duplicate` does not count a recognised one; the `zenwatch.v1` schema's check id stays an open string |
 
-## Unreleased (`main`, zk2) — presence reads where they can be complete (#830, #839, PS)
+### Presence reads where they can be complete (#830, #839, PS)
 
 A liveliness GET from a session that holds a liveliness subscriber, history
 or not, can complete without a token that is live (zenoh 1.10.1 and main,
@@ -135,13 +142,13 @@ or not, can complete without a token that is live (zenoh 1.10.1 and main,
 zenwatch's presence rules seeded exactly so, and a false `instance-gone`
 was a page. Core 0.37 says what a complete presence read is.
 
-### Sessions
+#### Sessions
 
 | Before | Now | Notes |
 |---|---|---|
 | two sessions: in the namespace, and in none | the same two, which make every read, and a **watch session** of each kind a rule needs: in the namespace for `instance-gone`, `liveliness-gone` on the deployment's zk2 tokens, `alerts` and `alert-firing`; in none for `liveliness-gone` on a foreign token | none that no rule needs; each one more session, with its router-side declarations |
 
-### Rules
+#### Rules
 
 | Before | Now | Notes |
 |---|---|---|
@@ -150,14 +157,14 @@ was a page. Core 0.37 says what a complete presence read is.
 | `liveliness-gone` on a foreign token: gone on its delete | gone once the read the delete owes does not show it; nothing when it comes back first | the notice says "found by a re-read" |
 | a read through a session cut off from every router and peer: complete and empty, every owner gone | not made: the rules' observer is unobservable, saying why, until a complete read; the `presence` and `tokens` checks are degraded meanwhile | the presence projection's basis, the token ledger's and the health checks gained a cut-off state |
 
-### Payloads
+#### Payloads
 
 The presence transitions a notice carries (`report::presence`) gained two
 sources: `"withdrawn"` (a status move to `unobservable` on a withdrawal
 heard live) and `"cut_off"` (a read not made). The three states are
 unchanged.
 
-## Unreleased (`main`, zk2) — the alarm rules on `alarms.v1` (#800, AD)
+### The alarm rules on `alarms.v1` (#800, AD)
 
 `alerts` and `alert-firing` are back, on `alarms.v1`
 (`spec/profiles/alarms/v1.md`, text 0.4, then 0.5): what FL2 left dark until zk2's
@@ -166,7 +173,7 @@ namespace, so their selectors are base-relative (`zk2/…`), unlike every
 other rule's wire selector. `zenwatch.v1` is unchanged, and so is the
 state file's version.
 
-### Rules
+#### Rules
 
 | Before | Now | Notes |
 |---|---|---|
@@ -179,14 +186,14 @@ state file's version.
 | an alert firing at start: re-fired by the seeded watch, the state file deduplicating | the same: an alarm firing at the first look is told (its `timestamp` says since when), a duplicate after a restart with a state file | what the first look cannot establish (a GET reply's clock not trusted without `clocks_synced`, an incomplete read, no owner yet) is said once in an `info` `baseline`, each alarm told when it settles |
 | — | a remembered alarm the reader holds nothing of | resolved (`not_held`) once its owner's alarms are known whole (§2.14 step 5); unobservable when its owner is absent; kept until then |
 
-### Configuration
+#### Configuration
 
 | Before | Now | Notes |
 |---|---|---|
 | `clocks_synced`: the doctor's `health-*` checks | and the alarm rules | an owner's GET reply is aged on it; without it an alarm read only by a GET is not yet established until a live put of its owner's clock (≤ 450 s) |
 | `tick_s`: the engine rules' cadence | and the `alerts` rules' re-read (presence, the owners' GET) and sweep | |
 
-### The sink payload
+#### The sink payload
 
 | Before | Now | Notes |
 |---|---|---|
@@ -197,20 +204,20 @@ state file's version.
 | `labels`: the rule's and the alert's, `host` left out | the rule's, the document's discriminating labels over them | `host` and `host.*` left out (§2.2) |
 | `rendering: structural` (no served schema) | `rendering: schema` | the document decoded strictly by the reader (§2.4), rendered after the alarm's three members, its rule, since when it fires and the change |
 
-### What it publishes
+#### What it publishes
 
 | Before | Now | Notes |
 |---|---|---|
 | `health.v1` checks: at most six | at most seven: `alarms` when an `alerts` rule reads them | `DEGRADED` on an incomplete read, a loss or stall until a GET heals it, a reader that stopped; `UNSPECIFIED` before the first read |
 | `zenwatch.v1` | unchanged (1.1) | `firing/{rule_id}` names an `alerts` rule's most severe alarm like any notice; the readers' cost (deliveries lost, stalls) is the `alarms` check's detail and the stop line's, not a counter: a new counter would be a contract revision for one number |
 
-### The state file
+#### The state file
 
 | Before | Now | Notes |
 |---|---|---|
 | version 2 | version 2 | an alarm's identity is a string in the namespace it was judged in, as every other; nothing to migrate |
 
-## Unreleased (`main`, zk2) — the doctor's `config.v1` checks, and `zenwatch.v1` 1.1 (#768, CC)
+### The doctor's `config.v1` checks, and `zenwatch.v1` 1.1 (#768, CC)
 
 The scheduled doctor runs the four checks the doctor gained for
 `config.v1` (`spec/profiles/config/v1.md`): `config-projection`,
@@ -244,7 +251,7 @@ appended check is a compatible change.
 |---|---|---|
 | `coverage: …; health: …; checks: 19 established, …` | `coverage: …; health: …; config: …; checks: 23 established, …` | The coverage line every notification ends with |
 
-## Unreleased (`main`, zk2) — `instance-gone`, one reading with zenctl (#747)
+### `instance-gone`, one reading with zenctl (#747)
 
 The address form's reading — `instance-gone`, and `liveliness-gone
 …/@zk/instance/*` — moved into the engine (`zenkey_fleet::AddressWatch`),
@@ -254,7 +261,7 @@ gone are decided once. Nothing a rule notifies changed, but one sentence:
 the observer back under a complete read says "every address under … is
 observable", without "again", in the words the watchdog's rule uses.
 
-## Unreleased (`main`, zk2) — the write side on zk2 (#614, FL3)
+### The write side on zk2 (#614, FL3)
 
 The daemon is a zk2 service of its own: `health.v1`, through the runtime,
 and its own contract, `zenwatch.v1` (`contracts/zenwatch.v1.toml`, its
@@ -264,7 +271,7 @@ no longer links v1's libraries: `zenkey =0.11.1`, `zenkey-build =0.11.1`
 and `zenkey-fleet =0.18.0` are gone from it, and with them
 `registry/zenwatch.kdl`.
 
-### What it publishes
+#### What it publishes
 
 | v1 | zk2 | Notes |
 |---|---|---|
@@ -284,7 +291,7 @@ and `zenkey-fleet =0.18.0` are gone from it, and with them
 | `…/state/zenwatch/doctor` (`ttl_s` 0, retained) | `zenwatch.v1` `state/doctor` (no horizon; optional, gated `config:doctor`) | same document; unavailable (cause `config`) in the descriptor without a `doctor` block. Not deleted at a clean stop: an archive keeps it as last-known |
 | at shutdown: `firing/*` and `health` tombstoned, then the token | the last tick, the observers stopped and the sinks drained, then `firing/*` deleted and the tokens withdrawn | the health status is left, as health.v1 §2.3 asks; the daemon never pages about its own clean stop |
 
-### Configuration
+#### Configuration
 
 | v1 | zk2 | Notes |
 |---|---|---|
@@ -294,7 +301,7 @@ and `zenkey-fleet =0.18.0` are gone from it, and with them
 | — | `publish: false` | no service at all |
 | `check-config` | `check-config` mints the address too | `run` and `check-config` pass one gate: a host with no id is refused by both, before any session opens |
 
-## Unreleased (`main`, zk2) — the read side on zk2 (#614, FL2)
+### The read side on zk2 (#614, FL2)
 
 zenwatch's rules, presence, contracts and doctor read a zk2 deployment
 through the in-tree engine (`zenkey-fleet` 0.20, by path), on two
@@ -302,7 +309,7 @@ sessions: one in the deployment's namespace, one in none (decided
 2026-10-08). What the daemon publishes about itself stayed v1's until
 FL3 (above).
 
-### Rules
+#### Rules
 
 | v1 | zk2 | Notes |
 |---|---|---|
@@ -316,7 +323,7 @@ FL3 (above).
 | — | the first look is a baseline | an address already down at start is remembered, not paged one by one, and said once in a `baseline` notification per rule (as the scheduled doctor's baseline) |
 | a dropped broadcast: one `unobservable` per `alerts`/`liveliness-gone` rule, every time | the rule's `<rule_id>:observer` goes `unobservable`, then `observable_again` when a complete re-read stands | an address firing stays firing through the loss; one whose stop the loss hid is found by the re-read |
 
-### Configuration and flags
+#### Configuration and flags
 
 | v1 | zk2 | Notes |
 |---|---|---|
@@ -332,7 +339,7 @@ FL3 (above).
 | `doctor.deep` (freshness, storage coverage, budgets) | `doctor.deep` | zk2's data-plane checks: `state-stamp-foreign` and `population-over-bound` |
 | `check-config` checks the file | the file, the context, the namespace, the contracts and the state file | `run` and `check-config` pass one gate (`load_checked`), so a refusal either makes, the other makes too |
 
-### The scheduled doctor's check ids
+#### The scheduled doctor's check ids
 
 zk2's doctor asks different questions; no id was renamed in place. Where a
 v1 id's question still has a home, it is named — the nearest question, not
@@ -357,7 +364,7 @@ a rename.
 | a finding absent from the next run: `resolved` | `resolved` only when the run established the finding's check | a check unobservable or not asked has not seen the finding go: it stays standing |
 | coverage: producers, introspect, describe, `registry diff` | coverage: namespace, the presence read, routers, `health.v1` and its clock, checks established / unobservable (named) / not asked | |
 
-### The sink payload
+#### The sink payload
 
 | v1 | zk2 | Notes |
 |---|---|---|
@@ -369,7 +376,7 @@ a rename.
 | `id: "<rule>:<alert_ref>"` | — | dark with `alerts`; `"<rule_id>:<key>"` since #800's AD (above) |
 | `rendering: schema \| structural \| key_only` | the same words; `key_only` on every rule today | the payload path returned with `alerts` (#800, AD: `schema`) |
 
-### The state file
+#### The state file
 
 | v1 | zk2 | Notes |
 |---|---|---|
@@ -378,7 +385,7 @@ a rename.
 | entries' `origin` | entries' `address` | |
 | entries' `inhibited_by` | — | |
 
-### What it publishes (FL2's interim; FL3 replaced it, above)
+#### What it publishes (FL2's interim; FL3 replaced it, above)
 
 | v1 | zk2 | Notes |
 |---|---|---|
