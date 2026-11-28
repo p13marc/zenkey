@@ -213,6 +213,10 @@ finished. These are still moving under 0.23, and a 0.24 may break them:
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **What the readers decode, and how the plans are drawn,** move with the
   texts above.
+- **The authoring format** and the canonical form a fingerprint is taken
+  over, which the lens and the contract retrieval read. A contract that
+  lints under 0.23 may need editing under 0.24, and its fingerprint may
+  change.
 
 A 0.23.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
