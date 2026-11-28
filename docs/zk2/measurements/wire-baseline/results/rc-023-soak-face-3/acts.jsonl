@@ -1,0 +1,68 @@
+{"t": 1795877896.460569, "mark": "up"}
+{"t": 1795877911.487381, "mark": "device_ready"}
+{"t": 1795877911.493518, "mark": "gen_start"}
+{"t": 1795878031.512059, "mark": "loss_on", "loss": 0.05}
+{"t": 1795878031.512102, "mark": "soak_start"}
+{"t": 1795878091.512191, "mark": "probes_0"}
+{"t": 1795878091.512281, "round": 0, "probe": "telemetry", "done": 1795878351.79645, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795878631.512252, "mark": "reopen_1", "kind": "driver-a", "stopped": "driver-a", "pid": 1798982}
+{"t": 1795878631.566795, "mark": "restarted_1", "kind": "driver-a", "started": "driver-a.r1"}
+{"t": 1795878873.650701, "mark": "link_back_1", "after_s": 242.1}
+{"t": 1795878873.650835, "mark": "probes_1"}
+{"t": 1795878873.65087, "round": 1, "probe": "telemetry", "done": 1795879133.934757, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795879231.512308, "mark": "reopen_2", "kind": "zenohd-a", "stopped": "zenohd-a", "pid": 1799002}
+{"t": 1795879231.566424, "mark": "restarted_2", "kind": "zenohd-a", "started": "zenohd-a.r2"}
+{"t": 1795879473.680591, "mark": "link_back_2", "after_s": 242.1}
+{"t": 1795879473.680718, "mark": "probes_2"}
+{"t": 1795879473.680738, "round": 2, "probe": "telemetry", "done": 1795879733.964211, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795879831.512296, "mark": "reopen_3", "kind": "driver-b", "stopped": "driver-b", "pid": 1798985}
+{"t": 1795879831.566411, "mark": "restarted_3", "kind": "driver-b", "started": "driver-b.r3"}
+{"t": 1795879893.605317, "mark": "link_back_3", "after_s": 62.0}
+{"t": 1795879893.605445, "mark": "probes_3"}
+{"t": 1795879893.605476, "round": 3, "probe": "telemetry", "done": 1795880153.887068, "exit": 2, "stderr": " epoch was assumed, so no decrease could have been found (telemetry.v1 \u00a75); zk2/h-3fa9c2d41b7e/rf0/modem.v3/stream/frames/fast field sdu_tx_sdus_total: no pair formed: 1 sample(s) of it in the window, and a pair needs two; 2 of its records were no sample: 2 absent \u2014 exit 2, the reserved non-verdict\n"}
+{"t": 1795880431.512271, "mark": "reopen_4", "kind": "zenohd-b", "stopped": "zenohd-b", "pid": 1799010}
+{"t": 1795880431.566411, "mark": "restarted_4", "kind": "zenohd-b", "started": "zenohd-b.r4"}
+{"t": 1795880493.614866, "mark": "link_back_4", "after_s": 62.0}
+{"t": 1795880493.614989, "mark": "probes_4"}
+{"t": 1795880493.615011, "round": 4, "probe": "telemetry", "done": 1795880753.898189, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795881031.512281, "mark": "reopen_5", "kind": "driver-a", "stopped": "driver-a.r1", "pid": 1799665}
+{"t": 1795881031.566535, "mark": "restarted_5", "kind": "driver-a", "started": "driver-a.r5"}
+{"t": 1795881273.789684, "mark": "link_back_5", "after_s": 242.2}
+{"t": 1795881273.789804, "mark": "probes_5"}
+{"t": 1795881273.789823, "round": 5, "probe": "telemetry", "done": 1795881534.073292, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795881631.512264, "mark": "reopen_6", "kind": "zenohd-a", "stopped": "zenohd-a.r2", "pid": 1800122}
+{"t": 1795881631.566852, "mark": "restarted_6", "kind": "zenohd-a", "started": "zenohd-a.r6"}
+{"t": 1795881873.809932, "mark": "link_back_6", "after_s": 242.2}
+{"t": 1795881873.810067, "mark": "probes_6"}
+{"t": 1795881873.810099, "round": 6, "probe": "telemetry", "done": 1795882134.094157, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795882231.512293, "mark": "reopen_7", "kind": "driver-b", "stopped": "driver-b.r3", "pid": 1800545}
+{"t": 1795882231.566356, "mark": "restarted_7", "kind": "driver-b", "started": "driver-b.r7"}
+{"t": 1795882652.042736, "mark": "link_not_back_7", "waited_s": 420}
+{"t": 1795882652.042869, "mark": "probes_7"}
+{"t": 1795882652.042923, "round": 7, "probe": "telemetry", "done": 1795882912.324116, "exit": 2, "stderr": "c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\ntelemetry: no sample of the 1 metric resource(s) in scope arrived in 260.0s: silence is never a verdict \u2014 exit 2, the reserved non-verdict\n"}
+{"t": 1795882912.324277, "mark": "reopen_8", "kind": "zenohd-b", "stopped": "zenohd-b.r4", "pid": 1800912}
+{"t": 1795882912.378255, "mark": "restarted_8", "kind": "zenohd-b", "started": "zenohd-b.r8"}
+{"t": 1795883012.493681, "mark": "link_back_8", "after_s": 100.1}
+{"t": 1795883012.493802, "mark": "probes_8"}
+{"t": 1795883012.493823, "round": 8, "probe": "telemetry", "done": 1795883272.777169, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795883431.512303, "mark": "reopen_9", "kind": "driver-a", "stopped": "driver-a.r5", "pid": 1801271}
+{"t": 1795883431.566597, "mark": "restarted_9", "kind": "driver-a", "started": "driver-a.r9"}
+{"t": 1795883673.875128, "mark": "link_back_9", "after_s": 242.3}
+{"t": 1795883673.875262, "mark": "probes_9"}
+{"t": 1795883673.875282, "round": 9, "probe": "telemetry", "done": 1795883934.160315, "exit": 2, "stderr": " epoch was assumed, so no decrease could have been found (telemetry.v1 \u00a75); zk2/h-3fa9c2d41b7e/rf0/modem.v3/stream/frames/fast field sdu_tx_sdus_total: no pair formed: 1 sample(s) of it in the window, and a pair needs two; 2 of its records were no sample: 2 absent \u2014 exit 2, the reserved non-verdict\n"}
+{"t": 1795884031.512285, "mark": "reopen_10", "kind": "zenohd-a", "stopped": "zenohd-a.r6", "pid": 1801731}
+{"t": 1795884031.566461, "mark": "restarted_10", "kind": "zenohd-a", "started": "zenohd-a.r10"}
+{"t": 1795884273.894898, "mark": "link_back_10", "after_s": 242.3}
+{"t": 1795884273.895011, "mark": "probes_10"}
+{"t": 1795884273.895046, "round": 10, "probe": "telemetry", "done": 1795884534.178483, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795884631.512291, "mark": "reopen_11", "kind": "driver-b", "stopped": "driver-b.r7", "pid": 1810463}
+{"t": 1795884631.566806, "mark": "restarted_11", "kind": "driver-b", "started": "driver-b.r11"}
+{"t": 1795884693.661963, "mark": "link_back_11", "after_s": 62.1}
+{"t": 1795884693.662098, "mark": "probes_11"}
+{"t": 1795884693.662128, "round": 11, "probe": "telemetry", "done": 1795884953.946449, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795885231.512261, "mark": "reopen_12", "kind": "zenohd-b", "stopped": "zenohd-b.r8", "pid": 1810913}
+{"t": 1795885231.566439, "mark": "restarted_12", "kind": "zenohd-b", "started": "zenohd-b.r12"}
+{"t": 1795885293.67278, "mark": "link_back_12", "after_s": 62.1}
+{"t": 1795885293.672898, "mark": "probes_12"}
+{"t": 1795885293.672918, "round": 12, "probe": "telemetry", "done": 1795885553.955193, "exit": 0, "stderr": "du/rx_sdus_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/rx_unroutable_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_bytes_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_failed_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_oversize_total, h-3fa9c2d41b7e/rf0 modem.v3 stream/sdu/tx_sdus_total\n"}
+{"t": 1795885831.512174, "mark": "end"}

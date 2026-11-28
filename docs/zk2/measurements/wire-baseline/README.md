@@ -1644,6 +1644,7 @@ runs again what set the baselines above, on zenoh-modem's shape, and soaks it.
 | `rc-023-honesty-1` | `zk2c-honesty-1`, `-reset-1` | RF, rf0's face, no layers | the three steps in one run; the cut 452 s |
 | `rc-023-soak-1` | | W2's path, lean: W2's v2 device and modem.v3's gen at rf0's address, the host's tools | 2 h, 12 reopens |
 | `rc-023-soak-face-2` | | W1-73's path, lean: gen as `rf-node`, the frame reader and `telemetry` | 2 h, 12 reopens |
+| `rc-023-soak-face-3` | `rc-023-soak-face-2` | the same on main at 567ade3a (#1185's repair), two frame readers on router B | 2 h, 12 reopens |
 
 ### Each figure against its baseline
 
@@ -1943,6 +1944,97 @@ A, and router A routes the key's samples to router B, for every reader behind it
 - Each reader's re-declarations and repairs are in its log (`READER_LOG`), in the run's
   `analysis.json` under `reader_acts`.
 
+### The face soak on main (`rc-023-soak-face-3`)
+
+`rc-023-soak-face-2` again, on main at 567ade3a (core 0.121's repair subscription), with two
+far frame readers on router B for the whole run where it had one (`soak.py --readers 2`).
+Each reader is `zenctl echo --across-face` on its own session, and logs its re-declarations
+and repairs (`READER_LOG`). `telemetry` reads frames/fast as a third reader in each round.
+Everything else is the earlier run's:
+- gen as `rf-node`, rf0's plan, the lean stack;
+- 2 h 10 min from the end of the setup at the medium's 5 %;
+- 12 reopens, the four kinds in turn, three of each
+  ([`results/rc-023-soak-face-3/analysis.json`](results/rc-023-soak-face-3/analysis.json)).
+
+- **The link came back from 11 of the 12 reopens, gen's frames with it.** Each reader got
+  its first frame this many seconds after the restart, the two readers to the tenth of a second:
+
+  | Restart | 1st | 2nd | 3rd |
+  |---|---:|---:|---:|
+  | driver A | 241 | 241 | 241 |
+  | router A | 241 | 241 | 241 |
+  | driver B | 61 | never, to the next reopen 681 s later | 61 |
+  | router B | 61 | 100 | 61 |
+
+  As before, a near-side restart left router B holding its old transport for its 240-s
+  lease, and a far-side restart opened a new transport at once. Router A's second restart lost
+  no OpenAck this time: 241 s, where `rc-023-soak-face-2` took 457 s.
+- **The miss was #1185's shared case again, after driver B's second restart (reopen 7):**
+  - The new transport opened at once. Of its B->A declarations, one 126-B SDU was lost on the
+    air, 5.0 s after the restart.
+  - Router A then sent no frame. Until reopen 8 only keep-alives crossed, 17 B each way once
+    a minute ([`reopen-7-air.jsonl`](results/rc-023-soak-face-3/reopen-7-air.jsonl): the
+    relay's capture, lean, so not decoded).
+  - At +4,741 s, 600 s after the last frame, both readers declared their four subscriptions
+    again, frames/fast's and the three events' beside it. Only keep-alives crossed B->A: router
+    B kept the declaration router A never got, for the other reader and round 7's `telemetry`.
+  - Each reader's repair would have fallen due 600 s later, at +5,341 s. Round 7's
+    `telemetry` waited its 420 s for a frame and ran its 260 s, so reopen 8, router B's
+    restart, came at +4,881 s, 81 s late. Its transport declared everything anew, and the
+    next frame crossed 99.6 s after it.
+  - frames/fast was silent for 840.0 s at both readers, from +4,140.5 s to +4,980.5 s.
+    `rc-023-soak-face-2`'s stall after its reopen 4 lasted 1,020.4 s.
+- **No repair was counted:** `redeclared` 4, `repaired` 0 and `failed` 0 at each reader. Each
+  act is in `analysis.json` under `readers`, with each reader's silences on each resource.
+- **This cadence cannot show a repair.** A reader's silence counts from its last sample or its
+  session's last transport event (core §8.5). It declares again at two horizons, 600 s, and
+  repairs at two more, 1,200 s.
+  - Every reopen opens a new transport between the routers within a lease, and that
+    transport declares router B's subscriptions anew. The next reopen comes 600 s after the
+    last.
+  - So a declaration lost here is restored by the next reopen, within a reopen and a lease,
+    before its repair falls due. That holds with or without core 0.121, which is why
+    `rc-023-soak-face-2`'s stall ended the same way.
+  - `rc-023-redeclare-shared-2` (above) shows the repair itself: there, nothing reopens the
+    link.
+- **No other key was silent.** The rows of `face/device_fault` reached both readers up to
+  +3,420.7 s, and none after. This is gen's plan, not a loss: gen caps an event at one hour of
+  its declared rate, 60 occurrences at `low` (`events_cap`, #744), and gen started 2 minutes
+  before the soak. `rc-023-soak-face-2`'s reader stopped at the same point (+3,420.9 s).
+  `face/oper_change` and `face/identity_change` are `rare`, so gen put each once, at its
+  start, and both readers got both.
+- **`telemetry` answered 10 of the 13 rounds:** `not_established`, 146 samples of 73 members,
+  51 established pairs, exit 0. It exited 2 three times, each `unobservable`:
+  - after reopens 3 and 9, a full record was lost in its window, so no pair formed;
+  - after reopen 7, no sample arrived: "silence is never a verdict".
+
+**Memory** (each process's RssAnon and VmSwap, KB; nothing was swapped out this time):
+
+| Process | First | Last | Largest | Thirds' medians | KB an hour, first half, second half | Grows on (`soak-analyze.py`) |
+|---|---:|---:|---:|---|---:|---|
+| gen (`zenctl gen`) | 1,320 | 9,016 | 9,016 | 8,636, 8,964, 9,012 | 1,156, 56 | no |
+| the frame reader (`zenctl echo`) | 5,148 | 5,828 | 5,828 | 5,324, 5,564, 5,812 | 374, 273 | no |
+| the second frame reader | 5,144 | 5,716 | 5,716 | 5,320, 5,508, 5,696 | 307, 209 | no |
+| driver A's management-plane reader | 3,948 | 44,132 | 44,644 | 39,568, 43,104, 44,644 | 13,360, 1,502 | yes |
+| driver B's management-plane reader | 3,968 | 44,524 | 46,520 | 38,924, 44,440, 46,500 | 14,255, 2,219 | yes |
+| the relay | 11,864 | 11,872 | 11,872 | 11,868, 11,868, 11,868 | 5, 3 | no |
+
+- **gen levelled off; the frame readers grew 0.5 MB and 0.4 MB in two hours by their thirds'
+  medians, more slowly in the second half.** `rc-023-soak-face-2`'s one reader did the same (5,316 KB to 5,696 KB by
+  its thirds). Two hours do not show where that growth ends.
+- **The management-plane readers are flagged, as they were in `rc-023-soak-face-2`.** These
+  are the harness's `zenctl echo` of about 100 foreign keys a second from each driver's
+  socket. Read every 5 minutes, each held its size to the end, minute 129: driver A's at
+  43 MB from minute 83, driver B's at 45 MB from minute 98.
+- **Each router and driver instance lived 9 to 41 minutes.** The drivers levelled at 4.9 MB
+  to 5.3 MB and the routers at 1.5 MB to 4.1 MB.
+
+**What it shows.** Every reopen recovered once a transport carried router B's declarations.
+frames/fast's longest silence, 840 s, is under the 1,200 s at which core 0.121 repairs a lost
+declaration. But the stall after a lost declaration recurred, once in 12 reopens as before,
+and at this cadence the soak cannot tell main from 1dbce36f. No zenkey fault showed: both
+readers declared again on time and failed nothing, and no tool said more than it heard.
+
 ## Reproduce
 
 `WORK` defaults to `/srv/dev/targets/zenkey-989`. It holds the binaries and
@@ -2121,10 +2213,15 @@ sleep 80; timeout 10m taskset -c 4-5 $P -I rawsub.py $A tcp/127.0.0.1:19402 "$K/
 # The re-soak (#1185's branch, about 26 minutes): R1 repairs at 1,200 s
 INST=rd2 BASE=19600 CASE=shared WATCH_S=1380 FACE_POLICY=$F/zenohd-rf0.face.toml \
   timeout 45m taskset -c 4-5 ./redeclare.sh rc-023-redeclare-shared-2
+# The face soak again on main at 567ade3a (about 2.2 h): two far frame readers on router B for
+# the whole run, each logging its re-declarations and repairs (READER_LOG)
+INST=soakf3 BASE=18800 LIFE=3h FACE_POLICY=$F/zenohd-rf0.face.toml timeout 170m taskset -c 4-5 \
+  python3 -I -u ./soak.py --face --readers 2 --harness $PWD --repo $R --logs $WORK/logs/rc-023-soak-face-3
 
 # Analysis: analyze.py as above for the five measured runs, then
 python3 -I honesty.py $WORK/logs/rc-023-honesty-1 --json results/rc-023-honesty.json
 python3 -I soak-analyze.py $WORK/logs/rc-023-soak-face-2 --json results/rc-023-soak-face-2/analysis.json
+python3 -I soak-analyze.py $WORK/logs/rc-023-soak-face-3 --json results/rc-023-soak-face-3/analysis.json
 python3 -I soak-analyze.py $WORK/logs/rc-023-soak-1 --rss $WORK/logs/rc-023-soak-1/rss-swap.jsonl \
   --json results/rc-023-soak-1/analysis.json
 ```
@@ -2191,13 +2288,13 @@ lossy-setup runs (`w2-smoke-1`, `w2-smoke-2`, `w2-rf-bare-1`,
 | `honesty.sh`, `honesty.py` | #989's honesty checks across rf0's face (zk2c), and what each tool said in them; for #1110's honesty run, each owner heartbeat put, what `watch` printed with the catalog and with none, and the descriptor reads that crossed |
 | `setup-loss.py` | what a declaration lost in the setup cost a bare W2 run |
 | `bound.sh`, `bound.py` | #1136's bound: puts of chosen lengths and QoS across rf0's face, bare, the routers' ids fixing the first sequence number; each put's batch or fragments, decoded, and the largest payload that fit at each QoS and sequence width |
-| `soak.py`, `soak-analyze.py` | rc-023's soak: the zenoh-modem mapping's owners and the host's tools for hours, the link reopened every 10 minutes by a driver's or a router's restart, the probes once the link is back, each process's memory once a minute; `--face` W1-73's path across rf0's plan. Each reopen, what crossed after it, each probe's verdict, and each process's RssAnon and VmSwap over its life |
+| `soak.py`, `soak-analyze.py` | rc-023's soak: the zenoh-modem mapping's owners and the host's tools for hours, the link reopened every 10 minutes by a driver's or a router's restart, the probes once the link is back, each process's memory once a minute; `--face` W1-73's path across rf0's plan, and `--readers 2` a second far frame reader on router B for the whole run (rc-023-soak-face-3). Each reopen, what crossed after it, each probe's verdict, and each process's RssAnon and VmSwap over its life; each far frame reader's first frame after each restart, its re-declarations and repairs from its log, and its silences on each resource it heard |
 | `redeclare.sh` | rc-023: a far reader's DeclareSubscriber lost in a cut across rf0's face, and whether its re-declaration (core §8.5) repairs it, alone (`CASE=alone`) and beside a second reader (`CASE=shared`); `WATCH_S` the window after the restore, `READER_LOG` the readers' log filter (#1185) |
 | `rawsub.py` | #1185's live check: a plain zenoh-python subscriber on one key expression, a client of one router, each sample a JSON line; zenctl refuses `$*` in a selector |
 | `model.py` | runs the report's Appendix A and states its figures per direction; `--zk2c` its zk2c column, each LoRa face's uplink a range by link.v2 §2.16, asserted against its run, and W2's owner heartbeat by its layout, asserted against `zk2c-w2-lean-2` and `-bare-2` |
 | `summary.py` | the README's W2, LoRa and zk2c tables, from `results/`, and the heartbeat element with three heartbeats and with one owner heartbeat; the v2 runs' messages, elements and acts |
 | `train-dictionary.sh`, `rf.zdict`, `w2.zdict` | the compress layer's dictionaries: `rf.zdict` from `bare-1` (W1), `w2.zdict` from `w2-rf-bare-2` (W2) |
-| `results/` | each run's `analysis.json`, `marks.json`, relay summary and rendered `configs/`; for the bound runs (`bound-16bit-1`, `bound-32bit-1`) the capture `air.jsonl` too (a face's generated blocks among them, router B's test password redacted); the dictionaries' inputs (`bare-1/air.jsonl`, `w2-rf-bare-2/air.jsonl`); `setup-loss.json`; `model.json`, and `model-zk2c.json` and `zk2c-honesty.json` for the zk2c runs; `zk2c-w2-owner-honesty.json` and each owner-heartbeat run's `catalog.json` for #1110's; each v2 run's probes, `probe_desired-*.json` and `probe_alarms-*.json`, as `zenctl` printed them, and the watch run's `tasking.v2.toml` (#986's J5, #984's S4); rc-023's runs, `rc-023-honesty.json`, the soaks' `analysis.json`, and the re-declaration runs' bare captures (`rc-023-redeclare-*/air.jsonl`, and #1185's `rc-023-repair-check-1/air.jsonl`), with each reader's re-declarations and repairs in `rc-023-redeclare-shared-2/analysis.json` |
+| `results/` | each run's `analysis.json`, `marks.json`, relay summary and rendered `configs/`; for the bound runs (`bound-16bit-1`, `bound-32bit-1`) the capture `air.jsonl` too (a face's generated blocks among them, router B's test password redacted); the dictionaries' inputs (`bare-1/air.jsonl`, `w2-rf-bare-2/air.jsonl`); `setup-loss.json`; `model.json`, and `model-zk2c.json` and `zk2c-honesty.json` for the zk2c runs; `zk2c-w2-owner-honesty.json` and each owner-heartbeat run's `catalog.json` for #1110's; each v2 run's probes, `probe_desired-*.json` and `probe_alarms-*.json`, as `zenctl` printed them, and the watch run's `tasking.v2.toml` (#986's J5, #984's S4); rc-023's runs, `rc-023-honesty.json`, the soaks' `analysis.json`, and the re-declaration runs' bare captures (`rc-023-redeclare-*/air.jsonl`, and #1185's `rc-023-repair-check-1/air.jsonl`), with each reader's re-declarations and repairs in `rc-023-redeclare-shared-2/analysis.json`, and the relay's capture of `rc-023-soak-face-3`'s one stall (`reopen-7-air.jsonl`) |
 
 Each relay summary's `loss` is the loss it started with. Under `LOSS_START=0`
 that is 0, and the windows' loss was set later on the control port.
@@ -2246,3 +2343,7 @@ Versions:
   binaries (sha256 b277f046… and dcac30ff…). Up to eight paths ran at once on
   cores 4–5, after a soak smoke on W2's path (`rc-023-soak-smoke-1`, not
   kept), while other lanes' suites held most of the host's memory.
+- the face soak on main, `rc-023-soak-face-3` (2026-11-28): `zenctl` from
+  zenkey at 567ade3a (main, `git describe` 0.14.0-2646-g567ade3a), a release
+  build, zenoh 1.10.2; the fork's zenohd and `modem-driver`, the release
+  candidate's binaries above. It ran alone on cores 4–5.

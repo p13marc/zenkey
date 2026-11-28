@@ -1,0 +1,1 @@
+{"seconds": 7939.32, "loss": 0.0, "latency_ms": 150.0, "jitter_ms": 30.0, "seed": 0, "strangers": 0, "ab": {"datagrams": 286, "sdu_bytes": 22601, "dropped": 17, "dropped_bytes": 852, "cut_dropped": 0, "cut_bytes": 0}, "ba": {"datagrams": 211, "sdu_bytes": 9225, "dropped": 9, "dropped_bytes": 291, "cut_dropped": 0, "cut_bytes": 0}}

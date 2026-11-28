@@ -18,12 +18,25 @@ Usage: soak-analyze.py <logs-dir> [--json out.json]
   off when its last third's median is over its middle third's by more than 2 % and 512 KB,
   and over the largest sample of its first third: a process that levels off holds its middle
   third's size, give or take its own noise.
+- **Readers** (rc-023-soak-face-3, #1185): each far frame reader's rows (far.jsonl, and
+  far-<n>.jsonl for soak.py --readers), its first frame after each restart, and each of its
+  re-declarations and repairs from its log (far-modem*.log, `zenkey::redeclare` at info),
+  counted (`redeclared`, `repaired`, `failed`) and placed in the reopen whose span holds it.
+  **Silences:** for each reader and each resource it heard (an event's key less its
+  occurrence), the gaps between its rows from the soak's start to its end, the longest, and
+  every one over --silence-s, with the reopens it spans; gen's plan (gen.log) gives each
+  event's cap on occurrences over the run (`events_cap`), so an event silent after its last is
+  told from a lost one.
 Standard library only.
 """
 import argparse
 import json
 import os
+import re
 from collections import Counter, defaultdict
+from datetime import datetime
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def jsonl(path):
@@ -87,11 +100,58 @@ def summarize_probe(logs, rnd, name):
     return out
 
 
+def resource(key):
+    """A far row's resource: its key from the interface on, an event's occurrence dropped."""
+    parts = key.split("/")[3:]
+    if len(parts) > 2 and parts[1] == "events":
+        parts = parts[:-1]
+    return "/".join(parts)
+
+
+def reader_acts(path):
+    """Each re-declaration, repair and failure a reader's log states (zenkey::redeclare)."""
+    out = []
+    if not os.path.exists(path):
+        return out
+    for line in open(path, errors="replace"):
+        line = ANSI.sub("", line)
+        if "zenkey::redeclare" not in line:
+            continue
+        try:
+            t = datetime.fromisoformat(line.split()[0].replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if "declared a repair subscription" in line:
+            act = "repaired"
+        elif "declared a silent subscription again" in line:
+            act = "redeclared"
+        elif "declaring a silent subscription again failed" in line:
+            act = "failed"
+        else:
+            continue
+        key = re.search(r"\bkey=(\S+)", line)
+        repair = re.search(r"\brepair=(\S+)", line)
+        out.append({"t": t, "act": act, "key": key.group(1) if key else None,
+                    **({"repair": repair.group(1)} if repair else {})})
+    return out
+
+
+def events_caps(path):
+    """gen's plan: each event resource's cap on occurrences over the run."""
+    caps = {}
+    for r in jsonl(path):
+        if r.get("kind") == "event" and "events_cap" in r:
+            caps["/".join(r["key"].split("/")[3:])] = r["events_cap"]
+    return caps
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("logs")
     ap.add_argument("--json")
     ap.add_argument("--rss", help="the samples, if not LOGS/rss.jsonl (rc-023's sampler with swap)")
+    ap.add_argument("--silence-s", type=float, default=400,
+                    help="a reader's gap on a resource longer than this is listed")
     a = ap.parse_args()
     logs = a.logs
     marks = json.load(open(f"{logs}/marks.json"))
@@ -147,6 +207,60 @@ def main():
             tally[name][str(p["exit"])] += 1
     res["probe_exits"] = {k: dict(v) for k, v in sorted(tally.items())}
 
+    # Each far frame reader: far.jsonl is far-modem's (under --face its only writer), and
+    # far-<n>.jsonl far-modem-<n>'s.
+    readers = []
+    for f in sorted(os.listdir(logs), key=lambda f: (len(f), f)):
+        m = re.fullmatch(r"far(?:-(\d+))?\.jsonl", f)
+        if m:
+            readers.append(("far-modem" if m.group(1) is None else f"far-modem-{m.group(1)}",
+                            f"{logs}/{f}"))
+    caps = events_caps(f"{logs}/gen.log")
+    spans = [(int(r["reopen"]), restarted.get(str(r["reopen"]), {}).get("t"), r) for r in rows]
+
+    def reopen_of(t):
+        held = [i for i, t0, _ in spans if t0 is not None and t >= t0]
+        return held[-1] if held else 0
+
+    res["readers"] = {}
+    for name, path in readers:
+        got = [r for r in jsonl(path) if r.get("key") and soak_start <= r["t"] <= end]
+        first = {}
+        for i, t0, r in spans:
+            if t0 is None:
+                # A reopen with no restart mark: a restart that failed, or a run cut short.
+                first[str(i)] = None
+                continue
+            t1 = t0 + r["span_s"]
+            fr = [x["t"] for x in got if t0 <= x["t"] < t1 and x["key"].endswith("/frames/fast")]
+            first[str(i)] = round(fr[0] - t0, 1) if fr else None
+        by = defaultdict(list)
+        for x in got:
+            by[resource(x["key"])].append(x["t"])
+        silences = {}
+        for res_name, ts in sorted(by.items()):
+            ts.sort()
+            edges = [soak_start, *ts, end]
+            gaps = [(edges[k], edges[k + 1]) for k in range(len(edges) - 1)]
+            longest = max(gaps, key=lambda g: g[1] - g[0])
+            over = [{"from_s": round(a0 - soak_start, 1), "to_s": round(b0 - soak_start, 1),
+                     "s": round(b0 - a0, 1), "to_end": b0 == end,
+                     "reopens": sorted({reopen_of(a0), reopen_of(b0)})}
+                    for a0, b0 in gaps if b0 - a0 > a.silence_s]
+            silences[res_name] = {"rows": len(ts), "last_s": round(ts[-1] - soak_start, 1),
+                                  "longest_s": round(longest[1] - longest[0], 1),
+                                  "longest_from_s": round(longest[0] - soak_start, 1),
+                                  **({"events_cap": caps[res_name]} if res_name in caps else {}),
+                                  "over": over}
+        acts_of = [x for x in reader_acts(f"{logs}/{name}.log") if x["t"] <= end]
+        counts = Counter(x["act"] for x in acts_of)
+        res["readers"][name] = {
+            "rows": len(got), "first_frame_s": first,
+            "counts": {k: counts.get(k, 0) for k in ("redeclared", "repaired", "failed")},
+            "acts": [{"at_s": round(x["t"] - soak_start, 1), "reopen": reopen_of(x["t"]),
+                      **{k: v for k, v in x.items() if k != "t"}} for x in acts_of],
+            "silences": silences}
+
     series = defaultdict(list)
     for r in rss:
         # What a process allocated: its anonymous pages, resident or swapped out (its RSS
@@ -189,6 +303,17 @@ def main():
     for rnd, ps in res["probes"].items():
         print(f"  round {rnd}: " + ", ".join(f"{n} {p['exit']}" + (f" {p['verdict']}" if p.get('verdict') else "")
                                            for n, p in ps.items()))
+    for name, rd in res["readers"].items():
+        print(f"  reader {name}: {rd['rows']} rows, {rd['counts']}, first frame after each restart "
+              + ", ".join(f"{i}:{s}" for i, s in rd["first_frame_s"].items()))
+        for x in rd["acts"]:
+            print(f"    +{x['at_s']}s (reopen {x['reopen']}) {x['act']} {x['key']}")
+        for res_name, sl in rd["silences"].items():
+            cap = f", cap {sl['events_cap']}" if "events_cap" in sl else ""
+            print(f"    {res_name}: {sl['rows']} rows, last +{sl['last_s']}s{cap}, longest "
+                  f"{sl['longest_s']}s from +{sl['longest_from_s']}s; over: "
+                  + "; ".join(f"{o['s']}s +{o['from_s']}..{o['to_s']} reopens {o['reopens']}"
+                              + (" (to the end)" if o["to_end"] else "") for o in sl["over"]))
     for p in procs:
         flag = "  GROWS" if p["grows_without_levelling"] else ""
         print(f"  rss {p['name']:18s} {p['comm']:15s} {p['minutes']:6.1f} min {p['first_kb']:>8} -> "
