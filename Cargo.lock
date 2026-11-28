@@ -8104,7 +8104,7 @@ dependencies = [
 
 [[package]]
 name = "zenctl"
-version = "0.12.0"
+version = "0.23.0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -8133,7 +8133,7 @@ dependencies = [
 
 [[package]]
 name = "zengui"
-version = "0.7.0"
+version = "0.23.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -8211,7 +8211,7 @@ dependencies = [
 
 [[package]]
 name = "zenkey-explorer-config"
-version = "0.1.0"
+version = "0.23.0"
 dependencies = [
  "anyhow",
  "dirs 7.0.0",
@@ -8278,7 +8278,7 @@ dependencies = [
 
 [[package]]
 name = "zenkey-report-fixtures"
-version = "0.11.1"
+version = "0.23.0"
 dependencies = [
  "base64 0.23.1",
  "serde_json",
@@ -8827,7 +8827,7 @@ dependencies = [
 
 [[package]]
 name = "zenwatch"
-version = "0.5.0"
+version = "0.23.0"
 dependencies = [
  "anyhow",
  "clap",

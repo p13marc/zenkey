@@ -6,7 +6,14 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
-## Unreleased (`main`, zk2) — a watch across a face repaired where declaring it again changes nothing (#1185, 0.23's release candidate)
+## 0.23.0 (2026-11-28) — the first release from `main`, on zk2
+
+The first `zenctl` built from `main`, zk2's, released with zenkey 0.23.0 at the
+`0.23.0` tag. From here `zenctl` takes the workspace's version. v1's `zenctl`
+stays at 0.12.0 on the `v1` branch, and its history from 0.12.0 back is below.
+The sections that follow are what `main` changed since 0.12.0, newest first.
+
+### A watch across a face repaired where declaring it again changes nothing (#1185, 0.23's release candidate)
 
 Core 0.121 §8.5, observer 0.39 §7.5: where the face says `arq = false`,
 a watch silent for two horizons is declared again, as before. Silent for
@@ -23,7 +30,7 @@ the others. No flag or exit code changed.
 | `watch --across-face --face-policy`: declared again | declared again, then repaired | `zenkey`'s consumer, one for the verb |
 | the stderr note: "each selector with a horizon declared again after two horizons of silence" | "… and repaired each later two, one with none beside them" | `--face-policy`'s help says so |
 
-## Unreleased (`main`, zk2) — a first-hop device read with the catalog alone (#975, 0.23's release candidate)
+### A first-hop device read with the catalog alone (#975, 0.23's release candidate)
 
 Core §8.4: an owner on a first hop holds no bundle, and its deployment
 holds each on this side of the hop, in a holder or given to each reader.
@@ -43,7 +50,7 @@ and `graph`. No exit code changed.
 | `check conform --face-policy F`: an owner F lists on a device face, its bundle no holder serves, a `contract-served` violation | `contract-served` not asked; served by a near-side holder, passed | the rest is judged against `--contracts`, else the standard revision; told nothing, the owner is any owner |
 | `check face`: `transport.wait_before_close_ms  planned 240000000`, zenoh's µs under the policy's key | `planned 240000`, in the key's ms | `--format json` keeps zenoh's units beside `path`, as before |
 
-## Unreleased (`main`, zk2) — `acl gen --face-policy` and `check face` weigh a frame or a `block` put with what zenoh writes beside it (#1136)
+### `acl gen --face-policy` and `check face` weigh a frame or a `block` put with what zenoh writes beside it (#1136)
 
 `link.v1` 0.22 §2.8, `link.v2` 0.30 §2.16. A face's plan warns
 `frame_over_batch` of a crossing frame resource, and `block_over_batch` of a
@@ -58,7 +65,7 @@ no exit code changed: both are warnings.
 | `frame_over_batch`: the largest frame's payload above `batch_bytes` | its payload and its allowance above it: 10 B more at `data`, `drop`, `16bit` on `unixsock-stream`; 12 B under a `link.v1` policy, which reads zenoh's `32bit` | zenoh-modem's RF, LoRa SF7 and SF12 routers now warn of `frames/fast` or `frames/slow`, 216 B; `check-face.trycmd` shows RF's |
 | `block_over_batch`: the longest put above `batch_bytes` | the same with its allowance, 2 B more for a `block` put's QoS extension | the owner heartbeat's at `data` and `drop` |
 
-## Unreleased (`main`, zk2) — the archive's compact attachment (#980's C3), and the compact descriptor written (C5c)
+### The archive's compact attachment (#980's C3), and the compact descriptor written (C5c)
 
 Core 0.120 §4.4: an archive given a catalog answers with a 3-byte
 attachment, its revision by its index in the catalog, its resource by its
@@ -73,7 +80,7 @@ or exit code changed.
 | `why`'s last-known rung: `confirmed` from JSON | either form | |
 | `echo`, `get` (`raw`, `--format ndjson`): a 3-byte attachment sniffed as text | on an archive's own key, the compact form by its fields: `{"form": "compact", "index", "resource", "confirmed"}`, or its refusal | the same 3 bytes on any other key are sniffed as before |
 
-## Unreleased (`main`, zk2) — every reader reads the compact descriptor (#980's C5b2)
+### Every reader reads the compact descriptor (#980's C5b2)
 
 Core 0.120 §3.3. C5b taught `service`, `echo`'s lens, `doctor`,
 `redundancy` and `timing`; every other verb that reads a descriptor now
@@ -87,7 +94,7 @@ held by `--contracts` or retrieved. Two flags are new on `admin graph`:
 | a stray `reply_del`, an omission: judged by the owner's revision its JSON descriptor names | its compact one's too, read through `--catalog` | one not read is no word: the `reply_del` merges as a deletion, as before |
 | `admin graph`: no `--catalog` | `--contracts`, `--catalog`: an instance whose descriptor is compact joins its router by its `meta.zid` | without, it attaches nothing |
 
-## Unreleased (`main`, zk2) — the compact descriptor read (#980's C5b)
+### The compact descriptor read (#980's C5b)
 
 Core 0.120 §3.3's compact form, which no owner writes before C5c: a
 descriptor under `zenoh/bytes` names each revision by its index in the
@@ -105,7 +112,7 @@ flags are new on `service list` and `service show`: `--contracts` and
 | `doctor`'s `descriptor-invalid`: the JSON re-encoded and checked again | each descriptor read, a compact one's decoding included, checked against the revisions it names (§3.3, "The checks on a decoded descriptor") | same codes on a JSON descriptor |
 | `timing`'s lifespans: attributed by a JSON descriptor's `meta.zid` | a compact one's too, where it carries the zid; one without names none, so its owner's stamps are `unattributed` | `timing --catalog` |
 
-## Unreleased (`main`, zk2) — `redundancy`, the doctor and `check conform` read `redundancy.v2` (#987's N3)
+### `redundancy`, the doctor and `check conform` read `redundancy.v2` (#987's N3)
 
 `redundancy.v2` 0.1 §2.2, §2.10, §2.15, §2.17; `arbitration.v1` 0.7
 §2.5; `hostid.v1` 0.10 §2.12. Every verb that reads governance reads it
@@ -123,7 +130,7 @@ and no exit code changed. `redundancy.v1`'s answers do not move.
 | `arbitration`'s view of a role whose required interface `redundancy.v2` governs: every sample `not_incumbent`, by zid | outcome 6 by the major of each holder's revision: by `meta.zid` under v1, by its runs under v2, one held unattributed counted `not_incumbent` while one read of the address's descriptors runs (text 0.7) | the runtime's arbitration counts it so since #987's N2 |
 | `serve`, `gen` of a `redundancy.v2` revision: not elected, so the runtime refused the governed interface at start | a candidate, as of `redundancy.v1`, its session not stamping (v2 §2.10); only a `redundancy.v1` candidate's stamps | `--run-file` beside either major is still refused, exit 2: "--run-file: redundancy.v2 governs ledger.v1, …" |
 
-## Unreleased (`main`, zk2) — `desired --across-face` (#986's J5)
+### `desired --across-face` (#986's J5)
 
 `desired.v1` 0.14 §2.14, §2.17 step 2; `desired.v2` 0.1 §2.5, §2.14;
 observer §7.5. `desired` reads one target across a constrained face, as
@@ -139,7 +146,7 @@ observer §7.5. `desired` reads one target across a constrained face, as
 | no presence read is skipped | across a face none is read, the target's nor its author's: `presence` is absent, `across_face` is `true`, the author's `presence` is `across_face` | `asked` holds the report's key and the slice, and nothing under `@zk` |
 | every read waits `--timeout` | with `--face-policy FILE --face NAME`, the session runs the face's `[transport]`, and every read waits at least the face's `reply_timeout_ms`, whatever `--timeout` says | a `link.v1` policy is refused, exit 2, as on the other verbs |
 
-## Unreleased (`main`, zk2) — `check face --format json` carries the plan's warnings (#1173)
+### `check face --format json` carries the plan's warnings (#1173)
 
 `link.v1` §2.3. No flag is new, and no exit code changed.
 
@@ -147,7 +154,7 @@ observer §7.5. `desired` reads one target across a constrained face, as
 |---|---|---|
 | `check face --format json`, `ndjson`: the plan's warnings and refusals on stderr alone, so a script never read `owner_heartbeat_denied`, or any other face plan's warning (`interval_over_horizon`, `not_packed`, …), the plan's own (`face_policy`'s `no_arq`, `history_across_face`, …) or a refused principal | three row kinds after the verdict's: `face_warning` for each face plan's warning (`code`, `severity`, `face`, `at`: `owner_heartbeat_denied` at its service), and `warning` and `refusal` as `acl gen`'s rows spell them | none moves the verdict. The table and stderr are unchanged, and the envelope's `notes` do not repeat them. `check-face.trycmd`'s JSON case over `tests/cmd/fixtures/link/beacon.*` |
 
-## Unreleased (`main`, zk2) — owner heartbeats behind a `link.v1` face, and a packed type at the tag 0 (#1145, #1152)
+### Owner heartbeats behind a `link.v1` face, and a packed type at the tag 0 (#1145, #1152)
 
 `link.v1` 0.21 §2.3, §2.9; `link.v2` 0.27 §0, §2.9; core 0.117 §7.6,
 §9.2. One enrollment key is new. No flag is new, and no exit code
@@ -159,7 +166,7 @@ changed.
 | `acl gen --face-policy`, `check face`: nothing said of an owner that turns its owner heartbeats on behind a `link.v1` face | the face's plan warns `owner_heartbeat_denied`, `at` the service, where the enrollment turns them on for a listed service that implements an interface whose heartbeat crosses the face: no owner heartbeat crosses a `link.v1` face, and an interface they cover sends no heartbeat of its own | a note, as every plan warning is: `acl gen` still writes the block, and `check face`'s verdict stands. A `link.v2` face draws none, its `link` key crossing where a heartbeat does. `acl-gen.trycmd` and `check-face.trycmd` over `tests/cmd/fixtures/link/beacon.*` |
 | `--contracts` with a packed type whose layout tag is 0: loaded | refused as an invalid contract, `E051` at the type, as every lint error is, on every verb that loads contracts | core §9.2: 0 is the tag of a record of any other kind, so a tool holding no type would sniff its records. No published revision has one |
 
-## Unreleased (`main`, zk2) — the answers to zk2py rounds 116 to 123 (#986, #609)
+### The answers to zk2py rounds 116 to 123 (#986, #609)
 
 Observer 0.36 §4.1, `desired.v2` 0.2 §2.10, §2.12, §2.17 step 4,
 `health.v2` 0.3 §2.6. No exit code changed.
@@ -171,7 +178,7 @@ Observer 0.36 §4.1, `desired.v2` 0.2 §2.10, §2.12, §2.17 step 4,
 | `check conform`'s `desired-report` of a `desired.v2` target with a role unbound: that role owed no report | its report read on the member its `desired.report` names, and passed where it is the baseline's record, `000000`; any other report fails it (§2.12) | `desired` GETs an unbound role's report key too, so `asked` lists it |
 | `health`: a `health.v2` record from an owner whose catalog is not in hand, refused whole | refused only where it holds a time; one with no `since` or `at` is read (`health.v2` 0.3 §2.6) | |
 
-## Unreleased (`main`, zk2) — `watch` waits `--timeout` for the catalog its owner names (#1146)
+### `watch` waits `--timeout` for the catalog its owner names (#1146)
 
 `freshness.v2` §2.5; core §8.1, §8.5, §8.6. A reader of an owner heartbeat
 reads the catalog its owner names from the owner's descriptor, once a run.
@@ -183,7 +190,7 @@ No flag is new, and no exit code changed.
 | `watch --across-face --catalog`: the descriptor read all the same | none is read: the last `--catalog` is the deployment's word at once, as where no descriptor answers | `health --across-face` and `config --across-face` windows alike. With no `--catalog`, no owner heartbeat key is declared, as before |
 | past 64 owner heartbeats held behind a descriptor read, one more read at once with no catalog, ahead of those held: they then read `older`, and confirmed nothing | it waits its turn behind them, read through the catalog known when it arrived, or with none | `freshness.v2` §2.5: what a subscriber held it reads in the order of arrival, before any later put on that key |
 
-## Unreleased (`main`, zk2) — `alarms` reads `alarms.v2` (#984's S3)
+### `alarms` reads `alarms.v2` (#984's S3)
 
 `alarms.v2` 0.1 §2.1, §2.2, §2.4, §2.6, §2.14 to §2.17, §4, §5. `alarms`,
 `check conform`'s `alarm-*` cases and the watchdog's `alert-firing` read
@@ -202,7 +209,7 @@ both, whichever major the selector spells. One flag is new on `alarms`,
 | `check conform`'s `alarm-key` and `alarm-document` on `state/alarms/{alert_key}` | for an `alarms.v2` owner, on `state/alarms/{slot}`: the words against the key and one identity on one slot; each record and each slot's words read; not asked over a complete snapshot with no entry | |
 | an owner's table | from the revisions its descriptor names, `--contracts` first, else retrieved by fingerprint, never another revision's; for an owner with no descriptor in hand (absent, across a face), the revisions `--contracts` holds | across a face, the selector's major is the deployment's word for the owner's |
 
-## Unreleased (`main`, zk2) — `health` reads `health.v2` (#986's Q2)
+### `health` reads `health.v2` (#986's Q2)
 
 `health.v2` 0.2 §2.2, §2.5, §2.10, §2.11, §2.12, §5. `health`, the
 doctor's `health-*` checks and `check conform`'s `health` cases read each
@@ -221,7 +228,7 @@ changed.
 | a status at no level under `health.v2` | `unknown`, never `unspecified` | |
 | the doctor's and `check conform`'s "does not list health.v1" | "lists neither health.v1 nor health.v2" | |
 
-## Unreleased (`main`, zk2) — zenoh 1.10.2, and the binding `zenoh-1.10.2` (#1165)
+### zenoh 1.10.2, and the binding `zenoh-1.10.2` (#1165)
 
 Core 0.114 §0 and Appendix B; `link.v2` 0.25 §2.4, §2.19. zenctl links
 zenoh 1.10.2. No exit code changed, and no rule moved.
@@ -233,7 +240,7 @@ zenoh 1.10.2. No exit code changed, and no rule moved.
 | `acl gen`, `check face`: a face policy whose `binding` is `zenoh-1.10.2`, `bad_value` at `binding` | read: 1.10.1's nine link protocols, and `unixsock-dgram` is `unknown_protocol`. `check face` reads the router's file through zenoh's own loader, and an omitted key at 1.10.2's default | `check-face.trycmd`'s case on `tests/cmd/fixtures/link/rf-1102.face.toml`: `wait_before_close` left out runs 5 s, not the fork's 10 s |
 | `doctor`'s `router-version-skew` warning: "the core relies on zenoh 1.10.1's behaviour (Appendix B)" | "the core relies on zenoh 1.10.2's behaviour, read beside 1.10.1's (Appendix B)" | a mesh of 1.10.1 and 1.10.2 routers still draws it |
 
-## Unreleased (`main`, zk2) — `desired` reads `desired.v2` (#986's J4)
+### `desired` reads `desired.v2` (#986's J4)
 
 `desired.v2` 0.1 §2.10, §2.17, §2.18, §5. `desired`, the doctor's
 `desired-*` checks and `check conform`'s `desired-*` cases read each role
@@ -252,7 +259,7 @@ code changed.
 | `--for` with `--clocks-synced`: a target behind a version stamped longer ago than the window is found at the first reading | for a `desired.v2` role, only readings the window apart find it: a version has no time | the doctor's `desired-behind` leaves such a role unjudged, and says why |
 | `check conform`: `desired-report` wants a report whose key is the role's slice | for a `desired.v2` role, the packed report on the role's key, consistent | `desired-author` reads a `desired.v2` revision's declaration, `horizon_v1` among its reasons |
 
-## Unreleased (`main`, zk2) — an owner that sends owner heartbeats (#1110's H3)
+### An owner that sends owner heartbeats (#1110's H3)
 
 `freshness.v2` 0.10 §2.4, §3; observer 0.34 §7.5. The runtime's owner
 sends owner heartbeats with `ServiceConfig::owner_heartbeat` set, off by
@@ -265,7 +272,7 @@ default. One flag is new, `gen --owner-heartbeat`. No exit code changed.
 | `watch --catalog` over an owner heartbeat: read from hand-written puts | read against the runtime's owner too: a `confirmation` row per group read for the interface, its `key` the class key and `group` its index | `tests/live_zk2.rs`'s `watch_reads_a_real_owners_owner_heartbeats`, over the owner of `freshness.v2`'s scenarios §8 |
 | `watch` of a collection whose owner sends owner heartbeats, with no `--catalog` | no `confirmation` row, and `heartbeats` 0 in the summary: the class key is not declared, and such an owner puts on no `heartbeat/<iface>` key | observer §7.5 gives a tool given no catalog no such scope. Give `--catalog` to read a covered interface's confirmations |
 
-## Unreleased (`main`, zk2) — another form on a heartbeat's key (zk2py round 112)
+### Another form on a heartbeat's key (zk2py round 112)
 
 Core 0.109 §7.5, "Another form on a heartbeat's key".
 
@@ -273,7 +280,7 @@ Core 0.109 §7.5, "Another form on a heartbeat's key".
 |---|---|---|
 | `echo`, `get`, `record`, `timeline` over a put on `…/freshness.v2/stream/heartbeat/<iface>` or `…/stream/heartbeats/<class>` that is no heartbeat (a mutation, a frame, or no envelope): its bytes shown as the key's raw type, or sniffed | undecodable as `zk2c heartbeat (<iface>)` or `zk2c owner heartbeat (<class>)`, reason `refused: form, <what> on <whose> key, which carries form 6 and no other` | A heartbeat reads as before, and an envelope the parse refuses keeps its own refusal. No owner of the reference writes such a put |
 
-## Unreleased (`main`, zk2) — an owner heartbeat's groups (#1110)
+### An owner heartbeat's groups (#1110)
 
 Core §7.5; `freshness.v2` §2.5; observer 0.34 §7.3, §7.5. No owner sends
 one until #1110's next chunk.
@@ -286,7 +293,7 @@ one until #1110's next chunk.
 | `--across-face` with `--catalog`: the scope held each heartbeat's key | also each owner heartbeat key a collection in hand has a class for, and with `--face-policy F --face N` the `link` class's alone, where the face's plan lets it cross; the `host` key given across a face is refused, exit 2 | observer 0.34 §7.5: `echo`, `rate`, `field`, `record`, `timeline`, `watchdog`; `snapshot`'s GET takes no heartbeat. Without `--catalog` the scope is as before |
 | every `freshness.v2` owner's descriptor names the standard contract's revision 1.0 | revision 1.1 (`9e07704d…`), its optional `stream/heartbeats/{class}` listed `unavailable`, cause `build` | `gen` and `serve` state it so; a descriptor grew by that entry |
 
-## Unreleased (`main`, zk2) — a `null` among a router's transport keys (zk2py round 110)
+### A `null` among a router's transport keys (zk2py round 110)
 
 `link.v2` 0.18 §2.18, §2.19.
 
@@ -295,7 +302,7 @@ one until #1110's next chunk.
 | `check face`: a router config with `routing: { interests: { timeout: null } }` is `transport_differs` at `transport.interests_timeout_ms`, `observed: null`, `stated: true`, exit 1 under a policy at 10,000 ms; `acl gen --check`'s comparison differs there too | the key reads as left out: `observed` the binding's default, `stated: false`, `runs 10000 (the default)`, and no finding where that is the policy's | zenoh 1.10.1 loads that `null` and runs its default, as `zm-1.10.2-r1` does. Under a policy at another value it is still `transport_differs`, the comparison saying "the file states `null`, which zenoh reads as left out". A `null` at any of the seven other keys is unchanged: stock zenoh refuses the file, and read as data it is `transport_differs` |
 | `acl gen --far-config`: the credentials' comment ends "zenoh loads no user without a password, and opens no dictionary it cannot read" | it says what follows unfilled: the far end does not start for its dictionary alone; with the dictionary filled in and the password not, it starts and the near router refuses its link | wording only: the block's keys are unchanged |
 
-## Unreleased (`main`, zk2) — a reader's lease and `wait_before_close` by its binding (#1011)
+### A reader's lease and `wait_before_close` by its binding (#1011)
 
 Observer §5.2; `link.v2` §2.19. No rule moved.
 
@@ -308,7 +315,7 @@ Observer §5.2; `link.v2` §2.19. No rule moved.
 | `watchdog`, `record --on`: an `alert-firing` rule's reader by zenoh 1.10.1's 10 s lease and 5 s `wait_before_close`, whatever zenoh the routers run | `--binding <NAME>` on both, through the same rule (`record`'s only with `--on`) | neither takes `--lease` or `--wait-before-close`; their `--face-policy` stays the face read across (`--across-face`), where no `alert-firing` rule is asked. On `zm-1.10.2-r1` the reader may stall 7.5 s, where 5 s bounded it |
 | `record --on 'alert-firing …'` with no other rule that reads the deployment: the rule read unobservable, "no session in the deployment's namespace was given to read alarms", for as long as the capture was armed, and nothing was written | `record --on` opens the session in the namespace, and the watch session, for an `alert-firing` rule as for the doctor's, presence's, payload's and QoS's | `watchdog` always opened them; `live_zk2.rs`'s `record_on_an_alert_firing_rule_alone_reads_the_owners_alarms` |
 
-## Unreleased (`main`, zk2) — a face whose cadence is its keep-alive interval (#1108)
+### A face whose cadence is its keep-alive interval (#1108)
 
 `link.v2` 0.17 §2.16.
 
@@ -316,7 +323,7 @@ Observer §5.2; `link.v2` §2.19. No rule moved.
 |---|---|---|
 | `acl gen --face-policy`, `check face`: `keep_alive_not_suppressed` for a face whose shortest crossing cadence is above the keep-alive interval | also for one whose cadence is the interval itself, and its message says "the keep-alive interval or above it" | zenoh counts each keep-alive interval from the last batch sent, so at the interval each keep-alive races a batch: zenoh-modem's RF, SF9, SF12 and SBD faces draw it now |
 
-## Unreleased (`main`, zk2) — the far end opens a face bound by a user name (#1107)
+### The far end opens a face bound by a user name (#1107)
 
 `link.v2` 0.15 §2.1, §2.5, §2.18.
 
@@ -326,7 +333,7 @@ Observer §5.2; `link.v2` §2.19. No rule moved.
 | `acl gen --face-policy`, `check face`: a face the near router opens, its far principal a user name, planned | refused, exit 2: `near_opens_user` at `opens` | zenoh's usrpwd binds a user name to the end that opens a link alone; bind the far principal by a CN, or have the far end open |
 | `acl gen --far-config`: no credentials | `transport: { auth: { usrpwd: { user: "<far principal>", password: "<…>", dictionary_file: "<…>" } } }` where the enrollment binds the far principal by a user name, the password and the dictionary placeholders | fill in the password, and a `dictionary_file` with a user for each session that opens to the far end, its local tools among them; zenoh loads no user without a password |
 
-## Unreleased (`main`, zk2) — a face router stamps nothing (#1106)
+### A face router stamps nothing (#1106)
 
 `link.v2` 0.13 §2.18, §2.19; core §8.2.
 
@@ -335,7 +342,7 @@ Observer §5.2; `link.v2` §2.19. No rule moved.
 | `acl gen --face-policy --json5`, `--far-config`: the `transport` and `routing` blocks | and `timestamping: { enabled: { router: false, peer: false } }` | zenoh stamps every unstamped put a router routes by default, and the stamp crossed the face; merge it into a configuration that holds a `timestamping` object |
 | `check face`: a router's timestamping not read | `face_timestamping`, a warning at `timestamping`, where the router stamps what it routes, read at its `mode` (`router` where the file states none) | a configuration written before 0.13 draws it; a `peer` that states none does not |
 
-## Unreleased (`main`, zk2) — `field` over a frame's records (#990 V2c)
+### `field` over a frame's records (#990 V2c)
 
 No rule changed.
 
@@ -344,7 +351,7 @@ No rule changed.
 | `field` on a frame resource: the frame's reading as one document, its records an array the path table never entered | each record a document sample, read through one reader per key for the window (observer §7.6): each field a path, its value where known or within its deadband | a sample that is no frame reads as before |
 | — | a path row's `absent` (records that carried the field absent, its presence bit 0) and `unknown` (records whose reader could not tell its value, after a lost frame or a run change), each omitted at zero; the table says "absent in n record(s), its owner's word" and "unknown in n record(s) to this reader" | neither is ever read as missing: `field-vanished` measures from the last record that carried the field, whatever its state |
 
-## Unreleased (`main`, zk2) — a put that carries no event (zk2py round 107)
+### A put that carries no event (zk2py round 107)
 
 Core 0.104 §2.6 (F-514): a consumer delivers no put on an events key
 whose payload is no event.
@@ -353,7 +360,7 @@ whose payload is no event.
 |---|---|---|
 | `watch` on an event: a mutation, or a sample with no envelope, on its key delivered as an occurrence of an unknown time | an undecodable row, its refusal named ("a put on an events key whose payload is no event (form 4) …", token `form`), never a sample | a storage can still answer one, put by an owner of an earlier core or a broken writer; a delete is unchanged |
 
-## Unreleased (`main`, zk2) — a link.v2 face lists the events it carries (#1098)
+### A link.v2 face lists the events it carries (#1098)
 
 `link.v2` 0.12 §2.7: a face's `events = [...]`, as its `frames`.
 
@@ -363,7 +370,7 @@ whose payload is no event.
 | `acl gen`, `check face`: an `events` key on a face | read; an entry that names no event resource of a listed interface refuses the plan, `event_unknown` | a bad or repeated entry is `bad_value` at `events`, once; in a link.v1 policy, `unknown_field` |
 | `--across-face` with `--face-policy`: an exposed event in the scope on every face | in the scope only where the face lists it (observer §7.5 reads the plan) | |
 
-## Unreleased (`main`, zk2) — a heartbeat's loss and divergence, two doctor checks, and a heartbeat's own key held (#990 V6, V5)
+### A heartbeat's loss and divergence, two doctor checks, and a heartbeat's own key held (#990 V6, V5)
 
 No rule changed.
 
@@ -374,7 +381,7 @@ No rule changed.
 | `doctor`: thirty-five checks | thirty-seven: `packed-refused` (core §7.6, an error: a packed state value its layout refuses under CH's tag, the refusal named by its token) and `state-unconfirmed` (`freshness.v2` §2.6, a warning: a member of a `freshness.v2` collection whose last confirmation is older than its horizon) | both `--deep`, read off `state-stamp-foreign`'s GET; `state-unconfirmed` not asked without `--clocks-synced`, and unjudged where a confirmation cannot be dated (`--catalog`). Exit 1 on either finding at `--fail-on`, as for any check |
 | a heartbeat's own key with no presence read (`--across-face`, a replay through `--contracts`), `freshness.v2` not in `--contracts`: `none_left` (`not_held`) | its identity is `freshness.v2`'s standard revision (`8756e6a6…`), the one every tool holds compiled in; its body is still read with the covered revision | a recorded header or a descriptor naming the revision keeps its own word |
 
-## Unreleased (`main`, zk2) — the catalog and the face everywhere (#1087, #990 V4's follow-ups, V8)
+### The catalog and the face everywhere (#1087, #990 V4's follow-ups, V8)
 
 No rule changed.
 
@@ -391,7 +398,7 @@ No rule changed.
 | — | `get state`, `watch`, `call`: `--across-face` (the owner's revision the one `--contracts` holds, never read from presence; exit 2 when it holds none the revision names) and `--face-policy F --face N` (requires `--across-face`): the session runs the face's `[transport]`, the default `--timeout` is its `reply_timeout_ms`, a floor under `call`'s contract `timeout_ms`, and `watch` declares each subscriber again after two horizons of silence where the face says `arq = false` | as `echo`, `record` and the other across-face verbs (#988 L4) |
 | `telemetry --across-face` | also `--face-policy F --face N`, its transport and timeout | |
 
-## Unreleased (`main`, zk2) — an event keyed by its run and seq, and the ULID refused (#980 C2c, C2d)
+### An event keyed by its run and seq, and the ULID refused (#980 C2c, C2d)
 
 Core 0.103: an owner keys each occurrence by the run and the seq it took,
 and writes §7.5's form 4, its time inside. A key that ends in a ULID is
@@ -411,7 +418,7 @@ occurrence chunk's key, and its envelope refuses form 4 as `form`. Move
 the tools and the consumers before the owners. A `zenctl` of C2b reads
 both.
 
-## Unreleased (`main`, zk2) — a GET's alarm attributed by its snapshot's run, and a stray `reply_del` read by the owner's revision (zk2py rounds 105, 106)
+### A GET's alarm attributed by its snapshot's run, and a stray `reply_del` read by the owner's revision (zk2py rounds 105, 106)
 
 Core 0.102 §4.2 and `alarms.v1` 0.14 §2.14 step 5.
 
@@ -421,7 +428,7 @@ Core 0.102 §4.2 and `alarms.v1` 0.14 §2.14 step 5.
 | `alarms`, `health`, `config` (`config.v1` and `config.v2`), `why`, `get state`, `record --on`'s preamble: a `reply_del` judged a stray by the revision the tool holds (the profile's, or `--contracts`) | by the owner's revision under the deletion's run: the one its descriptor stating that run names, retrieved by fingerprint where the tool does not hold it; where no descriptor reaches the tool, the revisions it holds; a read that failed judges nothing | an owner on `health.v1` 1.0 or `alarms.v1` 1.0 answers its members per key, so its `reply_del` is a deletion, no longer `zk2c envelope refused: form` |
 | the omission rule (the seeded watch with contracts, `get state`): a lone descriptor stating no `run` named the owner's revision | no revision: no omission rule over that snapshot, its entries still merging | core §4.2, F-507: the descriptor of the instance whose `run` is the snapshot's |
 
-## Unreleased (`main`, zk2) — an event's key from its run and seq, read (#980 C2b)
+### An event's key from its run and seq, read (#980 C2b)
 
 Core 0.101 defines an occurrence chunk, an event key's last chunk from
 the run and the seq the occurrence took, and §7.5's form 4, the event,
@@ -435,7 +442,7 @@ C2c, and the tools read both.
 | `watch` on an event: `in band run r, seq s` | `at t, run r, seq s`, or `at time unknown, run r, seq s`, its time from the deployment epoch; JSON `occurred` | an occurrence on a ULID key shows as before |
 | `why` on an event key a union storage answers | the answer names the occurrence's time and stamp | |
 
-## Unreleased (`main`, zk2) — a value dated and bounded, and `.zrec` version 4 (#990 V3, V4)
+### A value dated and bounded, and `.zrec` version 4 (#990 V3, V4)
 
 The tooling guide's O8 and §5's version 4; no rule in core or observer
 changed.
@@ -451,14 +458,14 @@ changed.
 | a version-3 reader of a version-4 file | refuses it, `unsupported version 4` | a version-4 reader reads 1 to 4; a v4 header with a member version 4 does not define is refused (`header`) |
 | `watch` under `--catalog` | each date names the catalog | |
 
-## Unreleased (`main`, zk2) — review-bot's items on #1088 (#990)
+### Review-bot's items on #1088 (#990)
 
 | Before | Now | Notes |
 |---|---|---|
 | step 3 of the revision of a key, two revisions at one catalog index (two unrelated catalogs given together): the last one seen | `ambiguous` | observer §7.5: nothing orders them |
 | a key read with no record (its identity alone, a delete), several revisions left by step 1: no `identity.chosen` | `identity.chosen` `{"by": "any", "step": 1}` | a guess among several, never read as the deployment's word |
 
-## Unreleased (`main`, zk2) — the old read path removed (#977 E4)
+### The old read path removed (#977 E4)
 
 An owner answers a collection's member by snapshot, one it deleted within
 the window as a tombstone (core S2, S3), and sends a `reply_del` only for
@@ -472,7 +479,7 @@ the reference counts it undecodable as its form, `form`.
 | `why` on a state key answered with such a `reply_del`: "the key is retired" | the cause: a `reply_del` where the owner answers by snapshot, no owner's answer | the revision the owner's descriptor names judges it; two replies of the key merge by their stamps |
 | `record --on`'s preamble: such a `reply_del` hid an older value of its key | ignored, where `--contracts` holds the key's interface | |
 
-## Unreleased (`main`, zk2) — the revision of a key by catalog and tag, a packed record never sniffed (#990 V2)
+### The revision of a key by catalog and tag, a packed record never sniffed (#990 V2)
 
 Observer 0.29 §7.3 and §7.5. With no descriptor naming the owner's
 revision (`--across-face`, a capture read with `--contracts`), a key's
@@ -494,7 +501,7 @@ revision the first step leaves. `#990`'s black box read every sample
 
 No exit code changed.
 
-## Unreleased (`main`, zk2) — across a face, the face's plan for a scope (#990 V1)
+### Across a face, the face's plan for a scope (#990 V1)
 
 Observer 0.29 §7.5: a tool's scope across a constrained face adds each
 interface's `freshness.v2` heartbeat, and with `--face-policy F --face N`
@@ -512,7 +519,7 @@ zenwatch to take up at #990's V7.
 | — | a plan the profile refuses: exit 2, `--face-policy F --face N: the face's plan is refused (link.v2 §2.3), so there is no scope (observer §7.5): …`, each error named with what it means; a face whose plan lets nothing the verb reads cross: exit 2 | observer §7.5: no scope, never every resource |
 | a typed or rule selector meeting no scope: exit 2, the first such selector named | exit 2, every such selector named (`A + B each reach none of …`); with a face, "reaches none of the resources the contracts in hand give for … that face "N"'s plan lets cross (observer §7.5)" | never dropped silently (observer §7.5's MUST); one that includes a scope is narrowed to it, one that only meets a scope stays as given, as before |
 | the stderr note: "each a resource's exact key or a template's literal prefix" | "each a resource's or a heartbeat's exact key or a template's literal prefix" | |
-## Unreleased (`main`, zk2) — owners answer in snapshots (#977 E3)
+### Owners answer in snapshots (#977 E3)
 
 Core 0.100 has an owner answer a state GET per collection: a collection read
 with its snapshot, in pages, a member read with each member's, and a
@@ -532,7 +539,7 @@ per-key resource with a reply per key. Every state GET is consolidation
 | `acl gen`: a binding leaving a state template unbound granted `…/state/plans/*` | `…/state/plans/**`, the collection read and its snapshot key | core §11.1 |
 | `acl gen --face-policy` under a `link.v2` policy: a window floor for every listed owner of state | only for an owner of state whose deletes only a tombstone proves | `link.v2` 0.9 §2.11 |
 
-## Unreleased (`main`, zk2) — a heartbeat's time from the catalog's epoch (#1080)
+### A heartbeat's time from the catalog's epoch (#1080)
 
 `freshness.v2` 0.6 §2.4: an owner's heartbeat counts its time from the
 deployment epoch, the catalog's, as its frames and packed records do.
@@ -542,7 +549,7 @@ deployment epoch, the catalog's, as its frames and packed records do.
 | `gen`, `serve` with `--catalog`: a `freshness.v2` heartbeat's time in Unix seconds, which a reader under the catalog's epoch dates 56 years late | from the catalog's epoch, beside the same owner's frames; without `--catalog`, Unix seconds as before | an instant with no code under the epoch is written as the unknown time (all ones) |
 | `catalog show`, `catalog check`, `check face` on zenoh-modem's `catalog.json`: `e3a529fe`, 9 entries | `0ff6bf6d`, which succeeds `e3a529fe` and appends `freshness.v2` 8756e6a6 at index 9 | the example's catalog, not the tool, moved |
 
-## Unreleased (`main`, zk2) — a call in its forms alone, the bare wire removed (#985 C4d)
+### A call in its forms alone, the bare wire removed (#985 C4d)
 
 Core 0.99 removes the bare wire: a call with no form, its error in a
 JSON, CBOR or protobuf envelope. Every call has been written in the
@@ -558,7 +565,7 @@ forms since core 0.94, and is read in them alone now.
 | `bench call`: each request sent bare, under its type's `Encoding` (C4c's entry below said otherwise) | in the request form, `CH · record` under `zenoh/bytes`, as `call` writes it | core §5.1: an owner refuses a bare request now, so a bench sent bare measured refusals |
 | `serve`'s mock owner, and every owner of the reference: a request under another `Encoding` read as a bare request | refused `invalid_request`, before any handler runs, so `serve` logs no such call | core §5.1, "The request" |
 
-## Unreleased (`main`, zk2) — state read in snapshots (#977 E2)
+### State read in snapshots (#977 E2)
 
 Core 0.97 §7.5 defines form 7, a collection's snapshot, a GET reply's
 payload in pages. No owner writes one yet (E3); the readers read one beside
@@ -570,7 +577,7 @@ arrives as its last page alone, held incomplete.
 | `get state`: a snapshot's page undecodable, `form` | each entry of the resource's collection a row on its member's key: a live entry its value with its in-band stamp (its own run where it has one), a tombstone `deleted`; JSON `snapshots` beside `rows`, each `{key, coll, run, asof, pages, complete}`, absent when no page answered; the table a line per snapshot, `INCOMPLETE` when a page was lost | a snapshot of no entry is no row, its note saying so; exit 2 until E3 says what one is |
 | `get <SELECTOR>`, `echo`, `snapshot`: a page undecodable, `form` | a page's row resolved by its collection's index, its value the page's header and entries, each live entry decoded on its member's key; `snapshot` folds each entry into a row of its own; `--raw`/`--no-decode` name the page's index, coll, run, asof and counts | a page whose body is refused is undecodable, its refusal named |
 
-## Unreleased (`main`, zk2) — a `config.v2` refusal in its own words (#609, F-485)
+### A `config.v2` refusal in its own words (#609, F-485)
 
 zk2py's round 102 found `config` showing a `config.v2` refusal as
 `config.v1`'s.
@@ -581,7 +588,7 @@ zk2py's round 102 found `config` showing a `config.v2` refusal as
 | a `config.v2` `Error` holding the escape: `detail_undecodable`, "an Error code this revision does not name" | `"error": {"code": null}`, the escape; the table's `Error the escape: a code this revision does not name` | v2 §2.5: a reader shows the escape, and acts on none |
 | a refusal whose error form carried no message (`config.v1` or `config.v2`): `"message": ""`; the table's `refused — app: ` | no `message` member; the table's `refused — app, no message` | core §7.5; v2 §2.15 sends none for a change carrying a sensitive value. The bare wire's envelope always carries one |
 
-## Unreleased (`main`, zk2) — the tools for a first hop (#982 H3)
+### The tools for a first hop (#982 H3)
 
 Observer 0.26 §3.11: a tool that knows an owner is on a first hop reports
 its link closed, never down. A `link.v2` face policy's device faces say
@@ -592,7 +599,7 @@ which owners are.
 | `service list`, `service show`: no device known | `--face-policy FILE`: each device of a device face in scope, its face and its link, `up`, `link_closed` (a complete read shows none of its instance tokens) or `unobservable`, never `down`; JSON `first_hop` beside `services` (an array) and in `service show` (an object), each also an ndjson row tagged `first_hop` | a policy the linter refuses, or one with no device face, is refused, exit 2; `service show` of a device whose link is closed still exits 2, its note saying why |
 | `doctor`: thirty-four checks | thirty-five: `first-hop-token` (warning: a device on a device face holding an interface token, or whose own session answers a contract key its descriptor names), asked only with `doctor --face-policy` | §8.1; a device face's carve denies both on ingress, so behind it the clean pole is what reached the reader, and says so |
 
-## Unreleased (`main`, zk2) — a device face, an owner on a first hop (#982)
+### A device face, an owner on a first hop (#982)
 
 Core 0.96 lets an owner on a first hop hold its instance token alone, and
 `link.v2` 0.7 gives its face the device kind (`attach = "device"`,
@@ -605,7 +612,7 @@ Core 0.96 lets an owner on a first hop hold its instance token alone, and
 | `check face` on a device face: the carve was `zk_not_denied` | the carve passes there, and so does the whole `zk`; the carve on any other face is still `zk_not_denied` | link.v2 §2.15 |
 | the plan's table: attach `client` or `south-region` | also `device <address>, …` | |
 
-## Unreleased (`main`, zk2) — `config` reads and drives a `config.v2` owner (#985 G3)
+### `config` reads and drives a `config.v2` owner (#985 G3)
 
 `config.v2` 0.1 (`spec/profiles/config/v2.md`) moves the schema into each
 owner's own config contract and answers every operation with one packed
@@ -625,7 +632,7 @@ same exits.
 | — | `--contracts`, `--catalog` on every `config` verb; `--iface` across a face among several `config.v2` contracts in hand; `--face-policy F --face NAME` there, the face's `reply_timeout_ms` the default `--timeout` | core §8.6, §8.1 (#988 L4) |
 | `doctor`'s `config-*` and `check conform`'s config cases read `config.v1` | also each `config.v2` owner's record (`config-projection` not asked of one); `check conform <addr> <config iface>` probes it, the undeclared group and the wildcard not made | v2 §2.2–§2.16 |
 
-## Unreleased (`main`, zk2) — zk2py round 101's bugs: packed requests, CBOR forms (#609, #985)
+### zk2py round 101's bugs: packed requests, CBOR forms (#609, #985)
 
 Core 0.95 answers zk2py's round 101 (F-472 to F-479).
 
@@ -636,7 +643,7 @@ Core 0.95 answers zk2py's round 101 (F-472 to F-479).
 | a CBOR operation's value, request and `app` detail shown `undecodable` ("as json: …") where another operation shares its types | read on the operation's own `encoding` | F-478; a data sample with no `Encoding` of its own reads on its own resource's too |
 | a bare-wire envelope its decoding refuses: `malformed`, exit 1, never retried | the transport's: silence, exit 2, retried after for an idempotent operation (`--retries`) | F-473, core 0.95 §5.2 |
 
-## Unreleased (`main`, zk2) — owners answer in the forms, callers write them (#985 C4c, for #980)
+### Owners answer in the forms, callers write them (#985 C4c, for #980)
 
 Core 0.94 adopts §7.5's forms: a caller writes its request as `CH · record`,
 and an owner answers in the value and error forms, each under `zenoh/bytes`
@@ -649,7 +656,7 @@ with its as-of mark. Observer 0.24 §7.3 reads a call's forms first.
 | `serve`'s log: the request rendered from its bytes | from the request form's record, a packed one by CH's tag; one the parse refuses undecodable, its refusal named | observer §7.3 |
 | `check conform`'s fan-out probe: its request bare | in the request form | it is refused `fanout_forbidden` before any decode, as before |
 | an `app` detail of a raw `error` type: base64 text | its bytes, shown as the type's rendering | core §5.2: a detail is its type's own bytes |
-## Unreleased (`main`, zk2) — a fork binding's router config is read as data (#1044, #1047)
+### A fork binding's router config is read as data (#1044, #1047)
 
 A `link.v2` policy on `zm-1.10.2-r1`, zenoh-modem's zenoh fork, narrows
 other principals over the fork's link protocols (`link.v2` §2.4), so the
@@ -664,7 +671,7 @@ refuses.
 | `--face-policy` beside `--across-face`, or on `check conform` and `alarms`, refused by the linter: one sentence, or the errors | the linter's errors named, on both | #1047 |
 | a watch across a face whose declaration again fails: retried, logged at debug | retried at every check, warned of once a horizon for each watch | #1047 |
 
-## Unreleased (`main`, zk2) — `call` and `bench call` read both wires (#985 C4b, for #980)
+### `call` and `bench call` read both wires (#985 C4b, for #980)
 
 Core 0.92 §7.5 defines a call's value and error forms, which C4c's owners
 will answer in. Until then every reader reads both, by each reply's
@@ -680,7 +687,7 @@ owner answers in a form yet, so nothing that read before reads differently.
 | a router's `Timeout`: `zenoh/bytes: Timeout` | `zenoh/bytes: Timeout (no error form: sample_kind)`: still the transport's, still silence (exit 2), retried when idempotent | any `zenoh/bytes` reply error the form's parse refuses is the transport's, its refusal named; non-UTF-8 bytes are shown as `0x` and hex |
 | `bench call`: refusals by the envelope's code | by the code of either wire's error; a form the parse refuses counted as the transport's | |
 
-## Unreleased (`main`, zk2) — the far side of a face: its timeout, its transport, declaring again (#988, L4)
+### The far side of a face: its timeout, its transport, declaring again (#988, L4)
 
 Core 0.91 §8.1 has a caller across a constrained face wait at least the
 face's `reply_timeout_ms`, and §8.5 (observer 0.23 §7.5) has a reader
@@ -696,7 +703,7 @@ policy (#1011's item 3).
 | a watch whose declaration the medium lost: silent for the transport's life | where the face says `arq = false`, each selector with a horizon in the contracts in hand is undeclared and declared again after two horizons of silence, its transport up: a lost `DeclareSubscriber` heals, a lost `DeclareKeyExpr` does not (core §8.5) | `echo`, `rate`, `record` and `timeline`; `field` and `watchdog` take the timeout and transport and declare as before. The stderr note says so |
 | `check conform`, `alarms`: `--lease` and `--wait-before-close` default to zenoh 1.10.1's | `--face-policy FILE`, the routers' `link.v2` policy: its `[transport]`'s lease and `wait_before_close` are the defaults; a flag still stands | observer §5.2; a `link.v1` policy is refused, exit 2. The help no longer prints `[default: …]`, and says it |
 
-## Unreleased (`main`, zk2) — `telemetry` reads a frame's series (#983, T2)
+### `telemetry` reads a frame's series (#983, T2)
 
 `telemetry.v2` 0.1 binds a frame resource's fields to metric series
 (§2.16–§2.21). A contract that uses it reads every other resource as
@@ -712,7 +719,7 @@ policy (#1011's item 3).
 | `doctor`'s `telemetry-declaration`: v1's declarations | also each frame resource's `telemetry.series`, an invalid one a warning naming each entry's reason | |
 | `check conform`'s `telemetry-*` cases: v1's metric resources | also each frame resource exposed: its declaration, its series' samples, and its counter series' continuity, a frame with none `not_asked` | |
 
-## Unreleased (`main`, zk2) — frames written: `gen` and `acl gen` (#981, K3)
+### Frames written: `gen` and `acl gen` (#981, K3)
 
 Core 0.87 has owners write frames (§7.7), and `link.v1` 0.13 lets a frame
 cross a face whole.
@@ -723,7 +730,7 @@ cross a face whole.
 | `acl gen --face-policy`: a crossing frame resource downsampled like any stream | no downsampling rule for a frame resource | `link.v1` §2.8: zenoh's timer would drop about every other frame |
 | — | the plan's warnings `frame_over_interval`, `frame_over_batch`, `history_on_frame`, and `interval_over_horizon` reading a frame's interval | `link.v1` 0.13 §2.3 |
 
-## Unreleased (`main`, zk2) — frames read: records and field states (#981, K2)
+### Frames read: records and field states (#981, K2)
 
 Core 0.83 §7.7 defines frames: one packed type's records under one
 envelope and one time, a record holding every field or only those that
@@ -737,7 +744,7 @@ writes one yet (K3).
 | — | undecodable, named: a body its layout refuses (`a zk2c frame refused by its layout, tag: …; its records, from seq 16, read as lost at the key's next frame`), a frame on a resource with no `frame` table, a record that came in no frame on a frame resource | observer §7.6. A refused frame is never applied: the next frame's gap counts its records, and its value's `refused` lists each refused frame's seq (`… 2 records lost before it (refused by its layout: the frame at seq 16)`) |
 | a frame with no contract in hand | `<zk2c frame, run 0007, seq 13, 14 bytes>`, its body never sniffed; `--raw` and `--no-decode` alike | |
 
-## Unreleased (`main`, zk2) — `check face --catalog` reads a catalog as core §8.6 does (#988, link.v2 0.2)
+### `check face --catalog` reads a catalog as core §8.6 does (#988, link.v2 0.2)
 
 `link.v2` 0.2 §2.19 reads the catalog the far side holds as core §8.6
 reads one, its id §8.6's (zk2py round 96's F-449).
@@ -746,7 +753,7 @@ reads one, its id §8.6's (zk2py round 96's F-449).
 |---|---|---|
 | `--catalog FILE`: any JSON document, its id the sha256 of its JCS bytes | a catalog §8.6 reads, its id §8.6's | a file §8.6 refuses is refused, exit 2, naming the refusal |
 
-## Unreleased (`main`, zk2) — `--catalog`: the deployment catalog (#980, C1c)
+### `--catalog`: the deployment catalog (#980, C1c)
 
 Core 0.79 §8.6: a deployment provisions a catalog, a file stating the
 deployment epoch that §7.6's packed `time` fields count from and an index
@@ -762,7 +769,7 @@ holds one only when it is given one. No rule changed.
 | `doctor`: thirty-three checks | thirty-four: `catalog-missing` (warning: a running revision the catalog its descriptor names lacks, or every one given lacks where it names none; or a descriptor naming a catalog none given is or succeeds), asked only with `doctor --catalog PATH` | not asked without one |
 | `gen`, `serve`: no catalog | `--catalog PATH`: the mock owner's descriptor states its id, and `gen`'s packed `time` fields count from its epoch (a synthesized time starts there where it is after 2023-11-14) | one at most, else exit 2 |
 
-## Unreleased (`main`, zk2) — `--across-face`: a raw observer's scope across a constrained face (#980, C1b)
+### `--across-face`: a raw observer's scope across a constrained face (#980, C1b)
 
 Core 0.78 §8.5: a put toward a face rides the deepest key expression
 declared on it for a prefix of its key, and on a constrained face only the
@@ -780,7 +787,7 @@ contracts in hand give.
 | — | refused, exit 2, before any session: `--across-face` with no `--contracts`, an address with a wildcard, and under `watchdog` and `record --on` a rule that reads presence or the doctor (`instance-gone`, `doctor`, `alert-firing`) or whose selector reaches none of the face's | `tests/cmd/across-face.trycmd` |
 | without `--across-face` | unchanged | |
 
-## Unreleased (`main`, zk2) — the readers finish core 0.73: records compared, in-band stamps kept (#976, A4)
+### The readers finish core 0.73: records compared, in-band stamps kept (#976, A4)
 
 No rule changed. What a reader shows of an enveloped sample now follows
 observer §7.3 (the record is the payload) and §8.3 (an in-band stamp is
@@ -792,7 +799,7 @@ a run and a seq).
 | `snapshot diff`: two enveloped values compared by their bytes, so a re-put (a new seq) or two deployments' runs read as a value change | compared by their records; a re-put of the same record reads "re-stamped in band (run 0003, seq 4 → run 0003, seq 9), same value" | a `changed` row carries an `inband` pair when either side had one; across two namespaces a stamp that moved alone is still no change |
 | `timeline`: a sample with no HLC in the `unstamped` lane, an enveloped one included | an enveloped sample in its resource's lane, its row's `inband` `{"run": "0003", "seq": 12}`, its lane's `inband` count; the `unstamped` lane holds only a sample with neither stamp | the table shows "in band run 0003, seq 12" beside the HLC, never in its place; the HLC axis is unchanged, a sample with no HLC excluded and counted, its note now "N sample(s) with no HLC are not on this axis" |
 
-## Unreleased (`main`, zk2) — an owner stamps in band: `--run-file`, S1 and S2 read in band (#976, A3)
+### An owner stamps in band: `--run-file`, S1 and S2 read in band (#976, A3)
 
 Core 0.73 orders an owner's values by the run and seq of its zk2c
 envelope (§4.3, §7.5), and keeps a Zenoh timestamp on §4.3's table alone.
@@ -807,7 +814,7 @@ An owner's session runs with timestamping off (§8.2).
 | `doctor --deep`'s `state-stamp-foreign`: each reply judged by its Zenoh clock | a reply off the table clean on its in-band stamp; on the table judged by its Zenoh clock, a missing one a finding; a reply with no envelope a finding | |
 | `why`'s answer: "stamped <time> by <clock> (…)" | "stamped in band (run r, seq s)", then the Zenoh timestamp where one rides the reply; the last-known rung alike | |
 
-## Unreleased (`main`, zk2) — the watch after a window: the longer of `--lease` and `--wait-before-close` (#935, F-320)
+### The watch after a window: the longer of `--lease` and `--wait-before-close` (#935, F-320)
 
 Observer text 0.6 settles §5.2 (zk2py round 85's F-320): after a window,
 a tool watches the owner's instance tokens for the longer of one lease
@@ -821,7 +828,7 @@ withdrawal that late. The reference watched the lease alone.
 | `alarms --for`: then `--lease` + `--timeout` more | the same rule, and its "listening" line names both flags | |
 | a window watched too short: "short of the lease and the reply timeout (…)" | "short of the longer of the lease and wait_before_close, and the reply timeout (…)" | |
 
-## Unreleased (`main`, zk2) — `--explicit`: a capture that opts into `@stream` and `@state` (#924)
+### `--explicit`: a capture that opts into `@stream` and `@state` (#924)
 
 Core §1.3's guard keeps the explicit kinds off every wildcard, so a
 `zk2/**` scope never holds a camera's frames. Reaching them took two
@@ -836,7 +843,7 @@ selectors typed by hand, under the namespace. `--explicit` spells them.
 | the line before a capture, an echo or a timeline, and the coverage note of a capture's and a timeline's report: the verbatim chunks excluded | also those a selector names: "@stream, @state named by a selector; @op, @zk, @adv excluded: …" | `timeline`'s stderr line takes `record`'s and `echo`'s form, " — … excluded: …", not "(… excluded: …)" |
 | `rate`, `field` | unchanged | one selector each, and their reports carry one `selector`; name an explicit kind to watch it (`rate '<ns>/zk2/*/*/*/@stream/**'`) |
 
-## Unreleased (`main`, zk2) — `arbitration.v1` in the tools: `arbitration` and the doctor (#909, BC)
+### `arbitration.v1` in the tools: `arbitration` and the doctor (#909, BC)
 
 `arbitration.v1` (`spec/profiles/arbitration/v1.md`) lets a consumer bound
 to several commanders of one stream follow one at a time, in the binding's
@@ -847,7 +854,7 @@ order; §5's three questions of one consumer's role become surfaces.
 | — | `zenctl arbitration [SYSTEM/SERVICE] [--role R] [--for SECS] [--lease SECS] [--wait-before-close SECS] [--contracts PATH]`: each consumer's role carrying `arbitration.policy`, read from its descriptor and the contract `declared_by` names, over every revision of the required interface in hand; "is its declaration valid?", "which provider does the tool's view select?" (always labelled the tool's own view) and "does the binding leave a priority to an order nobody chose?", in the profile's tokens; the view the profile's arbiter over the tool's own subscriptions, watch session and clock for `--for` (2 s; 0 listens not at all); with `--role` and no consumer, each contract in hand declaring it read with no descriptor (F-272) | exit 1 an invalid declaration, the view in the dead-man, or a wildcard or shadowed entry (a warning); 0 every question asked on its other pole (`unbound` informative); 2 no verdict |
 | `doctor`: thirty-two checks | thirty-three: `arbitration-declaration` (error: a running consumer's arbitrated role whose declaration is invalid; warning: a wildcard or shadowed entry in its binding) | read from the descriptors and the contracts they name; no view |
 
-## Unreleased (`main`, zk2) — `timing.v1` in the tools: `timing`, the doctor, two conform cases (#908, MC)
+### `timing.v1` in the tools: `timing`, the doctor, two conform cases (#908, MC)
 
 `timing.v1` (`spec/profiles/timing/v1.md`) says how often an owner
 publishes a stream, how long a reader waits before it reports a member
@@ -860,28 +867,28 @@ over a window become surfaces.
 | `doctor`: thirty-one checks | thirty-two: `timing-declaration` (warning: an invalid timing value, a deadline below its period, or timing keys on a state, an event, an operation or a requirement) | read from the contracts the descriptors name; no window |
 | `check conform`: twenty-nine cases | thirty-one: `timing-period` and `timing-deadline` (per exposed timed stream, read over the window by the profile's reader, each arrival in its subscriber's callback, the owner present throughout and nothing lost), rolled up over the resource's members | `--skip` takes each; both skipped, the reader sends nothing |
 
-## Unreleased (`main`, zk2) — the admin read grants the tools' reads alone (#894, WL)
+### The admin read grants the tools' reads alone (#894, WL)
 
 | Before | Now | Notes |
 |---|---|---|
 | `acl gen` under `deny`: a tool enrolled with `admin = true` held `query` (ingress) and `reply` (egress) on `@/*/router` and `@/*/router/**` (`admin-read-in`, `admin-read-out`) | on `@/*/router`, `@/*/router/status/plugins/storage_manager/storages/**` and `@/*/*`, the three selectors the tools read; `acl gen --check` reports a block generated before as differing on those two rules | `@/*/router/**` admitted a GET of a router's declaration records, which zenoh 1.10.1 answers under its routing tables' read lock, so one GET with a tool's credentials beside another client's declaration could freeze the router (#890). zenoh admits a query by inclusion, so the router now refuses such a GET at its ingress, complete and empty. `zenctl get '@/*/router/**'` with a tool's credentials reads nothing of a router through such a block; spec §11.1, §11.2, 0.50 |
 | `admin graph` under a generated `deny` block: `@/*/*` refused, no node answered | answered | no `@/*/router…` key includes `@/*/*`; the doctor, `check conform`, `storage list` and `storage gen --check` read as before |
 
-## Unreleased (`main`, zk2) — the storages read reaches no declaration record (#890, WJ)
+### The storages read reaches no declaration record (#890, WJ)
 
 | Before | Now | Notes |
 |---|---|---|
 | `storage list` (and `--watch`), `storage gen --check`, the doctor's `storage-on-state`, `admin-unreachable` and `router-version-skew` read the storages from `@/*/router/**/storage_manager/storages/**` | from `@/*/router/status/plugins/storage_manager/storages/**`; a `--check` report's `asked` says so | the old `**` intersected the routers' declaration records (`@/<zid>/router/{subscriber,queryable,…}/**`), which zenoh 1.10.1 answers under its routing tables' read lock: beside a queryable ending in `**`, an owner's `…/state/**` among them, a declaration from another client could freeze the router (`docs/zk2/upstream/adminspace-reply-under-tables-read-lock.md`); every 1.x storage manager answers under `status/plugins/`; spec §4.2 |
 | `get --help`: "`@/**` for the zenoh admin space" | "`@/*/router` for a router's admin document", and a selector reaching a router's declaration records (`@/**`, `@/*/router/subscriber/**`, …) named as one that can freeze a zenoh 1.10.1 router | `get` still asks what it is given: a user's own read (spec §4.2) |
 
-## Unreleased (`main`, zk2) — a reopen beside a large population, and the interests timeout named (#882, WF)
+### A reopen beside a large population, and the interests timeout named (#882, WF)
 
 | Before | Now | Notes |
 |---|---|---|
 | `watchdog` / `record --on` with `instance-gone` beside 10,000 tokens: after its link was cut and healed, unobservable for good (each wake of the loop dropped the presence re-read in flight and asked another; 450 reads asked in 120 s, none folded) | ok again once the watch session's round trip stands and one read is complete: 4.4–4.5 s after the reopen in a release build | the re-read runs on a task of its own; core §8.1, 0.44, F-239 |
 | a presence read possibly incomplete for its time: "ran to its timeout … raise --timeout to ask again" | "ran to its timeout or to its session's interests timeout (routing/interests/timeout) … raise --timeout, and the interests timeout above it, to ask again"; a read whose report keeps it says which | round 68; `service list`, `service show`, `iface`, `namespace list`, `graph`, the doctor, `health`, `alarms`, `telemetry`, `desired`, `config`, `timeline` |
 
-## Unreleased (`main`, zk2) — `redundancy` after review, and round 60 (#841, RD)
+### `redundancy` after review, and round 60 (#841, RD)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -889,14 +896,14 @@ over a window become surfaces.
 | `check conform`'s `redundancy-standby`: a probe guarded by the revision under test | by every revision of the interface in hand, `--contracts`' among them; a template-less operation's `<name>$*` is never asked where it would reach an operation whose fan-out is allowed, and the case says so | `redundancy.v1` 0.4, F-221 |
 | `gen` on a governed contract: its members declared on a 100 ms poll of its role | on the election's own watch, each member once per incumbency, a failed declaration made again | |
 
-## Unreleased (`main`, zk2) — `desired` on desired.v1 text 0.8: a requirement unread (#840, DG)
+### `desired` on desired.v1 text 0.8: a requirement unread (#840, DG)
 
 | Before | Now | Notes |
 |---|---|---|
 | `desired`: a role whose declaring contract the descriptor names, neither retrieved nor held, read as naming every resource: on an author with two desired resources, `binding_invalid: ["two_documents"]` | its requirement is unread: no binding problem, no slice, **unobservable**, `no_report`, and the row's `requirement_unread` names the declaring contract | §2.17, text 0.8, F-225. An author's revision in hand declaring no desired resource at all still makes the role `not_a_target` |
 | `check conform`'s `desired-binding` on such a role: failed, `two_documents` | unobservable: what the requirement names is not known | |
 
-## Unreleased (`main`, zk2) — `desired` on desired.v1 text 0.6: a role on no desired resource, two documents, two reports that differ (#840, DF)
+### `desired` on desired.v1 text 0.6: a role on no desired resource, two documents, two reports that differ (#840, DF)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -905,7 +912,7 @@ over a window become surfaces.
 | two readable reports, of two report resources, that claim the slice and differ: no `report` in the row | `report.unreadable` `two_differ: …`, `report.key` the first's and `report.differing` the others' keys | §2.10, text 0.5, F-212; the answers were `report_invalid` already |
 | `desired --help` in text 0.4's words | 0.5's and 0.6's: every template under either kind token from the target alone, a version dated at its slice GET's answer, `not_a_target`, `two_documents` | F-219 |
 
-## Unreleased (`main`, zk2) — `redundancy.v1` in the tools: `redundancy`, the doctor, two conform cases, `gen` and `serve` elect (#841, RC)
+### `redundancy.v1` in the tools: `redundancy`, the doctor, two conform cases, `gen` and `serve` elect (#841, RC)
 
 `redundancy.v1` (`spec/profiles/redundancy/v1.md`) lets several instances
 of one service run, one serving a governed interface and the others
@@ -921,7 +928,7 @@ standing by; §5's four questions of an address become surfaces.
 | `check conform`: twenty-seven cases | twenty-nine: `redundancy-declaration` (a running instance of an invalid or tokenless declaration) and `redundancy-standby` (a GET over each fan-out-forbidden operation's and each state's wildcard, every reply attributed by replier zid: a standby's session answering is the violation) | `--skip` takes each |
 | `gen`, `serve` on a governed contract: refused at start | a candidate: a reader and a watch session of its own, serving once elected and standing by otherwise; `gen`'s report says each interface's `roles` and counts `standing_by` writes apart, never as failures | the address guard unchanged: beside a live instance, `--i-know` |
 
-## Unreleased (`main`, zk2) — `desired` after review: reads at once, a report's own interface (#840, DE)
+### `desired` after review: reads at once, a report's own interface (#840, DE)
 
 | Before | Now | Notes |
 |---|---|---|
@@ -929,7 +936,7 @@ standing by; §5's four questions of an address become surfaces.
 | `--for` with `--clocks-synced`: a version aged against the reading's end | against the time its slice's GET was answered, never later | still conservative |
 | `check conform`'s `desired-report`: a report under another interface of the service could cover a role | only the interface's own reports cover its roles; a pass names each role and its report, or the roles that owe none | |
 
-## Unreleased (`main`, zk2) — `desired.v1` in the tools: `desired`, three doctor checks, three conform cases (#840, DD)
+### `desired.v1` in the tools: `desired`, three doctor checks, three conform cases (#840, DD)
 
 `desired.v1` (`spec/profiles/desired/v1.md`) lets a service say what
 another should be doing; §5's four questions of a target become surfaces: a
@@ -942,7 +949,7 @@ doctor checks and three `check conform` cases.
 | `doctor`: twenty-seven checks | thirty: `desired-refused` (warning: a target whose last act was refused or failed), `desired-behind` (warning: a target not yet on a version its author stamped more than `--desired-behind`, 60 s, ago) and `desired-last-known` (info: a target running an archive's document) | `desired-behind` only with `--clocks-synced`, else unobservable for a target not yet converged: one reading never finds one behind |
 | `check conform`: twenty-four cases | twenty-seven: `desired-report` and `desired-binding` of a target, `desired-author` of an author | asked when the claimed revision declares a role, a report resource or a desired resource; `--skip` takes each |
 
-## Unreleased (`main`, zk2) — presence reads where they can be complete (#830, #839, PS)
+### Presence reads where they can be complete (#830, #839, PS)
 
 A liveliness GET from a session that holds a liveliness subscriber, history
 or not, can complete without a token that is live (zenoh 1.10.1 and main,
@@ -957,7 +964,7 @@ presence live now hold their subscribers on a session of their own.
 | `instance-gone`: firing on an owner's token heard withdrawn, under a complete seed | firing once the read the withdrawal owes, made 0.1 s later, shows no instance token (core §8.1, 0.37) | a router's restart, or the tool's own link dropping, pages nobody; a crash is said one read's round trip later. The firing transition's evidence is the re-read's ("found by a re-read") |
 | a presence read through a session cut off from every router and peer: answered complete and empty, every owner absent | not made; the read is the verb's "not asked", with why, and a run that needed it is no verdict: exit 2 | `service list`, `doctor` and the other readers alike; a watch session never makes a presence read either |
 
-## Unreleased (`main`, zk2) — `telemetry`'s line says what proved its window (#819, TH)
+### `telemetry`'s line says what proved its window (#819, TH)
 
 zk2py round 50 confirmed TG's fix (20 of 20 samples put on the line
 heard at each opening), and found the line silent when a round trip did
@@ -968,7 +975,7 @@ prove the window (F-160): a proven opening showed only by the absence of
 |---|---|---|
 | a proven opening added nothing to the "listening" line | "; each of the N owner instance(s) in scope answered its descriptor GET after the subscriptions, so they hold them", or across a face "; across the face the owner answered A of N S4 GET(s) of a state metric resource in scope after the subscriptions, so it holds them" | the other openings' words are unchanged |
 
-## Unreleased (`main`, zk2) — `telemetry` across a face: the window opens on a round trip (#819, TG)
+### `telemetry` across a face: the window opens on a round trip (#819, TG)
 
 zk2py round 49 found the "listening" line no signal across a face
 (F-159): with no presence seed, nothing made a round trip after the
@@ -982,7 +989,7 @@ of 15 tries in its runs; 47 of 48 in this repository's loopback face).
 | `health --across-face`: the line printed once the subscription was declared | once the first reading's GET was answered after it; a GET that ran to its timeout, drew no reply or could not be made proves nothing, and the line says which | `alarms --across-face` already made its GET before the line |
 | `telemetry` with no face: the line once presence was seeded | once each owner instance in scope has also answered its descriptor GET, made after the seed | the seed proves the router holds the subscriptions, not the owner: under load 11 of 400 samples put on the line were lost, each with the owner's writer unmatched; now 0 of 800. An owner that does not answer within `--timeout` is named in the line, and so is a seed that found no owner, or did not stand, when nothing was asked. `alarms` and `health` already read descriptors after their subscriptions |
 
-## Unreleased (`main`, zk2) — `telemetry` after zk2py round 48: a sample that could not be read (#819, TF)
+### `telemetry` after zk2py round 48: a sample that could not be read (#819, TF)
 
 zk2py read `telemetry.v1` 0.4 cold and through as a whole (round 48),
 the tool agreeing with its reader on every member. Its F-157 asked whether
@@ -995,7 +1002,7 @@ an unreadable sample is a question answered; text 0.5 says it is not.
 | `check conform`'s `telemetry-sample`: passes with "N could not be read" when some sample conformed | unobservable: "N of its M sample(s) could not be read … so whether every sample conforms could not be told" | never a pass beside an undecodable sample; a sample that does not conform is still the violation |
 | the doctor's `telemetry-sample` (`--deep`): an undecodable reply unobservable, a reply under an invalid declaration skipped | both unobservable, each named | the invalid declaration's warning stays `telemetry-declaration`'s |
 
-## Unreleased (`main`, zk2) — `telemetry` after zk2py round 47: a counter with no pair, the listening line, the document (#819, TE)
+### `telemetry` after zk2py round 47: a counter with no pair, the listening line, the document (#819, TE)
 
 zk2py read `telemetry.v1` 0.3 cold with `zenctl telemetry` judging beside
 its reader, and found four things (F-152 to F-155). The text moved to 0.4
@@ -1010,7 +1017,7 @@ for the first; the rest are the tool's.
 | `telemetry --format json`: no field described | the help names every field of the document and its rows, the judgement's `answer` tokens, and a pair's `base`, `via` and `presence` | F-155 |
 | a member row: `continuity` counts, `pairs` silently the latest 16 | `continuity.answer` and `reason` (the member's own answer, in the judgement's tokens), and `continuity.pairs_listed` beside `continuity.pairs`; `totals.unanswered` | a list is a tail when `pairs_listed` < `pairs`; the table says "the latest N of its M pair(s)" and marks a member that could not tell `?` |
 
-## Unreleased (`main`, zk2) — `telemetry.v1` in the tools: `telemetry`, two doctor checks, three conform cases (#819, TC)
+### `telemetry.v1` in the tools: `telemetry`, two doctor checks, three conform cases (#819, TC)
 
 `telemetry.v1` (`spec/profiles/telemetry/v1.md`) says what a metric is, so
 v1's `kind-mismatch` (RFC 13 §3), dark since FJ, comes back as the profile's
@@ -1026,7 +1033,7 @@ metric sample wherever a payload is checked.
 | a Point whose tag or unit disagrees with its declaration, a counter out of range, a histogram over other bounds: `valid` when the JSON Schema admits it | `invalid`, each reason named after the schema's (`telemetry.v1 §2.6 tag_disagrees: …`) | in `watch`, `echo`, `check expect --valid-payload`, `check schema`, `check conform`'s `payload-type`, the `invalid-payload` rule. A bare counter's Epoch attachment is read where the sample carries one |
 | `gen`, `serve`: a session with timestamping off, so a resource declaring `history` could not start (#825) | the owner posture: timestamping on, as a real owner's | see the fleet's session postures |
 
-## Unreleased (`main`, zk2) — `alarms.v1` in the tools: `alarms`, `alert-firing`, two doctor checks (#800, AC)
+### `alarms.v1` in the tools: `alarms`, `alert-firing`, two doctor checks (#800, AC)
 
 `alarms.v1` (`spec/profiles/alarms/v1.md`) gives zk2 the alert plane v1's
 `alert-firing` read, so the rule comes back on it, and §5's questions become
@@ -1040,7 +1047,7 @@ about an owner, and two `check conform` cases.
 | `doctor`: twenty-three checks | twenty-five: `alarm-key` (error: a key that does not re-derive from its document; warning: one that does only through the sanitizing step) and `alarm-stale` (warning: a present owner's firing alarm unconfirmed beyond 900 s) | `alarm-stale` only with `--clocks-synced`, else unobservable; the scope gains no half: what the checks read is in their verdicts |
 | `check conform`: nineteen cases | twenty-one: `alarm-key` and `alarm-document` (§2.4's owner MUSTs), read when the descriptor lists `alarms.v1` | an empty GET is no verdict |
 
-## Unreleased (`main`, zk2) — a universal claim reads the window whole (#801)
+### A universal claim reads the window whole (#801)
 
 `check expect --valid-payload` and `--qos declared` ended the window at the
 first `--at-least` samples when no rate bound was set (early success), so
@@ -1053,7 +1060,7 @@ decided #781's question: a universal claim holds the window open.
 | `--valid-payload`, `--qos declared`: the window closed once `--at-least` samples conformed (`ended_early: true`) | the window runs its whole `--for`; `ended_early` is `false` and `window_s` is the window asked for | `--at-least` and `--present` alone are existential and still end it early. A rate bound and `--absent` already read it whole. A script that relied on a fast met answer gets it after `--for` |
 | a met `--valid-payload` or `--qos declared` with `dropped > 0` was met (exit 0) | impaired, exit 2: "sample(s) dropped while the claim needs completeness (O6)" | a dropped sample may be the one that broke the claim, as `--absent`'s and `--rate-max`'s already were |
 
-## Unreleased (`main`, zk2) — a principal bound by a user name and a CN both is refused everywhere (#788)
+### A principal bound by a user name and a CN both is refused everywhere (#788)
 
 zenoh matches one value of each property a subject names, so a subject
 naming a user name and a CN matches only a session presenting both (measured
@@ -1066,7 +1073,7 @@ makes the generator refuse it.
 |---|---|---|
 | `acl gen` without `--face-policy` planned a principal enrolled with a `user` and a `cn` as one subject naming both; with a face it was a refused row (exit 1) | the enrollment is refused before any plan, with or without `--face-policy`: `Error: --enrollment: principal "…" is bound by a user name and a CN both`, exit 2, every such principal named | the input is refused, not the row: a plan printed around that principal would leave it unrestricted under `allow`. Bind each principal by `user` or by `cn`. A principal bound by a zid, or running a service the file does not declare, is still a refused row (exit 1) |
 
-## Unreleased (`main`, zk2) — a block not enabled, and two faces of one far principal: `link.v1` 0.7 (#769, LH)
+### A block not enabled, and two faces of one far principal: `link.v1` 0.7 (#769, LH)
 
 zk2py's round 36 found two gaps (F-124, F-125). A router config whose
 `access_control.enabled` is false, or absent (zenoh's default), enforces
@@ -1080,7 +1087,7 @@ said so.
 | `check face`: a block not enabled was the comparison's `disabled` alone | also `block_disabled [face …] enabled`, from `link.v1` §2.15's own checks, beside every other finding | read through zenoh's loader, so an absent `enabled` is false. Under either posture every session over the face then gets everything, and writes an owner's keys (`link.v1` scenarios §12) |
 | `acl gen --face-policy`: two faces with one `far` were planned silently | the same block, the union of both plans' denies in the far principal's policy, and a `face_policy` warning, `far_of_two_faces at <far>` (`link.v1` §2.1, §2.4) | it refuses nothing: the union fails closed. Over a face that exposes, beside one that exposes none, nothing is pushed across (scenarios §13). Name a far principal per face to keep each face's plan its own |
 
-## Unreleased (`main`, zk2) — one kind of name per subject: `link.v1` 0.5 (#769, LE)
+### One kind of name per subject: `link.v1` 0.5 (#769, LE)
 
 zk2py's round 33 found that `narrowed_too_far` credited a name to a
 subject naming it beside a name of the other kind, or as the other kind,
@@ -1096,7 +1103,7 @@ owner's keys. `link.v1` 0.5 reads a subject's two lists apart.
 | `narrowed_too_far` credited a name to any subject naming it | a user name is answered by subjects naming user names and no CN, a CN by those naming CNs and no user name, or by a subject bound to nobody; still one finding per name | F-121's (i) and (ii), and a subject naming `local` as both, which a session presenting one of the two does not match (measured over mTLS) |
 | `acl gen --face-policy` wrote a principal enrolled with a `user` and a `cn` as one subject naming both, and placed a face's far principal by its enrollment `id` too | on a router with a face, such a principal is refused, and the far principal is placed by its user name or CN alone | the first block failed 0.5's checks, the second already failed 0.4's. Without `--face-policy` a principal with both is planned as before |
 
-## Unreleased (`main`, zk2) — what the subject checks let through: `link.v1` 0.4 (#769, LD)
+### What the subject checks let through: `link.v1` 0.4 (#769, LD)
 
 zk2py's round 32 found three blocks `check face` passed that `link.v1`
 §2.4 forbids, each measured on a router (F-120): a subject bound to the far
@@ -1114,7 +1121,7 @@ none of them, and is unchanged.
 | — | `narrowed_too_far`, under `allow`, with no face (`face -` in the table): a user name or CN whose session over a link protocol it is not kept off matches no subject | (c), and a near principal narrowed the same way: allowed everything there, writes included |
 | a finding's note always said `[face …]` | a finding with no face says none | `narrowed_too_far [face -] ground` would have read as a face named `-` |
 
-## Unreleased (`main`, zk2) — a near credential on the face, and two revisions: `link.v1` 0.3 (#769, LC)
+### A near credential on the face, and two revisions: `link.v1` 0.3 (#769, LC)
 
 zk2py's round 31 found that a near principal's subject, bound by its user
 name alone, matched that principal's credentials over the face, which then
@@ -1129,7 +1136,7 @@ answers both, and `acl gen --face-policy` writes it.
 | several revisions of a listed interface read silently, fail-closed | read the same way by the model (`link.v1` §2.3), and each resource they disagree on reported: `exposure_disagrees`, a plan warning on a face that exposes, in the notes | a resource crosses only where every revision given that declares it marks it `link`; a horizon counts only where every one gives one, the least of them |
 | `check face`: `zk_not_denied`, `wildcard_downsampling`, `intersecting_downsampling` | and `near_subject_on_face` (a subject bound to another principal, not kept off the face's link protocols) and, under `allow`, `face_subject_missing` (a face link protocol no identity-free subject selects), errors | `link.v1` §2.15. The comparison now compares a subject's `link_protocols` too (`subject_differs`) |
 
-## Unreleased (`main`, zk2) — constrained faces from a face policy: `link.v1` (#769, LB)
+### Constrained faces from a face policy: `link.v1` (#769, LB)
 
 `acl gen` guarded one face with four flags and two denies, `@zk` and
 `@stream`, and said "downsampling is not modelled here". `link.v1` (text
@@ -1151,7 +1158,7 @@ session.
 | `acl gen --check --against` compared `access_control` and `gateway` | and the `downsampling` items, by id: `downsampling_missing`, `downsampling_extra`, `downsampling_differs` | a router config with downsampling the plan does not name now differs |
 | — | `check face <ROUTER-CONFIG> --face-policy <FILE> --enrollment <FILE> --contracts … [--default-permission …] [--window ADDRESS=SECS]…` | `link.v1` §2.15: per face, `zk_not_denied` read subject by subject over every subject that can match the far principal's sessions, `wildcard_downsampling` and `intersecting_downsampling` over the rules on its transports; `window_under_outage` per listed owner of state when windows are given (a window not given is 60 s; none given, not asked); and `acl gen --check`'s comparison with the plan. Report `face-check`: `face`, `finding`, `window` and `difference` rows. Exit 0 every face guarded as planned, 1 a finding or a difference, 2 no verdict |
 
-## Unreleased (`main`, zk2) — `config` back on zk2: `config.v1` (#768, CC)
+### `config` back on zk2: `config.v1` (#768, CC)
 
 FJ9 left v1's six `config` verbs dark "until the configuration profile
 exists (#613)". It does (`spec/profiles/config/v1.md`, text 0.3), and the
@@ -1181,7 +1188,7 @@ one by one.
 | `acl gen` `[[calls]] operations = ["<template>"]` | also `"set/duty"`: a templated operation with its parameters in place | one member of `set/{group}` granted (config.v1 §2.21); `examples/zk2/acl/config.enrollment.toml` |
 | — | `doctor`'s JSON `CheckId` schema: one branch, any string | the ids are an appendable vocabulary; `zenwatch.v1` 1.1 carries it (zenwatch's CHANGELOG) |
 
-## Unreleased (`main`, zk2) — `echo` prints a deletion as one in every form (#766)
+### `echo` prints a deletion as one in every form (#766)
 
 Since #765 raw `get` prints a tombstone in the words
 `<tombstone — a deletion, not an empty value>`, in every human form.
@@ -1193,7 +1200,7 @@ nothing where the value goes.
 | `echo --fmt` on a deletion: `%v` empty, `%l` 0 | `%v` is the tombstone's words, `%l` 0 | The line `get --fmt` prints for a tombstone reply, field for field. `%{path}` is an empty field, as on any value that is not JSON |
 | `echo --raw` on a deletion: the key, then an empty hex line | the key, then the tombstone's words | An empty put still prints its empty hex line: a value, not a deletion. `--format ndjson` is unchanged: its row says `"delete": true` |
 
-## Unreleased (`main`, zk2) — raw `get` names a deletion (#765)
+### Raw `get` names a deletion (#765)
 
 An owner answering a GET within its window with `reply_del` (core §4, a
 tombstone) read as a put with an empty payload through raw `get
@@ -1207,7 +1214,7 @@ and every form of raw `get` says a deletion is one.
 | JSON/ndjson row of a tombstone: an empty value | `"delete": true`, with no value, byte count or verdict | A put's row carries `"delete": false`, decoded and `--raw` alike, so a script can test the field on every row |
 | — | the exit stays 0: a deletion is an answer | |
 
-## Unreleased (`main`, zk2) — `instance-gone` per address, one meaning with zenwatch (#747)
+### `instance-gone` per address, one meaning with zenwatch (#747)
 
 `instance-gone` reads the same in `zenctl watchdog`, `record --on` and
 zenwatch: per address, on the live presence projection (FL1), by one
@@ -1222,7 +1229,7 @@ state.
 | `record --on 'instance-gone …'` | the same reading, through the deployment's session | Without one, the rule is unobservable and never fires the capture |
 | presence read with one GET per rule address per tick | one projection over the narrowest scope covering every `instance-gone` pattern (one service, one system, or all), its own monitor on the session in the namespace, its moves folded as they arrive | The tick judges where each rule's reading stands then: an address gone and back inside one tick is two zenwatch notifications and no watchdog transition. Engine side: `InstanceAsk`/`InstanceRead` are gone, `SweepOutcome` and `TickEvidence` carry the projection, and `judge_instance_gone` takes the rule's `AddressWatch` |
 
-## Unreleased (`main`, zk2) — `gen` keeps an event's declared rate (#744)
+### `gen` keeps an event's declared rate (#744)
 
 Core §2.7's rate binds each event member within any period of its own
 length, and the runtime's event writer refuses an occurrence beyond it.
@@ -1236,7 +1243,7 @@ each one as a failure (590 in a 125 s run of `tc.netem.v1` at
 | `--pattern jitter` and `burst`: an event's occurrences paced by the pattern alone | and never before the runtime's window on its rate would admit them | A steady run without `--rate` is unchanged: its rate was already within the declared one. Jitter's shortened intervals and burst's 1 s ones had the runtime refuse `low` events too, with no `--rate` at all |
 | `gen`'s report: `failed` counted both a put that failed and a write the runtime refused | `refused`: the writes the runtime's budget refused (core §2.7), apart from `failed`, always present | Zero while every event keeps its rate. Exit 1 on either. The table says `N refused by the runtime's budget` only when there is one, with a note |
 
-## Unreleased (`main`, zk2) — a stalled reader, and a tool's inspection (#753, #748)
+### A stalled reader, and a tool's inspection (#753, #748)
 
 Core 0.27 (spec §2.7) has a window's reader watch itself: a router that
 gives up on a stalled reader drops what it queued for it, and the reader
@@ -1250,7 +1257,7 @@ a principal plays, with services it inspects.
 | `acl gen`: a `[[tool]]` reads presence only where it binds or calls | `inspects = ["<system>/<service>", …]`, exact or wildcard: presence alone, no data | What a doctor or `service list` reads without binding the services. The walkthrough's `ops` inspects `*/*` |
 | a provider's egress grant: the consumer and caller selectors over what it serves | and every wildcard presence selector over its `@zk/**`, as `fan-in-presence:<address>` | A descriptor read travels to the provider, unlike a liveliness read; without it a wildcard descriptor read was refused under `deny`. No reply rule: a descriptor is a value reply, checked by its own key |
 
-## Unreleased (`main`, zk2) — "lost no delivery" established (#740)
+### "lost no delivery" established (#740)
 
 Core 0.25 (spec §2.7) establishes a window's "lost no delivery" from what
 this run can see, rather than assuming it from a run that lost nothing
@@ -1263,7 +1270,7 @@ itself.
 | the owner present from the window's start to its end | and a lease past it, plus `--timeout`; new `--lease <SECS>`, default 10, zenoh's | A silent link withdraws the owner's token only at its lease, which is the deployment's and not on the bus. The run waits it only where a window could pass (a reliable, `block` resource whose span or period the window covers) |
 | `rate`: kept over a whole period that lost nothing | and the owner present throughout | A rate window over a failed path is no more lossless than a population window |
 
-## Unreleased (`main`, zk2) — the population budget (#735)
+### The population budget (#735)
 
 Core 0.24 (spec §2.7) makes the budget core: `cardinality` bounds a
 template's live members in one instance, and an event's `rate` bounds each
@@ -1278,14 +1285,14 @@ member. The tools judge both; nothing waits for #613 any more.
 | `doctor`: eighteen checks | nineteen: `population-over-bound` (error, `--deep`) | Each owner's templated state counted from the GETs `state-stamp-foreign` reads, against its bound; within it from a GET that ended at its timeout is unjudged. Appended to the check-id vocabulary; a watchdog's `doctor population-over-bound` rule turns `deep` on, as `state-stamp-foreign` does |
 | `doctor --deep`: asks `state-stamp-foreign` | asks it and `population-over-bound`, from one GET per owner interface | |
 
-## Unreleased (`main`, zk2) — the doctor rules' clocks (#735, a PF follow-up)
+### The doctor rules' clocks (#735, a PF follow-up)
 
 | Before | Now | Notes |
 |---|---|---|
 | `watchdog --rule 'doctor health-*'`: always unobservable | `watchdog --clocks-synced` | The rule's doctor listens to no status, so a `health.v1` status reply's age needs the operator's word that the clocks agree within the HLC delta, as `doctor --clocks-synced`. Without the flag, such a rule still reads unobservable, its reason naming the flag |
 | `record --on 'doctor health-*'`: always unobservable | `record --on … --clocks-synced` | The same word for a trigger capture's doctor rules; it requires `--on` |
 
-## Unreleased (`main`, zk2) — `health.v1` and `hostid.v1`'s cloned ids (#721, PF)
+### `health.v1` and `hostid.v1`'s cloned ids (#721, PF)
 
 A judgement verb over `health.v1` (`spec/profiles/health/v1.md`, text
 0.3), and the doctor and `check conform` asking it; the doctor also judges
@@ -1300,7 +1307,7 @@ two sessions claiming one minted address (`spec/profiles/hostid/v1.md`
 | `doctor`'s scope: presence and routers | and `health` (the GET selector, the services listing `health.v1`, whether `--clocks-synced` was given) | Absent when no `health-*` check was asked |
 | `check conform`: ten cases | twelve: `health` and `health-aggregation`, subject `service` | Asked of a service whose descriptor lists `health.v1`, over the `--for` window: unhealthy or stale, and a break seen in both readings, are violations. Not asked otherwise |
 
-## Unreleased (`main`, zk2) — `freshness.v1` (#720, PC)
+### `freshness.v1` (#720, PC)
 
 `check conform`'s `freshness` case is asked, against the horizon a
 resource declares (`spec/profiles/freshness/v1.md`).
@@ -1311,7 +1318,7 @@ resource declares (`spec/profiles/freshness/v1.md`).
 | — | `check conform --clocks-synced` | The operator's word that this host's clock and the owners' agree within the HLC delta (500 ms): a state reply's stamp is then aged against it. Without it, a stamp is aged only against a clock this run measured on a live put of the same clock (freshness.v1 §2.6) |
 | `check conform`'s note: freshness and budget not asked | budget alone not asked | Its profile does not exist yet (#613); asked since #735, core 0.24 |
 
-## Unreleased (`main`, zk2) — `hostid.v1` (#719, PB)
+### `hostid.v1` (#719, PB)
 
 A noun read off the host, not the bus: the system a service gets when it
 asks for `@hostid.v1/<service>` (`spec/profiles/hostid/v1.md`).
@@ -1320,7 +1327,7 @@ asks for `@hostid.v1/<service>` (`spec/profiles/hostid/v1.md`).
 |---|---|---|
 | — | `hostid [--machine-id HEX] [--v1-salt SALT]... [--format F]` | The inputs read in order (`/etc/machine-id`, `/var/lib/dbus/machine-id`, the shared file `/var/lib/zk2/hostid`) with the runtime's own ladder, read-only: the shared file is never created, and no machine id is printed. Exit 0 with the system; 2 when the host fails closed, or no input holds an id and the shared file is still to be made, every path named with its outcome; 2 for a `--machine-id` that §2.1 refuses. Each `--v1-salt` adds a `v1_origin` row for the migration table (Appendix B), none for an id from the shared file, which no v1 application read. Rows tagged `input` and `v1_origin` |
 
-## Unreleased (`main`, zk2) — spec 0.17 (#713)
+### Spec 0.17 (#713)
 
 Two verdicts that read clean or failed on a premise the tool could not see
 now need that premise.
@@ -1331,7 +1338,7 @@ now need that premise.
 | `check conform`: `state-stamp` passes on the owner's own stamp | it passes only against a router this run verified; `--trust-admin-space` as `doctor`'s | Spec §4.2 (0.17): an owner that is its own router stamps with its own `meta.zid`. The routers' admin space must be on (zenoh's default is off) for `state-stamp`, and so the run, to pass |
 | `doctor --deep`: `state-stamp-foreign` clean on the owner's own stamp | clean only against a router this run verified; a foreign stamp is still the finding | The same rule. The check now reads the admin space |
 
-## Unreleased (`main`, zk2) — zk2's coverage completed (#585, FK1)
+### zk2's coverage completed (#585, FK1)
 
 Four follow-ups of #612 bring back, in zk2's terms, the questions FJ9 left
 unasked on `main`.
@@ -1344,7 +1351,7 @@ unasked on `main`.
 | `storage gen --check` (the admin space) | `storage gen --check [--against <router.json5>]` | #704: `--against` compares a router config file read through zenoh's loader, as `acl gen` does, and opens no session; without it, the admin space as before. The check report gains `source` (`admin_space` \| `file`) and the finding kind `on_owner_state` (S4), planned or not |
 | `admin graph` (session flags) | `admin graph [--namespace NS] [--trust-admin-space]` | #705: each zk2 instance of the deployment is joined onto the routers by its descriptor's `meta.zid`, compared by value, through verified routers' session lists only (spec §4.2, 0.12–0.13). New `instance` rows, tagged `attachment`: `attached` (with its routers), `unattached`, `unattributable`; `--dot` draws them. The envelope's `instances` says what the join read |
 
-## Unreleased (`main`, zk2) — what was left of v1 (#612, FJ9)
+### What was left of v1 (#612, FJ9)
 
 The last of v1 leaves `main`'s zenctl, and the binary no longer links v1's
 `zenkey` (`cargo tree -p zenctl -i zenkey@0.11.1` matches nothing). Three
@@ -1407,7 +1414,7 @@ are gone; `just features` and CI's `features` job check zenkey's
 `blob-list`, `blob-probe`, `blob-tree`, `blob-fetch` and `export`; the
 `storage-list` family loses its `coverage` rows.
 
-## Observers and checks (#612, FJ8b)
+### Observers and checks (#612, FJ8b)
 
 The verbs that watch traffic and judge it read zk2 now. The raw observers
 (`echo`, `rate`, `field`, `timeline`, `snapshot`, `watchdog`, `record --on`)
@@ -1468,7 +1475,7 @@ The observed QoS is judged against the declared one in three places:
 decode ladder, `why`, `export`, `check cutover`, `check conform`, `check
 retired`, `config`, `blob`.
 
-## Writes and captures (#612, FJ8a)
+### Writes and captures (#612, FJ8a)
 
 The verbs that put traffic on a bus or keep it are zk2's now. `gen` and
 `serve` are **mock owners**: real zk2 services at an address the operator
@@ -1499,7 +1506,7 @@ Report families: `gen-plan` and `gen` (the plan and the run's totals), `serve`
 (`call` rows and a `summary`), and `bench` re-cut (`repliers`,
 `refusals`, `presence`, `clock: "round_trip"`).
 
-## `acl gen` compiles zk2's grants (#612, FJ7)
+### `acl gen` compiles zk2's grants (#612, FJ7)
 
 `acl gen` is zk2's now: spec §11's three grant shapes (Own, Consume, Call),
 compiled from the contracts and an enrollment into a router's
@@ -1521,7 +1528,7 @@ keeps it.
 | check findings `unknown_cn`; `interest_probe` | `unknown_identity` (a CN or a user), `gateway_differs`; no `interest_probe` | |
 | explain `via[].purpose` | `via[].grant` | |
 
-## `doctor` judges a zk2 deployment (#612, FJ6)
+### `doctor` judges a zk2 deployment (#612, FJ6)
 
 `doctor` is zk2's now: thirteen checks of a deployment against the core, each
 a question whose finding is the *yes*, each answered in the judgement shape —
@@ -1575,7 +1582,7 @@ still report the ones they project (`slice-parse`, `slice-sync`,
 `timestamp-stamped-elsewhere`) are gone from `main`. `admin-unreachable` and
 `router-version-skew` keep their spelling with zk2's meaning. The `v1` branch keeps the v1 doctor whole.
 
-## FJ5 — acting and reading through a contract (#612, FJ5)
+### FJ5 — acting and reading through a contract (#612, FJ5)
 
 zk2's acts and reads, each aimed at an address, an interface revision and one
 resource of its contract, through the zk2 runtime's own client and consumer in
@@ -1604,7 +1611,7 @@ Report families: `operation` (a call; v1's `call` family stays with
 refused, as on every stream. `--timeout` on the zk2 verbs also bounds a state
 GET and a call; a call given none waits its operation's `timeout_ms`.
 
-## FJ4 — the inspection nouns speak zk2 (#612)
+### FJ4 — the inspection nouns speak zk2 (#612)
 
 `main` is the zk2 line; nothing is released from it until FJ9, and fixes to
 the v1 tool ship from the `v1` branch (0.14.x). This chunk replaces v1's
