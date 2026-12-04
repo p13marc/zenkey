@@ -318,9 +318,10 @@ move together.
     clock guard holds, and `put_at` a relayed occurrence's device time, each under the next seq.
     A reader replays them by that time, then by run and seq, and never delivers a put or a delete
     on an events key that carries no event (core 0.105). **Replay needs a store:** an event is
-    not a state, so a late reader's `replay_<event>` (`replay_oper_change`) answers from an
-    archive alone (core §4.4), and on a bus with none it returns nothing, by design (#1195). Only a node whose clock is never trusted
-    changes its calls, to `put_untimed`, which writes the time as unknown. The records'
+    not a state, so a late reader's `replay_<event>` (`replay_oper_change`) is answered by a
+    union storage on the events alone (core §2.6), and on a bus with none it returns nothing,
+    by design (#1195). Only a node whose clock is never trusted changes its calls, to
+    `put_untimed`, which writes the time as unknown. The records'
     `event_id` and `at_ms` repeat the key and form 4.
   - With 3.4, each occurrence a device's face carries is also written to its `face/` twin, on
     a device whose `[[device]]` lists it in its `events` (`config:device.events.<name>`), as its
