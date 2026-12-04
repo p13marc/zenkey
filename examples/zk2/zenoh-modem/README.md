@@ -1,5 +1,14 @@
 # zenoh-modem, mapped onto zk2 (#623)
 
+> **This directory is the record of the draft, `modem.v3`** (#1195). zenoh-modem ships
+> `modem.v4` 4.0, cut from this draft's 3.4: frames that fit a radio's batch, wider counters,
+> SF 7 to 12, no deprecated frames, no `event_id` or `at_ms`. Its contracts, catalog and face
+> policies live in its own repository, `modem-contract/contract/` and `configs/faces/`. Its
+> routed faces now attach a far router in a **south region** (`attach = "south-region"`), where
+> the policies here attach a client, and the ground opens each RF and LoRa link. The text below
+> is the mapping as it was written, and `zenkey-build`'s fixture still generates this
+> `modem.v3` (`zenkey-build/fixtures/codegen-test`).
+
 zenoh-modem carries stock Zenoh 1.10 over non-IP modems:
 - RF at 220 B MTU and 2,400 bit/s;
 - LoRa at a 1% duty cycle;

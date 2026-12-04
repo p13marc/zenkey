@@ -57,6 +57,26 @@ Two zk2 requirements follow, and README gap 19 records both:
 
 ## 3. What it exports
 
+> **What zenkey-build generates, and what zenoh-modem's `modem-contract` ships** (#1195). The
+> tables below are the sketch this file began as, kept as the record of what was asked. The
+> codegen of zenkey 0.23 differs, and zenoh-modem's crate is the codegen's:
+> - **One module per interface, named by its id:** `modem_v4` for `modem.v4` (`modem_v3` for
+>   this example's draft), not `v3`.
+> - **Its constants:** `IFACE: &str`, `FINGERPRINT: &str` (`"sha256:…"`, not `[u8; 32]`),
+>   `BUNDLE: &[u8]`; and `iface()`, `implementation()` and `contract()`.
+> - **`types` and `resource`:** every type the contract's schemas name, bound to a hand-written
+>   Rust type where `zenkey_build::Config::json_type` says so; and one constant per resource.
+> - **`Handlers`**, the owner's side: one method per operation, taking the request and a
+>   `zenkey::CallInfo`, and answering `Result<_, zenkey::OpError>`. Each defaults to
+>   `unavailable`, cause `build`. **`Api`**, the caller's side, which `Client` implements.
+> - **`Server`**, `Consumer` and `Client`, behind the runtime: `Server::declare(&mut
+>   ServiceBuilder, Arc<H>)` declares a typed writer per data resource without parameters and
+>   serves every operation.
+> - **Not generated:** `Reading`, `Capability`/`CapabilitySet`, `availability()`, the `keys`
+>   builders and the `Stream`/`State`/`Op` enums. zenoh-modem keeps its readings in a table of
+>   its own (`modem-mgmt/src/telemetry.rs`), and a device's capabilities are its descriptor's
+>   (`ServiceBuilder::possible_capabilities`, `Service::set_capabilities`).
+
 With **default features**, nothing depends on zenoh:
 
 | Export | What | Replaces |
