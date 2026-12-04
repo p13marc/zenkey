@@ -18,7 +18,7 @@ something is *wrong* (`judge/`), does it turn a stream into a recording or
 back (`tape/`)? A new serde-pinned struct is not a module question at all —
 it goes to `report/`, by the rule that module's docs state.
 
-It reads a deployment through the zk2 runtime (`zenkey` 0.23) and its
+It reads a deployment through the zk2 runtime (`zenkey` 0.24) and its
 session-free model (`zenkey-model`): presence from instance and interface
 tokens, descriptors, contract bundles retrieved by fingerprint, and every
 payload rendered through the contract that declares it. **`main` is the zk2
@@ -133,6 +133,24 @@ Explorer *configuration* — named connection contexts, `~/.config`, the
 completion cache — is not here; it lives in `zenkey-explorer-config`, so a
 library consumer of this crate does not pay for `dirs` and `toml`.
 
+## Changes since 0.23
+
+- **`check conform` dates a state under the owner's catalog**
+  ([#1192](https://git.marcpardo.eu/marcpardo/zenkey/issues/1192)). Its GET of each state read the answer's time
+  from epoch 0, so under a catalog with an epoch (2026-01-01, say) every
+  state not put during the check's window was found stale. It now dates
+  the answer under the catalog the owner states, as every other reader
+  here does.
+- **A state's confirmation under a catalog the reader lacks is undated.**
+  Where the owner's epoch is unknown or ambiguous,
+  `bus::consume::get_state_answer_in` gives a confirmation no time, where
+  it counted one from 0, as the alarms and health readers already did
+  (core §8.6).
+- **`model::acl` plans a face the near router opens with a user under
+  `allow`** (`link.v2` 0.32 §2.5): with `--default-permission allow` the
+  plan is drawn, with the warning `near_opens_unauthenticated`, where
+  0.23 refused it. Under `deny` it is refused, as before.
+
 ## Changes since 0.22
 
 - **The wire breaks 0.22's, as the runtime's does:** a 0.22 tool refuses
@@ -192,11 +210,11 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   checks.
 - **A watch across a face is repaired as the runtime's is** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `Monitor::repaired()` counts the repair subscriptions.
 
-## What 0.23 does not promise
+## What 0.24 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.23, and a 0.24 may break them:
+finished. These are still moving under 0.24, and a 0.25 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -215,10 +233,10 @@ finished. These are still moving under 0.23, and a 0.24 may break them:
   texts above.
 - **The authoring format** and the canonical form a fingerprint is taken
   over, which the lens and the contract retrieval read. A contract that
-  lints under 0.23 may need editing under 0.24, and its fingerprint may
+  lints under 0.24 may need editing under 0.25, and its fingerprint may
   change.
 
-A 0.23.x patch release changes none of them. The rules are the spec's
+A 0.24.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

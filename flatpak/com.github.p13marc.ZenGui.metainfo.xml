@@ -53,6 +53,11 @@
     <keyword>iced</keyword>
   </keywords>
   <releases>
+    <release version="0.24.0" date="2026-12-04">
+      <description>
+        <p>zengui 0.24.0, built on zenkey 0.24.0's libraries. A later release of the Zenoh fork, zm-1.10.2-r2 and on, is taken as the fork's binding, where it was refused.</p>
+      </description>
+    </release>
     <release version="0.23.0" date="2026-11-28">
       <description>
         <p>zengui 0.23.0, the first release on zk2: the deployment, its services and their health, read from what each owner declares. It adds contract-aware inspection, sends and calls, the Config tool, and replay of a recording. Across a constrained link, the explorer reads by the link's own plan.</p>

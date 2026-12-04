@@ -46,14 +46,13 @@ they land:
 zk2's four libraries, `zenkey-model`, `zenkey`, `zenkey-build` and
 `zenkey-fleet`, go to crates.io from `main` at one version: 0.20.0 first
 ([#929](https://git.marcpardo.eu/marcpardo/zenkey/issues/929)), then
-0.21.0 and 0.22.0. 0.22's wire breaks 0.21's: an event's key ends in its
-owner's run and seq in place of a ULID
-([#980](https://git.marcpardo.eu/marcpardo/zenkey/issues/980)), and a
-0.21 service and a 0.22 one do not understand each other's events.
-Each crate's README says what changed since 0.21 and what 0.22 does not
-promise: the wire and the authoring format are still moving
+0.21.0, 0.22.0, 0.23.0 (the first release with a tag, and the tools'
+first from `main`) and 0.24.0. Every crate and tool now takes the
+release's version ([`CHANGELOG.md`](CHANGELOG.md)). Each crate's README
+says what changed since the last release and what 0.24 does not promise:
+the wire and the authoring format are still moving
 (epic [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), and
-a 0.23 may break them. crates.io's `zenkey` and `zenkey-build` 0.11.x and
+a 0.25 may break them. crates.io's `zenkey` and `zenkey-build` 0.11.x and
 `zenkey-fleet` 0.18.x are v1's ([below](#v1)).
 
 | Part | What it is |

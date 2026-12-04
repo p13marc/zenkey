@@ -39,6 +39,25 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.23
+
+- **A later release of the fork names the fork's binding** (`link.v2`
+  0.31 §2.4, [#1191](https://git.marcpardo.eu/marcpardo/zenkey/issues/1191)). `link::Binding::parse` takes
+  `zm-1.10.2-r<n>`, `n` a decimal from 1 with no leading zero, as
+  `Binding::Zm1_10_2R1`: its link protocols and its defaults. A plan
+  names the binding `zm-1.10.2-r1`. zenoh-modem ships on `zm-1.10.2-r2`.
+- **A face the near router opens may name a user under `allow`**
+  (`link.v2` 0.32 §2.5). Under `deny` it is refused, as before
+  (`near_opens_user`). Under `allow` the plan is drawn, with the warning
+  `near_opens_unauthenticated` at `opens`: `usrpwd` authenticates only the
+  end that opens, so nothing authenticates the far principal, and its
+  subject is selected by the face's link protocols alone. A link whose far
+  end cannot open (an SBD remote dials the ground) is planned this way.
+  - **Breaking:** `link::Code` gains `NearOpensUnauthenticated`, so a
+    `match` over it without a wildcard arm needs one more. `link::Deployment`
+    gains `default_allow: bool` (the deployment's posture, false by
+    default), so a struct literal without `..Default::default()` needs it.
+
 ## Changes since 0.22
 
 - **The wire breaks 0.22's: a 0.22 reader does not read a 0.23 owner's
@@ -104,11 +123,11 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.23 does not promise
+## What 0.24 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.23, and a 0.24 may break them:
+finished. These are still moving under 0.24, and a 0.25 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -124,10 +143,10 @@ finished. These are still moving under 0.23, and a 0.24 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.23 may need editing under 0.24,
+  over. A contract that lints under 0.24 may need editing under 0.25,
   and its fingerprint may change.
 
-A 0.23.x patch release changes none of them. The rules are the spec's
+A 0.24.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.
