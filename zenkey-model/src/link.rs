@@ -244,7 +244,9 @@ pub enum Binding {
     Zenoh1_10_1,
     /// Stock zenoh 1.10.2 (#1165): 1.10.1's link protocols and defaults.
     Zenoh1_10_2,
-    /// `zm-1.10.2-r1`, the fork zenoh-modem builds on.
+    /// `zm-1.10.2-r1`, the fork zenoh-modem builds on, and each later
+    /// release of the fork on zenoh 1.10.2, `zm-1.10.2-r<n>`, that changes
+    /// none of what a plan reads (v2 §2.4).
     Zm1_10_2R1,
 }
 
@@ -278,10 +280,16 @@ impl Binding {
         }
     }
 
-    /// The binding a policy's `binding` names, if any.
+    /// The binding a policy's `binding` names, if any: a binding's name, or
+    /// `zm-1.10.2-r<n>`, `n` a decimal from 1 with no leading zero, which
+    /// names `zm-1.10.2-r1`'s binding (v2 §2.4).
     #[must_use]
     pub fn parse(s: &str) -> Option<Binding> {
-        Self::ALL.into_iter().find(|b| b.as_str() == s)
+        Self::ALL.into_iter().find(|b| b.as_str() == s).or_else(|| {
+            let n = s.strip_prefix(FORK_RELEASE)?;
+            (!n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit()))
+                .then_some(Binding::Zm1_10_2R1)
+        })
     }
 
     /// The closed list of link protocols `select.link_protocols` takes and
@@ -335,9 +343,17 @@ pub struct UnknownBinding(pub String);
 
 impl fmt::Display for UnknownBinding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "not a binding; one of: {}", Binding::NAMES.join(", "))
+        write!(
+            f,
+            "not a binding; one of: {}, or {FORK_RELEASE}<n> for a later release of the fork",
+            Binding::NAMES.join(", ")
+        )
     }
 }
+
+/// The prefix of a release of the fork on zenoh 1.10.2, `zm-1.10.2-r<n>`
+/// (v2 §2.4).
+const FORK_RELEASE: &str = "zm-1.10.2-r";
 
 impl std::error::Error for UnknownBinding {}
 
@@ -5114,13 +5130,65 @@ mod tests {
         assert_eq!(e, UnknownBinding("zenoh-1.10.0".to_owned()));
         assert_eq!(
             e.to_string(),
-            "not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1"
+            "not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1, or zm-1.10.2-r<n> \
+             for a later release of the fork"
         );
         assert!("".parse::<Binding>().is_err());
         assert!(
             "Zenoh-1.10.1".parse::<Binding>().is_err(),
             "names are exact"
         );
+    }
+
+    /// A later release of the fork on zenoh 1.10.2 names the fork's
+    /// binding (v2 §2.4; #1191): `zm-1.10.2-r2` parses, from a policy and
+    /// from a flag, as `zm-1.10.2-r1`, with its protocols and defaults, and
+    /// a policy naming it plans as one naming `r1` does. `r0`, a leading
+    /// zero, no number, or anything after it is no binding.
+    #[test]
+    fn a_later_release_of_the_fork_names_its_binding() {
+        for name in ["zm-1.10.2-r2", "zm-1.10.2-r10", "zm-1.10.2-r123"] {
+            assert_eq!(Binding::parse(name), Some(Binding::Zm1_10_2R1), "{name}");
+            assert_eq!(name.parse::<Binding>(), Ok(Binding::Zm1_10_2R1), "{name}");
+            assert_eq!(
+                serde_json::from_value::<Binding>(Value::from(name)).ok(),
+                Some(Binding::Zm1_10_2R1),
+                "{name}"
+            );
+        }
+        for name in [
+            "zm-1.10.2-r0",
+            "zm-1.10.2-r01",
+            "zm-1.10.2-r",
+            "zm-1.10.2-r2x",
+            "zm-1.10.2-r-2",
+            "zm-1.10.3-r1",
+            "zm-1.10.2",
+        ] {
+            assert_eq!(Binding::parse(name), None, "{name}");
+        }
+        let policy = |binding: &str| {
+            format!(
+                "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\n\
+                 binding  = \"{binding}\"\n\n[transport]\nlease_ms             = 240000\n\
+                 keep_alive           = 4\nwait_before_close_ms = 240000\n\
+                 sequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\n\
+                 far              = \"ground\"\nattach           = \"client\"\n\
+                 select           = {{ link_protocols = [\"unixsock-dgram\"] }}\n\
+                 class            = \"constrained\"\nexpose           = \"link\"\n\
+                 interval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\n\
+                 loss_ppm         = 0\narq              = true\nreply_timeout_ms = 15000\n"
+            )
+        };
+        let r1 = parse(&policy("zm-1.10.2-r1"));
+        let r2 = parse(&policy("zm-1.10.2-r2"));
+        assert_eq!(
+            r2.findings, r1.findings,
+            "the same findings: none on unixsock-dgram"
+        );
+        let (r1, r2) = (r1.policy.expect("r1 reads"), r2.policy.expect("r2 reads"));
+        assert_eq!(r2.binding, Binding::Zm1_10_2R1);
+        assert_eq!(r2, r1, "a policy naming r2 reads as one naming r1");
     }
 
     /// Stock 1.10.2 reads as 1.10.1 (v2 §2.4, §2.19; #1165): one list of

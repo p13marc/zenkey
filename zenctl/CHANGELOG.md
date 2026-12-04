@@ -6,6 +6,18 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## Unreleased
+
+### A later release of the fork is the fork's binding (#1191)
+
+`link.v2` 0.31 §2.4: `zm-1.10.2-r<n>`, `n` a decimal from 1 with no leading
+zero, names `zm-1.10.2-r1`'s binding. A face policy's `binding` and the
+`--binding` flag take it.
+
+| Before | Now | Notes |
+|---|---|---|
+| `binding = "zm-1.10.2-r2"` in a face policy: `bad_value` at `binding`; `--binding zm-1.10.2-r2`: refused, exit 2 | taken, as `zm-1.10.2-r1`: its link protocols and its defaults | a plan and a report name the binding `zm-1.10.2-r1`. The refusal of another name ends "or zm-1.10.2-r<n> for a later release of the fork" |
+
 ## 0.23.0 (2026-11-28) — the first release from `main`, on zk2
 
 The first `zenctl` built from `main`, zk2's, released with zenkey 0.23.0 at the
