@@ -1967,6 +1967,10 @@ fn link_deployment(case: &Value) -> Option<link::Deployment> {
             .get("users")
             .map(|u| serde_json::from_value(u.clone()).expect("users"))
             .unwrap_or_default(),
+        // The routers' default permission (link.v2 §2.5): `allow` plans a
+        // face the near router opens with a user-name far principal, and
+        // warns of it.
+        default_allow: case.get("default_permission").and_then(Value::as_str) == Some("allow"),
         // The listed services whose owner heartbeats the deployment turns
         // on (link.v1 §2.3, 0.21; #1145).
         owner_heartbeats: case

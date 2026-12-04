@@ -3095,6 +3095,29 @@ async fn v2_s4_the_far_end_opens_a_face_bound_by_a_user_name() {
     )
     .expect_err("near_opens_user refuses the plan");
     assert!(refused.to_string().contains("near_opens_user"), "{refused}");
+    // 4b. Under allow the same face is planned, and warned of (link.v2 0.32
+    //     §2.5): the face's subject carries the far principal's denies
+    //     whoever opens, and nobody across the face is authenticated.
+    let allowed = plan_acl(
+        &enrollment(),
+        &contracts(),
+        &AclOptions {
+            default_permission: AclPermission::Allow,
+            face_policy: Some(link::parse(&near_opens)),
+            ..AclOptions::default()
+        },
+    )
+    .expect("under allow, a face the near router opens is planned");
+    let warned: Vec<String> = allowed
+        .faces
+        .iter()
+        .flat_map(|f| &f.findings)
+        .map(|f| format!("{} {}", f.code, f.at))
+        .collect();
+    assert!(
+        warned.contains(&"near_opens_unauthenticated opens".to_owned()),
+        "{warned:?}"
+    );
     // 5. Control: N opens the link to F, which lets N in. N binds it to no
     //    subject: G reads nothing across.
     let (f, f_face) = v2_far(&far_block, "v2-s4-f2", None).await;
