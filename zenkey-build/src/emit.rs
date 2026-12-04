@@ -617,10 +617,15 @@ fn emit_server(s: &mut String, cfg: &str, ops: &[Op<'_>], data: &[DataRes<'_>]) 
     // 1 MiB of stack, over a tokio worker's 2 MiB once nested.
     // `__declare_boxed` makes each future in a frame of its own and hands
     // back a pointer.
-    let _ = writeln!(
-        s,
-        "{cfg}    #[inline(never)]\n    fn __declare_boxed<'a, F, Fut>(make: F) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = Fut::Output> + ::std::marker::Send + 'a>>\n    where\n        F: ::std::ops::FnOnce() -> Fut,\n        Fut: ::std::future::Future + ::std::marker::Send + 'a,\n    {{\n        ::std::boxed::Box::pin(make())\n    }}\n"
-    );
+    // Emitted only where `declare` calls it: a private fn nobody calls is a
+    // `dead_code` warning in the adopter's crate.
+    let boxes = !ops.is_empty() || fixed.iter().any(|d| d.r.kind != Kind::Event);
+    if boxes {
+        let _ = writeln!(
+            s,
+            "{cfg}    #[inline(never)]\n    fn __declare_boxed<'a, F, Fut>(make: F) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = Fut::Output> + ::std::marker::Send + 'a>>\n    where\n        F: ::std::ops::FnOnce() -> Fut,\n        Fut: ::std::future::Future + ::std::marker::Send + 'a,\n    {{\n        ::std::boxed::Box::pin(make())\n    }}\n"
+        );
+    }
     let _ = writeln!(s, "{cfg}    impl Server {{");
     let (generic, handlers_arg) = if ops.is_empty() {
         ("", "")

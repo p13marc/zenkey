@@ -17,7 +17,10 @@ use std::sync::Arc;
 use zenkey::{ServiceBuilder, ServiceConfig};
 use zenkey_codegen_test::zk2::modem_v3;
 
-/// What `declare` must fit in: half a tokio worker's default stack.
+/// What `declare` must fit in: half a tokio worker's default stack. The
+/// margin is narrow on purpose. The fixed codegen needs more than 768 KiB
+/// and at most 1 MiB here; the old one needed more than 1 MiB and passed at
+/// 1.5 MiB, so a test at 1.5 MiB would hold nothing.
 const STACK: usize = 1 << 20;
 
 /// Every operation answered `unavailable`, as the trait's defaults do.

@@ -69,7 +69,7 @@ fn main() {
         .contracts_dir(desired_v2(&root))
         // #1194: zenoh-modem's modem.v3, 124 resources, whose `Server`
         // declares a writer for each: `tests/wide.rs` declares it on a
-        // worker thread of 2 MiB, as tokio's default is.
+        // worker thread smaller than tokio's default of 2 MiB.
         .contracts_dir(examples.join("zenoh-modem"))
         .history_dir(examples.join(".history"))
         .json_type("json:TcError", "crate::model::TcError")
