@@ -21,7 +21,12 @@
    "samples": 0,
    "last_at_s": null
   },
-  "steady_gaps_over_60_s": [],
+  "steady_gaps_over_60_s": [
+   {
+    "at_s": 1867.9,
+    "s": 232.1
+   }
+  ],
   "first_after_restore_s": null
  },
  "air": {

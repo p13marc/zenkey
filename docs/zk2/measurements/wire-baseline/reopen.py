@@ -21,7 +21,8 @@ import sys
 
 WINDOWS = (("device_ready", "steady_start"), ("steady_start", "steady_end"),
            ("steady_end", "cut"), ("restore", "end"))
-STAMP = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)")
+# zenohd's log lines start with an RFC 3339 time in UTC, `…T22:04:33.959100Z`.
+STAMP = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\.\d+Z")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -31,7 +32,8 @@ def rows(path):
 
 
 def one(run):
-    m = json.load(open(f"{run}/marks.json"))
+    with open(f"{run}/marks.json") as f:
+        m = json.load(f)
     far = rows(f"{run}/far.jsonl")
     air = [r for r in rows(f"{run}/air.jsonl") if "dir" in r]
     out = {"run": run.rstrip("/").split("/")[-1], "far": {}, "air": {}, "closes": {}}
@@ -41,9 +43,12 @@ def one(run):
             "window_s": round(m[b] - m[a], 1), "samples": len(got),
             "last_at_s": round(got[-1] - m[a], 1) if got else None}
     steady = sorted(r["t"] for r in far if m["steady_start"] <= r["t"] < m["steady_end"])
+    # The window's bounds are sentinels, so a silence at its start or its end,
+    # a stall that never ended, is a gap too.
+    bounds = [m["steady_start"]] + steady + [m["steady_end"]]
     out["far"]["steady_gaps_over_60_s"] = [
         {"at_s": round(x - m["steady_start"], 1), "s": round(y - x, 1)}
-        for x, y in zip(steady, steady[1:]) if y - x > 60]
+        for x, y in zip(bounds, bounds[1:]) if y - x > 60]
     after = [r["t"] for r in far if m["restore"] <= r["t"] < m["end"]]
     out["far"]["first_after_restore_s"] = round(min(after) - m["restore"], 1) if after else None
     for a, b in (("steady_start", "steady_end"), ("restore", "end")):
@@ -53,8 +58,8 @@ def one(run):
                 "sdus": len(sent), "lost": sum(1 for r in sent if r["drop"]),
                 "bytes": sum(r["n"] for r in sent)}
     for x in "ab":
-        lines = [ANSI.sub("", l) for l in open(f"{run}/zenohd-{x}.log", errors="replace")
-                 if "Closing transport" in l]
+        with open(f"{run}/zenohd-{x}.log", errors="replace") as f:
+            lines = [ANSI.sub("", l) for l in f if "Closing transport" in l]
         first = STAMP.match(lines[0]) if lines else None
         out["closes"][f"router_{x}"] = {"count": len(lines),
                                         "first": first.group(1) + "Z" if first else None}

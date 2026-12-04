@@ -2058,7 +2058,8 @@ path, `r2` and `r1` side by side on two paths, cores 0–1 and 2–3, everything
 
 The drivers' counters were not read (below), so `analyze.py` has no window to price.
 [`reopen.py`](reopen.py) says what crossed from what needs no counters: the far reader's
-samples in each window, the relay's SDUs, and each router's "Closing transport!" lines.
+samples in each window and its silences over 60 s in the steady one, its ends included, the
+relay's SDUs, and each router's "Closing transport!" lines.
 Its output is `results/<run>/reopen.json`.
 
 | Run | Steady window: samples, the last at | After the restore: first sample, samples | Router A's closes |
@@ -2089,7 +2090,9 @@ Its output is `results/<run>/reopen.json`.
   `measure-w2.sh` now read modem.v4's readings (`zk2/*/*/modem.v4/stream/**`, a number
   each), `COUNTERS_KEY` the v1 selector for an older driver. `analyze.py` reads both key
   forms. Neither change was run end to end. They were checked on 15 s of a live driver's
-  management plane, which gave 16 readings, `sdu/tx_sdus_total` among them.
+  management plane, which gave 16 readings, `sdu/tx_sdus_total` among them. Each reading
+  `analyze.py` looks up, the SDU and byte totals and the six layer counters, is a resource of
+  modem.v4.
 
 Versions: `zenctl` 0.23.0; the owner example from zenkey at 38ee9b86 (main, 0.23.0 with
 #1192 and #1191), and `zk2` from main the same day, debug builds, zenoh 1.10.2; `modem-driver` from
