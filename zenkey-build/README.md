@@ -24,10 +24,10 @@ contracts it:
 
 ```toml
 [dependencies]
-zenkey = "0.23"
+zenkey = "0.24"
 
 [build-dependencies]
-zenkey-build = "0.23"
+zenkey-build = "0.24"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code names
@@ -56,6 +56,17 @@ builder with its generated `Server::declare`, and starts
 example). `Config::contract_crate(true)` puts every runtime item behind a
 `zenoh` feature, for a crate of contracts whose default build has no
 zenoh dependency (`zenkey` with `default-features = false`).
+
+## Changes since 0.23
+
+- **A generated `Server::declare` declares a wide contract on a small
+  stack** ([#1194](https://git.marcpardo.eu/marcpardo/zenkey/issues/1194)). In a debug build, an `async fn`'s frame
+  holds a slot for every future it awaits, so a contract of a hundred
+  resources overflowed a 2 MiB worker's stack. Each writer's and each
+  operation's declaration is now made inside a boxed future of its own
+  (`__declare_boxed`, private to the generated module), and the frame
+  holds one pointer for each. The generated API and what it declares on
+  the bus did not change.
 
 ## Changes since 0.22
 
@@ -88,11 +99,11 @@ zenoh dependency (`zenkey` with `default-features = false`).
   contract that builds under 0.22 builds under 0.23, at the same
   fingerprint, unless one of the checks above refuses it.
 
-## What 0.23 does not promise
+## What 0.24 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.23, and a 0.24 may break them:
+finished. These are still moving under 0.24, and a 0.25 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -108,13 +119,13 @@ finished. These are still moving under 0.23, and a 0.24 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.23 may need editing under 0.24,
+  over. A contract that builds under 0.24 may need editing under 0.25,
   and its fingerprint may change.
 - **The generated API.** A packed type's struct may gain a constructor
   or a `Default`
   ([#1182](https://git.marcpardo.eu/marcpardo/zenkey/issues/1182)).
 
-A 0.23.x patch release changes none of them. The rules are the spec's
+A 0.24.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

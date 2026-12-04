@@ -7,6 +7,12 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
+## 0.24.0 (2026-12-04)
+
+Released with zenkey 0.24.0 at the `0.24.0` tag, on its libraries. Nothing
+`zenwatch` does changed: the libraries' changes are in `zenctl`'s `check
+conform` and `acl gen`, and in generated code.
+
 ## 0.23.0 (2026-11-28) — the first release from `main`, on zk2
 
 The first `zenwatch` built from `main`, zk2's, released with zenkey 0.23.0 at the

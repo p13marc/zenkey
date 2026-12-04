@@ -4,6 +4,12 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
+## 0.24.0 (2026-12-04)
+
+Released with zenkey 0.24.0 at the `0.24.0` tag, on its libraries. Nothing
+`zengui` does changed: the libraries' changes are in `zenctl`'s `check
+conform` and `acl gen`, and in generated code.
+
 ## 0.23.0 (2026-11-28) — the first release from `main`, on zk2
 
 The first `zengui` built from `main`, zk2's, released with zenkey 0.23.0 at the

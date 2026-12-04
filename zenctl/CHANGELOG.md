@@ -6,7 +6,35 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
-## Unreleased
+## 0.24.0 (2026-12-04)
+
+Released with zenkey 0.24.0 at the `0.24.0` tag. Three changes, none to a
+flag's spelling or an exit code's meaning.
+
+### `check conform` dates a state under the owner's catalog (#1192)
+
+The check's GET of each state read the answer's time from epoch 0. Under a
+catalog with an epoch, every state not put during the check's window was
+found stale. It is now dated under the catalog the owner states, as `get`,
+`watch` and `health` date it. A state whose owner states a catalog the
+tool was not given is undated, never dated from 0 (core §8.6).
+
+| Before | Now | Notes |
+|---|---|---|
+| `check conform` under a catalog with an epoch: `freshness` for each state not put in the window | each state judged by its own time | under an epoch-0 catalog, or none, nothing changed |
+
+### A face the near router opens may name a user under `allow` (link.v2 0.32)
+
+`link.v2` 0.32 §2.5. `usrpwd` authenticates only the end that opens, so a
+face whose near router opens it authenticates no far user. Under `deny`
+that is refused, as before. Under `allow` the face's subject is selected by
+its link protocols alone, which nobody else's link matches, and the plan is
+drawn with a warning. An SBD remote, which always dials the ground, is
+planned this way.
+
+| Before | Now | Notes |
+|---|---|---|
+| `acl gen --default-permission allow`, a face with `opens = "near"` and a user-name `principal`: "the face policy cannot be planned", `near_opens_user`, exit 2 | the plan, with `near_opens_unauthenticated`, a warning, at `opens` | `--default-permission deny`: `near_opens_user`, as before |
 
 ### A later release of the fork is the fork's binding (#1191)
 

@@ -7,15 +7,47 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | 0.24.0 — no change of its own |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | 0.24.0 — no change of its own |
+
+---
+
+## 0.24.0 — what zenoh-modem's move to 0.23 found (2026-12-04)
+
+**Release commit** on 2026-12-04, with the `0.24.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.24.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.24.0.
+
+Each change came from porting zenoh-modem onto 0.23 (zenoh-modem #214–#219) and from its routed
+two-site shape, `app - zenohd - modem ~ modem - zenohd - app`.
+- **`link.v2` 0.31: a later release of the fork names the fork's binding** ([#1191](https://git.marcpardo.eu/marcpardo/zenkey/issues/1191)).
+  `zm-1.10.2-r<n>` plans as `zm-1.10.2-r1`. zenoh-modem ships on `r2`, which fixed a lane
+  socket's reactor and changed nothing a plan reads.
+- **`link.v2` 0.32: a face the near router opens may name a user under `allow`.** The plan is
+  drawn with the warning `near_opens_unauthenticated`: nothing authenticates the far end, and
+  its subject is its link protocols alone. Under `deny` it is refused, as before. An SBD remote
+  always dials its ground, so its face is planned this way.
+- **`check conform` dates a state under the owner's catalog** ([#1192](https://git.marcpardo.eu/marcpardo/zenkey/issues/1192)): under a catalog
+  with an epoch, every state not put during the check was found stale.
+- **A generated `Server::declare` fits a small stack** ([#1194](https://git.marcpardo.eu/marcpardo/zenkey/issues/1194)): each declaration in a
+  boxed future of its own, so a wide contract declares on a 1 MiB debug-build worker.
+- **`examples/zk2/zenoh-modem`** says what 0.23's codegen generates, that an event's replay needs
+  a union storage, and that it is the record of the draft `modem.v3` ([#1195](https://git.marcpardo.eu/marcpardo/zenkey/issues/1195)).
+
+**Breaking, for code built on `zenkey-model`:** `link::Code` gains a variant, and
+`link::Deployment` a field, `default_allow` (each crate's README, "Changes since 0.23"). The
+wire and the authoring format did not change: a 0.23 service and a 0.24 one understand each
+other, and a contract that builds under 0.23 builds under 0.24, at the same fingerprint.
+
+**The texts:** `spec/core.md` 0.121 and `spec/observer.md` 0.39, unchanged; `link.v2` 0.32.
+**The stack:** zenoh 1.10.2 and Rust 1.98, unchanged.
 
 ---
 
