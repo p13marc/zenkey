@@ -125,13 +125,22 @@ def load_jsonl(path):
 
 
 def counters(rows):
-    """{suffix: [(t, value), ...]} for numeric readings."""
+    """{suffix: [(t, value), ...]} for numeric readings.
+
+    A driver puts each reading at `zk2/<system>/<device>/modem.v4/stream/<suffix>`
+    since zenoh-modem moved to zk2 (#214), and at
+    `v1/<host>/telemetry/modem/device/<device>/<suffix>` before."""
     out = {}
     for r in rows:
         k, v = r.get("key"), r.get("value")
         if not k or not isinstance(v, (int, float)) or isinstance(v, bool):
             continue
-        suffix = k.split("/device/", 1)[1].split("/", 1)[1]
+        if "/modem.v4/stream/" in k:
+            suffix = k.split("/modem.v4/stream/", 1)[1]
+        elif "/device/" in k:
+            suffix = k.split("/device/", 1)[1].split("/", 1)[1]
+        else:
+            continue
         out.setdefault(suffix, []).append((r["t"], v))
     return out
 

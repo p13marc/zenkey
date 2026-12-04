@@ -1,0 +1,59 @@
+{
+ "run": "zk2c-w2-bare-r1",
+ "far": {
+  "device_ready..steady_start": {
+   "window_s": 125.8,
+   "samples": 27,
+   "last_at_s": 120.9
+  },
+  "steady_start..steady_end": {
+   "window_s": 2100.0,
+   "samples": 308,
+   "last_at_s": 2097.6
+  },
+  "steady_end..cut": {
+   "window_s": 139.0,
+   "samples": 24,
+   "last_at_s": 135.6
+  },
+  "restore..end": {
+   "window_s": 355.0,
+   "samples": 0,
+   "last_at_s": null
+  },
+  "steady_gaps_over_60_s": [],
+  "first_after_restore_s": null
+ },
+ "air": {
+  "steady_start..steady_end ab": {
+   "sdus": 190,
+   "lost": 13,
+   "bytes": 13048
+  },
+  "steady_start..steady_end ba": {
+   "sdus": 43,
+   "lost": 2,
+   "bytes": 1681
+  },
+  "restore..end ab": {
+   "sdus": 19,
+   "lost": 1,
+   "bytes": 2188
+  },
+  "restore..end ba": {
+   "sdus": 26,
+   "lost": 0,
+   "bytes": 3065
+  }
+ },
+ "closes": {
+  "router_a": {
+   "count": 1,
+   "first": "2026-12-04T23:04:18Z"
+  },
+  "router_b": {
+   "count": 0,
+   "first": null
+  }
+ }
+}

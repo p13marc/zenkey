@@ -24,7 +24,11 @@ end, in both directions, on zenoh-modem's media as a lab simulates them:
   ([below](#w2-with-desiredv2-and-alarmsv2-986s-j5-984s-s4));
 - **the batch's bound** (2026-11-28, #1136): puts of chosen lengths across
   rf0's face, bare, at 16-bit and 32-bit sequence numbers, to find where
-  zenoh starts to fragment ([below](#the-batchs-bound-1136)).
+  zenoh starts to fragment ([below](#the-batchs-bound-1136));
+- **the fork's `zm-1.10.2-r2`** (2026-12-04, zenoh-modem#210): W2 bare and W2
+  zk2c again, each on `r2` and on `r1` side by side, to see whether the link
+  that stalled and never came back now returns
+  ([below](#the-forks-zm-1102-r2-2026-12-04-zenoh-modem210)).
 
 SBD is not measured. Every figure is a day, extrapolated from a window of 10
 to 45 minutes, or of one and two hours at SF9 and SF12 under zk2c, and every
@@ -1877,6 +1881,8 @@ up to 420 s.
      reader heard, and the bare captures. Fixed since by core 0.121's repair subscription
      (#1185), below.
 3. **On W2's path no reopen brought the link back, which is zenoh-modem#210's, not zenkey's.**
+   Fixed by the fork's `zm-1.10.2-r2`
+   ([below](#the-forks-zm-1102-r2-2026-12-04-zenoh-modem210)).
    After driver A's first restart, W2's device and gen behind router A, no far reader got a
    sample for 1 h 50 min, through 11 more reopens of all four kinds. Every probe exited 2,
    none with a false verdict. The far side opening the lane stalled the first transport too.
@@ -2035,6 +2041,62 @@ declaration. But the stall after a lost declaration recurred, once in 12 reopens
 and at this cadence the soak cannot tell main from 1dbce36f. No zenkey fault showed: both
 readers declared again on time and failed nothing, and no tool said more than it heard.
 
+## The fork's `zm-1.10.2-r2` (2026-12-04, zenoh-modem#210)
+
+zenoh-modem found the cause of the stall in [zenoh-modem#210](https://git.marcpardo.eu/marcpardo/zenoh-modem/issues/210), the one behind W2's
+finding 5 and rc-023's finding 3. It was in zenoh, above the driver. Each lane socket was
+woken by the reactor of the runtime that created it. A thread that blocked pushing a
+declaration into a full queue was the same thread that would have woken the queue's
+drain. The fork's `zm-1.10.2-r2` moves each lane socket to the TX runtime's reactor when
+it is connected or accepted, and zenoh-modem ships on it. These runs put W2 back on its
+path, `r2` and `r1` side by side on two paths, cores 0–1 and 2–3, everything else the same:
+- **W2 bare** (`w2-rf-bare-r2`, `-r1`): the `rf` medium, as `w2-rf-bare-3` ran, its loss
+  set at 5 % a minute before the steady window (`LOSS_START=0 LOSS_AT_STEADY=0.05`), and a
+  15-s cut;
+- **W2 zk2c** (`zk2c-w2-bare-r2`, `-r1`): `rf-zk2c` with owner heartbeats, as
+  `rc-023-w2-bare-1` ran, and a 245-s cut.
+
+The drivers' counters were not read (below), so `analyze.py` has no window to price.
+[`reopen.py`](reopen.py) says what crossed from what needs no counters: the far reader's
+samples in each window, the relay's SDUs, and each router's "Closing transport!" lines.
+Its output is `results/<run>/reopen.json`.
+
+| Run | Steady window: samples, the last at | After the restore: first sample, samples | Router A's closes |
+|---|---|---|---:|
+| `w2-rf-bare-r1` | 2,226, the last at 1,868 s of 2,100 | **none in 245 s**, though 116 SDUs crossed A->B | **34** |
+| `w2-rf-bare-r2` | 2,479, the last at 2,098 s, no gap over 60 s | 14.5 s, 273 | 0 |
+| `zk2c-w2-bare-r1` | 308, the last at 2,098 s | **none in 355 s** | **1**, 249 s after the restore |
+| `zk2c-w2-bare-r2` | 310, the last at 2,098 s, no gap over 60 s | 31.9 s, 49 | 0 |
+
+- **On `r1`, W2 bare stalled in its steady window, as `w2-rf-bare-3` had.** The far reader's
+  last sample came 1,868 s in, and router A closed the transport 21 s later with "Unable to
+  push non droppable network message … Closing transport!". From then on it closed one every
+  15 s to 71 s, close to #210's first report (each transport closed 11–16 s after it
+  opened). Each new transport crossed its handshake and declarations and then nothing, and
+  the restore changed nothing.
+- **On `r1`, W2 zk2c carried its steady window and never came back from the cut,** as
+  `rc-023-w2-bare-1` did. A transport opened at the restore, crossed its declarations and
+  stalled. Router A closed it a lease later (240 s).
+- **On `r2` the link carried throughout, and came back from each cut.** There was no close on
+  either router. The relay's seed is fixed, so both zk2c runs lost the same 13 of the steady
+  window's 190 A->B SDUs, and only the router differed.
+- **This is zenoh-modem#210's second done-when:** W2 rerun, and the link returns. The first,
+  a reproduction and a fix in zenoh-modem's lab, is that issue's
+  (`device_face.rs::two_routers_in_one_region_do_not_stall_on_their_declarations`, and the
+  fork's `tests/reactor.rs`).
+- **The counters reader read v1's keys,** which no driver has put since zenoh-modem moved to
+  zk2 (zenoh-modem#214), so `counters-*.jsonl` is empty in all four runs. `measure.sh` and
+  `measure-w2.sh` now read modem.v4's readings (`zk2/*/*/modem.v4/stream/**`, a number
+  each), `COUNTERS_KEY` the v1 selector for an older driver. `analyze.py` reads both key
+  forms. Neither change was run end to end. They were checked on 15 s of a live driver's
+  management plane, which gave 16 readings, `sdu/tx_sdus_total` among them.
+
+Versions: `zenctl` 0.23.0; the owner example from zenkey at 38ee9b86 (main, 0.23.0 with
+#1192 and #1191), and `zk2` from main the same day, debug builds, zenoh 1.10.2; `modem-driver` from
+zenoh-modem at 4eae9f7, a debug build with every feature; the routers from the fork's
+`zm-1.10.2-r2` (c38d6cfa, zenoh-modem's `just zenohd`) and `zm-1.10.2-r1` (2454b10c), rustc
+1.98.1. The harness from a frozen copy, `CONTRACTS` the checkout's.
+
 ## Reproduce
 
 `WORK` defaults to `/srv/dev/targets/zenkey-989`. It holds the binaries and
@@ -2165,6 +2227,27 @@ python3 -I model.py --zk2c > results/model-zk2c.json   # Appendix A's zk2c colum
 python3 -I summary.py                                   # the zk2c tables
 ```
 
+The fork's `zm-1.10.2-r2` (2026-12-04, zenoh-modem#210): each W2 twice, `r2` on cores 0–1 and
+`r1` on cores 2–3 at once (about 45 and 50 minutes), from a frozen copy whose `CONTRACTS` is
+the checkout's. `r2` is in `$WORK/zenohd` (the install above at `--tag zm-1.10.2-r2`) and `r1`
+in `$WORK/zenohd-r1` (at `--tag zm-1.10.2-r1`, `--root $WORK/zenohd-r1`), which `ZENOHD` names:
+
+```bash
+export REPO=$R CONTRACTS=$R/docs/zk2/measurements/wire-baseline/contracts LOSS_START=0 LOSS_AT_STEADY=0.05
+INST=rf BASE=17400 CORES=0-1 timeout 3h taskset -c 0-1 ./measure-w2.sh rf bare w2-rf-bare-r2 &
+INST=rfr1 BASE=17600 CORES=2-3 ZENOHD=$WORK/zenohd-r1/bin/zenohd \
+  timeout 3h taskset -c 2-3 ./measure-w2.sh rf bare w2-rf-bare-r1 &
+wait
+export ZK2C=1 OWNER_HEARTBEAT=1
+INST=w2 BASE=17400 CORES=0-1 timeout 3h taskset -c 0-1 ./measure-w2.sh rf-zk2c bare zk2c-w2-bare-r2 &
+INST=w2r1 BASE=17600 CORES=2-3 ZENOHD=$WORK/zenohd-r1/bin/zenohd \
+  timeout 3h taskset -c 2-3 ./measure-w2.sh rf-zk2c bare zk2c-w2-bare-r1 &
+wait
+for r in w2-rf-bare-r2 w2-rf-bare-r1 zk2c-w2-bare-r2 zk2c-w2-bare-r1; do
+  python3 -I reopen.py $WORK/logs/$r --json results/$r/reopen.json
+done
+```
+
 Release candidate 0.23.0 (2026-11-28, main at 1dbce36f): the baselines' commands under new
 names, side by side on cores 4–5, and the soaks (about 2.2 h each), each from a frozen copy:
 
@@ -2278,7 +2361,7 @@ lossy-setup runs (`w2-smoke-1`, `w2-smoke-2`, `w2-rf-bare-1`,
 | `render.py` | each medium's numbers (`MEDIA`), the layer stacks, the ports and directories of a path; `--ids` the routers' zenoh ids (#1136); `--far-opens` the far side opening the lane with no face (rc-023) |
 | `wire.sh` | brings a path up (`up <medium> <stack>`), lists it (`status`), stops it (`down`), and tells the relay to `cut`, `restore` or take a `loss` |
 | `measure.sh` | one W1 run: the idle window, W1's setup, the W1 window, `marks.json`; `PERIOD_S` is gen's tick, a face's `every_s` |
-| `measure-w2.sh`, `w2-drive.py` | one W2 run: the device and the author through the owner example, the steady window, the acts, the reconnect, the config changes; `OWNER_HEARTBEAT=1` has the device send owner heartbeats under a catalog the far readers hold, and `WATCH=1` adds the host's `watch` and `health` (#1110); `V2=1` puts the desired target and the alarms on desired.v2 and alarms.v2, with a refresh, a change of document and the host's probes among the acts, and `DESIRED_TTL` the watch (#986's J5, #984's S4) |
+| `measure-w2.sh`, `w2-drive.py` | one W2 run: the device and the author through the owner example, the steady window, the acts, the reconnect, the config changes; `OWNER_HEARTBEAT=1` has the device send owner heartbeats under a catalog the far readers hold, and `WATCH=1` adds the host's `watch` and `health` (#1110); `V2=1` puts the desired target and the alarms on desired.v2 and alarms.v2, with a refresh, a change of document and the host's probes among the acts, and `DESIRED_TTL` the watch (#986's J5, #984's S4); each reads the drivers' readings at `COUNTERS_KEY`, modem.v4's since zenoh-modem#214 (v1's before) |
 | `contracts/w2rules.v1.toml` | the device's alarms.v2 table, `alarms.rules`, W2's four rules (lint clean; #984's S4) |
 | `contracts/gendev.v1.toml`, `gendev.json`, `gendev-frames.json` | W2's device: 8 gauges, 4 counters, `oper_change` (lint clean); since revision 1.1, `frames/sample`, the twelve readings as one packed record, three a frame, for #989's zk2c run (telemetry.v2, #983 T4) |
 | `relay.py` | the userspace netem between the two drivers, and a JSON line per datagram |
@@ -2287,6 +2370,7 @@ lossy-setup runs (`w2-smoke-1`, `w2-smoke-2`, `w2-rf-bare-1`,
 | `analyze.py` | the drivers' counters and the relay's capture, per direction and window; W2's elements, acts and reconnect; zk2c's frame and event sizes, and the transports opened; on LoRa under zk2c, when each keep-alive and each frame left; freshness.v2's heartbeats per key: their puts, sizes, SDUs and the element a day, decoded bare and placed under the lean stack; a bare window's desired, alarms and heartbeat messages one by one, and each act's messages with their sizes |
 | `honesty.sh`, `honesty.py` | #989's honesty checks across rf0's face (zk2c), and what each tool said in them; for #1110's honesty run, each owner heartbeat put, what `watch` printed with the catalog and with none, and the descriptor reads that crossed |
 | `setup-loss.py` | what a declaration lost in the setup cost a bare W2 run |
+| `reopen.py` | whether W2's link carried and came back, from what needs no counters: the far reader's samples in each window, the relay's SDUs, each router's "Closing transport!" lines (zenoh-modem#210) |
 | `bound.sh`, `bound.py` | #1136's bound: puts of chosen lengths and QoS across rf0's face, bare, the routers' ids fixing the first sequence number; each put's batch or fragments, decoded, and the largest payload that fit at each QoS and sequence width |
 | `soak.py`, `soak-analyze.py` | rc-023's soak: the zenoh-modem mapping's owners and the host's tools for hours, the link reopened every 10 minutes by a driver's or a router's restart, the probes once the link is back, each process's memory once a minute; `--face` W1-73's path across rf0's plan, and `--readers 2` a second far frame reader on router B for the whole run (rc-023-soak-face-3). Each reopen, what crossed after it, each probe's verdict, and each process's RssAnon and VmSwap over its life; each far frame reader's first frame after each restart, its re-declarations and repairs from its log, and its silences on each resource it heard |
 | `redeclare.sh` | rc-023: a far reader's DeclareSubscriber lost in a cut across rf0's face, and whether its re-declaration (core §8.5) repairs it, alone (`CASE=alone`) and beside a second reader (`CASE=shared`); `WATCH_S` the window after the restore, `READER_LOG` the readers' log filter (#1185) |
@@ -2294,7 +2378,7 @@ lossy-setup runs (`w2-smoke-1`, `w2-smoke-2`, `w2-rf-bare-1`,
 | `model.py` | runs the report's Appendix A and states its figures per direction; `--zk2c` its zk2c column, each LoRa face's uplink a range by link.v2 §2.16, asserted against its run, and W2's owner heartbeat by its layout, asserted against `zk2c-w2-lean-2` and `-bare-2` |
 | `summary.py` | the README's W2, LoRa and zk2c tables, from `results/`, and the heartbeat element with three heartbeats and with one owner heartbeat; the v2 runs' messages, elements and acts |
 | `train-dictionary.sh`, `rf.zdict`, `w2.zdict` | the compress layer's dictionaries: `rf.zdict` from `bare-1` (W1), `w2.zdict` from `w2-rf-bare-2` (W2) |
-| `results/` | each run's `analysis.json`, `marks.json`, relay summary and rendered `configs/`; for the bound runs (`bound-16bit-1`, `bound-32bit-1`) the capture `air.jsonl` too (a face's generated blocks among them, router B's test password redacted); the dictionaries' inputs (`bare-1/air.jsonl`, `w2-rf-bare-2/air.jsonl`); `setup-loss.json`; `model.json`, and `model-zk2c.json` and `zk2c-honesty.json` for the zk2c runs; `zk2c-w2-owner-honesty.json` and each owner-heartbeat run's `catalog.json` for #1110's; each v2 run's probes, `probe_desired-*.json` and `probe_alarms-*.json`, as `zenctl` printed them, and the watch run's `tasking.v2.toml` (#986's J5, #984's S4); rc-023's runs, `rc-023-honesty.json`, the soaks' `analysis.json`, and the re-declaration runs' bare captures (`rc-023-redeclare-*/air.jsonl`, and #1185's `rc-023-repair-check-1/air.jsonl`), with each reader's re-declarations and repairs in `rc-023-redeclare-shared-2/analysis.json`, and the relay's capture of `rc-023-soak-face-3`'s one stall (`reopen-7-air.jsonl`) |
+| `results/` | each run's `analysis.json`, `marks.json`, relay summary and rendered `configs/`; for the bound runs (`bound-16bit-1`, `bound-32bit-1`) the capture `air.jsonl` too (a face's generated blocks among them, router B's test password redacted); the dictionaries' inputs (`bare-1/air.jsonl`, `w2-rf-bare-2/air.jsonl`); `setup-loss.json`; `model.json`, and `model-zk2c.json` and `zk2c-honesty.json` for the zk2c runs; `zk2c-w2-owner-honesty.json` and each owner-heartbeat run's `catalog.json` for #1110's; each v2 run's probes, `probe_desired-*.json` and `probe_alarms-*.json`, as `zenctl` printed them, and the watch run's `tasking.v2.toml` (#986's J5, #984's S4); rc-023's runs, `rc-023-honesty.json`, the soaks' `analysis.json`, and the re-declaration runs' bare captures (`rc-023-redeclare-*/air.jsonl`, and #1185's `rc-023-repair-check-1/air.jsonl`), with each reader's re-declarations and repairs in `rc-023-redeclare-shared-2/analysis.json`, and the relay's capture of `rc-023-soak-face-3`'s one stall (`reopen-7-air.jsonl`); the `r2` runs' `reopen.json` beside their marks, relay summaries and configs (`w2-rf-bare-r2`, `-r1`, `zk2c-w2-bare-r2`, `-r1`) |
 
 Each relay summary's `loss` is the loss it started with. Under `LOSS_START=0`
 that is 0, and the windows' loss was set later on the control port.
