@@ -93,6 +93,21 @@ BINDINGS = {
     "zm-1.10.2-r1": ["tcp", "udp", "tls", "quic", "serial", "unixpipe", "unixsock-stream", "unixsock-dgram",
                      "vsock", "ws"],
 }
+#: §2.4 (link.v2 0.31): ``zm-1.10.2-r<n>``, ``n`` a decimal from 1 with no
+#: leading zero, a later release of the fork, names ``zm-1.10.2-r1``'s binding.
+FORK_RELEASE = "zm-1.10.2-r"
+
+
+def binding_of(name: Any) -> Any:
+    """The binding a policy's ``binding`` names: the name itself, or a later
+    release of the fork as ``zm-1.10.2-r1`` (§2.4); anything else as given."""
+    if type(name) is str and name not in BINDINGS and name.startswith(FORK_RELEASE):
+        n = name[len(FORK_RELEASE):]
+        if n.isascii() and n.isdigit() and not n.startswith("0"):
+            return FORK_RELEASE + "1"
+    return name
+
+
 U32_MAX = link.U32_MAX
 #: §2.1's ``[transport]``: key -> (zenoh's configuration key, required,
 #: the default where optional), in the table's order.
@@ -215,7 +230,7 @@ def parse_policy(text: str) -> tuple[PolicyV2 | None, list[dict[str, Any]]]:
     elif type(services) is not list or any(type(s) is not str or not is_plain_chunk(s) for s in services) \
             or len(set(services)) != len(services):
         out.append(link.finding("bad_value", None, "services"))
-    binding = doc.get("binding")
+    binding = binding_of(doc.get("binding"))
     if "binding" not in doc:
         out.append(link.finding("missing_field", None, "binding"))
     elif binding not in BINDINGS:

@@ -5240,16 +5240,32 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
     fork = ['binding  = "zm-1.10.2-r1"']
     out.append(("link.v2 0.25's cases as its entry tells them (zk2py agrees with each): lints.json's case 20 names "
                 "zenoh-1.10.0 and draws bad_value alone; 75 is case 21 with its binding moved to zenoh-1.10.2, "
-                "unknown_protocol; 76 is case 22 under zenoh-1.10.2 on unixsock-stream, no finding; 77 cases",
+                "unknown_protocol; 76 is case 22 under zenoh-1.10.2 on unixsock-stream, no finding; 77 cases, 78 "
+                "since link.v2 0.31 (#1191)",
                 [len(lints), [x for x in lines(lints[20]["policy"]) if x.startswith("binding")],
                  [f["code"] for f in lints[20]["expect"]], moved(lints[21]["policy"], lints[75]["policy"]),
                  lints[75]["expect"] == lints[21]["expect"], moved(lints[22]["policy"], lints[76]["policy"]),
                  lints[76]["expect"]]
                 + missing(llog, "Case 20 named `zenoh-1.10.2` as the binding v2 does not name. It now names "
                                 "`zenoh-1.10.0`, and still draws `bad_value` alone."),
-                [77, ['binding  = "zenoh-1.10.0"'], ["bad_value"], [stock, two], True,
+                [78, ['binding  = "zenoh-1.10.0"'], ["bad_value"], [stock, two], True,
                  [fork + ['select           = { link_protocols = ["unixsock-dgram"] }'],
                   two + ['select           = { link_protocols = ["unixsock-stream"] }']], []]))
+    r2 = ['binding  = "zm-1.10.2-r2"']
+    out.append(("link.v2 0.31 (#1191): §2.4 names a later release of the fork, zm-1.10.2-r<n>, as the fork's "
+                "binding; lints.json's case 77 is case 22 with its binding moved to zm-1.10.2-r2, no finding, as "
+                "case 22 draws none; zk2py reads r2 and r10 as r1, and r0, r01, a bare r and zm-1.10.3-r1 as no "
+                "binding",
+                [l2_at is not None and _at_least(l2_at.group(1), "0.31"), moved(lints[22]["policy"], lints[77]["policy"]),
+                 lints[77]["expect"], lints[22]["expect"],
+                 [link_v2.binding_of(n) for n in ("zm-1.10.2-r2", "zm-1.10.2-r10", "zm-1.10.2-r0", "zm-1.10.2-r01",
+                                                  "zm-1.10.2-r", "zm-1.10.3-r1")]]
+                + missing(l2, "- **A later release of the fork** names its binding as `zm-1.10.2-r<n>`, `n` a "
+                              "decimal from 1 with no leading zero. It is `zm-1.10.2-r1`'s binding, with its link "
+                              "protocols and the defaults §2.19 reads")
+                + missing(llog, "## link.v2 0.31 — 2026-12-04: §2.4: a later release of the fork"),
+                [True, [fork, r2], [], [],
+                 ["zm-1.10.2-r1", "zm-1.10.2-r1", "zm-1.10.2-r0", "zm-1.10.2-r01", "zm-1.10.2-r", "zm-1.10.3-r1"]]))
     out.append(("link.v2 0.25's transport cases (zk2py agrees with each): 32 is case 3's configuration, nothing "
                 "stated, under zenoh-1.10.2, which is case 4's policy with its binding moved: case 4's emit and its "
                 "three findings, transport_differs and wait_under_lease at wait_before_close and face_timestamping; "
@@ -11874,7 +11890,8 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
              or c["router"].get("timestamping/enabled", 0) is None
              or (isinstance(c["router"].get("timestamping/enabled"), dict)
                  and None in c["router"]["timestamping/enabled"].values())]
-    out.append(("link.v2 0.15's evidence as zk2py counts it: v2/lints.json 75 cases, 77 since 0.25 (round 122), six "
+    out.append(("link.v2 0.15's evidence as zk2py counts it: v2/lints.json 75 cases, 77 since 0.25 (round 122), "
+                "78 since 0.31 (#1191), six "
                 "with opens (69 to 74, from "
                 "0), three of them drawing bad_value at opens and the link.v1 one unknown_field; v2/plan.json gained "
                 "three with users (41 to 43), the first refused near_opens_user alone and the other two planned; "
@@ -11890,7 +11907,7 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 + missing(sc2, "## §4 The far end opens a face bound by a user name (§2.5, §2.18)")
                 + missing(log, "`v2/lints.json` gains six cases, 75 in all", "`v2/plan.json` gains three, 44 in all",
                           "`v2/transport.json` gains three, 24 in all"),
-                [77, [69, 70, 71, 72, 73, 74], [[], [], ["bad_value"], ["bad_value"], ["bad_value", "bad_value"],
+                [78, [69, 70, 71, 72, 73, 74], [[], [], ["bad_value"], ["bad_value"], ["bad_value", "bad_value"],
                                                 ["unknown_field"]],
                  [41, 42, 43], [["near_opens_user opens"], ["binding", "catalog", "faces", "transport"],
                                 ["binding", "catalog", "faces", "transport"]],

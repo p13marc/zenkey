@@ -109,13 +109,13 @@ with the names it could have been.
 ```console
 $ zenctl timing --binding zenoh-1.10.0
 ? 2
-error: invalid value 'zenoh-1.10.0' for '--binding <NAME>': not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1
+error: invalid value 'zenoh-1.10.0' for '--binding <NAME>': not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1, or zm-1.10.2-r<n> for a later release of the fork
 
 For more information, try '--help'.
 
 $ zenctl watchdog --rule dropped --binding zenoh-1.10.0
 ? 2
-error: invalid value 'zenoh-1.10.0' for '--binding <NAME>': not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1
+error: invalid value 'zenoh-1.10.0' for '--binding <NAME>': not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1, or zm-1.10.2-r<n> for a later release of the fork
 
 For more information, try '--help'.
 

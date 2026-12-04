@@ -7,6 +7,33 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.31 — 2026-12-04: §2.4: a later release of the fork, `zm-1.10.2-r<n>`, names the fork's binding (#1191)
+
+zenoh-modem re-released its fork on zenoh 1.10.2 as `zm-1.10.2-r2`, one
+fix in how a link's socket is woken, and no change to a configuration
+key, a default or a link protocol. Its policies could not name it:
+`binding` took three names, and `zm-1.10.2-r2` was `bad_value`. They kept
+`zm-1.10.2-r1` while the routers ran `r2`.
+
+**What changed.**
+- **§2.4, a new item.** `zm-1.10.2-r<n>`, `n` a decimal from 1 with no
+  leading zero, names `zm-1.10.2-r1`'s binding: its link protocols, and
+  the defaults §2.19 reads. A release that changes one of those is a
+  binding of its own, listed in §2.4 before a policy may name it.
+- **`v2/lints.json` gains case 77**, case 22 with its binding moved to
+  `zm-1.10.2-r2`: `unixsock-dgram` under it, no finding, as under
+  `zm-1.10.2-r1`. 78 cases.
+
+**What did not.** §2.1's table still lists the three names: a release is
+spelled as §2.4 says, and a plan, a report or a tool names the binding by
+its first release, `zm-1.10.2-r1`. No finding code, no default and no
+list of link protocols changed.
+
+**Why** a family, and not a name per release: a binding is what a plan
+reads of a router. A release that leaves that alone would otherwise need
+a release of every tool before a deployment could name the router it
+runs, or a policy that names a router it no longer runs.
+
 ## link.v2 0.30 — 2026-11-28: §2.16: `block_over_batch` weighs a put with its allowance, at the transport's `sequence`, and the sequence number's bytes as zenoh masks it, no keyword changed (#1136)
 
 `link.v1` 0.22 makes `frame_over_batch` weigh what crosses, a put's
