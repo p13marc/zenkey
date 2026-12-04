@@ -6,9 +6,17 @@ flag, a badge, a file or a surface is written down here, old beside new.
 
 ## 0.24.0 (2026-12-04)
 
-Released with zenkey 0.24.0 at the `0.24.0` tag, on its libraries. Nothing
-`zengui` does changed: the libraries' changes are in `zenctl`'s `check
-conform` and `acl gen`, and in generated code.
+Released with zenkey 0.24.0 at the `0.24.0` tag, on its libraries.
+
+### A later release of the fork is the fork's binding (#1191)
+
+`link.v2` 0.31 §2.4, read through `zenkey-model`: `zm-1.10.2-r<n>`, `n` a
+decimal from 1 with no leading zero, names `zm-1.10.2-r1`'s binding and its
+defaults.
+
+| Before | Now | Notes |
+|---|---|---|
+| `--binding zm-1.10.2-r2`, or a `--face-policy` whose `binding` is `zm-1.10.2-r2`: refused | taken, as `zm-1.10.2-r1` | the budget badge and the arbitration view read `zm-1.10.2-r1`'s defaults |
 
 ## 0.23.0 (2026-11-28) — the first release from `main`, on zk2
 

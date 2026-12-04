@@ -8,8 +8,12 @@ sitting.
 
 ## 0.24.0 (2026-12-04)
 
-Released with zenkey 0.24.0 at the `0.24.0` tag. Three changes, none to a
-flag's spelling or an exit code's meaning.
+Released with zenkey 0.24.0 at the `0.24.0` tag. Three changes. No flag is
+spelled differently and no exit code means something else, but two inputs
+that were refused are now taken: a face policy naming a later release of the
+fork, and, under `--default-permission allow`, a face the near router opens
+for a user name. A script that relied on either refusal (exit 2) now gets a
+plan.
 
 ### `check conform` dates a state under the owner's catalog (#1192)
 
