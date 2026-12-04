@@ -1266,6 +1266,9 @@ pub enum Code {
     /// the deployment binds by a user name: zenoh's usrpwd binds a user
     /// name only to a link the router accepted (v2 §2.5).
     NearOpensUser,
+    /// Under `allow`, a face the near router opens whose far principal is a
+    /// user name: planned, and nobody across it is authenticated (v2 §2.5).
+    NearOpensUnauthenticated,
 }
 
 impl Code {
@@ -1330,6 +1333,7 @@ impl Code {
             Self::PresenceRequired => "presence_required",
             Self::EpochOnDevice => "epoch_on_device",
             Self::NearOpensUser => "near_opens_user",
+            Self::NearOpensUnauthenticated => "near_opens_unauthenticated",
         }
     }
 
@@ -1360,7 +1364,8 @@ impl Code {
             | Self::BlockOverBatch
             | Self::KeepAliveNotSuppressed
             | Self::TimedDownsampled
-            | Self::EpochOnDevice => Severity::Warning,
+            | Self::EpochOnDevice
+            | Self::NearOpensUnauthenticated => Severity::Warning,
             _ => Severity::Error,
         }
     }
@@ -3210,6 +3215,12 @@ pub struct Deployment {
     /// §11.1): a face the near router opens binds none of them, so a
     /// link.v2 plan refuses one whose far principal is (v2 §2.5).
     pub users: BTreeSet<String>,
+    /// Whether the routers' `default_permission` is `allow` (core §11.2):
+    /// a face the near router opens is then planned where its far principal
+    /// is a user name, and warned of, since the face's subject, bound by its
+    /// link protocols, carries the principal's denies whoever opened (v2
+    /// §2.5). Under `deny`, the default, it is refused.
+    pub default_allow: bool,
     /// The listed services, by name, whose owner heartbeats the deployment
     /// turns on (`freshness.v2` §2.4; §2.3, #1145). A `link.v1` plan warns
     /// of each that implements an interface whose heartbeat crosses a face
@@ -3565,10 +3576,18 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
             }
         }
     }
-    // A face the near router opens binds no user name (v2 §2.5).
+    // A face the near router opens binds no user name (v2 §2.5): refused
+    // under `deny`, where the far principal's grants would bind nothing, and
+    // warned of under `allow`, where its denies hold through the face's
+    // subject and nobody across the face is authenticated.
+    let mut unauthenticated: BTreeSet<&str> = BTreeSet::new();
     for (name, face) in &policy.faces {
         if face.opens == Opens::Near && deployment.users.contains(&face.far) {
-            errors.push(Finding::new(Code::NearOpensUser, Some(name), "opens"));
+            if deployment.default_allow {
+                unauthenticated.insert(name.as_str());
+            } else {
+                errors.push(Finding::new(Code::NearOpensUser, Some(name), "opens"));
+            }
         }
     }
     if !errors.is_empty() {
@@ -3608,6 +3627,16 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
             )
         })
         .collect();
+    for (p, _) in &mut faces {
+        if unauthenticated.contains(p.name.as_str()) {
+            p.findings.push(Finding::new(
+                Code::NearOpensUnauthenticated,
+                Some(&p.name),
+                "opens",
+            ));
+            sort_findings(&mut p.findings);
+        }
+    }
     if v2 {
         // An exposed frame no face lets across (v2 §2.7).
         let crossing: BTreeSet<String> = faces

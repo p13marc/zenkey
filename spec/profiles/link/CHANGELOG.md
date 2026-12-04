@@ -7,6 +7,36 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.32 — 2026-12-04: §2.5: under `allow`, a face the near router opens is planned and warned of, `near_opens_unauthenticated`
+
+zenoh-modem's SBD remote opens its link: the ground is powered and answers
+rings, and a remote that sleeps cannot be called. Its face names the ground
+as its far principal, a user name, so its plan was refused
+`near_opens_user`, and its files said `opens = "far"` while the remote
+opened.
+
+**What changed.**
+- **§2.5.** `near_opens_user` is the refusal under `default_permission:
+  deny`. Under `allow` the generator plans the face and warns
+  `near_opens_unauthenticated`: the face's subject, bound by its link
+  protocols, sits in the far principal's policy (`link.v1` §2.4), so
+  every deny holds whoever opened, and the user name binds nothing.
+- **§2.3** lists the warning; the table of what a tool can be asked says
+  what each posture draws.
+- **`v2/plan.json` gains case 60**, case 41 under `allow`: its plan, with
+  the warning at `opens`. A case may give `default_permission`; one that
+  gives none reads as `deny`, as every case did.
+
+**What did not.** Under `deny` nothing changed, refusal and text. No deny
+of a plan changed: the face's subject was already in the far principal's
+policy under `allow`.
+
+**Why** a warning and not a principal of another kind: under `allow` the
+plan's protection never depended on the user name, which binds only a
+session that authenticated, and core §11's principals stay transport
+identities. What the near end opening costs is authentication, and the
+warning says so where the plan is read (core §11.3).
+
 ## link.v2 0.31 — 2026-12-04: §2.4: a later release of the fork, `zm-1.10.2-r<n>`, names the fork's binding (#1191)
 
 zenoh-modem re-released its fork on zenoh 1.10.2 as `zm-1.10.2-r2`, one

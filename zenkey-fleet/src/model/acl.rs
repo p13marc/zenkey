@@ -1520,7 +1520,13 @@ pub fn plan_acl(
     };
     let faces: Vec<FacePlan> = match policy {
         None => Vec::new(),
-        Some(p) => plan_faces(p, enrollment, &mut contracts, opts.catalog.as_ref())?,
+        Some(p) => plan_faces(
+            p,
+            enrollment,
+            &mut contracts,
+            opts.catalog.as_ref(),
+            opts.default_permission == AclPermission::Allow,
+        )?,
     };
 
     // The enrolled addresses, and what each implements: every holder's
@@ -2260,9 +2266,11 @@ fn plan_faces(
     enrollment: &Enrollment,
     contracts: &mut Contracts<'_>,
     catalog: Option<&zenkey_model::catalog::Catalog>,
+    default_allow: bool,
 ) -> Result<Vec<FacePlan>> {
     let mut dep = link::Deployment {
         catalog: catalog.cloned(),
+        default_allow,
         // The principals bound by a usrpwd user name (link.v2 §2.5).
         users: enrollment
             .principal
@@ -2645,6 +2653,12 @@ pub fn link_says(code: link::Code) -> &'static str {
              accepts it, never the other way, so the near router would bind no user to the \
              far end's link. Have the far end open it (opens = \"far\"), or bind the far \
              principal by a CN (link.v2 §2.5)"
+        }
+        C::NearOpensUnauthenticated => {
+            "the near router opens the face, and under allow its far principal's denies hold \
+             through the face's subject, bound by its link protocols, whoever opened: the user \
+             name binds nothing, and nobody across the face is authenticated (link.v2 §2.5, \
+             core §11.3)"
         }
         _ => "the face policy's linter refuses it (§2.1)",
     }

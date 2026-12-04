@@ -830,7 +830,8 @@ def _catalog(doc: Any) -> Any:
 
 
 def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[str, Any],
-         catalog_doc: Any = None, users: list[str] | None = None, owner_heartbeats: Any = None) -> dict[str, Any]:
+         catalog_doc: Any = None, users: list[str] | None = None, owner_heartbeats: Any = None,
+         default_permission: str | None = None) -> dict[str, Any]:
     """``plan.json``'s ``expect``: the binding, the catalog id, the transport
     (None for a ``link.v1`` policy) and each face's plan, a link.v2 face's
     with its ``reply_timeout_ms`` and, with ``frames``, its listed frames; or
@@ -843,7 +844,10 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
     asked. ``owner_heartbeats`` (link.v1 0.21 §2.3) is the listed services
     whose owner heartbeats the deployment turns on: a link.v1 policy's plan
     reads it, as link.v1's does, and a link.v2 policy's draws nothing from it
-    (0.27 §2.9, "The deployment's word changes nothing here")."""
+    (0.27 §2.9, "The deployment's word changes nothing here").
+    ``default_permission`` (0.32 §2.5) is the routers' posture: ``"allow"``
+    plans a face the near router opens with a user-name far principal and
+    warns ``near_opens_unauthenticated``; anything else reads as ``deny``."""
     policy, findings = parse_policy(policy_text)
     if policy is None:
         return {"refused": findings}
@@ -880,7 +884,10 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
                           for f in policy.faces]}
     listed = sorted({i for s in [*policy.services, *devices] for i in implements[s]}, key=link._bytes)
     errors = packed_required(interfaces, listed)
-    errors += near_opens_user(policy, users)
+    allow = default_permission == "allow"
+    if not allow:
+        errors += near_opens_user(policy, users)
+    unauthenticated = {f["face"] for f in near_opens_user(policy, users)} if allow else set()
     readings = [FaceReading(f, policy.transport, devices) for f in policy.faces]
     faces = []
     for f, rd in zip(policy.faces, readings):
@@ -900,6 +907,11 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
                             more.append(link.finding("epoch_on_device", f.face.name, name, "warning"))
             if more:
                 fp["findings"] = link.sort_findings(fp["findings"] + more)
+        if f.face.name in unauthenticated:
+            # §2.5 (0.32): "Under allow ... A generator plans the face and
+            # warns near_opens_unauthenticated".
+            fp["findings"] = link.sort_findings(
+                fp["findings"] + [link.finding("near_opens_unauthenticated", f.face.name, "opens", "warning")])
         faces.append(fp)
     errors += _face_errors(policy, readings, listed, faces)
     if catalog_doc is not None:
