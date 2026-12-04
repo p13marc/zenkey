@@ -235,8 +235,11 @@ async fn alarms_date_a_modem_owners_confirmation() {
     svc.close().await.expect("closed");
 }
 
-/// `check conform --catalog`: the alarms GET's entry and the health
-/// reading's status dated at about now; with no catalog, undated.
+/// `check conform --catalog`: the alarms GET's entry, the health reading's
+/// status and the suite's own GET of each state dated at about now; with no
+/// catalog, undated. The suite's GET was dated under 0 until #1192, so a
+/// state confirmed by the owner's heartbeat read stale under any catalog
+/// with an epoch.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn conform_dates_a_modem_owners_confirmations() {
     let (_r, ep) = router(None).await;
@@ -290,7 +293,28 @@ async fn conform_dates_a_modem_owners_confirmations() {
             .and_then(|s| s.status)
             .and_then(|s| s.stamp)
     };
+    // The suite's GET of `health.v1`'s states: each row's last confirmation.
+    let state_stamps = |obs: &zenkey_fleet::bus::conform::ConformObservation| {
+        obs.gets
+            .values()
+            .filter_map(|g| g.as_ref().ok())
+            .flat_map(|r| r.rows.iter())
+            .filter_map(|row| row.last_confirmation.clone())
+            .collect::<Vec<_>>()
+    };
     let dated = observe(true).await;
+    let states = state_stamps(&dated);
+    assert!(
+        !states.is_empty(),
+        "the suite read no confirmed state: {:?}",
+        dated.gets
+    );
+    for stamp in &states {
+        assert!(
+            about_now_text(&stamp.time),
+            "a state's confirmation dated under another epoch than the catalog's: {stamp:?}"
+        );
+    }
     let alarm = alarm_stamp(&dated).expect("the alarm dated under the catalog's epoch");
     assert!(about_now(alarm.get_time().to_system_time()), "{alarm:?}");
     let status = status_stamp(&dated).expect("the status dated under the catalog's epoch");
@@ -299,6 +323,12 @@ async fn conform_dates_a_modem_owners_confirmations() {
     assert!(
         alarm_stamp(&undated).is_none() && status_stamp(&undated).is_none(),
         "no catalog given: undated, never under 0"
+    );
+    assert!(
+        state_stamps(&undated)
+            .iter()
+            .all(|s| !about_now_text(&s.time)),
+        "no catalog given: a state's confirmation is not dated as if the catalog were held"
     );
     svc.close().await.expect("closed");
 }

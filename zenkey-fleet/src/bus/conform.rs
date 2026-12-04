@@ -667,6 +667,7 @@ pub async fn observe(
     let suite = suite(
         bus,
         offline,
+        catalogs,
         address.clone(),
         iface.clone(),
         asked_fp,
@@ -723,6 +724,7 @@ pub async fn observe(
 async fn suite(
     bus: &DoctorBus,
     offline: &ContractSet,
+    catalogs: &crate::model::deployment::Catalogs,
     address: Addr,
     iface: IfaceId,
     asked_fp: Option<String>,
@@ -732,6 +734,16 @@ async fn suite(
 ) -> ConformObservation {
     let t = spec.timeout;
     let session = &bus.session;
+    // A GET's answer is dated under the catalog the owner's descriptor
+    // names, read through the catalogs given, as the alarms, health and
+    // config reads are (#1087): under epoch 0, a state the owner confirmed
+    // by its heartbeat reads stale under any catalog with an epoch (#1192).
+    let dating = catalogs.dating(match &presence {
+        Ok(o) => crate::model::deployment::Stated::of(
+            &crate::model::catalog::Catalog::new(o).stated_catalogs(&address),
+        ),
+        Err(_) => crate::model::deployment::Stated::Unread,
+    });
     let mut obs = ConformObservation {
         namespace: bus.namespace.clone(),
         address,
@@ -898,7 +910,7 @@ async fn suite(
                 timeout: t,
             };
             let name = zenkey::implementation::resource_name(r);
-            let got = crate::bus::consume::get_state_answer(session, read)
+            let got = crate::bus::consume::get_state_answer_in(session, read, dating)
                 .await
                 .map(|(report, done)| {
                     complete.insert(name.clone(), done);
