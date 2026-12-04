@@ -325,10 +325,9 @@ async fn conform_dates_a_modem_owners_confirmations() {
         "no catalog given: undated, never under 0"
     );
     assert!(
+        state_stamps(&undated).is_empty(),
+        "no catalog given: each state's confirmation undated, never under 0: {:?}",
         state_stamps(&undated)
-            .iter()
-            .all(|s| !about_now_text(&s.time)),
-        "no catalog given: a state's confirmation is not dated as if the catalog were held"
     );
     svc.close().await.expect("closed");
 }

@@ -204,14 +204,18 @@ pub async fn get_state_answer_in(
     // freshness.v2 §2.6 (text 0.7): a snapshot's live entry carries its
     // member's confirmation, 1 at the snapshot's time, 2 at its last
     // confirmation, both on the owner's clock from the deployment epoch.
+    // A catalog the reader does not hold, or epochs that disagree, date
+    // nothing: never under 0 (core §8.6), as the alarms and health readers
+    // leave an entry undated (#1087, #1192). Nothing stated at all reads
+    // under 0, assumed, which a rendering says.
     let confirmations = got.confirmations;
-    let at_epoch = epoch
-        .epoch
-        .given()
-        .unwrap_or(zenkey_model::catalog::EPOCH_WITHOUT_CATALOG);
+    let at_epoch = match epoch.epoch {
+        Epoch::Assumed => Some(zenkey_model::catalog::EPOCH_WITHOUT_CATALOG),
+        other => other.given(),
+    };
     let confirmation_of = |key: &str| {
         let c = confirmations.get(key)?;
-        let ms = u64::try_from(c.at()?.unix_ms(at_epoch)?).ok()?;
+        let ms = u64::try_from(c.at()?.unix_ms(at_epoch?)?).ok()?;
         Some(stamp(&zenoh::time::Timestamp::new(
             zenoh::time::NTP64::from(Duration::from_millis(ms)),
             crate::bus::query::owner_clock(key),
