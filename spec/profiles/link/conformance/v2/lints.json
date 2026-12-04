@@ -1409,7 +1409,7 @@
     },
     {
       "expect": [],
-      "note": "case 22 under `zm-1.10.2-r2`, a later release of the fork, which names the fork's binding: `unixsock-dgram`, no finding (§2.4)",
+      "note": "case 22 under `zm-1.10.2-r2`, a later release of the fork, which names the fork's binding: `unixsock-dgram`, no finding (§2.4). Written by reading link.v2 0.31",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r2\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-dgram\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\n"
     }
   ],

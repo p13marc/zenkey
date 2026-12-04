@@ -234,6 +234,10 @@ impl Profile {
     }
 }
 
+/// The prefix of a release of the fork on zenoh 1.10.2, `zm-1.10.2-r<n>`
+/// (v2 §2.4).
+const FORK_RELEASE: &str = "zm-1.10.2-r";
+
 /// The zenoh a near router runs (v2 §2.4): it names the router's link
 /// protocols, and the defaults a configuration that omits a transport key
 /// runs with (v2 §2.19). A `link.v1` policy reads as `zenoh-1.10.1`.
@@ -350,10 +354,6 @@ impl fmt::Display for UnknownBinding {
         )
     }
 }
-
-/// The prefix of a release of the fork on zenoh 1.10.2, `zm-1.10.2-r<n>`
-/// (v2 §2.4).
-const FORK_RELEASE: &str = "zm-1.10.2-r";
 
 impl std::error::Error for UnknownBinding {}
 
