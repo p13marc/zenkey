@@ -8,6 +8,19 @@
 > the policies here attach a client, and the ground opens each RF and LoRa link. The text below
 > is the mapping as it was written, and `zenkey-build`'s fixture still generates this
 > `modem.v3` (`zenkey-build/fixtures/codegen-test`).
+>
+> **The faces here are the draft's too** (#1209), and zenoh-modem's have moved on from them
+> since 2026-12-05 (its `1df65a1`):
+>
+> | | `faces/` here | zenoh-modem's `configs/faces/` |
+> |---|---|---|
+> | `binding` | `zm-1.10.2-r1` | `zm-1.10.2-r2`, the fork's fix of a lane that could stall for `wait_before_close` after a reopen (zenoh-modem#210) |
+> | `catalog` | `8982cc41` | `3af1fc73`: `modem.v4`, with the `arq` layer's four readings |
+> | `batch_bytes` | RF 222; LoRa 224 at SF7 and SF12, 117 at SF9 | RF 216; LoRa 218 at every spreading factor: the `arq` layer's six-byte header on every frame, and SF9 under the fragment layer as SF12 is |
+> | RF and LoRa `arq` | `false`, so their plans warn `no_arq` | `true`: the driver repeats a lost frame between two zenoh-modems where the radio cannot, and a frame it gives up on ends the link (zenoh-modem#211) |
+>
+> "The chip has no ARQ", in the LoRa faces' comments, is still true of the SX1262. It is no
+> longer true of the link zenoh-modem runs over it.
 
 zenoh-modem carries stock Zenoh 1.10 over non-IP modems:
 - RF at 220 B MTU and 2,400 bit/s;
