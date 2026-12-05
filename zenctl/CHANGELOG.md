@@ -20,11 +20,12 @@ it reads as, once, where the two differ. The JSON is unchanged: its
 |---|---|---|
 | `acl gen`: `transport (link.v2 §2.16), the router running zm-1.10.2-r1: …` | `… the router running zm-1.10.2-r2 (read as zm-1.10.2-r1): …` | the table only |
 | `check face`: `transport (link.v2 §2.19), an omitted key read at zm-1.10.2-r1's default:` | `… an omitted key read at the defaults of zm-1.10.2-r2 (read as zm-1.10.2-r1):` | the table only |
-| `check face`, `acl gen --check`: `… read as data, in zenoh 1.10.1's shapes and zm-1.10.2-r1's link protocols …` | `… and the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1) …` | a coverage note |
+| `check face`: `… read as data, in zenoh 1.10.1's shapes and zm-1.10.2-r1's link protocols …` | `… and the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1) …` | a coverage note |
 | `check face`: `stock zenoh's loader refuses zm-1.10.2-r1's link protocols, so …` | `stock zenoh's loader refuses the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1), so …` | a coverage note |
 
 A policy naming `zm-1.10.2-r1` itself reads `the link protocols of
-zm-1.10.2-r1`, with no `(read as …)`.
+zm-1.10.2-r1`, with no `(read as …)`. `acl gen --check` names no binding
+and is unchanged: it still says "the binding".
 
 ## 0.25.0 (2026-12-05)
 
