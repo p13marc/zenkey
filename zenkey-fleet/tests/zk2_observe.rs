@@ -233,14 +233,26 @@ async fn rate_groups_keys_by_address_and_resource() {
     )
     .await
     .expect("monitor");
-    eventually("the writers match", || async {
+    // Every key put is matched before the puts (#1028): the monitor's
+    // `zk2/**` and `rt/**` are two subscriptions, and the first writer's
+    // match said only that the first had reached the router. A sample put
+    // before its subscription reaches the router is lost, and the count
+    // stays under 15 ("never: every sample counted", 2026-11-27).
+    let chatter = bed
+        .owners
+        .declare_publisher("rt/chatter")
+        .await
+        .expect("a publisher");
+    eventually("the writers and the foreign key match", || async {
         w0.matching().await.unwrap_or(false)
+            && w1.matching().await.unwrap_or(false)
+            && chatter.matching_status().await.is_ok_and(|m| m.matching())
     })
     .await;
     for _ in 0..5 {
         w0.put_value(&json!({"stats": {}})).await.expect("put");
         w1.put_value(&json!({"stats": {}})).await.expect("put");
-        bed.owners.put("rt/chatter", "x").await.expect("put");
+        chatter.put("x").await.expect("put");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     eventually("every sample counted", || async {

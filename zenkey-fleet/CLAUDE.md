@@ -583,7 +583,8 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   `RuleAlarms::open` (the `alert-firing` rule) reach `EntryEpochs`, so the
   health, alarms, conform and watchdog readers date a snapshot's confirmations under the catalog each owner's
   descriptor names (`tests/catalog_dating.rs`, an owner under
-  zenoh-modem's `0ff6bf6d`).
+  zenoh-modem's `0ff6bf6d`; each reader is run once the owner answers
+  through the tool, since `check conform` reads presence once, #1028).
   A call's forms alone (#985 C4b; C4d, core 0.99, removed the bare
   wire): `model::render`'s `read` reads a `response` or `summary` under
   `zenoh/bytes` as the value form (`Payload::Record`, or `Refused`, never

@@ -924,7 +924,14 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   zenoh 1.10.1 lists a reopened transport's link before the router's face
   exists, and a GET asked between the two ends at once with no reply
   (`presence.rs`' s10 step 9 reads a token past the router; the window
-  #914's `OPEN_MARGIN` waits out for the runtime's barrier).
+  #914's `OPEN_MARGIN` waits out for the runtime's barrier). Until the
+  router answers a writer's interest in subscribers, zenoh 1.10.2's
+  client sends its puts to the router anyway, so a put made as its owner
+  starts can reach a subscriber declared after it (`frames.rs`' s6 has
+  another reader hear the frames before S joins, then waits for O to
+  know it gone); and a presence wait whose first round its deadline cuts
+  reads once, so `bindings.rs`' r5 first waits for the token that read
+  finds.
   `common::lossy_link_to` + `Link::lose_up(text)` / `lose_next_up()` drop
   the next batch the dialler sends holding `text`, or the next but a
   keep-alive (stream-link framing), for `constrained.rs`'s §9; §8 is a 1.5 s raw queryable against

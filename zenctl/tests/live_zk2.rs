@@ -9997,6 +9997,31 @@ async fn config_v2_set_after_the_link_opens_again() {
                 .unwrap()
         }
     };
+    // Through B, a read of the owner's record: what a set reads first.
+    let get = || {
+        let argv: Vec<String> = [
+            "config",
+            "get",
+            "lab/rf0",
+            "--clocks-synced",
+            "--format",
+            "json",
+            "-c",
+            &b_tcp,
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+        let home = bus.home.clone();
+        async move {
+            let r = tokio::task::spawn_blocking(move || run(&argv, &home, None, None))
+                .await
+                .unwrap();
+            r.code == 0
+                && serde_json::from_str::<Value>(&r.stdout)
+                    .is_ok_and(|d| d["profile"] == "config.v2" && d["premise"] == "listed")
+        }
+    };
     // Before: through B, a set answered with the record, rerun until the
     // owner's presence reaches B, within [`SETTLE`].
     let deadline = Instant::now() + SETTLE;
@@ -10007,9 +10032,9 @@ async fn config_v2_set_after_the_link_opens_again() {
     }
     exits(&before, 0);
     assert_eq!(before.json()["profile"], "config.v2", "{before}");
-    // The link drops and opens again, and a set made at once after it;
-    // then a cut past the lease, which both ends' leases close, as W2's
-    // reconnect was, and a set after B's next transport.
+    // The link drops and opens again, and a set made once the owner reads
+    // through B again; then a cut past the lease, which both ends' leases
+    // close, as W2's reconnect was, and a set after B's next transport.
     let (a_zid, b_zid) = (bus._router.zid(), b.zid());
     for (i, value) in ["30000", "40000"].into_iter().enumerate() {
         if i == 0 {
@@ -10029,6 +10054,13 @@ async fn config_v2_set_after_the_link_opens_again() {
             b.info().peers_zid().await.any(|z| z == a_zid)
         })
         .await;
+        // And the owner reaches B again (#1028): B lists A once their
+        // transport is up, before A's declarations of the owner have
+        // crossed it, and a set made between the two read the owner's
+        // instance token alone (`"presence": "instance_only"`), so it fell
+        // back to config.v1 and drew silence. Waited for with a read, so
+        // each value is set once.
+        settles("a read through B finds the owner's record again", get).await;
         let after = set(value).await;
         exits(&after, 0);
         let doc = after.json();

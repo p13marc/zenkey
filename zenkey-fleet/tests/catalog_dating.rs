@@ -170,6 +170,25 @@ async fn health_dates_a_modem_owners_confirmation() {
     svc.close().await.expect("closed");
 }
 
+/// `zenctl alarms --catalog`'s reading of the owner's alarms, through the
+/// catalogs [`given`].
+async fn read_alarms(tool: &zenoh::Session, modem: bool) -> zenkey_fleet::report::AlarmsReport {
+    let mut spec = zenkey_fleet::AlarmSpec::new(T);
+    spec.clocks_synced = true;
+    spec.archives = false;
+    spec.catalogs = given(modem);
+    zenkey_fleet::run_alarms(
+        tool,
+        None,
+        "",
+        zenkey_fleet::AlarmScope::of(&addr()),
+        spec,
+        zenkey_model::alarms::Severity::Warning,
+        || {},
+    )
+    .await
+}
+
 /// `zenctl alarms --catalog`: the alarm's confirmation dated at about now,
 /// and it reads firing; with no catalog, undated.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -177,25 +196,7 @@ async fn alarms_date_a_modem_owners_confirmation() {
     let (_r, ep) = router(None).await;
     let (owners, tool) = (client(&ep).await, client(&ep).await);
     let (svc, key) = modem_owner(&owners).await;
-    let read = |modem: bool| {
-        let tool = tool.clone();
-        async move {
-            let mut spec = zenkey_fleet::AlarmSpec::new(T);
-            spec.clocks_synced = true;
-            spec.archives = false;
-            spec.catalogs = given(modem);
-            zenkey_fleet::run_alarms(
-                &tool,
-                None,
-                "",
-                zenkey_fleet::AlarmScope::of(&addr()),
-                spec,
-                zenkey_model::alarms::Severity::Warning,
-                || {},
-            )
-            .await
-        }
-    };
+    let read = |modem: bool| read_alarms(&tool, modem);
     eventually("the owner answers its alarm", || async {
         read(true)
             .await
@@ -245,6 +246,19 @@ async fn conform_dates_a_modem_owners_confirmations() {
     let (_r, ep) = router(None).await;
     let (owners, tool, raw) = (client(&ep).await, client(&ep).await, client(&ep).await);
     let (svc, key) = modem_owner(&owners).await;
+    // The owner and its alarm reach the tool before the suite reads them,
+    // as the two readers above wait for theirs (#1028): `check conform`
+    // reads presence once, and one read as the owner starts can find none
+    // of its tokens yet, which leaves nothing of it read ("the alarm dated
+    // under the catalog's epoch", 2026-11-22, the test over in 0.6 s).
+    eventually("the owner answers its alarm", || async {
+        read_alarms(&tool, true)
+            .await
+            .alarms
+            .iter()
+            .any(|r| r.alarm.as_ref().is_some_and(|a| a.alert_key == key))
+    })
+    .await;
     let bus = zenkey_fleet::DoctorBus {
         session: tool.clone(),
         raw,
