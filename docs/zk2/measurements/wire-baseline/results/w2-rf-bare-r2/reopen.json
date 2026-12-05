@@ -1,0 +1,59 @@
+{
+ "run": "w2-rf-bare-r2",
+ "far": {
+  "device_ready..steady_start": {
+   "window_s": 134.4,
+   "samples": 156,
+   "last_at_s": 132.7
+  },
+  "steady_start..steady_end": {
+   "window_s": 2100.0,
+   "samples": 2479,
+   "last_at_s": 2098.2
+  },
+  "steady_end..cut": {
+   "window_s": 199.0,
+   "samples": 235,
+   "last_at_s": 198.1
+  },
+  "restore..end": {
+   "window_s": 245.0,
+   "samples": 273,
+   "last_at_s": 244.2
+  },
+  "steady_gaps_over_60_s": [],
+  "first_after_restore_s": 14.5
+ },
+ "air": {
+  "steady_start..steady_end ab": {
+   "sdus": 2488,
+   "lost": 122,
+   "bytes": 200536
+  },
+  "steady_start..steady_end ba": {
+   "sdus": 855,
+   "lost": 41,
+   "bytes": 3945
+  },
+  "restore..end ab": {
+   "sdus": 344,
+   "lost": 14,
+   "bytes": 34177
+  },
+  "restore..end ba": {
+   "sdus": 112,
+   "lost": 6,
+   "bytes": 2283
+  }
+ },
+ "closes": {
+  "router_a": {
+   "count": 0,
+   "first": null
+  },
+  "router_b": {
+   "count": 0,
+   "first": null
+  }
+ }
+}

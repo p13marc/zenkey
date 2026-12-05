@@ -66,12 +66,16 @@ mkdir -p "$LOGS"
 W=$HERE/wire.sh
 BIN=${BIN:-$WORK/bin}
 
+# Each driver's readings, as its management plane puts them: modem.v4's
+# streams, a number each, since zenoh-modem moved to zk2 (zenoh-modem#214).
+# A driver from before that puts v1's keys, `COUNTERS_KEY='v1/*/telemetry/modem/device/*/**'`.
+COUNTERS_KEY=${COUNTERS_KEY:-'zk2/*/*/modem.v4/stream/**'}
 trap '$W down || true' EXIT
 
 $W up "$MEDIUM" "$STACK"
 LEASE_S=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["lease"] // 1000)' "$WORK/cfg/$INST/params.json")
 for d in a b; do
-  $W start "counters-$d" bash -c "$BIN/zenctl echo 'v1/*/telemetry/modem/device/*/**' --no-decode --format ndjson \
+  $W start "counters-$d" bash -c "$BIN/zenctl echo '$COUNTERS_KEY' --no-decode --format ndjson \
     -c unixsock-stream/$WORK/run/$INST/$d/mgmt.sock | python3 -I -u $HERE/stamp.py $LOGS/counters-$d.jsonl"
 done
 sleep 10
