@@ -39,6 +39,15 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.24
+
+- **A face policy keeps the binding's name as it spells it**
+  ([#1204](https://git.marcpardo.eu/marcpardo/zenkey/issues/1204)).
+  `link::FacePolicy::binding_name` is `zm-1.10.2-r2` for a policy naming
+  it, beside a `binding` that reads it as `Binding::Zm1_10_2R1`, so what a
+  plan writes for a reader names the release the policy names.
+  - **Breaking:** a `FacePolicy` struct literal needs `binding_name`.
+
 ## Changes since 0.23
 
 - **A later release of the fork names the fork's binding** (`link.v2`

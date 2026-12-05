@@ -133,6 +133,17 @@ Explorer *configuration* — named connection contexts, `~/.config`, the
 completion cache — is not here; it lives in `zenkey-explorer-config`, so a
 library consumer of this crate does not pay for `dirs` and `toml`.
 
+## Changes since 0.24
+
+- **The block `acl gen` writes names the binding the policy names**
+  ([#1204](https://git.marcpardo.eu/marcpardo/zenkey/issues/1204)). Over a
+  policy naming `zm-1.10.2-r2` its transport block's comment said
+  "binding zm-1.10.2-r1", the binding `r2` reads as. It now says `r2`,
+  from `report::AclPlan::binding_name`, which the report's JSON leaves
+  out: its `binding` stays the binding's own name. Nothing else in the
+  block changes.
+  - **Breaking:** an `AclPlan` struct literal needs `binding_name`.
+
 ## Changes since 0.23
 
 - **`check conform` dates a state under the owner's catalog**
