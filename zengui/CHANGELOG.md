@@ -7,8 +7,10 @@ flag, a badge, a file or a surface is written down here, old beside new.
 ## 0.25.0 (2026-12-05)
 
 Released with zenkey 0.25.0 at the `0.25.0` tag, on its libraries. Nothing
-`zengui` does changed: the libraries' one change is to a comment in the
-block that `zenctl`'s `acl gen` writes (#1204).
+`zengui` does changed. The libraries' change is a field, `binding_name`, on
+`zenkey-model`'s `FacePolicy` and `zenkey-fleet`'s `AclPlan` (#1204), which
+`zengui` does not read: only `zenctl`'s `acl gen` does, for a comment in
+the block it writes.
 
 ## 0.24.0 (2026-12-04)
 
