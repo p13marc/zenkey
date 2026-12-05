@@ -7,15 +7,43 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own |
+
+---
+
+## 0.25.0 — `acl gen` names the fork's release the policy names (2026-12-05)
+
+**Release commit** on 2026-12-05, with the `0.25.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.25.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.25.0.
+
+Both changes are about the fork's `zm-1.10.2-r2`, which zenoh-modem's face policies name since
+its move to 0.24.
+- **The block `zenctl acl gen` writes names the binding the policy names** ([#1204](https://git.marcpardo.eu/marcpardo/zenkey/issues/1204)).
+  Over a policy naming `zm-1.10.2-r2`, the comment above the transport block said "binding
+  zm-1.10.2-r1", the binding `r2` reads as (`link.v2` §2.4). It now names `r2`. The block is
+  otherwise byte-equal, and the JSON plan's `binding` is still the binding's own name.
+- **W2 on the fork's `r2`, beside `r1`** (`docs/zk2/measurements/wire-baseline/README.md`,
+  zenoh-modem#210). On `r1`, W2 bare stalled in its steady window and W2 zk2c never came back
+  from its cut. On `r2` both carried throughout and came back 14.5 s and 31.9 s after the
+  restore.
+
+**Breaking, for code built on `zenkey-model` or `zenkey-fleet`:** `link::FacePolicy` and
+`report::AclPlan` each gain a public field, `binding_name` (each crate's README, "Changes since
+0.24"), so a struct literal of either needs it. `AclPlan`'s is left out of its JSON. The wire and
+the authoring format did not change: a 0.24 service and a 0.25 one understand each other, and a
+contract that builds under 0.24 builds under 0.25, at the same fingerprint.
+
+**The texts:** `spec/core.md` 0.121, `spec/observer.md` 0.39 and `link.v2` 0.32, unchanged.
+**The stack:** zenoh 1.10.2 and Rust 1.98, unchanged.
 
 ---
 

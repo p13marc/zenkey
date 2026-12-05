@@ -6,7 +6,11 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
-## Unreleased
+## 0.25.0 (2026-12-05)
+
+Released with zenkey 0.25.0 at the `0.25.0` tag. One change, to a comment
+in the block `acl gen` writes. No flag is spelled differently, no exit code
+means something else, and nothing zenoh reads in the block changed.
 
 ### `acl gen` names the binding the policy names (#1204)
 

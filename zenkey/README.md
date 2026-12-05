@@ -28,12 +28,12 @@ default `zenoh` feature, this crate builds with no zenoh crate but
 
 ```toml
 [dependencies]
-zenkey = "0.24"
+zenkey = "0.25"
 zenoh = "1.10"
 tokio = { version = "1", features = ["full"] }
 
 [build-dependencies]
-zenkey-build = "0.24"
+zenkey-build = "0.25"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code is
@@ -89,6 +89,12 @@ The walkthrough is the worked example: its contracts are in
 [`examples/zk2/walkthrough/`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/examples/zk2/walkthrough),
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
+
+## Changes since 0.24
+
+- **No change of its own.** It takes `zenkey-model` 0.25, re-exported as
+  `zenkey::model`, whose `link::FacePolicy` gains a field, `binding_name`:
+  that crate's README, "Changes since 0.24".
 
 ## Changes since 0.23
 
@@ -178,11 +184,11 @@ its standard input.
   - `archive::LastKnown` gains `unresolved`.
 - **A subscription across a face that re-declaring cannot repair is repaired** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)). Where another reader of the key shares the far router, a re-declaration sends nothing across. The consumer declares a repair subscription on a key new at that router, the last literal chunk with `$*`, at most three for a subscription's life, and filters its samples locally. An event's subscription is re-declared with the others. `Subscription::repaired()` counts them.
 
-## What 0.24 does not promise
+## What 0.25 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.24, and a 0.25 may break them:
+finished. These are still moving under 0.25, and a 0.26 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -198,10 +204,10 @@ finished. These are still moving under 0.24, and a 0.25 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.24 may need editing under 0.25,
+  over. A contract that builds under 0.25 may need editing under 0.26,
   and its fingerprint may change.
 
-A 0.24.x patch release changes none of them. The rules are the spec's
+A 0.25.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.
