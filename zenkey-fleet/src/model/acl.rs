@@ -3149,7 +3149,7 @@ pub fn to_json5(plan: &AclPlan) -> String {
         let _ = writeln!(out, "}},");
     }
     if let (Some(t), Some(b)) = (&plan.transport, plan.binding) {
-        // The name the policy spells, which `b` may read as (#1204).
+        // The name the policy spells; `b` is the binding it reads as (#1204).
         let name = plan.binding_name.as_deref().unwrap_or(b.as_str());
         transport_json5(&mut out, t, Some(name), "this router", None);
     }
