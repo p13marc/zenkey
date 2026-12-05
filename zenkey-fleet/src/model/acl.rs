@@ -4342,6 +4342,7 @@ pub fn check_face(
         findings,
         windows,
         binding: policy.transport.map(|_| policy.binding),
+        binding_name: policy.transport.map(|_| policy.binding_name.clone()),
         transport,
         catalog,
         comparison,
