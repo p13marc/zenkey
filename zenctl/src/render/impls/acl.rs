@@ -138,7 +138,13 @@ impl Render for AclPlan {
             face_table(t, f);
         }
         if let Some(tr) = &self.transport {
-            transport_table(t, tr, self.binding, self.catalog.as_deref());
+            transport_table(
+                t,
+                tr,
+                self.binding,
+                self.binding_name.as_deref(),
+                self.catalog.as_deref(),
+            );
         }
         if let Some(gw) = &self.gateway {
             let regions: Vec<String> = self
@@ -257,29 +263,44 @@ impl Render for AclPlan {
 /// How a check read the config file (#1044), in its coverage note: through
 /// zenoh's own loader, what `zenohd` would parse; or, under a binding whose
 /// zenoh is not stock, as data.
-fn read_as(read: ConfigRead, binding: Option<zenkey_fleet::report::Binding>) -> String {
+fn read_as(
+    read: ConfigRead,
+    binding: Option<zenkey_fleet::report::Binding>,
+    name: Option<&str>,
+) -> String {
     match read {
         ConfigRead::Zenoh => "through zenoh's own loader".to_owned(),
         ConfigRead::Data => format!(
-            "read as data, in zenoh 1.10.1's shapes and {}'s link protocols",
-            binding_name(binding)
+            "read as data, in zenoh 1.10.1's shapes and the link protocols of {}",
+            binding_words(binding, name)
         ),
     }
 }
 
 /// What a file read as data leaves unchecked (#1044): no zenoh loaded it.
-fn unloaded(read: ConfigRead, binding: Option<zenkey_fleet::report::Binding>) -> Option<Note> {
+fn unloaded(
+    read: ConfigRead,
+    binding: Option<zenkey_fleet::report::Binding>,
+    name: Option<&str>,
+) -> Option<Note> {
     (read == ConfigRead::Data).then(|| {
         Note::coverage(format!(
-            "stock zenoh's loader refuses {}'s link protocols, so no zenoh loaded the file: \
-             whether the router's own loader accepts it is not checked (link.v2 §2.4)",
-            binding_name(binding)
+            "stock zenoh's loader refuses the link protocols of {}, so no zenoh loaded the \
+             file: whether the router's own loader accepts it is not checked (link.v2 §2.4)",
+            binding_words(binding, name)
         ))
     })
 }
 
-fn binding_name(binding: Option<zenkey_fleet::report::Binding>) -> String {
-    binding.map_or_else(|| "the binding".to_owned(), |b| b.to_string())
+/// The zenoh a policy names, as it spells it, and the binding it reads as
+/// where the two differ (`link.v2` §2.4, #1208): `zm-1.10.2-r2 (read as
+/// zm-1.10.2-r1)`. A router runs the release its policy names.
+fn binding_words(binding: Option<zenkey_fleet::report::Binding>, name: Option<&str>) -> String {
+    match (binding, name) {
+        (None, _) => "the binding".to_owned(),
+        (Some(b), Some(n)) if n != b.as_str() => format!("{n} (read as {b})"),
+        (Some(b), _) => b.to_string(),
+    }
 }
 
 impl Render for AclCheck {
@@ -336,11 +357,11 @@ impl Render for AclCheck {
                  and the running configuration is not observable on the bus, so a file that \
                  differs from what the router was started with is invisible here",
                 self.against,
-                read_as(self.read, None)
+                read_as(self.read, None, None)
             ))
             .cite("spec §11.3"),
         ];
-        notes.extend(unloaded(self.read, None));
+        notes.extend(unloaded(self.read, None, None));
         notes
     }
 }
@@ -436,11 +457,15 @@ fn transport_table(
     t: &mut Table,
     tr: &zenkey_model::link::Transport,
     binding: Option<zenkey_model::link::Binding>,
+    name: Option<&str>,
     catalog: Option<&str>,
 ) {
     t.blank().line(format!(
         "transport (link.v2 §2.16){}: a keep-alive every {} when idle",
-        binding.map_or(String::new(), |b| format!(", the router running {b}")),
+        binding.map_or(String::new(), |b| format!(
+            ", the router running {}",
+            binding_words(Some(b), name)
+        )),
         tr.keep_alive_interval_words()
     ));
     let mut g = Grid::unheaded(3);
@@ -634,7 +659,8 @@ impl Render for FaceCheck {
             t.line(format!(
                 "transport (link.v2 §2.19){}:",
                 self.binding.map_or(String::new(), |b| format!(
-                    ", an omitted key read at {b}'s default"
+                    ", an omitted key read at the defaults of {}",
+                    binding_words(Some(b), self.binding_name.as_deref())
                 ))
             ));
             let mut g = Grid::unheaded(4);
@@ -720,11 +746,15 @@ impl Render for FaceCheck {
                  on the bus, so a file that differs from what it was started with is \
                  invisible here",
                 self.against,
-                read_as(self.read, self.binding)
+                read_as(self.read, self.binding, self.binding_name.as_deref())
             ))
             .cite("core §11.3, link.v1 §2.14"),
         );
-        notes.extend(unloaded(self.read, self.binding));
+        notes.extend(unloaded(
+            self.read,
+            self.binding,
+            self.binding_name.as_deref(),
+        ));
         notes.push(match self.windows.as_option() {
             None => Note::coverage(
                 "tombstone windows not asked: pass --window ADDRESS=SECS for each listed owner \

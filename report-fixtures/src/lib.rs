@@ -3431,6 +3431,7 @@ pub fn face_check() -> FaceCheck {
             min_s: 6,
         }]),
         binding: None,
+        binding_name: None,
         transport: Vec::new(),
         catalog: None,
         comparison: AclCheck {

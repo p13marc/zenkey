@@ -213,7 +213,7 @@ face radio: not_packed radio.v1/state/oper: a crossing resource whose type is no
 face radio: interval_over_horizon radio.v1/stream/air/dropped_total: a crossing stream whose horizon is below twice the interval: the far side can judge it stale between two samples (§2.12)
 face radio: not_packed radio.v1/stream/air/dropped_total: a crossing resource whose type is not packed: its contract does not list link.v2, so it crosses as link.v1 says, at its unpacked size (link.v2 §2.17)
 tests/cmd/fixtures/link/router-rf.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 2 downsampling rule(s) on its transports
-transport (link.v2 §2.19), an omitted key read at zenoh-1.10.1's default:
+transport (link.v2 §2.19), an omitted key read at the defaults of zenoh-1.10.1:
     transport.lease_ms              planned 240000   runs 240000   far end 240000
     transport.keep_alive            planned 4        runs 4        far end 4
     transport.wait_before_close_ms  planned 240000   runs 240000   far end 240000
@@ -245,7 +245,7 @@ face radio: not_packed radio.v1/stream/air/dropped_total: a crossing resource wh
 tests/cmd/fixtures/link/router-rf-wbc.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 2 downsampling rule(s) on its transports
   ✗ transport_differs  face -  transport.wait_before_close_ms
   ✗ wait_under_lease   face -  transport.wait_before_close_ms
-transport (link.v2 §2.19), an omitted key read at zenoh-1.10.1's default:
+transport (link.v2 §2.19), an omitted key read at the defaults of zenoh-1.10.1:
     transport.lease_ms              planned 240000   runs 240000
     transport.keep_alive            planned 4        runs 4
   ✗ transport.wait_before_close_ms  planned 240000   runs 120000
@@ -285,7 +285,7 @@ face radio: not_packed radio.v1/stream/air/dropped_total: a crossing resource wh
 tests/cmd/fixtures/link/router-rf-1102-nowbc.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 2 downsampling rule(s) on its transports
   ✗ transport_differs  face -  transport.wait_before_close_ms
   ✗ wait_under_lease   face -  transport.wait_before_close_ms
-transport (link.v2 §2.19), an omitted key read at zenoh-1.10.2's default:
+transport (link.v2 §2.19), an omitted key read at the defaults of zenoh-1.10.2:
     transport.lease_ms              planned 240000   runs 240000
     transport.keep_alive            planned 4        runs 4
   ✗ transport.wait_before_close_ms  planned 240000   runs 5000 (the default)
@@ -322,7 +322,7 @@ face radio: not_packed radio.v1/state/oper: a crossing resource whose type is no
 face radio: interval_over_horizon radio.v1/stream/air/dropped_total: a crossing stream whose horizon is below twice the interval: the far side can judge it stale between two samples (§2.12)
 face radio: not_packed radio.v1/stream/air/dropped_total: a crossing resource whose type is not packed: its contract does not list link.v2, so it crosses as link.v1 says, at its unpacked size (link.v2 §2.17)
 tests/cmd/fixtures/link/router-rf-null-interests.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 2 downsampling rule(s) on its transports
-transport (link.v2 §2.19), an omitted key read at zenoh-1.10.1's default:
+transport (link.v2 §2.19), an omitted key read at the defaults of zenoh-1.10.1:
     transport.lease_ms              planned 240000   runs 240000
     transport.keep_alive            planned 4        runs 4
     transport.wait_before_close_ms  planned 240000   runs 240000
@@ -355,7 +355,7 @@ face radio: interval_over_horizon radio.v1/stream/air/dropped_total: a crossing 
 face radio: not_packed radio.v1/stream/air/dropped_total: a crossing resource whose type is not packed: its contract does not list link.v2, so it crosses as link.v1 says, at its unpacked size (link.v2 §2.17)
 tests/cmd/fixtures/link/router-rf-stamps.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 2 downsampling rule(s) on its transports
   ✗ face_timestamping  face -  timestamping
-transport (link.v2 §2.19), an omitted key read at zenoh-1.10.1's default:
+transport (link.v2 §2.19), an omitted key read at the defaults of zenoh-1.10.1:
     transport.lease_ms              planned 240000   runs 240000
     transport.keep_alive            planned 4        runs 4
     transport.wait_before_close_ms  planned 240000   runs 240000
@@ -389,7 +389,7 @@ face radio: not_packed radio.v1/stream/air/dropped_total: a crossing resource wh
 tests/cmd/fixtures/link/router-rf.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 2 downsampling rule(s) on its transports
   ✗ catalog_mismatch  face -  catalog
   ✗ peer_differs      face -  transport.lease_ms
-transport (link.v2 §2.19), an omitted key read at zenoh-1.10.1's default:
+transport (link.v2 §2.19), an omitted key read at the defaults of zenoh-1.10.1:
   ✗ transport.lease_ms              planned 240000   runs 240000   far end 10000
     transport.keep_alive            planned 4        runs 4        far end 4
     transport.wait_before_close_ms  planned 240000   runs 240000   far end 5000
@@ -436,7 +436,7 @@ face rf: frame_unlisted modem.v3/stream/frames/paid: an exposed frame resource t
 face rf: frame_unlisted modem.v3/stream/frames/slow: an exposed frame resource the face's frames leaves out, which no face of the policy lets cross: its owner writes it for no far side (link.v2 §2.7)
 face rf: keep_alive_not_suppressed transport.keep_alive: the face's shortest crossing cadence is the keep-alive interval or above it: the uplink pays keep-alives beside its data, at the interval one before each batch later than the one before (link.v2 §2.16)
 tests/cmd/fixtures/link/router-zm-rf0.json5: face rf (far ground): 13 deny rule(s) across subject(s) ground; 0 downsampling rule(s) on its transports
-transport (link.v2 §2.19), an omitted key read at zm-1.10.2-r1's default:
+transport (link.v2 §2.19), an omitted key read at the defaults of zm-1.10.2-r1:
     transport.lease_ms              planned 240000   runs 240000   far end 240000
     transport.keep_alive            planned 4        runs 4        far end 4
     transport.wait_before_close_ms  planned 240000   runs 240000   far end 240000
@@ -447,8 +447,8 @@ transport (link.v2 §2.19), an omitted key read at zm-1.10.2-r1's default:
     transport.interests_timeout_ms  planned 10000    runs 10000    far end 10000
 catalog: the far side holds 8982cc41, the policy names 8982cc41
 PASS
-judged against the config file tests/cmd/fixtures/link/router-zm-rf0.json5 read as data, in zenoh 1.10.1's shapes and zm-1.10.2-r1's link protocols: what a router runs is not observable on the bus, so a file that differs from what it was started with is invisible here (core §11.3, link.v1 §2.14)
-stock zenoh's loader refuses zm-1.10.2-r1's link protocols, so no zenoh loaded the file: whether the router's own loader accepts it is not checked (link.v2 §2.4)
+judged against the config file tests/cmd/fixtures/link/router-zm-rf0.json5 read as data, in zenoh 1.10.1's shapes and the link protocols of zm-1.10.2-r1: what a router runs is not observable on the bus, so a file that differs from what it was started with is invisible here (core §11.3, link.v1 §2.14)
+stock zenoh's loader refuses the link protocols of zm-1.10.2-r1, so no zenoh loaded the file: whether the router's own loader accepts it is not checked (link.v2 §2.4)
 tombstone windows not asked: pass --window ADDRESS=SECS for each listed owner of state (link.v1 §2.11)
 
 ```

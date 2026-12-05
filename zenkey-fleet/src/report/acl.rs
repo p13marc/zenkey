@@ -930,6 +930,12 @@ pub struct FaceCheck {
     /// `link.v1` policy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub binding: Option<Binding>,
+    /// The binding's name as the policy spells it, with `binding` (#1208):
+    /// `zm-1.10.2-r2` where `binding` is `zm-1.10.2-r1`'s, which it reads as
+    /// (`link.v2` §2.4). What a reader's words name; the report's `binding`
+    /// stays the binding's own name.
+    #[serde(skip)]
+    pub binding_name: Option<String>,
     /// Each transport key of a `link.v2` policy against the router's
     /// configuration, and the far end's when it was read (§2.19). Empty for
     /// a `link.v1` policy, which states no transport.
@@ -1581,6 +1587,7 @@ history   = true
             )],
             windows: Asked::NotAsked,
             binding: None,
+            binding_name: None,
             transport: Vec::new(),
             catalog: None,
             comparison,

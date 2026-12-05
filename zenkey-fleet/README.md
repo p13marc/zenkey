@@ -133,6 +133,15 @@ Explorer *configuration* — named connection contexts, `~/.config`, the
 completion cache — is not here; it lives in `zenkey-explorer-config`, so a
 library consumer of this crate does not pay for `dirs` and `toml`.
 
+## Changes since 0.25
+
+- **`FaceCheck` carries the name the policy spells**
+  ([#1208](https://git.marcpardo.eu/marcpardo/zenkey/issues/1208)), as
+  `AclPlan` has since 0.25 (#1204): `report::FaceCheck::binding_name`,
+  `zm-1.10.2-r2` where `binding` is `zm-1.10.2-r1`'s. The report's JSON
+  leaves it out. zenctl's words name it.
+  - **Breaking:** a `FaceCheck` struct literal needs `binding_name`.
+
 ## Changes since 0.24
 
 - **The block `acl gen` writes names the binding the policy names**

@@ -6,6 +6,30 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## Unreleased
+
+### `acl gen` and `check face` name the release the policy names (#1208)
+
+0.25.0 fixed the generated block's comment (#1204). Over the same `r2`
+policy, the words in the table and the notes still named `zm-1.10.2-r1`,
+the binding `r2` reads as. They now name the policy's release and say what
+it reads as, once, where the two differ. The JSON is unchanged: its
+`binding` is still the binding's own name.
+
+| Before | Now | Notes |
+|---|---|---|
+| `acl gen`: `transport (link.v2 §2.16), the router running zm-1.10.2-r1: …` | `… the router running zm-1.10.2-r2 (read as zm-1.10.2-r1): …` | the table only |
+| `check face`: `transport (link.v2 §2.19), an omitted key read at zm-1.10.2-r1's default:` | `… an omitted key read at the defaults of zm-1.10.2-r2 (read as zm-1.10.2-r1):` | the table only |
+| `check face`: `… read as data, in zenoh 1.10.1's shapes and zm-1.10.2-r1's link protocols …` | `… and the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1) …` | a coverage note |
+| `check face`: `stock zenoh's loader refuses zm-1.10.2-r1's link protocols, so …` | `stock zenoh's loader refuses the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1), so …` | a coverage note |
+
+The §2.19 header and the two notes are worded the new way for every
+binding, so a script matching them changes too: `an omitted key read at
+the defaults of zenoh-1.10.1:` where 0.25 printed `zenoh-1.10.1's default:`.
+A policy naming `zm-1.10.2-r1` itself reads `the link protocols of
+zm-1.10.2-r1`, with no `(read as …)`. `acl gen --check` names no binding
+and is unchanged: it still says "the binding".
+
 ## 0.25.0 (2026-12-05)
 
 Released with zenkey 0.25.0 at the `0.25.0` tag. One change, to a comment

@@ -2193,6 +2193,59 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
     assert!(envelope.get("faces").is_none(), "the faces are rows");
 }
 
+/// An `r2` policy's router runs `zm-1.10.2-r2`, which reads as
+/// `zm-1.10.2-r1`'s keys, defaults and link protocols (`link.v2` §2.4): the
+/// words name the release the policy names, and what it reads as beside it,
+/// in `acl gen`'s table and in `check face`'s transport rows and coverage
+/// notes alike (#1208, as #1204 did for the generated block's comment).
+#[test]
+fn an_r2_policy_is_named_as_it_spells_it_and_read_as_r1() {
+    use zenkey_model::link::Binding;
+    let r1 = Binding::Zm1_10_2R1;
+    let mut plan = fx::acl_plan_face();
+    plan.binding = Some(r1);
+    plan.binding_name = Some("zm-1.10.2-r2".into());
+    plan.transport = Some(r1.defaults());
+    let t = table(&plan);
+    assert!(
+        t.contains("the router running zm-1.10.2-r2 (read as zm-1.10.2-r1)"),
+        "{t}"
+    );
+    let mut check = fx::face_check();
+    check.binding = Some(r1);
+    check.binding_name = Some("zm-1.10.2-r2".into());
+    check.read = zenkey_fleet::report::ConfigRead::Data;
+    check.transport = vec![zenkey_fleet::report::FaceTransportKey {
+        key: "transport.lease_ms".into(),
+        path: "transport/link/tx/lease".into(),
+        planned: serde_json::json!(280_000),
+        observed: serde_json::json!(280_000),
+        stated: true,
+        peer: None,
+    }];
+    let t = table(&check);
+    assert!(
+        t.contains("an omitted key read at the defaults of zm-1.10.2-r2 (read as zm-1.10.2-r1)"),
+        "{t}"
+    );
+    let n = notes(&check);
+    assert!(
+        n.contains(
+            "in zenoh 1.10.1's shapes and the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1)"
+        ) && n.contains(
+            "stock zenoh's loader refuses the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1)"
+        ),
+        "{n}"
+    );
+    // A policy that names the binding itself is named once.
+    check.binding_name = Some("zm-1.10.2-r1".into());
+    let n = notes(&check);
+    assert!(
+        n.contains("the link protocols of zm-1.10.2-r1, so") && !n.contains("read as zm"),
+        "{n}"
+    );
+}
+
 /// `check face` (link.v1 §2.15): the faces read, each finding, the windows
 /// when asked, the differences from the plan, and the verdict word; the
 /// running block's absence from the bus in every medium.
