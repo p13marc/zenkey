@@ -1613,6 +1613,10 @@ pub struct FacePolicy {
     /// The zenoh the near router runs (v2 §2.4); a `link.v1` policy's is
     /// `zenoh-1.10.1`.
     pub binding: Binding,
+    /// The binding's name as the policy spells it (#1204): `binding` reads
+    /// `zm-1.10.2-r2` as `zm-1.10.2-r1`'s binding (v2 §2.4), and what a plan
+    /// writes for a reader names the release the policy names.
+    pub binding_name: String,
     /// The near router's transport (v2 §2.16): a link.v2 policy's, `None`
     /// for a `link.v1` one.
     pub transport: Option<Transport>,
@@ -1988,7 +1992,14 @@ pub fn parse(text: &str) -> Parsed {
     };
     // link.v2's top level: the binding, the catalog, the transport.
     let (binding, catalog, transport) = match profile {
-        Profile::V1 => (Some(Binding::Zenoh1_10_1), None, None),
+        Profile::V1 => (
+            Some((
+                Binding::Zenoh1_10_1,
+                Binding::Zenoh1_10_1.as_str().to_owned(),
+            )),
+            None,
+            None,
+        ),
         Profile::V2 => {
             let binding = match table.get("binding") {
                 None => {
@@ -2000,7 +2011,7 @@ pub fn parse(text: &str) -> Parsed {
                     if b.is_none() {
                         out.push(Finding::new(Code::BadValue, None, "binding"));
                     }
-                    b
+                    b.map(|b| (b, s.clone()))
                 }
                 Some(_) => {
                     out.push(Finding::new(Code::BadValue, None, "binding"));
@@ -2031,7 +2042,7 @@ pub fn parse(text: &str) -> Parsed {
     };
     let ctx = FaceCtx {
         profile,
-        protocols: binding.map(Binding::protocols),
+        protocols: binding.as_ref().map(|(b, _)| b.protocols()),
         transport: transport.as_ref(),
     };
     let mut faces = BTreeMap::new();
@@ -2073,7 +2084,11 @@ pub fn parse(text: &str) -> Parsed {
             system: system.unwrap_or_default(),
             services: services.unwrap_or_default(),
             faces,
-            binding: binding.unwrap_or_default(),
+            binding_name: binding.as_ref().map_or_else(
+                || Binding::default().as_str().to_owned(),
+                |(_, n)| n.clone(),
+            ),
+            binding: binding.map(|(b, _)| b).unwrap_or_default(),
             transport: transport.as_ref().and_then(TransportDraft::complete),
             catalog,
         })
@@ -5215,9 +5230,16 @@ mod tests {
             r2.findings, r1.findings,
             "the same findings: none on unixsock-dgram"
         );
-        let (r1, r2) = (r1.policy.expect("r1 reads"), r2.policy.expect("r2 reads"));
+        let (r1, mut r2) = (r1.policy.expect("r1 reads"), r2.policy.expect("r2 reads"));
         assert_eq!(r2.binding, Binding::Zm1_10_2R1);
-        assert_eq!(r2, r1, "a policy naming r2 reads as one naming r1");
+        // It keeps the name it was given, for what a plan writes (#1204).
+        assert_eq!(r2.binding_name, "zm-1.10.2-r2");
+        assert_eq!(r1.binding_name, "zm-1.10.2-r1");
+        r2.binding_name = r1.binding_name.clone();
+        assert_eq!(
+            r2, r1,
+            "but for its name, a policy naming r2 reads as one naming r1"
+        );
     }
 
     /// Stock 1.10.2 reads as 1.10.1 (v2 §2.4, §2.19; #1165): one list of
@@ -5452,6 +5474,7 @@ mod tests {
             services: vec![],
             faces: faces.into_iter().map(|(n, f)| (n.to_owned(), f)).collect(),
             binding: Binding::Zenoh1_10_1,
+            binding_name: Binding::Zenoh1_10_1.as_str().to_owned(),
             transport: None,
             catalog: None,
         };
@@ -5484,6 +5507,7 @@ mod tests {
         // (v2 §2.4).
         let fork = FacePolicy {
             binding: Binding::Zm1_10_2R1,
+            binding_name: Binding::Zm1_10_2R1.as_str().to_owned(),
             ..policy(vec![("radio", face("ground", &["unixsock-stream"]))])
         };
         assert_eq!(

@@ -371,6 +371,12 @@ pub struct AclPlan {
     /// router's configuration omits at (§2.19). Absent with no transport.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub binding: Option<Binding>,
+    /// The binding's name as the policy spells it, with `binding` (#1204):
+    /// `zm-1.10.2-r2` where `binding` is `zm-1.10.2-r1`'s, which it reads as
+    /// (`link.v2` §2.4). What the generated block's comment names; the
+    /// report's `binding` stays the binding's own name.
+    #[serde(skip)]
+    pub binding_name: Option<String>,
     /// The router's transport, from a `link.v2` face policy (§2.16): the
     /// `transport`, `routing` and `timestamping` blocks the generator
     /// writes beside `access_control`, and for the far end (§2.18). Absent for a
@@ -1199,6 +1205,7 @@ history   = true
             contracts: vec!["tc.netif.v1@sha256:00".into()],
             faces: vec![],
             binding: None,
+            binding_name: None,
             transport: None,
             catalog: None,
             rules: vec![AclRule {

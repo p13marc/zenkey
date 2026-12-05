@@ -455,6 +455,11 @@ fn modem_catalog() -> String {
 /// it: the enrollment beside them, zenoh-modem's contracts with config.v1
 /// and health.v1, and the catalog the ground holds.
 fn modem_plan(face: &str, default_permission: AclPermission) -> AclPlan {
+    modem_plan_of(&modem_policy(face), default_permission)
+}
+
+/// [`modem_plan`] over a policy's text.
+fn modem_plan_of(policy: &str, default_permission: AclPermission) -> AclPlan {
     let dir = root().join("examples/zk2/zenoh-modem");
     let (mut set, problems) = ContractSet::load_path(&dir);
     assert!(problems.is_empty(), "{problems:?}");
@@ -476,11 +481,47 @@ fn modem_plan(face: &str, default_permission: AclPermission) -> AclPlan {
         &AclOptions {
             namespace: String::new(),
             default_permission,
-            face_policy: Some(link::parse(&modem_policy(face))),
+            face_policy: Some(link::parse(policy)),
             catalog: Some(zenkey_model::catalog::Catalog::parse(&modem_catalog()).unwrap()),
         },
     )
     .expect("a zenoh-modem face plans")
+}
+
+/// A policy naming a later release of the fork plans as one naming
+/// `zm-1.10.2-r1` (link.v2 §2.4), and its block's comment names the
+/// release the policy names (#1204): the blocks are byte-equal but for it,
+/// and the far end's, which names no binding, is the same.
+#[test]
+fn a_later_release_of_the_fork_is_named_in_the_block() {
+    for face in MODEM_FACES {
+        let r1 = modem_policy(face);
+        assert!(r1.contains("\"zm-1.10.2-r1\""), "{face} names r1");
+        let r2 = r1.replace("\"zm-1.10.2-r1\"", "\"zm-1.10.2-r2\"");
+        let (p1, p2) = (
+            modem_plan_of(&r1, AclPermission::Deny),
+            modem_plan_of(&r2, AclPermission::Deny),
+        );
+        assert_eq!(p2.binding, Some(link::Binding::Zm1_10_2R1), "{face}");
+        let (b1, b2) = (acl_plan_json5(&p1), acl_plan_json5(&p2));
+        assert!(
+            b2.contains("from the face policy: binding zm-1.10.2-r2."),
+            "{face}: {b2}"
+        );
+        assert!(!b2.contains("zm-1.10.2-r1"), "{face}: r1 is not named");
+        assert_eq!(
+            b2.replace("binding zm-1.10.2-r2", "binding zm-1.10.2-r1"),
+            b1,
+            "{face}: the blocks differ only in the name"
+        );
+        assert_eq!(
+            zenkey_fleet::acl_far_json5(&p2),
+            zenkey_fleet::acl_far_json5(&p1),
+            "{face}: the far end's block"
+        );
+        let json = |p: &AclPlan| serde_json::to_value(p).unwrap();
+        assert_eq!(json(&p2), json(&p1), "{face}: the report names the binding");
+    }
 }
 
 /// Each of zenoh-modem's router blocks passes its own checks in both

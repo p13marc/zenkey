@@ -2207,6 +2207,7 @@ pub fn plan_acl(
         contracts: contracts.used.into_iter().collect(),
         faces,
         binding: transport.and(policy.map(|p| p.binding)),
+        binding_name: transport.and(policy.map(|p| p.binding_name.clone())),
         transport,
         catalog: policy.and_then(|p| p.catalog.clone()),
         rules,
@@ -3148,7 +3149,9 @@ pub fn to_json5(plan: &AclPlan) -> String {
         let _ = writeln!(out, "}},");
     }
     if let (Some(t), Some(b)) = (&plan.transport, plan.binding) {
-        transport_json5(&mut out, t, Some(b), "this router", None);
+        // The name the policy spells, which `b` may read as (#1204).
+        let name = plan.binding_name.as_deref().unwrap_or(b.as_str());
+        transport_json5(&mut out, t, Some(name), "this router", None);
     }
     for f in &plan.faces {
         match &f.attach {
@@ -3190,10 +3193,11 @@ pub fn to_json5(plan: &AclPlan) -> String {
 /// `user`, the far end's block also carries the credentials its far
 /// principal opens the face with: the user, and placeholders for the
 /// password and the far end's dictionary (`link.v2` §2.5, §2.18).
+/// `binding` is the policy's name for it, which a reader recognises.
 fn transport_json5(
     out: &mut String,
     t: &link::Transport,
-    binding: Option<link::Binding>,
+    binding: Option<&str>,
     end: &str,
     user: Option<&str>,
 ) {

@@ -6,6 +6,19 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## Unreleased
+
+### `acl gen` names the binding the policy names (#1204)
+
+A face policy naming a later release of the fork, `zm-1.10.2-r2`, got a
+transport block whose comment said "binding zm-1.10.2-r1", the binding it
+reads as. The comment now names `r2`. The block is otherwise byte-equal,
+and the JSON plan's `binding` is still the binding's own name.
+
+| Before | Now | Notes |
+|---|---|---|
+| `// … from the face policy: binding zm-1.10.2-r1.` over an `r2` policy | `… binding zm-1.10.2-r2.` | a comment; nothing zenoh reads changes |
+
 ## 0.24.0 (2026-12-04)
 
 Released with zenkey 0.24.0 at the `0.24.0` tag. Three changes. No flag is
