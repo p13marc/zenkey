@@ -9,6 +9,7 @@
 
 mod common;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -139,6 +140,46 @@ impl World {
 async fn matched(w: &FrameWriter) {
     eventually("S's subscriber reaches O", || async {
         w.writer().matching().await.unwrap()
+    })
+    .await;
+}
+
+/// Records `records` on O's link writer before S joins, each heard by
+/// another reader, and returns once that reader has heard them all and O
+/// knows it gone (#1028). Until the router answers its writer's interest
+/// in subscribers, which O need not have heard as it starts, O sends each
+/// put to the router, so a frame that reaches the router after S's
+/// subscription reaches S (`s6`'s `[0, 1, …, 15]`, 2026-11-21). Frames
+/// another reader heard were routed before S subscribes, so S hears none
+/// of them; and once O knows that reader gone, [`matched`] waits for S's
+/// own subscriber.
+async fn before_s_joins(w: &World, records: impl IntoIterator<Item = Value>) {
+    let early = client(&w.ep).await;
+    let count = Arc::new(AtomicUsize::new(0));
+    let c = Arc::clone(&count);
+    let sub = early
+        .declare_subscriber(w.link.key_expr())
+        .callback(move |_| {
+            c.fetch_add(1, Ordering::SeqCst);
+        })
+        .await
+        .unwrap();
+    eventually("the early reader reaches O", || async {
+        w.link.writer().matching().await.unwrap()
+    })
+    .await;
+    let mut n = 0;
+    for r in records {
+        w.link.record_json(&r).await.unwrap();
+        n += 1;
+    }
+    eventually(&format!("the early reader hears {n} frames"), || async {
+        count.load(Ordering::SeqCst) >= n
+    })
+    .await;
+    sub.undeclare().await.unwrap();
+    eventually("O knows the early reader gone", || async {
+        !w.link.writer().matching().await.unwrap()
     })
     .await;
 }
@@ -565,12 +606,11 @@ async fn s5_a_new_run() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s6_a_late_joiner() {
     let w = World::new().await;
-    for i in 0..5u64 {
-        w.link
-            .record_json(&with(json!({"queue_depth": 12 + 10 * i})))
-            .await
-            .unwrap();
-    }
+    before_s_joins(
+        &w,
+        (0..5u64).map(|i| with(json!({"queue_depth": 12 + 10 * i}))),
+    )
+    .await;
     let (_l, link) = w.subscribe(LINK, &["lab/modem"]).await;
     matched(&w.link).await;
     for i in 5..16u64 {

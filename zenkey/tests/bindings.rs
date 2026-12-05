@@ -616,13 +616,27 @@ async fn r5_a_wait_cut_short_keeps_what_it_found() {
         .await
         .unwrap();
     let _token = ghost_s.liveliness().declare_token(ghost).await.unwrap();
-    eventually("the tool reads both instance tokens", || async {
-        presence::liveliness_keys(&tool, "zk2/vehicle-01/*/@zk/instance/*", T)
+    // The round finds `tok` by its interface token, in its first read, and
+    // the ghost's GET then holds the round to its deadline, so no second
+    // round reads again: the tool reads that token too before the wait
+    // (#1028). Both instance tokens read say nothing of it, and a wait
+    // whose one read came before it returned None.
+    eventually(
+        "the tool reads both instance tokens and tok's interface token",
+        || async {
+            let instances = presence::liveliness_keys(&tool, "zk2/vehicle-01/*/@zk/instance/*", T)
+                .await
+                .unwrap();
+            let alive = presence::liveliness_keys(
+                &tool,
+                "zk2/vehicle-01/tok/@zk/alive/detections.v1/**",
+                T,
+            )
             .await
-            .unwrap()
-            .len()
-            == 2
-    })
+            .unwrap();
+            instances.len() == 2 && alive.len() == 1
+        },
+    )
     .await;
     let c = tool_consumer(&tool, &["vehicle-01/*"]);
 
