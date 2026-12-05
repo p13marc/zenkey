@@ -46,7 +46,9 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   `link::FacePolicy::binding_name` is `zm-1.10.2-r2` for a policy naming
   it, beside a `binding` that reads it as `Binding::Zm1_10_2R1`, so what a
   plan writes for a reader names the release the policy names.
-  - **Breaking:** a `FacePolicy` struct literal needs `binding_name`.
+  - **Breaking:** a `FacePolicy` struct literal needs `binding_name`, and
+    two policies that differ only in the release they name are no longer
+    equal (`==`), where 0.24 found them so.
 
 ## Changes since 0.23
 
@@ -132,11 +134,11 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.24 does not promise
+## What 0.25 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.24, and a 0.25 may break them:
+finished. These are still moving under 0.25, and a 0.26 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -152,10 +154,10 @@ finished. These are still moving under 0.24, and a 0.25 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.24 may need editing under 0.25,
+  over. A contract that lints under 0.25 may need editing under 0.26,
   and its fingerprint may change.
 
-A 0.24.x patch release changes none of them. The rules are the spec's
+A 0.25.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

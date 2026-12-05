@@ -15,7 +15,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.24.0"
+version = "0.25.0"
 edition = "2024"
 # Fleet-uniformized MSRV (myserver#33): matches rust-toolchain.toml and the
 # CI msrv job; member crates inherit via `rust-version.workspace = true`.
@@ -169,5 +169,5 @@ rcgen = "0.14"
 # sources (`zenkey`, `zenkey-build`, the `fixture-tests` corpus) live on the
 # `v1` branch, which releases 0.14.x patches. zk2 reuses the crate names from
 # 0.20.0, and every member takes them by path, so this table pins none.
-zenkey-explorer-config = { version = "0.24.0", path = "zenkey-explorer-config" }
+zenkey-explorer-config = { version = "0.25.0", path = "zenkey-explorer-config" }
 zenkey-report-fixtures = { path = "report-fixtures" }

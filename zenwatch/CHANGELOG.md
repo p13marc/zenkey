@@ -7,6 +7,14 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
+## 0.25.0 (2026-12-05)
+
+Released with zenkey 0.25.0 at the `0.25.0` tag, on its libraries. Nothing
+`zenwatch` does changed. The libraries' change is a field, `binding_name`, on
+`zenkey-model`'s `FacePolicy` and `zenkey-fleet`'s `AclPlan` (#1204), which
+`zenwatch` does not read: only `zenctl`'s `acl gen` does, for a comment in
+the block it writes.
+
 ## 0.24.0 (2026-12-04)
 
 Released with zenkey 0.24.0 at the `0.24.0` tag, on its libraries.

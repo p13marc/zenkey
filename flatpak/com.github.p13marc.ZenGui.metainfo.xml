@@ -53,6 +53,11 @@
     <keyword>iced</keyword>
   </keywords>
   <releases>
+    <release version="0.25.0" date="2026-12-05">
+      <description>
+        <p>zengui 0.25.0, built on zenkey 0.25.0's libraries. Nothing the explorer does changed.</p>
+      </description>
+    </release>
     <release version="0.24.0" date="2026-12-04">
       <description>
         <p>zengui 0.24.0, built on zenkey 0.24.0's libraries. A later release of the Zenoh fork, zm-1.10.2-r2 and on, is taken as the fork's binding, where it was refused.</p>
