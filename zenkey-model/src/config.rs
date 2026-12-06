@@ -942,8 +942,8 @@ pub struct DesiredConfig {
 
 // --- refusals ---------------------------------------------------------------------------
 
-/// The core §5.2 code of a refusal this profile makes. `fanout_forbidden`
-/// and `internal` are the runtime's.
+/// The core §5.2 code of a refusal this profile makes. `fanout_forbidden`,
+/// `expired` and `internal` are the runtime's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Code {
     /// `invalid_request`.

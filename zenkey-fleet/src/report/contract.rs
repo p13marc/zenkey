@@ -124,6 +124,10 @@ pub enum ResourceBody {
         replies: Replies,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         timeout_ms: Option<u64>,
+        /// An expiring operation's (core §5.1, O8): its calls are void
+        /// this long after they are made.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expires_ms: Option<u64>,
         priority: Priority,
     },
 }
@@ -413,6 +417,7 @@ mod tests {
                 serving: Serving::Exclusive,
                 replies: Replies::One,
                 timeout_ms: Some(500),
+                expires_ms: Some(60_000),
                 priority: Priority::InteractiveHigh,
             },
         }
@@ -487,6 +492,7 @@ mod tests {
                             "serving": "exclusive",
                             "replies": "one",
                             "timeout_ms": 500,
+                            "expires_ms": 60000,
                             "priority": "interactive_high",
                         },
                     ],

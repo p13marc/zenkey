@@ -1127,3 +1127,22 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   the key unconfirmed, the peer's bit 0, in about one run in four under
   load. The vehicle's wait re-asks `align` too; `archive_example.rs`'s
   `the_archive_example_writes_the_compact_attachment_under_a_catalog`.
+
+- **A call's deadline** (#1212, core 0.122 O8). Caller:
+  `Client::with_expiry` and `with_deadline` (and `Fleet`'s) beside an
+  operation's `expires_ms`; `client::Settings::deadline` states it once
+  per call, `attachment` writes it through `zenkey_model::deadline::write`,
+  compact only when the client holds catalogs whose epoch is its own
+  (`catalog_epoch`), and the retry loop sends nothing once `passed`: a
+  first attempt past its deadline answers `Outcome::Refused` with
+  `expired` and no mark (`expired_unsent`). Owner:
+  `operation::OpSpec::deadline` is step 4 of the order of refusals, after
+  `gate` and the member, before `read_request`, judged by
+  `Minter::clock_trust` (unknown by `set_clock_unknown`, ahead under the
+  clock guard, else the session's clock with `simulate_offset`) with
+  `HLC_DELTA` as the tolerance; `Availability` holds the two counts
+  (`Service::calls_expired`, `calls_run_untrusted`). `OpError::expired`
+  is `pub(crate)`: no handler sends it. `Call::not_after` and
+  `CallInfo::not_after` give a handler the deadline. Test:
+  `operations.rs`'s `s10_a_calls_deadline` (operations.md §10, contract
+  `tests/contracts/orders.v1.toml`).

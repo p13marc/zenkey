@@ -144,9 +144,16 @@ pub struct Operation {
     pub serving: Serving,
     pub replies: Replies,
     pub timeout_ms: Option<u64>,
+    /// An expiring operation's (core §5.1, O8): its calls are void this
+    /// many milliseconds after they are made. `None` for any other, whose
+    /// calls carry a deadline only where their caller states one.
+    pub expires_ms: Option<u64>,
     /// A recommendation: replies inherit the caller's QoS.
     pub priority: Priority,
 }
+
+/// The greatest `expires_ms` an operation declares (core §5.1, E052).
+pub const EXPIRES_MS_MAX: u64 = u32::MAX as u64;
 
 /// An event's declared rate (r3.3 D3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -484,6 +491,7 @@ const OP_FIELDS: &[&str] = &[
     "serving",
     "replies",
     "timeout_ms",
+    "expires_ms",
     "priority",
 ];
 
@@ -555,6 +563,7 @@ fn spec_fields(s: &ResourceSpec) -> Vec<&'static str> {
     p(s.replies.is_some(), "replies");
     p(s.summary.is_some(), "summary");
     p(s.timeout_ms.is_some(), "timeout_ms");
+    p(s.expires_ms.is_some(), "expires_ms");
     v
 }
 
@@ -1376,6 +1385,17 @@ fn resolve_op(
         }
         None
     };
+    // Core §5.1 (O8), E052: an expiring operation's `expires_ms`, the
+    // resource's own, never defaulted.
+    if let Some(ms) = spec.expires_ms
+        && !(1..=EXPIRES_MS_MAX).contains(&ms)
+    {
+        cx.report.push(Diagnostic::error(
+            "E052",
+            at,
+            format!("`expires_ms` is {ms}, not from 1 to {EXPIRES_MS_MAX} (core §5.1)"),
+        ));
+    }
     Some(Body::Operation(Operation {
         request: request?,
         response: response?,
@@ -1390,6 +1410,7 @@ fn resolve_op(
         timeout_ms: pick(spec.timeout_ms.as_ref(), kd, &base, |b| {
             b.timeout_ms.as_ref()
         }),
+        expires_ms: spec.expires_ms,
         priority: pick(spec.priority.as_ref(), kd, &base, |b| b.priority.as_ref())
             .unwrap_or(Priority::InteractiveHigh),
     }))

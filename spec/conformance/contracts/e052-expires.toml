@@ -1,0 +1,24 @@
+# `expires_ms` is from 1 to 2^32 − 1 (core §5.1, E052): `never` and `far`
+# draw it, and `longest`, at the bound, does not.
+[interface]
+name = "seed"
+major = 1
+minor = 0
+
+[resources.never]
+kind = "operation"
+request = { raw = "text/plain" }
+response = { raw = "text/plain" }
+expires_ms = 0
+
+[resources.far]
+kind = "operation"
+request = { raw = "text/plain" }
+response = { raw = "text/plain" }
+expires_ms = 4294967296
+
+[resources.longest]
+kind = "operation"
+request = { raw = "text/plain" }
+response = { raw = "text/plain" }
+expires_ms = 4294967295

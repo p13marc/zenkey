@@ -24,6 +24,18 @@
    "class": "compatible",
    "warnings": []
   },
+  "contract/expiry-added": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "contract/expiry-changed": {
+   "class": "review",
+   "warnings": []
+  },
+  "contract/expiry-removed": {
+   "class": "breaking",
+   "warnings": []
+  },
   "contract/explicit-false-to-true": {
    "class": "breaking",
    "warnings": []
@@ -122,6 +134,66 @@
   },
   "contract/unreferenced-artifact-changed": {
    "class": "compatible",
+   "warnings": []
+  },
+  "frame/deadband-added": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/deadband-field-renamed": {
+   "class": "review",
+   "warnings": []
+  },
+  "frame/deadband-narrowed": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/deadband-removed": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/deadband-respelled": {
+   "class": "compatible",
+   "warnings": []
+  },
+  "frame/deadband-widened": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/defaults-spelled": {
+   "class": "compatible",
+   "warnings": []
+  },
+  "frame/frame-added": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/frame-removed": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/jitter-changed": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/keyframe-changed": {
+   "class": "review",
+   "warnings": []
+  },
+  "frame/record-bound-moved": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/record-field-renamed": {
+   "class": "review",
+   "warnings": []
+  },
+  "frame/records-changed": {
+   "class": "breaking",
+   "warnings": []
+  },
+  "frame/step-changed": {
+   "class": "breaking",
    "warnings": []
   },
   "payload/jsonschema/add-enum-value": {
@@ -623,66 +695,6 @@
     "v2"
    ],
    "type": "m.v1.Pose",
-   "warnings": []
-  },
-  "frame/deadband-added": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/deadband-field-renamed": {
-   "class": "review",
-   "warnings": []
-  },
-  "frame/deadband-narrowed": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/deadband-removed": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/deadband-respelled": {
-   "class": "compatible",
-   "warnings": []
-  },
-  "frame/deadband-widened": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/defaults-spelled": {
-   "class": "compatible",
-   "warnings": []
-  },
-  "frame/frame-added": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/frame-removed": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/jitter-changed": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/keyframe-changed": {
-   "class": "review",
-   "warnings": []
-  },
-  "frame/record-bound-moved": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/record-field-renamed": {
-   "class": "review",
-   "warnings": []
-  },
-  "frame/records-changed": {
-   "class": "breaking",
-   "warnings": []
-  },
-  "frame/step-changed": {
-   "class": "breaking",
    "warnings": []
   }
  },

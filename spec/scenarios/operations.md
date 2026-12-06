@@ -314,3 +314,71 @@ receives it.
 9. `fanout_forbidden`, and no handler runs: the key's refusals come
    before the request is read, whatever the query's `Encoding` (core
    §5.1, "The order of refusals").
+
+## §10 A call's deadline (O8)
+
+**Setup.** `h1/orders` implements `orders.v1`:
+- `@op/halt` declares `expires_ms = 60000`;
+- `@op/note` declares none, and `idempotent = true`.
+
+Both carry raw `text/plain` types. `h1/orders` and the caller hold one
+catalog, whose epoch is 1767225600. The test counts each handler's runs.
+It captures each query's attachment as the server receives it. A raw
+call is a query of the test's own session, with the attachment its step
+gives.
+
+**Steps.**
+1. **In time.** The caller calls `halt`. A second caller, given no
+   catalog, calls it too. A third, given the catalog, calls it with an
+   `actor`.
+2. **Late.** A raw call to `halt` states a deadline 50 minutes past, in
+   the compact form. Another states it in the JSON form.
+3. **No deadline.** A raw call to `halt` carries no attachment. Another
+   carries `{"actor":"a"}`.
+4. **A deadline no owner can read.** A raw call to `note` carries
+   `{"not_after":"soon"}`. Another carries the two bytes `0x00 0x00`.
+5. **A caller's own deadline.** The caller calls `note` with no
+   deadline, then with a deadline of 30 s. A raw call to `note` states a
+   deadline 50 minutes past.
+6. **The order of refusals.** Two raw calls state a deadline 50 minutes
+   past:
+   - one to `halt` under `application/json`, which carries no request
+     form;
+   - one to `zk2/h1/orders/orders.v1/@op/*`, a wildcard call to
+     operations that forbid fan-out.
+7. **A clock it cannot trust.** `h1/orders` says its clock is unknown.
+   Step 2's first call is sent again, then step 3's first.
+8. **The caller's clock.** `h1/orders` trusts its clock again. The
+   caller calls `note` with a deadline an hour past. Then `note`'s
+   handler freezes. The caller calls it with eight attempts, a 500 ms
+   timeout and a deadline of 1 s.
+9. **Clocks that disagree.** `note`'s handler answers again. The
+   owner's clock is set an hour ahead, and no clock guard holds it. The
+   caller, with three attempts, calls `note` with a deadline of 30 s.
+10. **The counts.** The test reads the owner's two counts.
+
+**Expected.**
+1. Each call runs, and its handler reads a deadline at most 61 s ahead.
+   - The first attachment is 5 bytes: `0x00`, then the deadline in
+     seconds since the catalog's epoch.
+   - The second is a JSON object. Its `not_after` is the deadline in
+     seconds since the Unix epoch.
+   - The third is a JSON object with `actor` and `not_after`.
+2. `expired` both times, and no handler runs.
+3. `invalid_request` both times, and no handler runs.
+4. `invalid_request` both times, and no handler runs.
+5. The first call runs, and its handler reads no deadline. The second
+   runs, and its handler reads one. The third is `expired`.
+6. `expired`, then `fanout_forbidden`. No handler runs.
+7. The first call runs, 50 minutes past its deadline. The second is
+   `invalid_request`.
+8. The first call is not sent. The caller reports `expired` itself, with
+   no as-of mark.
+   - The second reports silence, after fewer than eight attempts.
+   - Every attempt carried the same attachment.
+9. `expired`, under the owner's as-of mark, and the caller calls once.
+   It comes before the caller's own clock reaches the deadline, so the
+   two clocks disagree.
+10. Five calls refused `expired`: two in step 2, and one each in steps 5,
+    6 and 9. One call run while the owner could not trust its clock:
+    step 7's.

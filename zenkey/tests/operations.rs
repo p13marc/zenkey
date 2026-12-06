@@ -1,5 +1,5 @@
 //! `spec/scenarios/operations.md` §1–§8, core 0.7 (spec §5 O1–O7, §5.2,
-//! §6; #660).
+//! §6; #660), §9 (a call's forms) and §10 (a call's deadline, O8; #1212).
 //!
 //! Common setup: hosts `h1`, `h2`, `h3`, each with a service `tc`
 //! implementing `tc.v1` (`tests/contracts/tc.v1.toml`):
@@ -2541,4 +2541,309 @@ async fn s9_a_calls_forms() {
     assert_eq!(refusal_codes(&replies), ["fanout_forbidden"]);
     assert_eq!(log.lock().unwrap().len(), before, "no handler ran");
     drop((servers2, frozen));
+}
+
+/// One raw call with `attachment`, as a session of the test's own makes
+/// it (§10): the request form `0x40` then `x` under `encoding`,
+/// `BestMatching` + `None`.
+async fn raw_call(
+    s: &zenoh::Session,
+    sel: &str,
+    encoding: zenoh::bytes::Encoding,
+    attachment: Option<Vec<u8>>,
+) -> Vec<Reply> {
+    let rx = s
+        .get(sel)
+        .payload(vec![0x40, b'x'])
+        .encoding(encoding)
+        .attachment(attachment)
+        .target(QueryTarget::BestMatching)
+        .consolidation(ConsolidationMode::None)
+        .timeout(T)
+        .with(flume::unbounded::<Reply>())
+        .await
+        .unwrap();
+    let mut out = Vec::new();
+    while let Ok(r) = rx.recv_async().await {
+        out.push(r);
+    }
+    out
+}
+
+/// §10 (core 0.122, O8; #1212): a call to an expiring operation states a
+/// deadline, compact from a caller given a catalog and JSON otherwise; a
+/// call past its deadline is refused `expired` before any handler runs,
+/// in either form, on an expiring operation or not, and before its request
+/// is read; a call to an expiring operation that states none, and a
+/// deadline no owner can read, are `invalid_request`; an owner that cannot
+/// trust its clock runs a late call and counts it; a caller sends no call
+/// past its deadline by its own clock, a retry included; and an `expired`
+/// that comes before the caller's own deadline shows the clocks disagree.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s10_a_calls_deadline() {
+    use std::sync::atomic::AtomicBool;
+    use std::time::SystemTime;
+    use zenkey::model::catalog::Catalog;
+    use zenoh::bytes::Encoding;
+
+    const E: u64 = 1_767_225_600;
+    const HALT: &str = "@op/halt";
+    const NOTE: &str = "@op/note";
+    const HALT_KEY: &str = "zk2/h1/orders/orders.v1/@op/halt";
+    const NOTE_KEY: &str = "zk2/h1/orders/orders.v1/@op/note";
+    let orders: IfaceId = "orders.v1".parse().unwrap();
+    let contract = Arc::new(contract("orders.v1"));
+    let catalog = Catalog::new(i64::try_from(E).unwrap()).unwrap();
+    let unix = || {
+        SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+    };
+    let secs = |t: SystemTime| t.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs();
+
+    /// A call as a handler saw it: its attachment as it arrived and the
+    /// deadline it reads.
+    type Seen = (Option<Vec<u8>>, Option<SystemTime>);
+    /// What `h1/orders` ran: each handler's runs, and every call a handler
+    /// saw.
+    #[derive(Default)]
+    struct Ran {
+        halt: AtomicU64,
+        note: AtomicU64,
+        frozen: AtomicBool,
+        calls: Mutex<Vec<Seen>>,
+    }
+    let ran = Arc::new(Ran::default());
+    let last = |ran: &Ran| ran.calls.lock().unwrap().last().cloned().unwrap();
+
+    let (_r, ep) = router(None).await;
+    let (owner, ws, test) = (client(&ep).await, client(&ep).await, client(&ep).await);
+    let mut b = ServiceBuilder::new(&owner, config("h1/orders"));
+    b.catalog(catalog.clone()).unwrap();
+    b.implement(imp("orders.v1")).unwrap();
+    let mut servers = Vec::new();
+    for op in [HALT, NOTE] {
+        let ran = Arc::clone(&ran);
+        servers.push(
+            b.serve(&orders, op, None, move |call: Call| {
+                let ran = Arc::clone(&ran);
+                async move {
+                    let attachment = call.query().attachment().map(|a| a.to_bytes().into_owned());
+                    ran.calls
+                        .lock()
+                        .unwrap()
+                        .push((attachment, call.not_after()));
+                    if op == HALT {
+                        ran.halt.fetch_add(1, Ordering::SeqCst);
+                    } else {
+                        ran.note.fetch_add(1, Ordering::SeqCst);
+                        if ran.frozen.load(Ordering::SeqCst) {
+                            tokio::time::sleep(FROZEN).await;
+                        }
+                    }
+                    call.reply("done").await.map_err(OpError::from)
+                }
+            })
+            .await
+            .unwrap(),
+        );
+    }
+    let svc = b.start().await.unwrap();
+    for s in [&ws, &test] {
+        routed(s, HALT_KEY).await;
+        routed(s, NOTE_KEY).await;
+    }
+    let h1 = addr("h1/orders");
+    let none = Bindings::new();
+    let plain = || Client::new(&ws, Arc::clone(&contract), &["h1/orders"]).unwrap();
+    let held = || {
+        plain()
+            .with_deployment_epoch(catalog.epoch())
+            .with_catalogs([catalog.clone()])
+    };
+    let ran_of = |ran: &Ran| (count(&ran.halt), count(&ran.note));
+    let compact = |at: u64| {
+        let mut b = vec![0x00];
+        b.extend_from_slice(&u32::try_from(at - E).unwrap().to_be_bytes());
+        b
+    };
+    let json_at = |at: u64| format!(r#"{{"not_after":{at}}}"#).into_bytes();
+    let late = unix() - 3000;
+
+    // 1. In time: the compact form from a caller given the catalog, JSON
+    //    from one given none, JSON beside an actor.
+    let before = unix();
+    let out = held().call(&h1, HALT, &none, "x").await.unwrap();
+    assert!(matches!(out, Outcome::Value(_)), "{out:?}");
+    let (attachment, read) = last(&ran);
+    let attachment = attachment.expect("a deadline");
+    assert_eq!(attachment.len(), 5, "0x00 and t32: {attachment:02x?}");
+    assert_eq!(attachment[0], 0x00);
+    let t32 = u64::from(u32::from_be_bytes(attachment[1..].try_into().unwrap()));
+    let at = secs(read.expect("the handler reads the deadline"));
+    assert_eq!(E + t32, at, "counted from the catalog's epoch");
+    assert!(
+        (before + 60..=unix() + 61).contains(&at),
+        "expires_ms after the call, rounded up: {at} from {before}"
+    );
+
+    let out = plain().call(&h1, HALT, &none, "x").await.unwrap();
+    assert!(matches!(out, Outcome::Value(_)), "{out:?}");
+    let (attachment, read) = last(&ran);
+    let v: Value = serde_json::from_slice(&attachment.unwrap()).expect("the JSON form");
+    let stated = v["not_after"].as_u64().expect("not_after");
+    assert_eq!(v.as_object().unwrap().len(), 1, "{v}");
+    assert_eq!(Some(stated), read.map(secs), "counted from the Unix epoch");
+    assert!((before + 60..=unix() + 61).contains(&stated));
+
+    let out = held()
+        .with_metadata(CallMetadata {
+            actor: Some("ops@ws-01".into()),
+            request_id: None,
+        })
+        .call(&h1, HALT, &none, "x")
+        .await
+        .unwrap();
+    assert!(matches!(out, Outcome::Value(_)), "{out:?}");
+    let (attachment, read) = last(&ran);
+    let v: Value = serde_json::from_slice(&attachment.unwrap()).expect("JSON beside a claim");
+    assert_eq!(v["actor"], "ops@ws-01");
+    assert_eq!(v["not_after"].as_u64(), read.map(secs));
+    assert_eq!(ran_of(&ran), (3, 0));
+
+    // 2. Late, in each form: `expired`, and no handler runs.
+    for attachment in [compact(late), json_at(late)] {
+        let replies = raw_call(&test, HALT_KEY, Encoding::ZENOH_BYTES, Some(attachment)).await;
+        assert_eq!(refusal_codes(&replies), ["expired"]);
+        assert_eq!(values(&replies), 0);
+    }
+    // 3. No deadline on an expiring operation.
+    for attachment in [None, Some(br#"{"actor":"a"}"#.to_vec())] {
+        let replies = raw_call(&test, HALT_KEY, Encoding::ZENOH_BYTES, attachment).await;
+        assert_eq!(refusal_codes(&replies), ["invalid_request"]);
+    }
+    // 4. A deadline no owner can read, on an operation that does not
+    //    expire.
+    for attachment in [br#"{"not_after":"soon"}"#.to_vec(), vec![0x00, 0x00]] {
+        let replies = raw_call(&test, NOTE_KEY, Encoding::ZENOH_BYTES, Some(attachment)).await;
+        assert_eq!(refusal_codes(&replies), ["invalid_request"]);
+    }
+    assert_eq!(ran_of(&ran), (3, 0), "none of them ran");
+    assert_eq!((svc.calls_expired(), svc.calls_run_untrusted()), (2, 0));
+
+    // 5. A caller's own deadline, on an operation that does not expire.
+    let out = held().call(&h1, NOTE, &none, "x").await.unwrap();
+    assert!(matches!(out, Outcome::Value(_)), "{out:?}");
+    assert_eq!(last(&ran), (None, None), "no deadline, no attachment");
+    let before = unix();
+    let out = held()
+        .with_expiry(Duration::from_secs(30))
+        .call(&h1, NOTE, &none, "x")
+        .await
+        .unwrap();
+    assert!(matches!(out, Outcome::Value(_)), "{out:?}");
+    let at = secs(last(&ran).1.expect("the caller's deadline"));
+    assert!((before + 30..=unix() + 31).contains(&at), "{at}");
+    let replies = raw_call(&test, NOTE_KEY, Encoding::ZENOH_BYTES, Some(compact(late))).await;
+    assert_eq!(refusal_codes(&replies), ["expired"]);
+    assert_eq!(ran_of(&ran), (3, 2));
+
+    // 6. The order of refusals: the deadline before the request is read,
+    //    and after the key's refusal.
+    let replies = raw_call(
+        &test,
+        HALT_KEY,
+        Encoding::APPLICATION_JSON,
+        Some(compact(late)),
+    )
+    .await;
+    assert_eq!(refusal_codes(&replies), ["expired"]);
+    let replies = raw_call(
+        &test,
+        "zk2/h1/orders/orders.v1/@op/*",
+        Encoding::ZENOH_BYTES,
+        Some(compact(late)),
+    )
+    .await;
+    let codes: BTreeSet<String> = refusal_codes(&replies).into_iter().collect();
+    assert_eq!(codes, ["fanout_forbidden".to_owned()].into());
+    assert_eq!(ran_of(&ran), (3, 2));
+    assert_eq!(svc.calls_expired(), 4);
+
+    // 7. A clock it cannot trust: the late call runs, and is counted. A
+    //    missing deadline is refused all the same.
+    svc.minter().set_clock_unknown(true);
+    let replies = raw_call(&test, HALT_KEY, Encoding::ZENOH_BYTES, Some(compact(late))).await;
+    assert_eq!((values(&replies), refusal_codes(&replies).len()), (1, 0));
+    assert_eq!(last(&ran).1.map(secs), Some(late), "the handler reads it");
+    let replies = raw_call(&test, HALT_KEY, Encoding::ZENOH_BYTES, None).await;
+    assert_eq!(refusal_codes(&replies), ["invalid_request"]);
+    assert_eq!(ran_of(&ran), (4, 2));
+    assert_eq!((svc.calls_expired(), svc.calls_run_untrusted()), (4, 1));
+    svc.minter().set_clock_unknown(false);
+
+    // 8. The caller's clock: a call past its deadline is not sent, and a
+    //    retry is not sent once the deadline has passed.
+    let out = held()
+        .with_deadline(SystemTime::now() - Duration::from_secs(3600))
+        .call(&h1, NOTE, &none, "x")
+        .await
+        .unwrap();
+    let Outcome::Refused(r) = out else {
+        panic!("{out:?}");
+    };
+    assert!(
+        r.is_expired() && r.mark().is_none(),
+        "the caller's own: {r:?}"
+    );
+    assert_eq!(ran_of(&ran), (4, 2), "never sent");
+    assert_eq!(svc.calls_expired(), 4, "and never refused by the owner");
+
+    ran.frozen.store(true, Ordering::SeqCst);
+    let seen = ran.calls.lock().unwrap().len();
+    let out = held()
+        .with_retries(7)
+        .with_timeout(Duration::from_millis(500))
+        .with_expiry(Duration::from_secs(1))
+        .call(&h1, NOTE, &none, "x")
+        .await
+        .unwrap();
+    let Outcome::NoAnswer(silence) = out else {
+        panic!("{out:?}");
+    };
+    // Rounded up, the deadline is less than 2 s after the call: at most
+    // five attempts, 500 ms apart, start before it.
+    assert!((1..8).contains(&silence.attempts), "{silence:?}");
+    let attempts: Vec<_> = ran.calls.lock().unwrap()[seen..].to_vec();
+    assert_eq!(attempts.len(), silence.attempts as usize);
+    assert!(attempts[0].0.is_some());
+    assert!(
+        attempts.iter().all(|a| a == &attempts[0]),
+        "a retry is the same call, with the first attempt's deadline: {attempts:?}"
+    );
+    ran.frozen.store(false, Ordering::SeqCst);
+    // The frozen handlers let go before the next step counts.
+    tokio::time::sleep(FROZEN).await;
+
+    // 9. Clocks that disagree: the owner an hour ahead, held by no guard.
+    let ran_before = ran_of(&ran);
+    svc.minter().simulate_offset(3_600_000);
+    let out = held()
+        .with_retries(2)
+        .with_expiry(Duration::from_secs(30))
+        .call(&h1, NOTE, &none, "x")
+        .await
+        .unwrap();
+    let Outcome::Refused(r) = out else {
+        panic!("{out:?}");
+    };
+    assert!(r.is_expired(), "{r:?}");
+    assert!(r.mark().is_some(), "the owner's, under its as-of mark");
+    assert_eq!(ran_of(&ran), ran_before, "no handler ran");
+    svc.minter().simulate_offset(0);
+
+    // 10. The counts: step 9's one refusal says the caller called once.
+    assert_eq!((svc.calls_expired(), svc.calls_run_untrusted()), (5, 1));
+    drop(servers);
 }

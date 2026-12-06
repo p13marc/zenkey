@@ -3,6 +3,161 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.122 — 2026-12-06: a call's deadline (O8): an operation may declare `expires_ms`, a caller may state `not_after`, and an owner refuses a call past its deadline with `expired`, the ninth code, before any handler runs (#1212)
+
+Zenoh cannot recall a query. Across a face that holds traffic through
+an outage, a call can reach its owner long after its caller gave up.
+The case is zenoh-modem's: an AUV dives under SBD for less than the
+link's lease, and what was queued crosses when it surfaces (#1212). A
+call made during the dive then ran, up to about 50 minutes late.
+- **An order its operator saw fail ran anyway.** Nothing in a call said
+  when it was made.
+- **A retry after silence (O4) could run beside the late original.**
+
+The maintainer's session chose the design: a deadline, opt-in, stated by
+the caller and bounded by the contract. It allowed a break of the wire.
+
+**What changed.**
+- **Added: O8, and §5.1's "A call's deadline".** A call MAY state a
+  deadline, the instant after which it is void.
+  - **An operation MAY declare `expires_ms`**, from 1 to 2^32 − 1. A
+    caller MUST then state a deadline on each call, at most that long
+    after it makes it. It MAY state a sooner one, and one on any other
+    operation.
+  - **An owner MUST refuse with `expired`**, before any handler runs, a
+    call whose deadline has passed by more than the clock tolerance.
+  - **An owner MUST refuse with `invalid_request`** a deadline it cannot
+    read, and a call to an expiring operation that states none.
+  - **A caller MUST NOT send** a call, a retry included, once its
+    deadline has passed by its own clock. A retry keeps the first
+    attempt's deadline.
+  - **An owner SHOULD count** the calls it refuses `expired`, and apart
+    those it ran while it could not trust its clock.
+- **O7 rewritten: the attachment has two forms**, and carries the
+  deadline beside the claim.
+  - **The JSON form** gains `not_after`, in whole seconds since the Unix
+    epoch.
+  - **The compact form** is 5 bytes: `0x00`, then 32 bits of whole
+    seconds since the deployment epoch. It costs 7 bytes on the wire,
+    where the JSON form of the same deadline costs 26.
+  - **A caller given no catalog MUST write JSON.** One given a catalog
+    SHOULD write a deadline alone compact.
+  - **An owner MUST read both.**
+- **§5.1, "The order of refusals"** gains step 4, the deadline: after
+  the key's refusals, before the request is read.
+- **§5.2: `expired` is the ninth code.** It is the owner's own refusal,
+  as `fanout_forbidden` is: no handler sends it.
+- **§7.5: the error byte's bit 0 is the code's high bit.** A code's
+  number is bits 7–5, plus 8 when bit 0 is 1. So `expired` is `0x01`,
+  and `0x03` with a message. A code from 9 to 15 is refused (`code`),
+  before `cause` and `detail`.
+  - **Removed: the extension bit**, and its refusal `extension`.
+- **§9.1, §9.2, Appendix D: `expires_ms`** is an operation's field,
+  never defaulted. Out of its range it is **E052**. The authoring
+  format is draft 5.
+- **§9.5:** an expiring operation's canonical resource adds
+  `expires_ms`. No other resource has the member.
+- **§9.8:** `expires_ms` added or removed is breaking (`expiry_added`,
+  `expiry_removed`). Changed, it is review (`expiry_changed`).
+- **§8.6:** a caller that writes a compact deadline holds a catalog too.
+- **Appendix C and E** index `conformance/calls/`, and
+  `scenarios/operations.md` gains §10.
+- `RULES.md` gains twelve rules, six an owner's and six a caller's: 324
+  rules, and 88 rule ids with O8 and E052.
+
+**What breaks, and for whom.**
+- **A reader of the error byte.** One written against 0.121 refuses
+  `expired` as `extension`, so it reads the reply as the transport's
+  and reports silence. It misreads no byte: the first eight codes keep
+  theirs. Only a caller that stated a deadline can get `expired`.
+- **A contract that adds `expires_ms`.** A caller built before it
+  states no deadline, and is refused `invalid_request`. So §9.8 classes
+  it breaking.
+- **Nothing else.** A contract with no expiring operation keeps its
+  bytes and its fingerprint. A call that states no deadline travels and
+  runs as before.
+
+**The decisions, and why.**
+- **Opt-in.** A deployment whose clocks are not synchronised declares no
+  `expires_ms` and states no deadline. Nothing changes for it.
+- **`expires_ms` is never defaulted.** How long an order stays valid is
+  one operation's property. A `[defaults]` line would make every
+  operation of a contract expiring at once, each a breaking change.
+- **The bit, not a new byte layout.** Moving the code to four adjacent
+  bits would give every code a new byte. A reader of the earlier layout
+  would then read `busy` as `unavailable`. With bit 0 as the high bit,
+  such a reader refuses what it does not know.
+- **JSON counts from the Unix epoch, compact from the deployment
+  epoch.** The JSON form then needs no catalog, on either side. The
+  compact form needs both sides to count alike.
+  - A caller given no catalog writes JSON, so it cannot guess an epoch.
+  - An owner given no catalog reads a compact deadline from 0. Written
+    from a later epoch, it reads as long past, and the call is refused
+    `expired`: loud, and never run late.
+- **A deadline the owner cannot read is refused.** The caller asked for
+  a limit, and running the call would ignore it. A claim it cannot read
+  is still ignored, and no longer hides a deadline beside it: the
+  deadline is read first, and alone.
+- **The deadline comes before the request.** A call past its deadline
+  is `expired` whatever its request holds, so a caller reads one cause.
+  The key's refusals stay first, as they need nothing of the call.
+- **The tolerance is the HLC's delta.** §4.3's clock guard already
+  holds an owner whose clock is further ahead than that.
+- **An owner that cannot trust its clock runs the call.** A vehicle
+  whose clock is bad stays commandable. The cost is stated: an order
+  that came late runs there. It is counted, so an operator can see it.
+- **Whole seconds, rounded up.** 32 bits of seconds reach 136 years
+  past the epoch. Rounding up never voids a call early.
+- **`expired` is an answer.** A caller tells it from silence (O5), and
+  no retry follows it. One that comes before the caller's own clock
+  reaches the deadline shows that the two clocks disagree, or the two
+  deployment epochs.
+
+**The evidence.** Every fixture below was computed twice, by two
+readings of the text that shared no code, and none was blessed. zk2py
+reads each a third way.
+- `calls/attachments.json`: 16 writes and 40 reads.
+- `calls/deadlines.json`: 15 states, 4 sends and 23 judgements.
+- `errors/forms.json`: nine codes, and all 256 bytes read again. 24
+  bytes are accepted where 22 were, and 112 are refused `code`.
+- `envelope/vectors.json`: three cases move from `extension` to `code`,
+  and six are added.
+- `contracts/`: `ok-expires`, `e052-expires`, `e014-expires` and
+  `e000-expires-defaults`. `ok-expires.canonical.json` was written by
+  hand from §9.5.
+- `compat/contract/`: `expiry-added`, `expiry-removed` and
+  `expiry-changed`.
+- `scenarios/operations.md` §10, which the reference runs.
+
+**The reference.** `zenkey_model::deadline` reads, writes and judges.
+`zenkey::Client::with_expiry` and `with_deadline` state a deadline, and
+a `Fleet` likewise. `Call::not_after` gives it to a handler.
+`Service::calls_expired` and `calls_run_untrusted` are the two counts,
+and `Minter::set_clock_unknown` is an application's word on its clock.
+`zenctl call --expires-ms` states one from a terminal.
+
+**Deliberately not changed.**
+- **A put is not covered.** A state or desired write held through the
+  same outage is #1213's.
+- **An owner checks no upper bound.** It does not refuse a deadline
+  later than `expires_ms` after its own clock. A caller whose clock is
+  ahead thus gets a longer-lived call. The owner cannot tell that from
+  a call made late in transit.
+- **The timeout is still the caller's**, and independent. A deadline
+  bounds when a call starts, never how long its handler runs.
+- **Work that outlives a call** stays `jobs.v1`'s, which has no text.
+- **Duplicate members** in the JSON form are not specified, as O7 never
+  specified them.
+
+**Not verified.**
+- **No live face.** §10 runs on one router. #1212's last item, a call
+  held through a simulated 50-minute SBD stall, is zenoh-modem's to run.
+- **No measured wire cost.** The 7 and 26 bytes are §7.5's arithmetic.
+- **The tolerance against a real fleet's clocks.** 500 ms is the HLC's
+  default delta, and no deployment's drift was measured against it.
+- **An earlier reader** of the error byte was not run against `0x01`.
+  That it refuses the byte is read from 0.121's text and fixtures.
+
 ## 0.121 — 2026-11-29: §8.5's repair subscription: where declaring again changes nothing at a router another reader of the key shares, a reader declares its key with `$*` in its literal prefix's last chunk, kept while it reads; and an event's subscription declared again and repaired beside the others (#1185)
 
 0.23.0's release-candidate soak (#1186, the wire baseline's "Release

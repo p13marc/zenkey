@@ -237,6 +237,9 @@ Options:
           
           [default: 0]
 
+      --expires-ms <MS>
+          The call is void this many milliseconds after it is made (core §5.1, O8): it states a deadline, and an owner that receives it later, by more than the clock tolerance, answers `expired` and does not run it. For a call that must not run late, across a face that holds traffic through an outage. An operation that declares `expires_ms` has every call state one, and the sooner of the two holds. The deadline is this host's clock's, judged by the owner's
+
       --across-face
           The owner sits across a constrained face (core §8.5), where presence and descriptors do not cross: its revision is the one --contracts holds, the deployment's word, never read from presence (exit 2 when --contracts holds none that the revision names)
 

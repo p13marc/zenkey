@@ -1,0 +1,405 @@
+{
+  "description": "core §5.1, \"A call's deadline\" (O8). Computed twice, by two readings of the text that shared no code, never blessed. Every instant is the Unix epoch's: `…_ms` in milliseconds, `not_after` in whole seconds. `states`: the instant a caller makes a call by its own clock (`made_ms`), the operation's `expires_ms` or `null`, and what the caller asks, void `within_ms` after the call is made, void after the instant `at_ms`, both or neither → the `not_after` it states, the soonest of them rounded up to the whole second, or `null` for no deadline. `sends`: a caller's clock and a call's `not_after` → whether it may still send the call, a retry included: not once its clock reads later than the deadline. `judgements`: an owner's `clock` (milliseconds, or `unknown`, or `ahead` while its clock guard holds, §4.3), the `call`'s `not_after` (an integer, `null` for none, or `unreadable` for a deadline `attachments.json` refuses), whether the operation is `expiring` (declares `expires_ms`), and the clock tolerance → `run`, `expired` (its clock reads later than the deadline plus the tolerance), `invalid_request` (a deadline it cannot read, or none on an expiring operation, whatever its clock), or `run_untrusted` (a deadline it does not judge, since it cannot trust its clock: the call runs and is counted apart).",
+  "states": [
+    {
+      "note": "no expiry and nothing asked: no deadline",
+      "made_ms": 1767225600000,
+      "expires_ms": null,
+      "asked": {
+        "within_ms": null,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": null
+      }
+    },
+    {
+      "note": "an expiring operation, a minute: made on a whole second",
+      "made_ms": 1767225600000,
+      "expires_ms": 60000,
+      "asked": {
+        "within_ms": null,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225660
+      }
+    },
+    {
+      "note": "made 1 ms after a whole second: rounded up",
+      "made_ms": 1767225600001,
+      "expires_ms": 60000,
+      "asked": {
+        "within_ms": null,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225661
+      }
+    },
+    {
+      "note": "made 999 ms after: still the same second",
+      "made_ms": 1767225600999,
+      "expires_ms": 60000,
+      "asked": {
+        "within_ms": null,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225661
+      }
+    },
+    {
+      "note": "expires_ms of 1",
+      "made_ms": 1767225600000,
+      "expires_ms": 1,
+      "asked": {
+        "within_ms": null,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225601
+      }
+    },
+    {
+      "note": "expires_ms of 1000 on a whole second is exact",
+      "made_ms": 1767225600000,
+      "expires_ms": 1000,
+      "asked": {
+        "within_ms": null,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225601
+      }
+    },
+    {
+      "note": "the greatest expires_ms, 2^32 - 1",
+      "made_ms": 1767225600000,
+      "expires_ms": 4294967295,
+      "asked": {
+        "within_ms": null,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1771520568
+      }
+    },
+    {
+      "note": "the caller asks for sooner than the operation",
+      "made_ms": 1767225600250,
+      "expires_ms": 60000,
+      "asked": {
+        "within_ms": 5000,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225606
+      }
+    },
+    {
+      "note": "the caller asks for later than the operation: the operation's bound holds",
+      "made_ms": 1767225600250,
+      "expires_ms": 5000,
+      "asked": {
+        "within_ms": 60000,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225606
+      }
+    },
+    {
+      "note": "the caller asks on an operation that does not expire",
+      "made_ms": 1767225600250,
+      "expires_ms": null,
+      "asked": {
+        "within_ms": 15000,
+        "at_ms": null
+      },
+      "expect": {
+        "not_after": 1767225616
+      }
+    },
+    {
+      "note": "the caller asks for an instant",
+      "made_ms": 1767225600000,
+      "expires_ms": null,
+      "asked": {
+        "within_ms": null,
+        "at_ms": 1767225642500
+      },
+      "expect": {
+        "not_after": 1767225643
+      }
+    },
+    {
+      "note": "an instant sooner than the operation's bound",
+      "made_ms": 1767225600000,
+      "expires_ms": 60000,
+      "asked": {
+        "within_ms": null,
+        "at_ms": 1767225642500
+      },
+      "expect": {
+        "not_after": 1767225643
+      }
+    },
+    {
+      "note": "an instant later than the operation's bound",
+      "made_ms": 1767225600000,
+      "expires_ms": 60000,
+      "asked": {
+        "within_ms": null,
+        "at_ms": 1767225690000
+      },
+      "expect": {
+        "not_after": 1767225660
+      }
+    },
+    {
+      "note": "both asked: the sooner",
+      "made_ms": 1767225600000,
+      "expires_ms": null,
+      "asked": {
+        "within_ms": 30000,
+        "at_ms": 1767225620001
+      },
+      "expect": {
+        "not_after": 1767225621
+      }
+    },
+    {
+      "note": "an instant already past is stated as it is",
+      "made_ms": 1767225600000,
+      "expires_ms": null,
+      "asked": {
+        "within_ms": null,
+        "at_ms": 1767225595000
+      },
+      "expect": {
+        "not_after": 1767225595
+      }
+    }
+  ],
+  "sends": [
+    {
+      "note": "before the deadline",
+      "now_ms": 1767225659000,
+      "not_after": 1767225660,
+      "expect": {
+        "send": true
+      }
+    },
+    {
+      "note": "at the deadline's last millisecond: not passed",
+      "now_ms": 1767225660000,
+      "not_after": 1767225660,
+      "expect": {
+        "send": true
+      }
+    },
+    {
+      "note": "1 ms past it",
+      "now_ms": 1767225660001,
+      "not_after": 1767225660,
+      "expect": {
+        "send": false
+      }
+    },
+    {
+      "note": "a retry long after",
+      "now_ms": 1767229200000,
+      "not_after": 1767225660,
+      "expect": {
+        "send": false
+      }
+    }
+  ],
+  "judgements": [
+    {
+      "note": "well before the deadline",
+      "clock": 1767225630000,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "at the deadline",
+      "clock": 1767225660000,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "past it by the tolerance exactly: not more than it",
+      "clock": 1767225660500,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "past it by 1 ms more than the tolerance",
+      "clock": 1767225660501,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "expired"
+    },
+    {
+      "note": "50 minutes late: an order held through an outage",
+      "clock": 1767228660000,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "expired"
+    },
+    {
+      "note": "the same on an operation that does not expire, whose caller stated a deadline",
+      "clock": 1767228660000,
+      "call": 1767225660,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "expired"
+    },
+    {
+      "note": "a deadline stated on an operation that does not expire, in time",
+      "clock": 1767225659999,
+      "call": 1767225660,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "no deadline on an operation that does not expire: never refused for its age",
+      "clock": 1767228660000,
+      "call": null,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "no deadline on an expiring operation",
+      "clock": 1767225630000,
+      "call": null,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "invalid_request"
+    },
+    {
+      "note": "a deadline the owner cannot read, on an operation that does not expire",
+      "clock": 1767225630000,
+      "call": "unreadable",
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "invalid_request"
+    },
+    {
+      "note": "a deadline the owner cannot read, on an expiring operation",
+      "clock": 1767225630000,
+      "call": "unreadable",
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "invalid_request"
+    },
+    {
+      "note": "a clock unknown: the call runs, though its deadline would have passed by any clock",
+      "clock": "unknown",
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "run_untrusted"
+    },
+    {
+      "note": "a clock held ahead by the guard",
+      "clock": "ahead",
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "run_untrusted"
+    },
+    {
+      "note": "a clock unknown, a deadline on an operation that does not expire",
+      "clock": "unknown",
+      "call": 1767225660,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "run_untrusted"
+    },
+    {
+      "note": "a clock unknown, no deadline, no expiry: an ordinary call",
+      "clock": "unknown",
+      "call": null,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "a clock held ahead, no deadline, no expiry",
+      "clock": "ahead",
+      "call": null,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "a clock unknown still refuses a missing deadline",
+      "clock": "unknown",
+      "call": null,
+      "expiring": true,
+      "tolerance_ms": 500,
+      "expect": "invalid_request"
+    },
+    {
+      "note": "a clock held ahead still refuses a deadline it cannot read",
+      "clock": "ahead",
+      "call": "unreadable",
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "invalid_request"
+    },
+    {
+      "note": "a deployment whose routers run a 2 s delta: within it",
+      "clock": 1767225662000,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 2000,
+      "expect": "run"
+    },
+    {
+      "note": "past a 2 s delta",
+      "clock": 1767225662001,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 2000,
+      "expect": "expired"
+    },
+    {
+      "note": "a tolerance of 0",
+      "clock": 1767225660001,
+      "call": 1767225660,
+      "expiring": true,
+      "tolerance_ms": 0,
+      "expect": "expired"
+    },
+    {
+      "note": "an owner whose clock reads before the Unix epoch",
+      "clock": -1000,
+      "call": 0,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "run"
+    },
+    {
+      "note": "a deadline of 0 and a clock just past the tolerance",
+      "clock": 501,
+      "call": 0,
+      "expiring": false,
+      "tolerance_ms": 500,
+      "expect": "expired"
+    }
+  ]
+}

@@ -1171,3 +1171,9 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   batch with what zenoh writes beside it (link.v1 0.22 §2.8), which `acl gen
   --face-policy` and `check face` print; `check-face.trycmd`'s zenoh-modem
   RF router gains `frame_over_batch` of `frames/fast`.
+
+- **A call's deadline** (#1212, core 0.122 O8): `OperationCall::expiry`
+  becomes the client's or the fleet's `with_expiry`; the contract
+  report's `ResourceBody::Operation::expires_ms`; `MockAnswer::refusal`
+  refuses `expired`, the runtime's own code, as it does
+  `fanout_forbidden`.

@@ -160,6 +160,9 @@ pub fn call(c: Call) -> Task<Message> {
                     // A tool's call is asked once: a retry is the operator's
                     // to make, by calling again.
                     retries: 0,
+                    // No deadline of its own: an expiring operation's is
+                    // stated by the runtime (core §5.1, O8).
+                    expiry: None,
                 },
             )
             .await

@@ -113,3 +113,9 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   unmet before N1). No codegen moved. `tests/redundancy_v2.rs` builds a
   clean `redundancy.v2` contract without a word, warns of its explicit
   stream (none under `redundancy.v1`), and of `value` under either major.
+
+- **A call's deadline** (#1212, core 0.122 O8): a generated `Client` and
+  `Fleet` wrap `with_expiry` and `with_deadline` (`emit.rs`, beside
+  `with_timeout`). No other codegen moved: a handler reads
+  `CallInfo::not_after`, and an expiring operation's deadline is the
+  runtime's to state.

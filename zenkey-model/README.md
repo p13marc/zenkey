@@ -39,6 +39,29 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.25
+
+- **A call's deadline** (core 0.122 §5.1, O8, [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)). The new
+  module `deadline` reads and writes a request's attachment in its two
+  forms, states a caller's deadline and judges one for an owner:
+  `deadline::{read, write, compact, state, passed, judge}`.
+  - `contract::Operation::expires_ms` and `authoring::ResourceSpec::expires_ms`:
+    an expiring operation's bound, 1 to `contract::EXPIRES_MS_MAX`, E052
+    outside it. The canonical form holds the member only when it is
+    declared, so no other contract's fingerprint moves.
+  - `compat` classes `expires_ms` added or removed as breaking
+    (`expiry_added`, `expiry_removed`), and changed as review
+    (`expiry_changed`).
+  - `envelope::Code::Expired`, the ninth code, number 8. The error byte's
+    bit 0 is the code's high bit, so `expired` is `0x01`.
+  - **Breaking:** `envelope::Code` has a ninth variant, and `Code::ALL` and
+    `envelope::CODES` nine entries. `wire::Refusal::Extension` is gone: an
+    error byte whose bit 0 is 1 reads as a code from 8 to 15, and one
+    from 9 up is refused `wire::Refusal::Code`. An `Operation` or a
+    `ResourceSpec` struct literal needs `expires_ms`.
+  - **Wire:** a reader built on 0.25 refuses `expired` as `extension`,
+    and so reads that reply as the transport's. No other byte moved.
+
 ## Changes since 0.24
 
 - **A face policy keeps the binding's name as it spells it**

@@ -57,6 +57,14 @@ example). `Config::contract_crate(true)` puts every runtime item behind a
 `zenoh` feature, for a crate of contracts whose default build has no
 zenoh dependency (`zenkey` with `default-features = false`).
 
+## Changes since 0.25
+
+- **Generated callers state a deadline** (core 0.122, O8,
+  [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)): a generated `Client` and `Fleet` gain `with_expiry` and
+  `with_deadline`, beside `with_timeout`. A generated owner's handler
+  reads the deadline from its `CallInfo::not_after`. An operation that
+  declares `expires_ms` needs neither: the runtime states its deadline.
+
 ## Changes since 0.24
 
 - **No change of its own.** Its API and the code it generates did not

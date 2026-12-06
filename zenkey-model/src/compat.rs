@@ -457,6 +457,31 @@ fn compare_resource(o: &Value, n: &Value, ro: &Revision, rn: &Revision, at: &str
                 "callers' consolidation drops replies",
             );
         }
+        // Core §5.1, §9.8: an expiring operation's owner refuses a call
+        // that states no deadline, so adding or removing `expires_ms`
+        // breaks the callers of the revision without it.
+        match (o.get("expires_ms"), n.get("expires_ms")) {
+            (None, None) => {}
+            (None, Some(_)) => v.push(
+                Class::Breaking,
+                "expiry_added",
+                at,
+                "old callers state no deadline, and are refused",
+            ),
+            (Some(_), None) => v.push(
+                Class::Breaking,
+                "expiry_removed",
+                at,
+                "new callers state no deadline, and old owners refuse them",
+            ),
+            (Some(a), Some(b)) if a != b => v.push(
+                Class::Review,
+                "expiry_changed",
+                at,
+                "`expires_ms` changed: how long an order stays valid",
+            ),
+            (Some(_), Some(_)) => {}
+        }
         for (field, rule) in [
             ("serving", "serving_changed"),
             ("timeout_ms", "timeout_changed"),

@@ -34,12 +34,13 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use zenkey_model::authoring::Encoding as WireEncoding;
 use zenkey_model::contract::{Body, Contract, Fanout, Operation, Replies as RepliesKind, Resource};
+use zenkey_model::deadline;
 use zenkey_model::envelope::{self, ErrorReading, FormRefusal};
 use zenkey_model::forms::Forms;
 use zenkey_model::grammar::{Addr, IfaceId, Key, KindToken, ZkKey, data_key};
@@ -55,7 +56,9 @@ use crate::call::Replier as ReplierOf;
 pub use crate::call::{Attribution, ErrorMark, Refusal, Silence, Transport};
 use crate::consumer::{Presence, Provider};
 use crate::error::{Error, Result, zenoh};
-use crate::operation::{CallMetadata, SUMMARY, decode_value, find_resource, operation, values_of};
+use crate::operation::{
+    CallMetadata, OpError, SUMMARY, decode_value, find_resource, operation, values_of,
+};
 use crate::writer::encode_value;
 
 /// The reply timeout when neither the client nor the contract's
@@ -316,6 +319,11 @@ impl crate::call::Replies<Answer, Answer> {
 struct Settings {
     timeout: Option<Duration>,
     metadata: Option<CallMetadata>,
+    /// What the caller asks of every call's deadline (O8): void this long
+    /// after it is made.
+    expiry: Option<Duration>,
+    /// And void after this instant.
+    not_after: Option<SystemTime>,
     /// The reply timeout of the face the client calls across (core §8.1,
     /// `link.v2` §2.20): what a call waits at least, unless the client
     /// sets its own.
@@ -335,6 +343,8 @@ impl Settings {
         Self {
             timeout: None,
             metadata: None,
+            expiry: None,
+            not_after: None,
             face: None,
             epoch: crate::codec::EPOCH_WITHOUT_CATALOG,
             catalogs: Arc::default(),
@@ -358,6 +368,61 @@ impl Settings {
             self.face.map_or(recommended, |f| recommended.max(f))
         })
     }
+
+    /// The deadline a call to `op` made now states (core §5.1, O8), in
+    /// whole seconds since the Unix epoch: the soonest of the operation's
+    /// `expires_ms` from now, the caller's expiry from now and the
+    /// caller's instant, rounded up to the second. `None` where the
+    /// operation does not expire and the caller asked for nothing.
+    fn deadline(&self, op: &Operation) -> Option<u64> {
+        let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
+        let asked = deadline::Asked {
+            within_ms: self.expiry.map(ms),
+            at_ms: self.not_after.map(|t| {
+                // An instant before the Unix epoch is stated as the epoch:
+                // long past either way.
+                t.duration_since(SystemTime::UNIX_EPOCH).map_or(0, ms)
+            }),
+        };
+        deadline::state(unix_ms(), op.expires_ms, asked)
+    }
+
+    /// The deployment epoch a compact deadline counts from: the epoch this
+    /// client reads under, where a catalog gave it. A client given no
+    /// catalog, or one whose epoch is not its catalogs', writes the JSON
+    /// form, which counts from the Unix epoch (core §5.1, "Writing"):
+    /// nothing would tell its owner which epoch a compact one counts from.
+    fn catalog_epoch(&self) -> Option<i64> {
+        (!self.catalogs.is_empty() && self.catalogs.iter().all(|c| c.epoch() == self.epoch))
+            .then_some(self.epoch)
+    }
+
+    /// A request's attachment (core §5.1, "Call metadata"): the claim and
+    /// the deadline, in the form its writer picks, or none.
+    fn attachment(&self, not_after: Option<u64>) -> Option<Vec<u8>> {
+        let claim = self.metadata.as_ref().map(CallMetadata::claim);
+        deadline::write(claim.as_ref(), not_after, self.catalog_epoch()).map(|(_, bytes)| bytes)
+    }
+}
+
+/// This host's clock now, in milliseconds since the Unix epoch.
+fn unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// Whether a call's deadline has passed by this host's clock: a caller
+/// sends no call, a retry included, once it has (core §5.1, "A retry").
+fn passed(not_after: Option<u64>) -> bool {
+    not_after.is_some_and(|at| deadline::passed(i128::from(unix_ms()), at))
+}
+
+/// What a caller answers itself for a call it did not send: its own clock
+/// had passed the call's deadline. A [`Refusal`](crate::call::Refusal)
+/// with no mark, since no owner made it.
+fn expired_unsent() -> crate::call::Refusal {
+    OpError::expired("the call's deadline had passed by this caller's clock: not sent (O8)").into()
 }
 
 /// A call's request, as a caller writes it (core §5.1, "The forms"): the
@@ -516,6 +581,36 @@ impl Client {
         self
     }
 
+    /// Every call is void `expiry` after it is made (core §5.1, O8): it
+    /// states a deadline, and an owner that receives it later than that,
+    /// by more than the clock tolerance, refuses it `expired` and does not
+    /// run it. For a call that must not run late, across a face that holds
+    /// traffic through an outage.
+    /// - No call states a deadline unless this, [`Client::with_deadline`]
+    ///   or the operation's `expires_ms` says so. With several, the
+    ///   soonest holds: an expiring operation's bound is never extended.
+    /// - The deadline is this host's clock's, rounded up to the second, and
+    ///   judged by the owner's: use it only where both are kept within the
+    ///   tolerance, 500 ms by default.
+    /// - It bounds when a call starts, never how long this client waits:
+    ///   that is [`Client::with_timeout`]'s. A retry keeps the first
+    ///   attempt's deadline, and none is sent once it has passed.
+    #[must_use]
+    pub fn with_expiry(mut self, expiry: Duration) -> Self {
+        self.settings.expiry = Some(expiry);
+        self
+    }
+
+    /// Every call is void after the instant `not_after`
+    /// ([`Client::with_expiry`], O8): one deadline for a batch of calls. A
+    /// call made after it is not sent, and answers
+    /// [`Outcome::Refused`] with `expired` and no mark.
+    #[must_use]
+    pub fn with_deadline(mut self, not_after: SystemTime) -> Self {
+        self.settings.not_after = Some(not_after);
+        self
+    }
+
     /// Marks presence unobservable for these providers (R7): silence is then
     /// attributed [`Attribution::Unobservable`].
     #[must_use]
@@ -574,12 +669,13 @@ impl Client {
         target: QueryTarget,
         op: &Operation,
         request: ZBytes,
+        attachment: Option<Vec<u8>>,
     ) -> Result<flume::Receiver<Reply>> {
         self.session
             .get(key)
             .payload(request)
             .encoding(Encoding::ZENOH_BYTES)
-            .attachment(self.settings.metadata.as_ref().map(CallMetadata::to_bytes))
+            .attachment(attachment)
             .target(target)
             .consolidation(ConsolidationMode::None)
             .timeout(self.settings.timeout(op))
@@ -613,14 +709,26 @@ impl Client {
         let key = self.key_of(addr, &r, &values)?;
         let request = request_form(&self.contract, &op, request.into())?;
         let attempts = if op.idempotent { 1 + self.retries } else { 1 };
+        // O8: one deadline for the call, which every retry carries.
+        let not_after = self.settings.deadline(&op);
+        let attachment = self.settings.attachment(not_after);
         let mut transport = None;
+        let mut made = 0;
         for _ in 0..attempts {
+            if passed(not_after) {
+                if made == 0 {
+                    return Ok(Outcome::Refused(expired_unsent()));
+                }
+                break;
+            }
+            made += 1;
             let rx = self
                 .get(
                     key.clone().into_keyexpr(),
                     QueryTarget::BestMatching,
                     &op,
                     request.clone(),
+                    attachment.clone(),
                 )
                 .await?;
             while let Ok(reply) = rx.recv_async().await {
@@ -643,7 +751,7 @@ impl Client {
             }
         }
         Ok(Outcome::NoAnswer(Silence {
-            attempts,
+            attempts: made,
             transport,
             presence: self.attribute(addr, self.settings.timeout(&op)).await?,
         }))
@@ -678,8 +786,17 @@ impl Client {
         let key = self.key_of(addr, &r, &values)?;
         let request = request_form(&self.contract, &op, request.into())?;
         let attempts = if op.idempotent { 1 + self.retries } else { 1 };
+        // O8: one deadline for the call, which every retry carries.
+        let not_after = self.settings.deadline(&op);
+        let attachment = self.settings.attachment(not_after);
         let mut out = Replies::new(&op);
-        for _ in 0..attempts {
+        for attempt in 0..attempts {
+            if passed(not_after) {
+                if attempt == 0 {
+                    out.refusals.push(expired_unsent());
+                }
+                break;
+            }
             out = Replies::new(&op);
             let rx = self
                 .get(
@@ -687,6 +804,7 @@ impl Client {
                     QueryTarget::BestMatching,
                     &op,
                     request.clone(),
+                    attachment.clone(),
                 )
                 .await?;
             while let Ok(reply) = rx.recv_async().await {
@@ -747,7 +865,7 @@ impl Client {
     }
 
     /// A [`Fleet`] over this client's providers, with its parameter
-    /// bindings, timeout and metadata.
+    /// bindings, timeout, metadata and deadline (O8).
     #[must_use]
     pub fn fleet(&self) -> Fleet {
         Fleet {
@@ -890,6 +1008,25 @@ impl Fleet {
         self
     }
 
+    /// Every fan-out is void `expiry` after it is made
+    /// ([`Client::with_expiry`], O8): each owner it reaches judges the
+    /// deadline by its own clock, and one that refuses it `expired` is
+    /// among the [`Replies`]' refusals.
+    #[must_use]
+    pub fn with_expiry(mut self, expiry: Duration) -> Self {
+        self.settings.expiry = Some(expiry);
+        self
+    }
+
+    /// Every fan-out is void after the instant `not_after`
+    /// ([`Client::with_deadline`], O8). One made after it is not sent: its
+    /// [`Replies`] hold one refusal, `expired`, with no mark.
+    #[must_use]
+    pub fn with_deadline(mut self, not_after: SystemTime) -> Self {
+        self.settings.not_after = Some(not_after);
+        self
+    }
+
     /// The selection, minus providers another already covers.
     #[must_use]
     pub fn selection(&self) -> &[Provider] {
@@ -980,6 +1117,14 @@ impl Fleet {
         let (r, op) = self.op(resource)?;
         let values = bind(&self.params, &r, values)?;
         let request = request_form(&self.contract, &op, request.into())?;
+        // O8: one deadline for the fan-out, which every query carries.
+        let not_after = self.settings.deadline(&op);
+        if passed(not_after) {
+            let mut out = Replies::new(&op);
+            out.refusals.push(expired_unsent());
+            return Ok((out, Vec::new()));
+        }
+        let attachment = self.settings.attachment(not_after);
         // Every query goes out before any is drained, so they run together.
         let started = std::time::Instant::now();
         let mut receivers = Vec::new();
@@ -989,7 +1134,7 @@ impl Fleet {
                     .get(ke)
                     .payload(request.clone())
                     .encoding(Encoding::ZENOH_BYTES)
-                    .attachment(self.settings.metadata.as_ref().map(CallMetadata::to_bytes))
+                    .attachment(attachment.clone())
                     .target(QueryTarget::All)
                     .consolidation(ConsolidationMode::None)
                     .timeout(self.settings.timeout(&op))

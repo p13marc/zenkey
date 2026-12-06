@@ -2852,6 +2852,15 @@ pub(crate) struct CallArgs {
     /// fan-out is never retried.
     #[arg(long, value_name = "N", default_value_t = 0)]
     pub(crate) retries: u32,
+    /// The call is void this many milliseconds after it is made (core
+    /// §5.1, O8): it states a deadline, and an owner that receives it
+    /// later, by more than the clock tolerance, answers `expired` and does
+    /// not run it. For a call that must not run late, across a face that
+    /// holds traffic through an outage. An operation that declares
+    /// `expires_ms` has every call state one, and the sooner of the two
+    /// holds. The deadline is this host's clock's, judged by the owner's.
+    #[arg(long, value_name = "MS", value_parser = clap::value_parser!(u64).range(1..))]
+    pub(crate) expires_ms: Option<u64>,
     #[command(flatten)]
     pub(crate) face: OwnerFaceArgs,
     #[command(flatten)]
@@ -3301,7 +3310,8 @@ pub(crate) struct ServeArgs {
 }
 
 /// The envelope codes a mock owner may refuse a call with (spec §5.2).
-/// `fanout_forbidden` is the runtime's own (O2), never a handler's.
+/// `fanout_forbidden` (O2) and `expired` (O8) are the runtime's own, never
+/// a handler's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum RefuseCode {
     #[value(name = "invalid_request")]

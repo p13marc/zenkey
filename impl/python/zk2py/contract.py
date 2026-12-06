@@ -37,13 +37,16 @@ _COMMON = {"kind", "doc", "params", "cardinality", "epoch", "optional", "gate",
            "deprecated", "annotations"}
 _PUBLISHED = {"type", "attachment", "encoding", "attachment_encoding",
               "reliability", "congestion", "priority", "express"}
+#: core §5.1 (0.122): an expiring operation "declares `expires_ms`, from 1 to
+#: 2^32 − 1 (§9.2, E052)".
+EXPIRES_MS_MAX = 2**32 - 1
 #: Fields each kind takes. ``history`` is handled apart (E019, not E014).
 LEGAL = {
     "stream": _COMMON | _PUBLISHED | {"explicit"},
     "state": _COMMON | _PUBLISHED | {"explicit"},
     "event": _COMMON | _PUBLISHED | {"rate", "retention"},
     "operation": _COMMON | {"encoding", "priority", "request", "response", "error", "summary",
-                            "idempotent", "fanout", "serving", "replies", "timeout_ms"},
+                            "idempotent", "fanout", "serving", "replies", "timeout_ms", "expires_ms"},
 }
 REQUIRED = {
     "stream": ("type",),
@@ -578,6 +581,11 @@ class _Loader:
             replies = self.resolved(kind, spec, "replies", "one")
             if "summary" in spec and replies != "many":
                 self.diag("E033", f"{text}: summary without replies = \"many\"", text)
+            # E052 (core 0.122, #1212): "an operation's `expires_ms` not
+            # from 1 to 2^32 − 1 (§5.1)", per resource. It is the resource's
+            # own, never defaulted (Appendix D), so `spec` alone states it.
+            if "expires_ms" in spec and not 1 <= spec["expires_ms"] <= EXPIRES_MS_MAX:
+                self.diag("E052", f"{text}: expires_ms {spec['expires_ms']} is not from 1 to 2^32 - 1", text)
             # W102: a request field named like a template parameter.
             req = resolved.get("request")
             if req is not None and set(self.request_fields(req)) & set(tparams):
@@ -832,6 +840,10 @@ class _Loader:
             })
             for f, builtin in OP_DEFAULTS.items():
                 out[f] = self.resolved(kind, spec, f, builtin)
+            # core §9.5 (0.122): "An expiring operation (§5.1) adds
+            # `expires_ms`, and no other resource has the member".
+            if "expires_ms" in spec:
+                out["expires_ms"] = spec["expires_ms"]
             return out
         qos = QOS_DEFAULTS[token]
         is_json = types["type"]["kind"] == JSON

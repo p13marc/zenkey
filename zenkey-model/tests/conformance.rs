@@ -1975,6 +1975,160 @@ fn error_forms() {
     }
 }
 
+/// `spec/conformance/calls/attachments.json` (core 0.122 §5.1, "Call
+/// metadata"; #1212): what a call carries and the caller's catalog epoch →
+/// the attachment's form and bytes (`writes`); an attachment's bytes and
+/// the owner's deployment epoch → its claim and its deadline, or the
+/// refusal of a deadline the owner cannot read (`reads`). Computed twice
+/// outside the repo, never blessed.
+#[test]
+fn call_attachments() {
+    use zenkey_model::deadline::{self, Claim, Form};
+    let doc = read_json(&spec().join("conformance/calls/attachments.json"));
+    let text = |v: &Value| v.as_str().map(str::to_owned);
+    let claim_json = |c: &Claim| json!({"actor": c.actor, "request_id": c.request_id});
+
+    let writes = doc["writes"].as_array().expect("writes");
+    let mut forms = std::collections::BTreeSet::new();
+    for case in writes {
+        let note = &case["note"];
+        let call = &case["call"];
+        let claim = call["claim"].as_bool().expect("claim").then(|| Claim {
+            actor: text(&call["actor"]),
+            request_id: text(&call["request_id"]),
+        });
+        let not_after = call["not_after"].as_u64();
+        let epoch = case["catalog_epoch"].as_i64();
+        let got = match deadline::write(claim.as_ref(), not_after, epoch) {
+            None => json!({"form": null}),
+            Some((Form::Compact, bytes)) => {
+                // A compact deadline reads back under the epoch it was
+                // written from, and its instant in JSON reads alike.
+                let epoch = epoch.expect("a catalog");
+                let back = deadline::read(&bytes, epoch).expect("reads");
+                assert_eq!((back.claim, back.not_after), (None, not_after), "{note}");
+                json!({"form": "compact", "hex": hex(&bytes)})
+            }
+            Some((Form::Json, bytes)) => {
+                let back = deadline::read(&bytes, 0).expect("reads");
+                assert_eq!(back.not_after, not_after, "{note}: reads back");
+                assert_eq!(
+                    back.claim,
+                    Some(claim.clone().unwrap_or_default()),
+                    "{note}"
+                );
+                let value: Value = serde_json::from_slice(&bytes).expect("JSON");
+                json!({"form": "json", "value": value})
+            }
+        };
+        forms.insert(got["form"].to_string());
+        assert_eq!(case["expect"], got, "{note}");
+    }
+    assert_eq!(writes.len(), 16, "writes");
+    assert_eq!(forms.len(), 3, "compact, json and none");
+
+    let reads = doc["reads"].as_array().expect("reads");
+    let mut refused = std::collections::BTreeSet::new();
+    for case in reads {
+        let note = &case["note"];
+        let bytes = unhex(case["hex"].as_str().expect("hex"));
+        if let Some(t) = case.get("text") {
+            assert_eq!(t.as_str().map(str::as_bytes), Some(&bytes[..]), "{note}");
+        }
+        let epoch = case["epoch"].as_i64().expect("epoch");
+        let got = match deadline::read(&bytes, epoch) {
+            Ok(a) => json!({
+                "claim": a.claim.as_ref().map(claim_json),
+                "not_after": a.not_after,
+            }),
+            Err(r) => {
+                refused.insert(r.token());
+                json!({"refused": r.token()})
+            }
+        };
+        assert_eq!(case["expect"], got, "{note}");
+    }
+    assert_eq!(reads.len(), 40, "reads");
+    assert_eq!(
+        refused.into_iter().collect::<Vec<_>>(),
+        ["length", "not_after"],
+        "every refusal pinned"
+    );
+}
+
+/// `spec/conformance/calls/deadlines.json` (core 0.122 §5.1, "A call's
+/// deadline", O8; #1212): the deadline a caller states (`states`), whether
+/// it may still send (`sends`), and an owner's judgement by its clock, the
+/// call's deadline, whether the operation expires and the tolerance
+/// (`judgements`). Computed twice outside the repo, never blessed.
+#[test]
+fn call_deadlines() {
+    use zenkey_model::deadline::{self, Asked, Clock, Refusal};
+    let doc = read_json(&spec().join("conformance/calls/deadlines.json"));
+
+    let states = doc["states"].as_array().expect("states");
+    for case in states {
+        let asked = Asked {
+            within_ms: case["asked"]["within_ms"].as_u64(),
+            at_ms: case["asked"]["at_ms"].as_u64(),
+        };
+        let got = deadline::state(
+            case["made_ms"].as_u64().expect("made_ms"),
+            case["expires_ms"].as_u64(),
+            asked,
+        );
+        assert_eq!(
+            case["expect"],
+            json!({"not_after": got}),
+            "{}",
+            case["note"]
+        );
+    }
+    assert_eq!(states.len(), 15, "states");
+
+    let sends = doc["sends"].as_array().expect("sends");
+    for case in sends {
+        let passed = deadline::passed(
+            i128::from(case["now_ms"].as_i64().expect("now_ms")),
+            case["not_after"].as_u64().expect("not_after"),
+        );
+        assert_eq!(case["expect"], json!({"send": !passed}), "{}", case["note"]);
+    }
+    assert_eq!(sends.len(), 4, "sends");
+
+    let judgements = doc["judgements"].as_array().expect("judgements");
+    let mut seen = std::collections::BTreeSet::new();
+    for case in judgements {
+        let note = &case["note"];
+        let clock = match &case["clock"] {
+            Value::String(s) if s == "unknown" => Clock::Unknown,
+            Value::String(s) if s == "ahead" => Clock::Ahead,
+            v => Clock::At(i128::from(
+                v.as_i64().unwrap_or_else(|| panic!("{note}: clock")),
+            )),
+        };
+        let call = match &case["call"] {
+            Value::Null => Ok(None),
+            Value::String(s) if s == "unreadable" => Err(Refusal::NotAfter),
+            v => Ok(Some(v.as_u64().unwrap_or_else(|| panic!("{note}: call")))),
+        };
+        let got = deadline::judge(
+            clock,
+            call,
+            case["expiring"].as_bool().expect("expiring"),
+            case["tolerance_ms"].as_u64().expect("tolerance_ms"),
+        );
+        seen.insert(got.token());
+        assert_eq!(case["expect"], json!(got.token()), "{note}");
+    }
+    assert_eq!(judgements.len(), 23, "judgements");
+    assert_eq!(
+        seen.into_iter().collect::<Vec<_>>(),
+        ["expired", "invalid_request", "run", "run_untrusted"],
+        "every verdict pinned"
+    );
+}
+
 /// A stamp as the fixtures spell it: `run_width`, `run` and `seq`.
 fn stamp_of(v: &Value, note: &Value) -> zenkey_model::wire::Stamp {
     use zenkey_model::wire::{Run, Seq, Stamp};

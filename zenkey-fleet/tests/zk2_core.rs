@@ -1030,6 +1030,7 @@ async fn a_call_is_read_from_its_form_alone() {
                     epoch: zenkey_fleet::DeploymentEpoch::Assumed,
                     timeout: std::time::Duration::from_millis(500),
                     retries: 1,
+                    expiry: None,
                 },
             )
             .await

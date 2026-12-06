@@ -2330,6 +2330,24 @@ impl Service {
         &self.minter
     }
 
+    /// The calls this service refused `expired` since it started (core
+    /// §5.1, O8): each arrived with a deadline its clock had passed by more
+    /// than the tolerance, and no handler ran for it.
+    #[must_use]
+    pub fn calls_expired(&self) -> u64 {
+        self.ops.availability.deadlines().expired()
+    }
+
+    /// The calls that stated a deadline and ran unjudged since this
+    /// service started, because it could not trust its clock (core §5.1,
+    /// O8): its clock guard held it ahead (§4.3), or the application said
+    /// its clock is unknown ([`Minter::set_clock_unknown`]). Each might
+    /// have been past its deadline.
+    #[must_use]
+    pub fn calls_run_untrusted(&self) -> u64 {
+        self.ops.availability.deadlines().untrusted()
+    }
+
     /// Its `health.v1`, when [`ServiceBuilder::health`] implemented it: the
     /// handle the builder returned.
     #[must_use]

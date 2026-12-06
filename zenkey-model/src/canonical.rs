@@ -2,8 +2,9 @@
 //!
 //! - **The canonical form is fully explicit JSON:** every field of every
 //!   resource is present, `null` when absent, defaults expanded (D2). The
-//!   one exception is `frame` (core §7.7, draft 4), present on a frame
-//!   resource alone, so no earlier contract's bytes move.
+//!   two exceptions are `frame` (core §7.7, draft 4), present on a frame
+//!   resource alone, and `expires_ms` (core §5.1, draft 5), present on an
+//!   expiring operation alone, so no earlier contract's bytes move.
 //!   Documentation (`doc`, `summary`) and `minor` are excluded.
 //! - **Resources are a list sorted by (kind token, template).** Gates and
 //!   requirement resources are sorted sets; objects are ordered by JCS.
@@ -115,6 +116,11 @@ fn resource_value(r: &Resource) -> Value {
             m.insert("replies".into(), ser(&o.replies));
             m.insert("timeout_ms".into(), json!(o.timeout_ms));
             m.insert("priority".into(), ser(&o.priority));
+            // Core §5.1, §9.5 (draft 5): on an expiring operation alone,
+            // so a contract with none keeps its bytes.
+            if let Some(ms) = o.expires_ms {
+                m.insert("expires_ms".into(), json!(ms));
+            }
         }
     }
     Value::Object(m)

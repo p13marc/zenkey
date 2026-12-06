@@ -235,8 +235,8 @@ impl MockAnswer {
     /// A refusal by its envelope code (§5.2): `invalid_request`,
     /// `not_found`, `unavailable` (which carries its cause, and no other
     /// code does), `forbidden`, `busy`, `internal` or `app` (without a
-    /// detail). `fanout_forbidden` is the runtime's own (O2), never a
-    /// handler's, and is refused here with every unknown code.
+    /// detail). `fanout_forbidden` (O2) and `expired` (O8) are the runtime's
+    /// own, never a handler's, and are refused here with every unknown code.
     pub fn refusal(
         code: &str,
         message: impl Into<String>,

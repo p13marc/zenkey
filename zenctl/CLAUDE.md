@@ -709,3 +709,10 @@ Claude Code loads this file when working in `zenctl/`; the root `CLAUDE.md` is t
   ones) show an archive's compact attachment by its fields (`get`'s raw and
   ndjson rows, `echo`'s lines, a namespaced key stripped first).
   `sample.rs`'s `an_archives_compact_attachment_renders_by_its_fields`.
+
+- **`call --expires-ms`** (#1212, core 0.122 O8): the caller's own
+  deadline, passed as `OperationCall::expiry`. It travels in the
+  attachment's JSON form: the fleet's client is given no catalog, so it
+  never writes the compact one. `iface show` prints `expires <ms>ms` on
+  an expiring operation. `serve --refuse` does not take `expired`, the
+  runtime's own code.

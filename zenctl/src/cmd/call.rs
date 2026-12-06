@@ -14,6 +14,10 @@
 //! value and no error reply, 1 an owner's error (the finding), 2 silence
 //! — never a verdict (O5).
 //!
+//! `--expires-ms` states the call's deadline (core §5.1, O8): an owner that
+//! receives it later refuses it `expired`, an owner's error, exit 1. A call
+//! to an operation that declares `expires_ms` states one without it.
+//!
 //! The request travels in core §7.5's request form, written by the
 //! runtime's client; a packed one is §7.6's record of the JSON given, its
 //! `time` fields under the `--catalog`'s epoch, else 0, assumed, which the
@@ -92,6 +96,7 @@ pub async fn run(cli: crate::cli::CallArgs) -> Result<()> {
             epoch,
             timeout,
             retries: cli.retries,
+            expiry: cli.expires_ms.map(std::time::Duration::from_millis),
         },
     )
     .await?;

@@ -27,8 +27,10 @@ snapshot is form 7 (core 0.97, #977 E1), ``CH · run · asof · body``, "a GET
 reply's payload": :mod:`zk2py.snapshot` reads, writes and cuts its pages. The
 value is form 2, a request among them ("A value carried by a query is a
 request. It has no run and no seq"), and the error form 3 (core 0.92, #985
-C4a): its byte holds §5.2's code, its cause, a detail bit, a message bit
-and an extension bit (:class:`ErrorForm`).
+C4a): its byte holds §5.2's code, its cause, a detail bit and a message
+bit. Since core 0.122 the code is four bits, "bits 7–5, plus 8 when bit 0 is
+1": bit 0 is its high bit, so ``expired``, the ninth code, is ``0x01``
+(:class:`ErrorForm`).
 
 CH is the form's code × 32, plus the run width bit × 16, plus the tag. The
 run is 16 or 32 bits, the seq 24, both big-endian. The record is every byte
@@ -44,8 +46,9 @@ snapshot's, given its key), ``tag`` (a delete's), ``request_run``,
 ``key_stamp`` (an event whose key's last chunk is no occurrence chunk of CH's
 width, core 0.101), ``short`` (the stamp, an event's time, and an error's
 byte after them), ``trailing`` (a delete's), ``time`` (an event's unused
-time), then on an error's byte ``cause``, ``detail``,
-``extension``, ``short`` (its message), ``utf8`` and ``trailing``. "Every
+time), then on an error's byte ``code`` (a code from 9 to 15, core 0.122),
+``cause``, ``detail``, then ``short`` (its message), ``utf8`` and
+``trailing``. "Every
 envelope and form an implementation accepts MUST write back to the same
 bytes": :func:`write_back` does, and the envelope family checks each
 accepted case (``conformance/envelope/vectors.json``). It reports the tag
@@ -120,9 +123,11 @@ _CARRIER = {"put": "a put's payload", "delete": "a delete's attachment", "query"
             "reply": "a reply's payload", "reply_err": "a reply error's payload"}
 
 #: core §7.5's error byte (0.92): "§5.2's code, numbered in its table's
-#: order", and "0 for none, 1 build, 2 config, 3 capability".
+#: order", and "0 for none, 1 build, 2 config, 3 capability". Core 0.122
+#: (#1212) adds the ninth, ``expired``, number 8: "The code's number is bits
+#: 7–5, plus 8 when bit 0 is 1."
 ERROR_CODES = ("invalid_request", "not_found", "unavailable", "forbidden", "fanout_forbidden", "busy", "internal",
-               "app")
+               "app", "expired")
 ERROR_CAUSES = (None, "build", "config", "capability")
 #: core §7.5: "its length in bytes, from 0 to 255, in one byte"
 MESSAGE_MAX = 255
@@ -236,18 +241,19 @@ def header(byte: int) -> dict[str, Any]:
 def error_byte(byte: int) -> dict[str, Any]:
     """Core §7.5's error byte read alone (``forms.json``'s ``bytes``): its
     code and cause, and its detail and message bits; :class:`Refused` for
-    the first of the parse's checks on the byte, ``cause``, ``detail``, then
-    ``extension``."""
+    the first of the parse's checks on the byte, ``code`` (core 0.122: "a
+    code from 9 to 15"), ``cause``, then ``detail``."""
     if not 0 <= byte <= 0xFF:
         raise ValueError("an error's byte is one byte")
-    code, cause = ERROR_CODES[byte >> 5], ERROR_CAUSES[(byte >> 3) & 0b11]
+    number = (byte >> 5) + (8 if byte & 1 else 0)
+    if number >= len(ERROR_CODES):
+        raise Refused("code", f"code {number}: this version defines 0 to {len(ERROR_CODES) - 1}")
+    code, cause = ERROR_CODES[number], ERROR_CAUSES[(byte >> 3) & 0b11]
     if (code == "unavailable") != (cause is not None):
         raise Refused("cause", f"{code} with a cause of {cause}" if cause else "unavailable with no cause")
     detail, message = bool(byte & 0b100), bool(byte & 0b10)
     if detail and code != "app":
         raise Refused("detail", f"a detail on {code}: only app carries one")
-    if byte & 1:
-        raise Refused("extension", "the extension bit is set")
     return {"code": code, "cause": cause, "detail": detail, "message": message}
 
 
@@ -476,8 +482,10 @@ def write_error(stamp: InBand, code: str, cause: str | None = None, message: str
     detail on a code other than app" (``detail``). A message over 255 bytes
     is cut (:func:`cut_message`)."""
     check_error(code, cause, detail is not None)
-    byte =(ERROR_CODES.index(code) << 5) | (ERROR_CAUSES.index(cause) << 3) \
-        | (0b100 if detail is not None else 0) | (0b10 if message is not None else 0)
+    number = ERROR_CODES.index(code)
+    # The code's low three bits in bits 7-5, its high bit in bit 0 (0.122).
+    byte = ((number & 0b111) << 5) | (ERROR_CAUSES.index(cause) << 3) \
+        | (0b100 if detail is not None else 0) | (0b10 if message is not None else 0) | (number >> 3)
     out = bytes([_ch("error", stamp.width, tag)]) + _stamp(stamp.width, stamp.run, stamp.seq) + bytes([byte])
     if message is not None:
         m = cut_message(message).encode("utf-8")

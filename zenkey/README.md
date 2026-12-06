@@ -90,6 +90,34 @@ The walkthrough is the worked example: its contracts are in
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
 
+## Changes since 0.25
+
+- **A call can expire** (core 0.122 §5.1, O8, [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)): for an order
+  that must not run late, across a face that holds traffic through an
+  outage.
+  - **A caller** states a deadline with `Client::with_expiry` (void this
+    long after the call is made) or `Client::with_deadline` (void after
+    an instant), and a `Fleet` likewise. A call to an operation that
+    declares `expires_ms` states one without either. A retry keeps the
+    first attempt's deadline, and no call is sent once it has passed.
+  - **An owner** refuses a call past its deadline `expired` before any
+    handler runs, and a call to an expiring operation that states none
+    `invalid_request`. `Service::calls_expired` counts the first.
+    `Call::not_after` and `CallInfo::not_after` give a handler the
+    deadline.
+  - **A clock it cannot trust.** While its clock guard holds it ahead, or
+    after `Minter::set_clock_unknown(true)`, an owner runs such a call
+    all the same, and `Service::calls_run_untrusted` counts it.
+  - **The caller's answer** is `Outcome::Refused` with `Refusal::is_expired`,
+    never silence. With no mark, the caller's own clock had passed the
+    deadline and the call was not sent.
+  - **Clocks.** The deadline is the caller's clock's, judged by the
+    owner's with a tolerance of 500 ms. Use one only where both are kept
+    that close.
+  - **Breaking:** `call::Refusal::code` and an `OpError`'s code can be
+    `expired`. An owner built on this release refuses a deadline it
+    cannot read, where 0.25 ignored every attachment it could not read.
+
 ## Changes since 0.24
 
 - **No change of its own.** It takes `zenkey-model` 0.25, re-exported as
