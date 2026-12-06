@@ -85,6 +85,13 @@ class _Number:
         self.text = text
 
 
+def _no_constant(text: str) -> Any:
+    """``json.loads`` takes ``NaN``, ``Infinity`` and ``-Infinity``, which
+    RFC 8259 has none of: bytes that hold one are "no JSON text", and state
+    no metadata."""
+    raise ValueError(f"{text} is no JSON value (RFC 8259)")
+
+
 def read(attachment: bytes, epoch: int) -> dict[str, Any]:
     """An attachment as its owner reads it: ``{"claim", "not_after"}``, the
     claim ``{"actor", "request_id"}`` or ``None`` where it is not read, the
@@ -96,7 +103,7 @@ def read(attachment: bytes, epoch: int) -> dict[str, Any]:
         return {"claim": None, "not_after": epoch + int.from_bytes(attachment[1:], "big")}
     try:
         value = json.loads(attachment.decode("utf-8"), parse_int=_Number, parse_float=_Number,
-                           parse_constant=_Number)
+                           parse_constant=_no_constant)
     except ValueError:  # UnicodeDecodeError is one
         return {"claim": None, "not_after": None}
     if not isinstance(value, dict):

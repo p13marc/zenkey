@@ -116,7 +116,7 @@ the caller and bounded by the contract. It allowed a break of the wire.
 **The evidence.** Every fixture below was computed twice, by two
 readings of the text that shared no code, and none was blessed. zk2py
 reads each a third way.
-- `calls/attachments.json`: 16 writes and 40 reads.
+- `calls/attachments.json`: 16 writes and 42 reads.
 - `calls/deadlines.json`: 15 states, 4 sends and 23 judgements.
 - `errors/forms.json`: nine codes, and all 256 bytes read again. 24
   bytes are accepted where 22 were, and 112 are refused `code`.

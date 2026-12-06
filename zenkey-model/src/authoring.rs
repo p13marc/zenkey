@@ -265,7 +265,9 @@ pub struct ResourceSpec {
     pub timeout_ms: Option<u64>,
     /// An expiring operation's (core §5.1, O8; draft 5): its calls are
     /// void this many milliseconds after they are made, 1 to 2^32 − 1
-    /// (E052). An operation's alone, never defaulted.
+    /// (E052). An operation's alone, never defaulted. The schema states
+    /// no range: a value outside it is E052's to refuse, where a shape
+    /// the schema refuses is E000.
     #[serde(default)]
     pub expires_ms: Option<u64>,
 }

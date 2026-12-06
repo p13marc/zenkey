@@ -641,6 +641,26 @@
       "text": "{\"not_after\":7,}"
     },
     {
+      "note": "NaN is no JSON number (RFC 8259): the bytes are no JSON text, and state nothing",
+      "hex": "7b226e6f745f6166746572223a4e614e7d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "{\"not_after\":NaN}"
+    },
+    {
+      "note": "-Infinity beside a claim: no JSON text, so no claim either",
+      "hex": "7b226163746f72223a2261222c226e6f745f6166746572223a2d496e66696e6974797d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "{\"actor\":\"a\",\"not_after\":-Infinity}"
+    },
+    {
       "note": "not_after inside another member is not the object's",
       "hex": "7b22636c61696d223a7b226e6f745f6166746572223a2278227d7d",
       "epoch": 0,

@@ -2048,7 +2048,7 @@ fn call_attachments() {
         };
         assert_eq!(case["expect"], got, "{note}");
     }
-    assert_eq!(reads.len(), 40, "reads");
+    assert_eq!(reads.len(), 42, "reads");
     assert_eq!(
         refused.into_iter().collect::<Vec<_>>(),
         ["length", "not_after"],
