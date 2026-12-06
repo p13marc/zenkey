@@ -28,12 +28,12 @@ default `zenoh` feature, this crate builds with no zenoh crate but
 
 ```toml
 [dependencies]
-zenkey = "0.25"
+zenkey = "0.26"
 zenoh = "1.10"
 tokio = { version = "1", features = ["full"] }
 
 [build-dependencies]
-zenkey-build = "0.25"
+zenkey-build = "0.26"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code is
@@ -117,10 +117,9 @@ its standard input.
     time while the consumer could not trust its own clock: each
     confirmed at its arrival.
   - **The consumer's clock.** A `Service::consumer` reads its service's
-    clock as `Minter::clock_trust` gives it: unknown after
-    `Minter::set_clock_unknown(true)`, ahead while the clock guard
-    holds. A consumer with no service reads the host's clock, unknown
-    only after `Consumer::set_clock_unknown(true)`.
+    clock: unknown after `Minter::set_clock_unknown(true)`, ahead while
+    the clock guard holds. A consumer with no service reads the host's
+    clock, unknown only after `Consumer::set_clock_unknown(true)`.
   - **A `freshness.v2` put carries no time** on a session without
     timestamping, so one a face held still confirms at its arrival. Its
     owner's heartbeats carry one: the member is stale one ttl later
@@ -251,11 +250,11 @@ its standard input.
   - `archive::LastKnown` gains `unresolved`.
 - **A subscription across a face that re-declaring cannot repair is repaired** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)). Where another reader of the key shares the far router, a re-declaration sends nothing across. The consumer declares a repair subscription on a key new at that router, the last literal chunk with `$*`, at most three for a subscription's life, and filters its samples locally. An event's subscription is re-declared with the others. `Subscription::repaired()` counts them.
 
-## What 0.25 does not promise
+## What 0.26 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.25, and a 0.26 may break them:
+finished. These are still moving under 0.26, and a 0.27 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -271,10 +270,10 @@ finished. These are still moving under 0.25, and a 0.26 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.25 may need editing under 0.26,
+  over. A contract that builds under 0.26 may need editing under 0.27,
   and its fingerprint may change.
 
-A 0.25.x patch release changes none of them. The rules are the spec's
+A 0.26.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

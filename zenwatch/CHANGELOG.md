@@ -7,6 +7,19 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
+## 0.26.0 (2026-12-06)
+
+Released with zenkey 0.26.0 at the `0.26.0` tag, on its libraries. No
+change of its own: no file of `zenwatch` moved. One comes through the
+libraries.
+
+| Before | Now | Notes |
+|---|---|---|
+| `across_face.policy` naming a policy whose face states `clocks_agree`: refused at load (`unknown_field`) | read | `link.v2` 0.33 §2.22, #1213. `zenwatch` reads no delivery's time across it: a late delivery confirms as any other, and its rules fire as in 0.25 |
+
+It makes no call and serves no operation, so a call's deadline (core
+0.122, O8, #1212) changes nothing it does.
+
 ## 0.25.0 (2026-12-05)
 
 Released with zenkey 0.25.0 at the `0.25.0` tag, on its libraries. Nothing
