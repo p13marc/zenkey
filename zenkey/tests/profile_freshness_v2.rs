@@ -1,6 +1,7 @@
-//! `spec/profiles/freshness/scenarios-v2.md` §1–§8 (`freshness.v2`, #978's
-//! F3; §8 is #1110's H3, an owner sending owner heartbeats), one test per
-//! section, named after it. §2's step 6, a candidate's, has a test of its
+//! `spec/profiles/freshness/scenarios-v2.md` §1–§9 (`freshness.v2`, #978's
+//! F3; §8 is #1110's H3, an owner sending owner heartbeats; §9 is #1213's,
+//! a heartbeat a face held, the last test), one test per section, named
+//! after it. §2's step 6, a candidate's, has a test of its
 //! own, and so have §8's steps 3 and 4, which run a face's plan on R1.
 //! #1080's heartbeat time under a catalog's epoch, beside the same owner's
 //! frames, follows §7; three tests of the owner heartbeat that are no
@@ -2763,4 +2764,154 @@ async fn an_owner_on_the_first_revision_sends_heartbeats_alone() {
         svc.close().await.unwrap();
     }
     assert_eq!(host.lock().unwrap().len(), 0, "no owner heartbeat");
+}
+
+/// A far side of a `link.v2` face, as `FacePolicy::far_side` reads one:
+/// `arq = true`, so nothing is declared again, and `clocks_agree` as
+/// given.
+fn far(clocks_agree: bool) -> zenkey::model::link::FarSide {
+    zenkey::model::link::FarSide {
+        face: "rf".into(),
+        reply_timeout_ms: 1000,
+        arq: true,
+        clocks_agree,
+        transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+    }
+}
+
+type Reads = Arc<Mutex<Vec<zenkey::consumer::HeartbeatRead>>>;
+
+/// S on `status` across `far`, recording every heartbeat its view read.
+async fn listen_across(
+    s: &zenoh::Session,
+    far: &zenkey::model::link::FarSide,
+) -> (Subscription, Reads) {
+    let reads: Reads = Arc::default();
+    let w = Arc::clone(&reads);
+    let sub = reader(s, "lab/beacon")
+        .across(far)
+        .subscribe_heartbeats(
+            STATUS,
+            |_: Delivery| {},
+            move |h: zenkey::consumer::HeartbeatRead| w.lock().unwrap().push(h),
+        )
+        .await
+        .unwrap();
+    (sub, reads)
+}
+
+/// §9: a link stalled 6 s holds the heartbeats that vouched for `status`
+/// before its owner withdrew its vouch. Across a face whose policy states
+/// `clocks_agree = true` each is read late and confirms nothing, counted,
+/// with no gap and no divergence, so `status` reads stale; across a face
+/// that states none each confirms at its arrival, and `status` reads
+/// fresh. A heartbeat in time confirms across both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s9_a_heartbeat_a_face_held() {
+    use zenkey::consumer::HeartbeatSection;
+    const STALL: Duration = Duration::from_secs(6);
+    let (_r1, ep1) = router(None).await;
+    let link = link_to(&ep1).await;
+    let (_r2, ep2) = router_via(&link).await;
+    let os = client(&ep1).await;
+    let rs = client(&ep2).await;
+    let (a, a_reads) = listen_across(&rs, &far(true)).await;
+    let (b, b_reads) = listen_across(&rs, &far(false)).await;
+    let o = owner(&os, "lab/beacon", &[], 0, None).await;
+    matched(o.status.writer()).await;
+    let h = ttl(2);
+    let judged = |sub: &Subscription| verdict(&h, &sub.freshness(STATUS_KEY));
+    let confirms = |r: &zenkey::consumer::HeartbeatRead| {
+        r.section == HeartbeatSection::Confirmed(vec![STATUS_KEY.to_owned()])
+    };
+
+    // 1. In time, a heartbeat confirms with the word as without.
+    o.status.put("up").await.unwrap();
+    for (sub, reads) in [(&a, &a_reads), (&b, &b_reads)] {
+        eventually("a heartbeat confirms status", || async {
+            reads.lock().unwrap().iter().any(confirms)
+        })
+        .await;
+        assert_eq!(judged(sub), (Verdict::Fresh, Reason::WithinHorizon));
+        assert_eq!(sub.deliveries_late(), 0, "1. none late");
+    }
+
+    // 2. The link stalls; 1.5 s in, the owner vouches for status no more.
+    link.stall();
+    let stalled = Instant::now();
+    let (a_before, b_before) = (a_reads.lock().unwrap().len(), b_reads.lock().unwrap().len());
+    until(stalled, Duration::from_millis(1500)).await;
+    o.status.set_vouched(false);
+    until(stalled, STALL).await;
+    assert_eq!(
+        a_reads.lock().unwrap().len(),
+        a_before,
+        "2. nothing crosses a stalled link"
+    );
+
+    // 3. The link heals: what it held arrives, the heartbeats written
+    // before the bit was cleared first.
+    link.heal();
+    let cleared =
+        |r: &zenkey::consumer::HeartbeatRead| r.section == HeartbeatSection::Confirmed(Vec::new());
+    for (reads, before) in [(&a_reads, a_before), (&b_reads, b_before)] {
+        eventually("one written after the bit was cleared is read", || async {
+            reads.lock().unwrap()[before..].iter().any(cleared)
+        })
+        .await;
+    }
+    let (a_judged, b_judged) = (judged(&a), judged(&b));
+    let a_got: Vec<_> = a_reads.lock().unwrap()[a_before..].to_vec();
+    let b_got: Vec<_> = b_reads.lock().unwrap()[b_before..].to_vec();
+    let late = a_got
+        .iter()
+        .filter(|r| r.section == HeartbeatSection::Late)
+        .count();
+    assert!(late >= 1, "3. A reads the held heartbeats late: {a_got:#?}");
+    assert!(
+        !a_got.iter().any(confirms),
+        "3. none confirms status to A: {a_got:#?}"
+    );
+    assert!(
+        a_got
+            .iter()
+            .all(|r| !r.lost && r.section != HeartbeatSection::Diverged),
+        "3. a late heartbeat is neither a gap nor a divergence: {a_got:#?}"
+    );
+    assert!(a.deliveries_late() >= late as u64, "3. counted");
+    assert_eq!(a.deliveries_read_untrusted(), 0);
+    assert_eq!(
+        a_judged,
+        (Verdict::Stale, Reason::BeyondHorizon),
+        "3. its last confirmation is step 1's"
+    );
+    assert!(
+        a.confirmed(STATUS_KEY).expect("step 1's") < stalled,
+        "3. nothing confirmed it since the stall"
+    );
+    assert!(
+        b_got.iter().any(confirms),
+        "3. B confirms status by a held heartbeat: {b_got:#?}"
+    );
+    assert_eq!(b.deliveries_late(), 0, "3. B refuses none");
+    assert_eq!(
+        b_judged,
+        (Verdict::Fresh, Reason::WithinHorizon),
+        "3. with no word, a held heartbeat confirms at its arrival"
+    );
+    assert!(b.confirmed(STATUS_KEY).expect("at the heal") > stalled + STALL);
+
+    // 4. The owner vouches again: a heartbeat in time confirms across
+    // both, and A's count rises no more.
+    o.status.set_vouched(true);
+    for sub in [&a, &b] {
+        eventually("the next heartbeat confirms status", || async {
+            judged(sub) == (Verdict::Fresh, Reason::WithinHorizon)
+        })
+        .await;
+    }
+    let counted = a.deliveries_late();
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(a.deliveries_late(), counted, "4. none late in time");
+    assert_eq!(judged(&a), (Verdict::Fresh, Reason::WithinHorizon));
 }

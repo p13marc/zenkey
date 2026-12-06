@@ -1146,3 +1146,32 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `CallInfo::not_after` give a handler the deadline. Test:
   `operations.rs`'s `s10_a_calls_deadline` (operations.md §10, contract
   `tests/contracts/orders.v1.toml`).
+
+- **A late delivery across a face** (#1213; `freshness.v1` 0.7 §2.5,
+  `freshness.v2` 0.15 §2.5, `link.v2` 0.33 §2.22). Only a consumer made
+  `Consumer::across` a face whose `FarSide::refuses_late` reads a
+  delivery's time (`Consumer::late_check`). `on_sample` reads a put's or
+  a sample's own time (`own_time_ms`: a frame's last record's under the
+  consumer's epoch, else its Zenoh timestamp) through
+  `zenkey_model::freshness::evidence`: `Late` sets `Delivery::late`,
+  counts `Seen::late`, leaves `Seen::last` and the member's confirmation
+  where they were (`MemberSeen::confirmed`; a v2 view takes it by
+  `View::put_late`), and is still delivered; `ClockUntrusted` counts
+  `Seen::read_untrusted` and confirms at arrival. A heartbeat and an
+  owner heartbeat are read with `freshness::Across` captured at their
+  arrival (`View::apply_across`, `Views::apply_owner_across`):
+  `HeartbeatSection::Late`, counted once per heartbeat that was late for
+  a collection the subscription follows. The reader's clock is
+  `ReaderClock`: a service's consumer reads its `Minter::clock_trust`
+  (`Service::consumer` passes it by `with_minter`), a tool's the host's
+  wall clock, unknown only by `Consumer::set_clock_unknown`; the
+  tolerance is `HLC_DELTA`. `Subscription::deliveries_late` and
+  `deliveries_read_untrusted` are the counts, named as
+  `Service::calls_expired` and `calls_run_untrusted` are.
+  `Subscription::freshness` judges a member only late deliveries showed
+  as `Last::Late`. A replay's, an arbitration's and a follow's
+  `Delivery::late` is `false`. Tests: `profile_freshness.rs`'s
+  `s7_a_late_delivery_across_a_face` (scenarios.md §7, an owner under
+  `simulate_offset(-4000)`) and `profile_freshness_v2.rs`'s
+  `s9_a_heartbeat_a_face_held` (scenarios-v2.md §9, two routers and
+  `common::Link::stall`).

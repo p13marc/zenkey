@@ -2191,6 +2191,29 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
     assert_eq!(ds["rules"].as_array().unwrap().len(), 2);
     let envelope: serde_json::Value = serde_json::from_str(out.lines().next().unwrap()).unwrap();
     assert!(envelope.get("faces").is_none(), "the faces are rows");
+    assert!(
+        face.get("clocks_agree").is_none() && !t.contains("clocks agree"),
+        "a face that states no clocks_agree: neither the row nor the table says a word"
+    );
+    // link.v2 0.33's `clocks_agree` (#1213): a line of the face's section,
+    // and the member in its row.
+    let mut agreed = fx::acl_plan_face();
+    agreed.faces[0].clocks_agree = true;
+    let t = table(&agreed);
+    assert!(
+        t.contains(
+            "  clocks agree across the face (link.v2 §2.22): a reader across it takes no late \
+             delivery as a confirmation (freshness.v1 §2.5)\n"
+        ),
+        "{t}"
+    );
+    let row = ndjson(&agreed)
+        .lines()
+        .skip(1)
+        .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap())
+        .find(|r| r["row"] == "face")
+        .expect("a face row");
+    assert_eq!(row["clocks_agree"], true);
 }
 
 /// An `r2` policy's router runs `zm-1.10.2-r2`, which reads as
@@ -4584,6 +4607,7 @@ fn a_watch_keeps_r6_discards_apart_from_its_lag() {
             attachment: None,
         },
         qos_mismatch: None,
+        late: false,
     };
     assert_eq!(
         zenctl::render::sample_lines(&sample),
@@ -4600,6 +4624,20 @@ fn a_watch_keeps_r6_discards_apart_from_its_lag() {
         ..sample.clone()
     };
     assert!(zenctl::render::sample_lines(&delete)[1].contains("not an empty value"));
+    // A value that arrived late across a face whose clocks agree is never
+    // shown as current (freshness.v1 §5; #1213): a line under its payload.
+    let late = WatchSample {
+        late: true,
+        ..sample.clone()
+    };
+    let late_lines = zenctl::render::sample_lines(&late);
+    assert_eq!(late_lines.len(), 3, "{late_lines:#?}");
+    assert!(
+        late_lines[2].starts_with("  <late: ")
+            && late_lines[2].contains("its value is not current")
+            && late_lines[2].contains("confirms nothing (freshness.v1 §2.5)"),
+        "{late_lines:#?}"
+    );
     // An in-band stamp rides the head line as a run and a seq, never a time
     // (core §4.3, observer §8.3).
     let stamped = WatchSample {
@@ -4676,6 +4714,8 @@ fn a_watch_keeps_r6_discards_apart_from_its_lag() {
         heartbeats: 0,
         heartbeats_lost: 0,
         heartbeats_diverged: 0,
+        late: 0,
+        read_untrusted: 0,
         elapsed_s: 2.0,
         ended: WatchEnd::Window,
     };
@@ -4711,6 +4751,25 @@ fn a_watch_keeps_r6_discards_apart_from_its_lag() {
     assert!(lines[2].starts_with("1 sample(s) on a key that resolved to no member"));
     assert!(lines[3].starts_with("2 sample(s) did not ride the resource's declared QoS"));
     assert!(lines[4].starts_with("5 payload(s) failed their declared type"));
+    // #1213: what arrived late across a face whose clocks agree, and what a
+    // reader with no trusted clock could not judge, each its own line.
+    let held = WatchSummary {
+        late: 7,
+        read_untrusted: 2,
+        ..summary.clone()
+    };
+    let lines = zenctl::render::summary_lines(&held);
+    assert_eq!(lines.len(), 5, "{lines:#?}");
+    assert!(
+        lines[2].starts_with("7 sample(s) or heartbeat(s) arrived late")
+            && lines[2].contains("confirmed nothing"),
+        "{lines:#?}"
+    );
+    assert!(
+        lines[3].starts_with("2 sample(s) or heartbeat(s) carried a time this reader could not")
+            && lines[3].contains("read as arrived"),
+        "{lines:#?}"
+    );
     let silent = WatchSummary {
         received: 0,
         discarded: 0,
@@ -4958,6 +5017,7 @@ fn a_heartbeat_row_says_lost_and_diverged() {
         lost: true,
         diverged: true,
         absent: false,
+        late: false,
     };
     let lines = zenctl::render::confirmation_lines(&c);
     assert!(
@@ -4996,6 +5056,7 @@ fn an_owner_heartbeats_group_row_names_its_class_key_and_index() {
         lost: true,
         diverged: false,
         absent: false,
+        late: false,
     };
     assert_eq!(
         zenctl::render::confirmation_lines(&c),
@@ -5019,4 +5080,20 @@ fn an_owner_heartbeats_group_row_names_its_class_key_and_index() {
             "diverged": false,
         })
     );
+    // #1213: a heartbeat that arrived late across a face whose clocks
+    // agree: a line saying so, `late` in its JSON, and nothing confirmed.
+    let late = zenkey_fleet::report::WatchConfirmation {
+        confirmed: Vec::new(),
+        lost: false,
+        late: true,
+        ..c
+    };
+    let lines = zenctl::render::confirmation_lines(&late);
+    assert_eq!(lines.len(), 2, "{lines:#?}");
+    assert!(
+        lines[1].starts_with("  <late: ")
+            && lines[1].contains("confirms nothing (freshness.v2 §2.5)"),
+        "{lines:#?}"
+    );
+    assert_eq!(serde_json::to_value(&late).unwrap()["late"], true);
 }

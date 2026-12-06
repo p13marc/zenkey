@@ -80,8 +80,8 @@ use std::time::{Duration, Instant, SystemTime};
 use zenkey_model::authoring::Kind;
 use zenkey_model::contract::{Body, Contract, Resource};
 use zenkey_model::freshness::{
-    Applied, ClockMeasure, ClockTrust, Horizon, Judged, Last, Observation, SectionRead, StampAge,
-    View, Views,
+    Applied, ClockMeasure, ClockTrust, Evidence, Horizon, Judged, Last, Observation, SectionRead,
+    StampAge, View, Views,
 };
 use zenkey_model::grammar::{Addr, IfaceId, KindToken, ZkKey, parse};
 use zenkey_model::packed::Layout;
@@ -94,7 +94,7 @@ use zenoh::sample::Sample;
 use zenoh::time::Timestamp;
 
 use crate::error::{Error, Result, zenoh};
-use crate::state::{ConditionalAnswer, Current, StateAnswer, StateGet};
+use crate::state::{ConditionalAnswer, Current, Minter, StateAnswer, StateGet};
 use crate::timing::{self, LifespanSample, MemberState, OwnerState, TimingEvent};
 
 /// One bound provider address: a position is `None` for `*`.
@@ -237,6 +237,14 @@ pub struct Delivery {
     /// deployment epoch, known or unknown: `None` for every sample that is
     /// no event.
     pub occurred: Option<zenkey_model::collection::Time>,
+    /// Whether it arrived late (`freshness.v1` §2.5, "A late delivery"):
+    /// across a face whose policy states `clocks_agree = true`
+    /// ([`Consumer::across`]), its own time was behind this reader's clock
+    /// by more than its resource's ttl plus the delta. Its value is the
+    /// member's, and known to be old: it confirmed nothing, and an
+    /// application does not show it as current. `false` for every
+    /// delivery across no such face, and for a replay's.
+    pub late: bool,
 }
 
 /// A frame as a subscription's reader of its key read it (core §7.7,
@@ -390,6 +398,106 @@ pub struct Consumer {
     /// owner heartbeat's indices through. None: every group it hears is
     /// refused `unknown_catalog`, and confirms nothing.
     catalogs: Arc<Vec<zenkey_model::catalog::Catalog>>,
+    /// The clock it reads a delivery's own time against across a face
+    /// whose deployment gave its word on the clocks (`freshness.v1` §2.5,
+    /// "A late delivery").
+    clock: ReaderClock,
+}
+
+/// A reader's clock, and whether it trusts it (`freshness.v1` §2.5, "A
+/// clock it cannot trust"), as [`zenkey_model::deadline::Clock`] reads an
+/// owner's (core §5.1): one notion of trust for both.
+/// - **A service's consumer** reads its service's minter
+///   ([`Minter::clock_trust`]): unknown by the application's word
+///   ([`Minter::set_clock_unknown`]), ahead while the clock guard holds
+///   (core §4.3), else the session's clock now.
+/// - **A tool's consumer** has no minter and no clock guard: its clock is
+///   this host's wall clock.
+/// - **Either** is unknown while its application says so
+///   ([`Consumer::set_clock_unknown`]).
+#[derive(Clone, Default)]
+struct ReaderClock {
+    minter: Option<Arc<Minter>>,
+    unknown: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl ReaderClock {
+    /// The clock now.
+    fn trust(&self) -> zenkey_model::deadline::Clock {
+        use zenkey_model::deadline::Clock;
+        if self.unknown.load(Ordering::Relaxed) {
+            return Clock::Unknown;
+        }
+        match &self.minter {
+            Some(m) => m.clock_trust(),
+            None => SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map_or(Clock::Unknown, |d| {
+                    Clock::At(i128::try_from(d.as_millis()).unwrap_or(i128::MAX))
+                }),
+        }
+    }
+}
+
+/// What a subscription reads a delivery's own time with (`freshness.v1`
+/// §2.5, "A late delivery"): only across a face whose policy states
+/// `clocks_agree = true` ([`Consumer::across`]).
+#[derive(Clone)]
+struct LateCheck {
+    clock: ReaderClock,
+    /// The deployment epoch a heartbeat's and a frame's time count from,
+    /// in seconds (core §8.6).
+    epoch: i64,
+}
+
+impl LateCheck {
+    /// The clock tolerance: the HLC's delta, as a call's deadline takes
+    /// it (core §5.1).
+    fn tolerance_ms() -> u64 {
+        u64::try_from(crate::state::HLC_DELTA.as_millis()).unwrap_or(u64::MAX)
+    }
+
+    /// This reader at one heartbeat's arrival.
+    fn across(&self) -> zenkey_model::freshness::Across {
+        zenkey_model::freshness::Across {
+            clock: self.clock.trust(),
+            epoch: self.epoch,
+            tolerance_ms: Self::tolerance_ms(),
+        }
+    }
+}
+
+/// The instant a delivery carries, in milliseconds since the Unix epoch
+/// (`freshness.v1` §2.5, "A delivery's own time"): a frame's last
+/// record's, under the deployment epoch `epoch`, and any other put's or
+/// sample's Zenoh timestamp, whichever clock set it. `None` for a
+/// delivery that carries none, a frame whose time is unknown among them.
+fn own_time_ms(sample: &Sample, frame: Option<&FrameRead>, epoch: i64) -> Option<i128> {
+    match frame {
+        Some(f) => f
+            .applied
+            .records
+            .last()
+            .and_then(|r| r.at_ms)
+            .map(|ms| i128::from(epoch) * 1000 + i128::from(ms)),
+        None => sample
+            .timestamp()
+            .map(|t| i128::try_from(t.get_time().to_duration().as_millis()).unwrap_or(i128::MAX)),
+    }
+}
+
+/// One member's deliveries, as a subscription keeps them (`freshness.v1`
+/// §2.5).
+#[derive(Debug, Clone, Copy)]
+struct MemberSeen {
+    /// Its last delivery's arrival, on this host's monotonic clock.
+    at: Instant,
+    /// Whether that delivery was a delete.
+    deleted: bool,
+    /// Its last confirmation's arrival: its last delivery's, unless that
+    /// one arrived late, which restarts no age. `None` for a value only
+    /// late deliveries showed.
+    confirmed: Option<Instant>,
 }
 
 /// How long a re-read waits unless [`Consumer::with_reread_timeout`] says
@@ -477,9 +585,14 @@ struct Seen {
     unresolved: AtomicU64,
     undecodable: AtomicU64,
     last: Mutex<BTreeMap<Addr, Instant>>,
-    /// Each member's last delivery, on this host's monotonic clock, and
-    /// whether it was a delete (`freshness.v1` §2.5).
-    members: Mutex<BTreeMap<String, (Instant, bool)>>,
+    /// Each member's last delivery and last confirmation, on this host's
+    /// monotonic clock (`freshness.v1` §2.5).
+    members: Mutex<BTreeMap<String, MemberSeen>>,
+    /// Deliveries refused as late, heartbeats among them, and those that
+    /// carried a time this reader could not judge, its clock not trusted
+    /// (`freshness.v1` §2.5, "A late delivery").
+    late: AtomicU64,
+    read_untrusted: AtomicU64,
     /// Per stamping clock, the delivery whose stamp came closest to this
     /// host's clock at receipt: what `freshness.v1` §2.6 measures a GET
     /// reader's clock from.
@@ -550,7 +663,9 @@ pub struct Confirmation {
     /// carries it (core §7.5): an instant, the unknown time, or the ahead
     /// time while its clock guard held (`freshness.v2` §2.10). `None`
     /// where the view has read no time. It takes no part in what the
-    /// heartbeat confirms (§2.5).
+    /// heartbeat confirms (§2.5), but across a face whose policy states
+    /// `clocks_agree = true` ([`Consumer::across`]), where a heartbeat
+    /// late by it confirms nothing.
     pub owner_time: Option<zenkey_model::heartbeat::Time>,
 }
 
@@ -578,7 +693,9 @@ pub struct HeartbeatRead {
     /// carries it (core §7.5): an instant, the unknown time, or the ahead
     /// time while its clock guard held (`freshness.v2` §2.10). `None`
     /// where the view has read no time. It takes no part in what the
-    /// heartbeat confirms (§2.5).
+    /// heartbeat confirms (§2.5), but across a face whose policy states
+    /// `clocks_agree = true` ([`Consumer::across`]), where a heartbeat
+    /// late by it confirms nothing.
     pub owner_time: Option<zenkey_model::heartbeat::Time>,
     /// Its key's seqs skipped since the last heartbeat this view read:
     /// one or more were lost.
@@ -680,6 +797,11 @@ pub enum HeartbeatSection {
     Diverged,
     /// Its map bit was 0: the collection not available, nothing confirmed.
     Absent,
+    /// Across a face whose policy states `clocks_agree = true`, the
+    /// heartbeat's time was behind this reader's clock by more than the
+    /// collection's ttl plus the delta: nothing confirmed, and no
+    /// divergence counted (`freshness.v2` §2.5, "A late heartbeat").
+    Late,
 }
 
 /// A collection a subscription follows by heartbeats: the revision's
@@ -762,6 +884,7 @@ impl Consumer {
             far: None,
             catalogs: Arc::default(),
             redeclaring: Arc::default(),
+            clock: ReaderClock::default(),
         })
     }
 
@@ -779,7 +902,19 @@ impl Consumer {
     ///   of silence while the session's transport stayed up
     ///   ([`crate::redeclare`], [`Subscription::redeclared`]): a resource's
     ///   `freshness.ttl_s`, or a heartbeat's, the shortest of its
-    ///   collections' ([`zenkey_model::link::redeclare_horizon`]).
+    ///   collections' ([`zenkey_model::link::redeclare_horizon`]);
+    /// - **where the deployment gave its word on the clocks**
+    ///   (`clocks_agree = true`; `link.v2` §2.22), a delivery whose own
+    ///   time is behind this reader's clock by more than its resource's
+    ///   ttl plus the delta ([`crate::state::HLC_DELTA`]) confirms nothing
+    ///   (`freshness.v1` §2.5, `freshness.v2` §2.5): it is delivered,
+    ///   marked [`Delivery::late`], it restarts no member's age, and it is
+    ///   counted ([`Subscription::deliveries_late`]). A heartbeat is read
+    ///   so against each collection's ttl ([`HeartbeatSection::Late`]). A
+    ///   delivery that carries no time, or one ahead, confirms by its
+    ///   arrival, and so does every one while this reader cannot trust its
+    ///   clock ([`Consumer::set_clock_unknown`],
+    ///   [`Subscription::deliveries_read_untrusted`]).
     ///
     /// The session is the application's, opened with the face's transport
     /// ([`zenkey_model::link::FarSide::session_keys`]); presence across the
@@ -797,6 +932,45 @@ impl Consumer {
     #[must_use]
     pub fn far_side(&self) -> Option<&zenkey_model::link::FarSide> {
         self.far.as_ref()
+    }
+
+    /// Reads a delivery's own time against `minter`'s clock, and by its
+    /// trust: a service's consumer, whose clock is its service's (core
+    /// §5.1's [`zenkey_model::deadline::Clock`]).
+    #[must_use]
+    pub(crate) fn with_minter(mut self, minter: Arc<Minter>) -> Self {
+        self.clock.minter = Some(minter);
+        self
+    }
+
+    /// Says whether this reader's clock is unknown: a clock its
+    /// application does not trust to read the time. While it is, across a
+    /// face whose policy states `clocks_agree = true` the consumer and its
+    /// clones refuse no delivery as late (`freshness.v1` §2.5, "A clock
+    /// it cannot trust"): each confirms by its arrival, and one that
+    /// carried a time is counted apart
+    /// ([`Subscription::deliveries_read_untrusted`]). It holds for the
+    /// subscriptions already made too.
+    ///
+    /// A service's consumer is unknown as well while its service's minter
+    /// is ([`Minter::set_clock_unknown`]), and reads as with an unknown
+    /// clock while the clock guard holds it ahead (core §4.3). A tool's
+    /// consumer has no minter: its clock is this host's wall clock, and
+    /// this is the only word on it.
+    pub fn set_clock_unknown(&self, unknown: bool) {
+        self.clock.unknown.store(unknown, Ordering::Relaxed);
+    }
+
+    /// What its subscriptions read a delivery's own time with: `Some`
+    /// only across a face whose policy states `clocks_agree = true`.
+    fn late_check(&self) -> Option<LateCheck> {
+        self.far
+            .as_ref()
+            .filter(|f| f.refuses_late())
+            .map(|_| LateCheck {
+                clock: self.clock.clone(),
+                epoch: self.epoch,
+            })
     }
 
     /// `timeout`, at least the face's reply timeout across a face (core
@@ -1221,7 +1395,7 @@ impl Consumer {
 
     /// [`Consumer::subscribe`], handing `on_heartbeat` every heartbeat its
     /// view read for the collection subscribed (#990 V6): confirmed,
-    /// diverged or absent, and whether one was lost before it
+    /// diverged, absent or late, and whether one was lost before it
     /// ([`HeartbeatRead`]). [`Consumer::subscribe_confirmed`] hands over
     /// only the confirmations.
     pub async fn subscribe_heartbeats<C, F>(
@@ -1311,6 +1485,10 @@ impl Consumer {
         let engine = prepared.as_ref().map(|p| Arc::clone(&p.engine));
         let callback = Arc::new(callback);
         let followed = self.followed(&r).map(Arc::new);
+        // `freshness.v1` §2.5, "A late delivery": only across a face whose
+        // deployment gave its word on the clocks.
+        let late_check = self.late_check();
+        let freshness = zenkey_model::freshness::horizon_of(&r);
         // Core §8.5: across a face whose medium repairs no lost frame, a
         // subscription is declared again, and repaired, after silence: by
         // its horizon, or beside the consumer's others with none.
@@ -1360,6 +1538,7 @@ impl Consumer {
                 followed.clone(),
                 frame_layout.clone(),
             );
+            let (late_check, freshness) = (late_check.clone(), freshness.clone());
             let iface = self.contract.iface.clone();
             let providers = self.providers.clone();
             let on_refused = self.refused.clone();
@@ -1479,20 +1658,88 @@ impl Consumer {
                     None => premise,
                 };
                 let now = arrival;
-                seen.last
-                    .lock()
-                    .expect("not poisoned")
-                    .insert(addr.clone(), now);
                 let deleted = sample.kind() == zenoh::sample::SampleKind::Delete;
-                seen.members
-                    .lock()
-                    .expect("not poisoned")
-                    .insert(key.to_owned(), (now, deleted));
+                // `freshness.v1` §2.5, "A late delivery": across a face on
+                // the deployment's word, a put or a sample whose own time
+                // is behind this reader's clock by more than ttl plus the
+                // delta is delivered, and confirms nothing. A delete is no
+                // confirmation, so none is read.
+                let late = match &late_check {
+                    Some(c) if !deleted => {
+                        let read = zenkey_model::freshness::evidence(
+                            true,
+                            &freshness,
+                            own_time_ms(&sample, frame.as_ref(), c.epoch),
+                            c.clock.trust(),
+                            LateCheck::tolerance_ms(),
+                        );
+                        match read {
+                            Evidence::Late => {
+                                seen.late.fetch_add(1, Ordering::Relaxed);
+                                tracing::debug!(
+                                    key = %key,
+                                    "a delivery arrived late across the face: it confirms nothing (freshness.v1 §2.5)"
+                                );
+                            }
+                            Evidence::ClockUntrusted => {
+                                seen.read_untrusted.fetch_add(1, Ordering::Relaxed);
+                            }
+                            _ => {}
+                        }
+                        read == Evidence::Late
+                    }
+                    _ => false,
+                };
+                // A late delivery is no evidence its provider is live now
+                // (`freshness.v1` §2.9).
+                if !late {
+                    seen.last
+                        .lock()
+                        .expect("not poisoned")
+                        .insert(addr.clone(), now);
+                }
+                // A heartbeat's confirmation of the value a late put
+                // replaces, which the view forgets with that value.
+                let vouched = match &followed {
+                    Some(f) if late => {
+                        let views = seen.views.lock().expect("not poisoned");
+                        views
+                            .get(&addr)
+                            .and_then(|vs| vs.view(&f.layout.iface))
+                            .and_then(|v| v.confirmed(key))
+                    }
+                    _ => None,
+                };
+                {
+                    let mut members = seen.members.lock().expect("not poisoned");
+                    // A late put restarts no age: the last confirmation of
+                    // the value held before it stands, its delivery's or a
+                    // heartbeat's, where one was held.
+                    let confirmed = if late {
+                        members
+                            .get(key)
+                            .filter(|m| !m.deleted)
+                            .and_then(|m| m.confirmed)
+                            .max(vouched)
+                    } else {
+                        Some(now)
+                    };
+                    members.insert(
+                        key.to_owned(),
+                        MemberSeen {
+                            at: now,
+                            deleted,
+                            confirmed,
+                        },
+                    );
+                }
                 if let Some(f) = &followed {
                     let mut views = seen.views.lock().expect("not poisoned");
                     let view = f.view_in(&mut views, &addr);
                     if deleted {
                         view.delete(key, inband, now);
+                    } else if late {
+                        view.put_late(key, inband, now);
                     } else {
                         view.put(key, inband, now);
                     }
@@ -1520,6 +1767,7 @@ impl Consumer {
                     lifespan,
                     frame,
                     occurred,
+                    late,
                 });
             });
             match &redeclaring {
@@ -1603,8 +1851,12 @@ impl Consumer {
             let iface = self.contract.iface.clone();
             let (session, timeout, rt) = (self.session.clone(), self.reread_timeout, rt.clone());
             let gate = gate.cloned();
+            let late_check = self.late_check();
             let on_sample: crate::redeclare::Callback = Arc::new(move |sample: Sample| {
                 let arrival = Instant::now();
+                // Its reader's clock at its arrival, where a gate reads it
+                // in a later turn (`freshness.v2` §2.5, "A late heartbeat").
+                let across = late_check.as_ref().map(LateCheck::across);
                 let unread = || seen.heartbeats_unread.fetch_add(1, Ordering::Relaxed);
                 let Some((addr, covered)) =
                     zenkey_model::heartbeat::covered(sample.key_expr().as_str())
@@ -1644,7 +1896,8 @@ impl Consumer {
                     let (applied, owner_time, due) = {
                         let mut views = seen.views.lock().expect("not poisoned");
                         let view = f.view_in(&mut views, &addr);
-                        let applied = view.apply(tag, stamp, &body, arrival);
+                        let applied =
+                            view.apply_across(tag, stamp, &body, arrival, across.as_ref());
                         (
                             applied,
                             view.owner_time(),
@@ -1669,9 +1922,11 @@ impl Consumer {
                         }
                         Some(SectionRead::Diverged) => HeartbeatSection::Diverged,
                         Some(SectionRead::Absent) => HeartbeatSection::Absent,
+                        Some(SectionRead::Late) => HeartbeatSection::Late,
                         // `OtherClass` is a group's reading alone, never a heartbeat's.
                         Some(SectionRead::NotFollowed | SectionRead::OtherClass) | None => return,
                     };
+                    count_heartbeat_time(&seen, &f, across.as_ref(), owner_time, &section);
                     on_confirm(HeartbeatRead {
                         provider: addr,
                         group: None,
@@ -1758,6 +2013,7 @@ impl Consumer {
         }
         let class = f.class();
         let horizon = zenkey_model::link::redeclare_owner_heartbeat_horizon(&self.contract, class);
+        let late_check = self.late_check();
         let rt = tokio::runtime::Handle::try_current().ok();
         // Core §8.5, §8.6: where presence is unavailable no descriptor
         // crosses, and the last catalog held is the deployment's word.
@@ -1788,6 +2044,7 @@ impl Consumer {
             let (reader, waiting, providers) =
                 (Arc::clone(&reader), waiting.clone(), self.providers.clone());
             let gate = gate.cloned();
+            let late_check = late_check.clone();
             let on_sample: crate::redeclare::Callback = Arc::new(move |sample: Sample| {
                 let arrival = Instant::now();
                 let unread = || {
@@ -1828,6 +2085,7 @@ impl Consumer {
                     tag,
                     body: sample.payload().to_bytes().into_owned(),
                     arrival,
+                    across: late_check.as_ref().map(LateCheck::across),
                     decided: None,
                 };
                 let (reader, waiting) = (Arc::clone(&reader), waiting.clone());
@@ -2010,6 +2268,7 @@ impl Consumer {
                             lifespan: premise,
                             frame: None,
                             occurred,
+                            late: false,
                         },
                     ));
                 }
@@ -2790,7 +3049,9 @@ impl Subscription {
         self.seen.unresolved.load(Ordering::Relaxed)
     }
 
-    /// When `provider` last delivered.
+    /// When `provider` last delivered. A delivery that arrived late
+    /// ([`Delivery::late`]) is not one: it is no evidence its provider is
+    /// live now (`freshness.v1` §2.9).
     #[must_use]
     pub fn last_seen(&self, provider: &Addr) -> Option<Instant> {
         self.seen
@@ -2829,6 +3090,11 @@ impl Subscription {
     /// (#978's F2): the later stands. A gap in that heartbeat key's seqs
     /// is a heartbeat lost, and leaves the observation incomplete until
     /// one arrives in sequence.
+    ///
+    /// A delivery that arrived late is no confirmation
+    /// ([`Delivery::late`], §2.5): the age runs on from the confirmation
+    /// before it, and a member only late deliveries showed is
+    /// [`Last::Late`], judged stale.
     #[must_use]
     pub fn freshness(&self, key: &str) -> Observation {
         let now = Instant::now();
@@ -2838,13 +3104,14 @@ impl Subscription {
             .lock()
             .expect("not poisoned")
             .get(key)
-            .map(|(at, deleted)| {
-                if *deleted {
-                    Last::Delete(now.saturating_duration_since(*at))
-                } else {
-                    Last::Put(now.saturating_duration_since(*at))
-                }
+            .map(|m| match (m.deleted, m.confirmed) {
+                (true, _) => Last::Delete(now.saturating_duration_since(m.at)),
+                (false, Some(c)) => Last::Put(now.saturating_duration_since(c)),
+                // Only late deliveries showed its value (§2.5).
+                (false, None) => Last::Late,
             });
+        // A heartbeat that vouched for the value held. A read's answer is
+        // no delivery: it is judged as a GET's reply is (§2.6).
         let heartbeat = self.view_of(key, |v| {
             v.confirmed(key).map(|c| now.saturating_duration_since(c))
         });
@@ -2936,6 +3203,34 @@ impl Subscription {
     #[must_use]
     pub fn owner_heartbeats_dropped(&self) -> u64 {
         self.seen.owner_dropped.load(Ordering::Relaxed)
+    }
+
+    /// The deliveries this subscription refused as late since it was
+    /// declared (`freshness.v1` §2.5, "A late delivery"; `freshness.v2`
+    /// §2.5): across a face whose policy states `clocks_agree = true`
+    /// ([`Consumer::across`]), each carried a time behind this reader's
+    /// clock by more than its resource's ttl plus the delta. It counts a
+    /// put, a stream sample and a frame of the subscription's resource,
+    /// each still handed to the callback ([`Delivery::late`]), and a
+    /// heartbeat, or an owner heartbeat's group, read late for the
+    /// collection it follows ([`HeartbeatSection::Late`]). None confirmed
+    /// a member. 0 across no such face.
+    #[must_use]
+    pub fn deliveries_late(&self) -> u64 {
+        self.seen.late.load(Ordering::Relaxed)
+    }
+
+    /// The deliveries that carried a time and confirmed by their arrival
+    /// since this subscription was declared, because this reader could not
+    /// trust its clock (`freshness.v1` §2.5, "A clock it cannot trust"):
+    /// its application said its clock is unknown
+    /// ([`Consumer::set_clock_unknown`], [`Minter::set_clock_unknown`]),
+    /// or its service's clock guard held it ahead (core §4.3). Each might
+    /// have been late. 0 across no face whose policy states
+    /// `clocks_agree = true`.
+    #[must_use]
+    pub fn deliveries_read_untrusted(&self) -> u64 {
+        self.seen.read_untrusted.load(Ordering::Relaxed)
     }
 
     /// The last heartbeat of `key`'s provider that vouched for it, with
@@ -3100,6 +3395,31 @@ fn reread_once(
     }
 }
 
+/// Counts one heartbeat, or one group of an owner heartbeat, read for a
+/// followed collection across a face on the deployment's word
+/// (`freshness.v2` §2.5): refused as late, or one whose time is an
+/// instant this reader could not judge, its clock not trusted.
+fn count_heartbeat_time(
+    seen: &Seen,
+    f: &Followed,
+    across: Option<&zenkey_model::freshness::Across>,
+    owner_time: Option<zenkey_model::heartbeat::Time>,
+    section: &HeartbeatSection,
+) {
+    let (Some(across), Some(time)) = (across, owner_time) else {
+        return;
+    };
+    if *section == HeartbeatSection::Late {
+        seen.late.fetch_add(1, Ordering::Relaxed);
+        tracing::debug!(
+            iface = %f.layout.iface,
+            "a heartbeat arrived late across the face: it confirms nothing (freshness.v2 §2.5)"
+        );
+    } else if across.evidence(time, f.layout.collections[f.index].ttl) == Evidence::ClockUntrusted {
+        seen.read_untrusted.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 /// One owner heartbeat as its subscriber heard it (core §7.5): the class
 /// key's stamp, CH's tag and the body, with its arrival.
 struct OwnerBeat {
@@ -3112,6 +3432,10 @@ struct OwnerBeat {
     tag: zenkey_model::wire::Tag,
     body: Vec<u8>,
     arrival: Instant,
+    /// Its reader at its arrival, across a face whose policy states
+    /// `clocks_agree = true`: the clock its time is read against, whenever
+    /// its turn comes (`freshness.v2` §2.5, "A late heartbeat").
+    across: Option<zenkey_model::freshness::Across>,
     /// The catalog it is read through, where its arrival decided it: the
     /// one known for its run then, or none, past [`OWNER_QUEUE`]. `None`:
     /// its turn reads its owner's descriptor where none is known by then.
@@ -3249,7 +3573,7 @@ where
             let mut views = seen.views.lock().expect("not poisoned");
             f.view_in(&mut views, &beat.addr);
             let vs = views.get_mut(&beat.addr).expect("just made");
-            let applied = vs.apply_owner(
+            let applied = vs.apply_owner_across(
                 beat.class,
                 beat.tag,
                 beat.stamp,
@@ -3259,6 +3583,7 @@ where
                     named,
                 },
                 beat.arrival,
+                beat.across.as_ref(),
             );
             let view = vs.view(iface);
             (
@@ -3307,10 +3632,12 @@ where
                 Some(SectionRead::Confirmed(keys)) => HeartbeatSection::Confirmed(keys.clone()),
                 Some(SectionRead::Diverged) => HeartbeatSection::Diverged,
                 Some(SectionRead::Absent) => HeartbeatSection::Absent,
+                Some(SectionRead::Late) => HeartbeatSection::Late,
                 // The key is the followed collection's class's, so its
                 // section is never `OtherClass`.
                 Some(SectionRead::NotFollowed | SectionRead::OtherClass) | None => continue,
             };
+            count_heartbeat_time(seen, f, beat.across.as_ref(), owner_time, &section);
             seen.outbox
                 .lock()
                 .expect("not poisoned")
@@ -3559,6 +3886,7 @@ mod tests {
             face: "radio".into(),
             reply_timeout_ms: 1000,
             arq: false,
+            clocks_agree: false,
             transport: zenkey_model::link::Binding::Zenoh1_10_1.defaults(),
         };
         // Two providers: one selector each, so two slots.

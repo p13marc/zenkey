@@ -3,8 +3,8 @@
 The rules of [`v1.md`](v1.md) that a fixture cannot check, in the form of
 the core's scenarios ([`../../scenarios/README.md`](../../scenarios/README.md)):
 a setup, steps, and expected observations. The reference runtime runs §1
-to §5 (`zenkey/tests/profile_freshness.rs`, one test per section, named
-after it). §6 is a tool's, and the reference tool runs it
+to §5 and §7 (`zenkey/tests/profile_freshness.rs`, one test per section,
+named after it). §6 is a tool's, and the reference tool runs it
 (`zenctl/tests/live_zk2.rs`, `check conform`).
 
 **Conventions.**
@@ -191,3 +191,42 @@ member at the end of the window, and reports one verdict per resource
    δ of the horizon, against a clock measured on the re-puts heard before
    the stop (v1.md §2.7). `level` stale: its last sample is more than 1 s
    old. `intent` fresh; `note` not asked. The run's verdict is the finding.
+
+## §7 A late delivery across a face (§2.5, §2.9, §5)
+
+**Setup.** Two subscribers read as far sides of a `link.v2` face
+([`../link/v2.md`](../link/v2.md) §2.22). A's face states
+`clocks_agree = true`. B's states none. Both faces state `arq = true`,
+so neither declares a subscription again. A second owner, `lab/held`,
+implements `beacon.v1`, and its clock runs 4 s behind the readers' (the
+reference's `simulate_offset`). Each of its puts then carries a stamp
+4 s old at its arrival, as a put that a face held for 4 s does. That is
+beyond ttl + δ, 2.5 s. A runner cannot hold a put in a router, so it
+sets the stamp's clock, as §4 does.
+
+**Steps.**
+1. `lab/held` puts `status` = `up` and goes on re-putting it. A and B
+   each receive 3 deliveries, and judge `status`.
+2. `lab/beacon`, whose clock is right, puts `status` = `up` and re-puts
+   it. A receives 2 deliveries of it, and judges its `status`.
+3. A's application says its clock is unknown. A receives 2 more
+   deliveries from `lab/held`, and judges its `status`.
+4. A's application says its clock is known again. A receives 1 more
+   delivery from `lab/held` and judges its `status` at once, then again
+   3 s after the last delivery of step 3. `lab/held` re-puts throughout.
+
+**Expected.**
+1. A receives every delivery, each marked late, with its value `up`. It
+   counts 3 deliveries refused as late, and judges `status` **stale**: a
+   value, and no confirmation. `lab/held` gives A no liveness evidence.
+   B counts none, and judges `status` fresh.
+2. A judges `lab/beacon`'s `status` fresh, and refuses none of its
+   deliveries.
+3. A refuses neither delivery: each confirms at its arrival, and A
+   counts each as read with a clock it does not trust. A judges
+   `lab/held`'s `status` fresh.
+4. A refuses the delivery as late, and judges `status` fresh at once:
+   its last confirmation is step 3's, about 1 s old, and a late delivery
+   takes none away. 3 s after that confirmation A judges `status` stale,
+   though deliveries of it kept arriving: each was late, and restarted
+   no age.

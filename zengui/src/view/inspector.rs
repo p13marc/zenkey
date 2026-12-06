@@ -202,6 +202,7 @@ fn freshness_section<'a>(owner: &'a crate::freshness::Owner, sp: Spacing) -> Col
             Section::Absent => kit::data_chip("absent · not available"),
             Section::NotFollowed => kit::data_chip("not followed"),
             Section::OtherClass => kit::data_chip("confirmed on the other class's key"),
+            Section::Late => kit::data_chip("late · confirms nothing"),
         };
         col = col.push(
             iced::widget::row![kit::caption(resource.clone()).font(face::MONO), word]
@@ -294,7 +295,7 @@ pub fn group_word(g: &crate::freshness::GroupSeen) -> (bool, String) {
                     Section::Vouched(_) => vouched += 1,
                     Section::Diverged => diverged += 1,
                     Section::Absent => absent += 1,
-                    Section::NotFollowed | Section::OtherClass => {}
+                    Section::NotFollowed | Section::OtherClass | Section::Late => {}
                 }
             }
             if diverged > 0 {

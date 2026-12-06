@@ -357,6 +357,7 @@ fn far(reply_timeout_ms: u64, arq: bool) -> zenkey::model::link::FarSide {
         face: "radio".into(),
         reply_timeout_ms,
         arq,
+        clocks_agree: false,
         transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
     }
 }

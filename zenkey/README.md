@@ -92,6 +92,45 @@ its standard input.
 
 ## Changes since 0.25
 
+- **Across a face whose clocks agree, a late delivery confirms nothing**
+  (`freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5, `link.v2` 0.33
+  §2.22, [#1213](https://git.marcpardo.eu/marcpardo/zenkey/issues/1213)): for a value a face held through an outage,
+  which arrived first when the link returned and read as fresh.
+  - **The deployment opts in, per face.** Its link.v2 face policy states
+    `clocks_agree = true` in `[face.<name>]`. A consumer made
+    `Consumer::across` that face then reads each delivery's own time. A
+    policy without the key, and a consumer across no face, read as
+    before.
+  - **Late** is a time behind the consumer's clock by more than the
+    resource's `freshness.ttl_s` plus 500 ms. The time is a heartbeat's,
+    a frame's last record's, or a put's or sample's Zenoh timestamp. A
+    delivery with no time, or with one ahead, confirms at its arrival.
+  - **What a late delivery does.** It is still delivered, with
+    `Delivery::late` set: its value is the member's, known to be old.
+    It does not make the member fresh and restarts no age, so
+    `Subscription::freshness` judges the member by its last
+    confirmation, and `last_seen` does not move. A late heartbeat reads
+    `HeartbeatSection::Late` and confirms nothing.
+  - **The counts.** `Subscription::deliveries_late()` is how many
+    deliveries and heartbeats it refused as late.
+    `Subscription::deliveries_read_untrusted()` is how many carried a
+    time while the consumer could not trust its own clock: each
+    confirmed at its arrival.
+  - **The consumer's clock.** A `Service::consumer` reads its service's
+    clock as `Minter::clock_trust` gives it: unknown after
+    `Minter::set_clock_unknown(true)`, ahead while the clock guard
+    holds. A consumer with no service reads the host's clock, unknown
+    only after `Consumer::set_clock_unknown(true)`.
+  - **A `freshness.v2` put carries no time** on a session without
+    timestamping, so one a face held still confirms at its arrival. Its
+    owner's heartbeats carry one: the member is stale one ttl later
+    unless its owner vouches for it now.
+  - **Clocks.** State `clocks_agree` only where the clocks on both sides
+    of the face are kept within 500 ms. A reader's clock ahead by more
+    than a horizon refuses deliveries that were in time.
+  - **Breaking:** `consumer::HeartbeatSection` has a fourth variant,
+    `Late`, and a `Delivery` struct literal needs `late`.
+
 - **A call can expire** (core 0.122 §5.1, O8, [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)): for an order
   that must not run late, across a face that holds traffic through an
   outage.

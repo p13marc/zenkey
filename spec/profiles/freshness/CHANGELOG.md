@@ -5,6 +5,143 @@ entry naming its text. Each entry records what changed, what deliberately
 did not, and why. A breaking change is a new major, a new file, never an
 entry here ([`../README.md`](../README.md)).
 
+## `v2.md` 0.15 — 2026-12-06: across a face whose clocks agree, a late heartbeat confirms nothing (#1213)
+
+`v1.md` 0.7, below, has a subscriber across a face whose policy states
+`clocks_agree = true` take no late delivery as a confirmation. This
+version restates it, and reads a heartbeat's time the same way.
+
+**The case.** A face holds traffic through an outage of an hour. When
+its link returns, the heartbeats it held arrive first. Each vouched for
+its members an hour ago. §2.5 said the time takes no part, so each
+confirmed them on arrival, and a member its owner had stopped vouching
+for read fresh.
+
+**What changed: §2.5, three rules and one answer of step 4.**
+- **Late, by collection.** A heartbeat is late for a collection when its
+  time is behind the subscriber's clock at its arrival by more than the
+  collection's ttl + δ. Across such a face a subscriber MUST NOT confirm
+  a member of that collection by it.
+- **Step 4 gains `late`**, after `not_followed` and before the map bit.
+  An owner heartbeat's group reads it after `other_class`.
+- **One-sided.** A subscriber MUST read every other heartbeat as before:
+  one whose time is unknown or ahead, an instant ahead of its clock, or
+  one behind by ttl + δ or less.
+- **A clock it cannot trust.** A subscriber whose clock is unknown or
+  held ahead MUST NOT read a heartbeat as late. It counts each one whose
+  time is an instant.
+- **A late heartbeat is still a read heartbeat.** It moves the sequence,
+  so no gap follows it. A `late` section moves no count of divergences
+  in a row.
+- **§2.9:** a heartbeat late for its own horizon is no liveness
+  evidence. **§5:** a tool shows a late section as late, and reports
+  the count.
+
+**What did not.**
+- **Without the word nothing changed.** A subscriber on no face, or
+  across one that states no `clocks_agree`, reads every heartbeat as
+  0.14 did. So this is no new major: no contract, no owner and no reader
+  told nothing derives anything else.
+- **No byte.** The heartbeat's time is core §7.5's, as since 0.6. The
+  header's core stays 0.108.
+- **A put with no time confirms at its arrival.** A member's put carries
+  no Zenoh timestamp on a session without timestamping (§2.4). A put the
+  face held is such a put. After it, only a heartbeat in time keeps its
+  member fresh: its member is stale one ttl after it arrives, unless its
+  owner vouches for it now.
+- **The owner.** It writes its time as before, and the ahead time while
+  its guard holds (0.12). A reader takes the ahead time as no instant.
+
+**Why one-sided, and why per face.**
+- Ageing every heartbeat by its time would make freshness depend on the
+  clocks' agreement in both directions, everywhere. This check only
+  withholds a confirmation. A clock that is wrong the other way gives
+  today's reading.
+- The deployment's word is `freshness.v1` §2.6's first ground. A face
+  policy is where a deployment already states what its medium does.
+- A time per batch at the face would say when it was held. Zenoh gives a
+  face none.
+
+**Evidence.**
+- `conformance/apply.json` holds 55 cases, 16 of them new. Each is an
+  earlier case with a clock on its heartbeats, and 15 state `across`.
+  They cover a late heartbeat, one in time, one ahead, an unknown time,
+  an untrusted clock, two horizons under one time, a divergence row, a
+  gap, an owner heartbeat's groups, and a late put. A check may give
+  `last`, what v1 §2.5 judges.
+- `conformance/late.json`, new, 26 cases: the six readings of a
+  delivery's own time, and both sides of the bound to the millisecond.
+- [`scenarios-v2.md`](scenarios-v2.md) §9 runs it on a bus: two routers,
+  a link that stalls for 6 s, and two subscribers, one with the word.
+- Each new case was written by a script and checked by a second that
+  shares no code with it.
+
+**Not verified.** The reference's own tools that keep a view of their
+own, the fleet's `alarms.v2` monitor and `zengui`'s freshness pane, read
+heartbeats as before. zk2py runs the fixtures, and §9 on no bus.
+
+## `v1.md` 0.7 — 2026-12-06: across a face whose clocks agree, a late delivery confirms nothing (#1213)
+
+A subscriber ages a delivery from its arrival (§2.5). Across a face
+that holds traffic through an outage, the arrival says nothing of when
+the delivery was written. An hour-old put confirmed its member on
+arrival, and a tool showed an hour-old value as current.
+
+**What changed: §2.5, "A late delivery", three rules.**
+- **The deployment's word.** `link.v2` 0.33 gives a face `clocks_agree`
+  (§2.22). It is §2.6's first ground, stated per face. Only a subscriber
+  across such a face reads a delivery's own time.
+- **Its own time** is a frame's last record's time, or any other put's
+  or sample's Zenoh timestamp, whichever clock set it. A delivery with
+  neither has none.
+- **Late.** A delivery is late when its time is behind the subscriber's
+  clock at its arrival by more than ttl + δ. Such a subscriber MUST NOT
+  take a late put or sample as a confirmation. It does not make its
+  member fresh, and it restarts no age.
+- **One-sided.** It MUST take every other put or sample as a
+  confirmation at its arrival: one with no time, one ahead of its clock,
+  one behind by ttl + δ or less.
+- **A clock it cannot trust.** A subscriber whose clock is unknown, or
+  held ahead by its clock guard, MUST NOT refuse a delivery as late. It
+  counts the deliveries that carried a time. Core 0.122 reads an owner's
+  clock so for a call's deadline, and the delta is the same.
+- **What a late delivery still does.** Its value is taken. The member's
+  age runs on from its last confirmation. A member only late deliveries
+  showed is judged stale, as rule 4 judges an old delivery. No new
+  verdict and no new reason.
+- **§2.9:** a late delivery is no liveness evidence. **§5:** a tool MUST
+  NOT show a late delivery's value as current.
+
+**What did not.**
+- **Without the word nothing changed**: rules 1 to 6, ttl 0 and the
+  streams read as 0.6 read them. So this is an addition, and no new
+  major. A reader told nothing derives what it derived.
+- **A GET reader** (§2.6) already ages a reply by its stamp. Nothing
+  there moved.
+- **A delete that arrives late is a delete.** It confirms nothing, so
+  nothing is withheld.
+- **The header** is still written against core 0.22. The new sentences
+  cite today's core for a frame, the clock guard and the deployment
+  epoch.
+
+**Why not age every delivery by its stamp.** Freshness would then need
+the clocks to agree within a ttl in both directions, on every face. A
+clock behind would make every value stale. This check fails towards the
+arrival rule instead.
+
+**The bound.** A member read fresh across such a face was timed less
+than 2 × ttl + δ before. Without the word no bound holds.
+
+**Evidence.**
+- `conformance/late.json`, new, 26 cases (see `v2.md` 0.15, above).
+- `conformance/judgements.json` holds 95 cases, 7 of them new: a
+  subscription whose `last` is `{"kind": "late"}`, alone and beside a
+  GET, complete and not, at ttl 0, and for a stream.
+- [`scenarios.md`](scenarios.md) §7 runs it on a bus: an owner whose
+  stamps are 4 s behind, read across a face with the word and across one
+  without.
+- Each new case was written by a script and checked by a second.
+
 ## `v2.md` 0.14 — 2026-11-28: editorial: a standby of either major of `redundancy` sends no heartbeat, and only a `redundancy.v1` candidate's session stamps, no keyword changed (#987)
 
 `redundancy.v2` text 0.1 restates `redundancy.v1` without the session's

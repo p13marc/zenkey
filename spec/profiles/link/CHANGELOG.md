@@ -7,6 +7,57 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.33 — 2026-12-06: §2.1, §2.22: a face's `clocks_agree`, the deployment's word that a late delivery across it confirms nothing (#1213)
+
+A face holds traffic through an outage as long as `max_outage_s`. What
+it held arrives when its link returns, and a reader ages it from its
+arrival. zenoh-modem's SBD face holds through a dive of 50 minutes. On
+surfacing, a heartbeat that old confirmed its members as fresh.
+
+**What changed.**
+- **§2.1.** A face may state `clocks_agree`, a boolean, `false` where it
+  states none. A value that is no boolean is `bad_value`. It is read on
+  any face, and no finding follows from it. A `link.v1` policy knows no
+  such key: `unknown_field`.
+- **§2.22, new.** `clocks_agree = true` is the deployment's word that
+  every clock timing a delivery across the face keeps within the delta
+  of every clock reading one. A consumer or a tool across such a face
+  takes no late delivery as a confirmation. The rule is `freshness.v1`
+  0.7's §2.5, and `freshness.v2` 0.15's for a heartbeat.
+- **§2.3.** A face's plan states `clocks_agree: true` where the policy
+  does, and omits it otherwise.
+- **§2.11** says the outage ages nothing by itself. **§5** gains a row.
+
+**What did not.**
+- **A policy without the key** means what it meant. Its plan is
+  byte-equal, and a reader across its faces reads as before. So this is
+  an addition to the text, and no new major.
+- **No deny, no configuration block and no transport key.** The word
+  binds readers, not the router.
+- **No lint ties it to `max_outage_s`.** A face that holds for an hour
+  without the word is not warned of. The word is a fact of the
+  deployment's clocks, which the policy cannot check.
+
+**Why a boolean on the face, and its name.**
+- It states a fact, as `arq` states one of the medium. The fact is
+  `freshness.v1` §2.6's first ground, the deployment's word on its
+  clocks.
+- It carries no number. The delta is the deployment's one delta (core
+  §4.1), and the horizon is each resource's own.
+- It names the fact, not the reader's behaviour. What follows from it is
+  the freshness texts' to say.
+
+**Evidence.**
+- `v2/lints.json` holds 85 cases, 7 of them new: the key on a router
+  face, on a device face, on a face that exposes nothing, `false`, two
+  values that are no boolean, and a `link.v1` policy.
+- `v2/plan.json` holds 63 cases, 2 of them new: case 0 with the key
+  `true`, whose plan gains the member, and `false`, whose plan is case
+  0's.
+- `freshness.v2`'s [`scenarios-v2.md`](../freshness/scenarios-v2.md) §9
+  runs a reader across such a face.
+- Each new case was written by a script and checked by a second.
+
 ## link.v2 0.32 — 2026-12-04: §2.5: under `allow`, a face the near router opens is planned and warned of, `near_opens_unauthenticated`
 
 zenoh-modem's SBD remote opens its link: the ground is powered and answers

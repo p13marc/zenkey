@@ -1,0 +1,391 @@
+{
+  "description": "freshness.v1 §2.5, \"A late delivery\", and freshness.v2 §2.5, \"A late heartbeat\": what one delivery's own time says of it to a subscriber. Written by an independent reading of the text (Python, standard library), checked by a second, never blessed. `word`: whether the subscriber reads across a face whose policy states `clocks_agree = true` (link.v2 §2.22). `kind` and `annotations`: the resource whose member the delivery would confirm, read as horizons.json reads them; for a heartbeat, the collection. `time_ms`: the instant the delivery carries, in milliseconds since the Unix epoch (a put's or a sample's Zenoh timestamp, a frame's last record's time or a heartbeat's time, under the deployment epoch), or `null` for a delivery that carries none: no timestamp, the unknown time, the ahead time. `clock`: the subscriber's clock at the delivery's arrival, in milliseconds since the Unix epoch, or `unknown` or `ahead` for a clock it cannot trust (unknown by its application's word, or held ahead by its clock guard). `tolerance_ms`: the delta. `expect.evidence` is the first of these that answers: `no_word` (no such face: the time takes no part); `no_horizon` (the resource has no horizon above 0: nothing is late); `no_time`; `clock_untrusted` (it refuses nothing, and counts the delivery); then `late`, its time behind the clock by more than ttl plus the delta, in whole milliseconds, or `in_time`, behind by that much or less, or ahead. `expect.confirms` is false for `late` alone: under every other reading the delivery confirms at its arrival, as it does with no word.",
+  "cases": [
+    {
+      "note": "no word from the deployment: the time takes no part, however old (§2.5, \"Where nothing is late\")",
+      "word": false,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1795996400000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_word",
+        "confirms": true
+      }
+    },
+    {
+      "note": "behind by ttl + δ exactly: in time",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1795999939500,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "in_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "behind by one millisecond more than ttl + δ: late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1795999939499,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "late",
+        "confirms": false
+      }
+    },
+    {
+      "note": "its time is the reader's clock: in time",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1796000000000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "in_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "its time one millisecond ahead of the reader's clock: never late (\"One-sided\")",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1796000000001,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "in_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "its time an hour ahead: never late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1796003600000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "in_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "a heartbeat an AUV's face held through a 50-minute dive, a horizon of 900 s: late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 900
+      },
+      "time_ms": 1795997000000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "late",
+        "confirms": false
+      }
+    },
+    {
+      "note": "the same heartbeat for a collection whose horizon is an hour: in time (late is by ttl)",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 3600
+      },
+      "time_ms": 1795997000000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "in_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "a horizon of 2 s: 2.5 s behind is in time",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 2
+      },
+      "time_ms": 1795999997500,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "in_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "a horizon of 2 s: 2.501 s behind is late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 2
+      },
+      "time_ms": 1795999997499,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "late",
+        "confirms": false
+      }
+    },
+    {
+      "note": "the delta is the deployment's: at 0, behind by ttl exactly is in time",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 2
+      },
+      "time_ms": 1795999998000,
+      "clock": 1796000000000,
+      "tolerance_ms": 0,
+      "expect": {
+        "evidence": "in_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "at a delta of 0, behind by ttl and a millisecond is late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 2
+      },
+      "time_ms": 1795999997999,
+      "clock": 1796000000000,
+      "tolerance_ms": 0,
+      "expect": {
+        "evidence": "late",
+        "confirms": false
+      }
+    },
+    {
+      "note": "a stream's sample is a confirmation too: late past ttl + δ",
+      "word": true,
+      "kind": "stream",
+      "annotations": {
+        "freshness.ttl_s": 1
+      },
+      "time_ms": 1795999998499,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "late",
+        "confirms": false
+      }
+    },
+    {
+      "note": "no time: a put with no Zenoh timestamp, a heartbeat's unknown or ahead time, a frame whose last record's time is unknown",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": null,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "the reader's clock unknown: it refuses nothing, and the delivery, which carried a time, is counted (\"A clock it cannot trust\")",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1795996400000,
+      "clock": "unknown",
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "clock_untrusted",
+        "confirms": true
+      }
+    },
+    {
+      "note": "the reader's clock held ahead by its guard: as unknown",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1795996400000,
+      "clock": "ahead",
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "clock_untrusted",
+        "confirms": true
+      }
+    },
+    {
+      "note": "a clock it cannot trust and a time that would be in time: still read with an untrusted clock",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1796000000000,
+      "clock": "unknown",
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "clock_untrusted",
+        "confirms": true
+      }
+    },
+    {
+      "note": "no time and a clock it cannot trust: no time answers first, so it is not counted",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": null,
+      "clock": "unknown",
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_time",
+        "confirms": true
+      }
+    },
+    {
+      "note": "ttl 0: nothing is late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 0
+      },
+      "time_ms": 1795996400000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_horizon",
+        "confirms": true
+      }
+    },
+    {
+      "note": "no horizon: nothing is late",
+      "word": true,
+      "kind": "state",
+      "annotations": {},
+      "time_ms": 1795996400000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_horizon",
+        "confirms": true
+      }
+    },
+    {
+      "note": "an event has no freshness: nothing is late",
+      "word": true,
+      "kind": "event",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": 1795996400000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_horizon",
+        "confirms": true
+      }
+    },
+    {
+      "note": "a value that is no horizon: nothing is late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": -1
+      },
+      "time_ms": 1795996400000,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_horizon",
+        "confirms": true
+      }
+    },
+    {
+      "note": "ttl 0 and no time: the horizon answers before the time",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 0
+      },
+      "time_ms": null,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_horizon",
+        "confirms": true
+      }
+    },
+    {
+      "note": "no word, no horizon, no time and no trusted clock: no word answers first",
+      "word": false,
+      "kind": "state",
+      "annotations": {},
+      "time_ms": null,
+      "clock": "unknown",
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "no_word",
+        "confirms": true
+      }
+    },
+    {
+      "note": "a time before the Unix epoch is an instant: behind by more than ttl + δ, late",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60
+      },
+      "time_ms": -1,
+      "clock": 60500,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "late",
+        "confirms": false
+      }
+    },
+    {
+      "note": "an integral float is that horizon (§2.1): 60.0 is 60 s",
+      "word": true,
+      "kind": "state",
+      "annotations": {
+        "freshness.ttl_s": 60.0
+      },
+      "time_ms": 1795999939499,
+      "clock": 1796000000000,
+      "tolerance_ms": 500,
+      "expect": {
+        "evidence": "late",
+        "confirms": false
+      }
+    }
+  ]
+}

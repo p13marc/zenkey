@@ -1,5 +1,5 @@
 {
-  "description": "freshness.v2 §2.5, a subscriber's rule for a heartbeat. Written by an independent reading of the text (Python, standard library), checked, never blessed. Each case names a layout of the core's `spec/conformance/heartbeat/layouts.json` and the collections the subscriber `follows`, by resource, then its `steps` in order, each at `at`, the subscriber's monotonic clock in milliseconds. `put` and `delete`: a mutation of `key` it heard, with its in-band `stamp` (`run_width` 16 or 32, `run`, `seq`) or `null` for none; a put older than the one held within one run is not taken. `read`: a complete read's answer of `collection`, asked at `asked` and arrived at `at`, its `live` members each with its stamp: it replaces the collection, merged with what was heard from `asked` on (within one run the higher seq kept, across two runs the answer's). `heartbeat`: CH's `tag`, the heartbeat key's `stamp` and the `body` in hex, then `expect`: `{revision: true}` (the tag is not the layout's), `{refused: token}` (core §7.5's body refusals), `{older: true}` (within one run, a seq not after the last read heartbeat's by serial order), or `{read: {gap, sections}}`, `gap` true when the seq is not the last read one's plus 1 within one run, and each collection, by resource, `not_followed`, `absent` (its map bit 0), `diverged` (its digest or live count not the view's), or `{confirmed: [keys]}`, the members vouched for, in key order. A heartbeat expected `revision`, `refused` or `older` is not counted: it moves neither the sequence nor a count of divergences in a row. `check`: the collections due a read (`reread_due`, two divergences in a row, in map order), whether the last heartbeat read followed a gap (`gap`), and each named key's last heartbeat confirmation (`confirmed`, its `at`, or `null`: none since its last mutation, or not held). Cases with a `catalog` are §2.5's rule for an owner heartbeat, written by an independent reading of the text and checked by a second, never blessed. `catalog` is the catalog the owner names, which the subscriber holds: the layouts its entries name, in index order, an entry `{iface, contract}` naming a revision of `iface` that is no layout's; or `null` where the owner names none. `follows` gives, per layout, the collections the subscriber follows of that interface, and it holds those layouts' revisions alone. A collection's class is `link` where its resolved `link.exposure` reads `link` in the layout's contract, and `host` otherwise. A `read` names its `layout`, and a `heartbeat` the `layout` it covers. `owner_heartbeat`: the key's `class`, CH's `tag`, the key's `stamp` and the `body` in hex, then `expect`: `{refused: token}` (core §7.5 refuses it whole: `tag`, `short`, `code`, `order`, `leb128`, `trailing`, `pad`), `{older: true}`, or `{read: {gap, groups}}`: `gap` true when the seq is not the last read owner heartbeat's plus 1 on that key within one run, and each group in order, its `index` and one of `refused` (`unknown_catalog` or `unknown_index`, or core §7.5's token for its sections), `not_followed: true`, `revision: true`, or `sections`: each collection of its interface, by resource, `not_followed`, `other_class` (not of the key's class, whatever its map bit), `absent`, `diverged` or `{confirmed: [keys]}`. An owner heartbeat expected `refused` or `older` is not counted; a group that is `refused`, `not_followed` or `revision` moves no count of divergences. `check`: `reread_due` by layout, a layout with none left out; `gap` by key, the class or the covered interface's layout, for each key one has been read on: whether the last one read on that key followed a gap; `lost`, by layout, the followed collections read as lost deliveries, a layout with none left out; and `confirmed`, as above. A heartbeat's and an owner heartbeat's time take no part in these steps: a body whose time is the ahead time (core §7.5, the seconds all ones and the millisecond code 1022) is read as under any other time, and confirms the same members (§2.10).",
+  "description": "freshness.v2 §2.5, a subscriber's rule for a heartbeat. Written by an independent reading of the text (Python, standard library), checked, never blessed. Each case names a layout of the core's `spec/conformance/heartbeat/layouts.json` and the collections the subscriber `follows`, by resource, then its `steps` in order, each at `at`, the subscriber's monotonic clock in milliseconds. `put` and `delete`: a mutation of `key` it heard, with its in-band `stamp` (`run_width` 16 or 32, `run`, `seq`) or `null` for none; a put older than the one held within one run is not taken. `read`: a complete read's answer of `collection`, asked at `asked` and arrived at `at`, its `live` members each with its stamp: it replaces the collection, merged with what was heard from `asked` on (within one run the higher seq kept, across two runs the answer's). `heartbeat`: CH's `tag`, the heartbeat key's `stamp` and the `body` in hex, then `expect`: `{revision: true}` (the tag is not the layout's), `{refused: token}` (core §7.5's body refusals), `{older: true}` (within one run, a seq not after the last read heartbeat's by serial order), or `{read: {gap, sections}}`, `gap` true when the seq is not the last read one's plus 1 within one run, and each collection, by resource, `not_followed`, `absent` (its map bit 0), `diverged` (its digest or live count not the view's), or `{confirmed: [keys]}`, the members vouched for, in key order. A heartbeat expected `revision`, `refused` or `older` is not counted: it moves neither the sequence nor a count of divergences in a row. `check`: the collections due a read (`reread_due`, two divergences in a row, in map order), whether the last heartbeat read followed a gap (`gap`), and each named key's last heartbeat confirmation (`confirmed`, its `at`, or `null`: none since its last mutation, or not held). Cases with a `catalog` are §2.5's rule for an owner heartbeat, written by an independent reading of the text and checked by a second, never blessed. `catalog` is the catalog the owner names, which the subscriber holds: the layouts its entries name, in index order, an entry `{iface, contract}` naming a revision of `iface` that is no layout's; or `null` where the owner names none. `follows` gives, per layout, the collections the subscriber follows of that interface, and it holds those layouts' revisions alone. A collection's class is `link` where its resolved `link.exposure` reads `link` in the layout's contract, and `host` otherwise. A `read` names its `layout`, and a `heartbeat` the `layout` it covers. `owner_heartbeat`: the key's `class`, CH's `tag`, the key's `stamp` and the `body` in hex, then `expect`: `{refused: token}` (core §7.5 refuses it whole: `tag`, `short`, `code`, `order`, `leb128`, `trailing`, `pad`), `{older: true}`, or `{read: {gap, groups}}`: `gap` true when the seq is not the last read owner heartbeat's plus 1 on that key within one run, and each group in order, its `index` and one of `refused` (`unknown_catalog` or `unknown_index`, or core §7.5's token for its sections), `not_followed: true`, `revision: true`, or `sections`: each collection of its interface, by resource, `not_followed`, `other_class` (not of the key's class, whatever its map bit), `absent`, `diverged` or `{confirmed: [keys]}`. An owner heartbeat expected `refused` or `older` is not counted; a group that is `refused`, `not_followed` or `revision` moves no count of divergences. `check`: `reread_due` by layout, a layout with none left out; `gap` by key, the class or the covered interface's layout, for each key one has been read on: whether the last one read on that key followed a gap; `lost`, by layout, the followed collections read as lost deliveries, a layout with none left out; and `confirmed`, as above. In a case with no `across`, a heartbeat's and an owner heartbeat's time take no part in these steps: a body whose time is the ahead time (core §7.5, the seconds all ones and the millisecond code 1022) is read as under any other time, and confirms the same members (§2.10). A case with `across` is read by a subscriber across a face whose policy states `clocks_agree = true` (§2.5, \"A late heartbeat\"; link.v2 §2.22). `across.tolerance_ms` is the delta, and the deployment epoch is 0, the cases' catalogs'. Each `heartbeat` and `owner_heartbeat` step gives `clock`, the subscriber's clock at that arrival: milliseconds since the Unix epoch, or `unknown` or `ahead` for a clock it cannot trust. A followed collection, of the key's class in a group, reads `late` where the heartbeat's time is an instant behind `clock` by more than the collection's ttl plus the delta: nothing is confirmed there, and its count of divergences in a row is neither added to nor ended. `not_followed` and `other_class` answer before `late`, and `late` before `absent`. The heartbeat is still a read one: it moves the sequence. In a case with no `across`, a `clock` takes no part. A `put` may state `late: true`: it arrived late (`late.json`), and is taken as any put and is no confirmation. A `check` may give `last`, for each named key what v1 §2.5's judgement takes as its last delivery: `{put: at}`, where its age runs from, the later of its last put in time and its last heartbeat confirmation, a late put keeping the confirmation that stood before it; `{delete: at}`; `late`, a value that only late puts showed; or `null`, a key not held. The cases from 39 on are each an earlier case, named in its note, with times, clocks and late puts set, every expectation written again from the text by one reading and checked by a second, never blessed.",
   "cases": [
     {
       "note": "a section whose digest is the view's confirms each member vouched for, at the heartbeat's arrival; a cleared bit confirms nothing of its member, which keeps its last confirmation",
@@ -6919,6 +6919,2520 @@
               "seq": 0
             },
             "body": "ffffffffff8c0042ee37b971a80dc02522f837a83e4048228bbb02f940"
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 0,
+                  "sections": {
+                    "state/alarms/{alert_key}": {
+                      "confirmed": [
+                        "zk2/lab/n1/alert.v1/state/alarms/a1",
+                        "zk2/lab/n1/alert.v1/state/alarms/a2",
+                        "zk2/lab/n1/alert.v1/state/alarms/a3"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 2,
+                  "sections": {
+                    "state/config": {
+                      "confirmed": [
+                        "zk2/lab/n1/knob.v1/state/config"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": {
+                      "confirmed": [
+                        "zk2/lab/n1/vital.v1/state/status"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/vital.v1/state/status": 100,
+              "zk2/lab/n1/knob.v1/state/config": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a1": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a2": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a3": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "across a face whose clocks agree, a heartbeat whose time is behind the subscriber's clock by a millisecond more than ttl + δ is late for both collections it follows, each of 60 s: nothing is confirmed, and it is still a read heartbeat, so the next, behind by ttl + δ exactly, follows no gap and confirms what case 0's second does. Case 0, its times and clocks set",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/link",
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8c395d9138cc7bf9e34679e98",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "late",
+                "state/peer/{peer}": "late",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": null,
+              "zk2/lab/n1/hb.v1/state/peer/a": null,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            },
+            "last": {
+              "zk2/lab/n1/hb.v1/state/link": {
+                "put": 0
+              },
+              "zk2/lab/n1/hb.v1/state/peer/a": {
+                "put": 0
+              },
+              "zk2/lab/n1/hb.v1/state/peer/b": {
+                "put": 0
+              }
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc8c3af19138cc7bd9e34679e90",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": []
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": null,
+              "zk2/lab/n1/hb.v1/state/peer/a": 200,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            },
+            "last": {
+              "zk2/lab/n1/hb.v1/state/link": {
+                "put": 0
+              },
+              "zk2/lab/n1/hb.v1/state/peer/a": {
+                "put": 200
+              },
+              "zk2/lab/n1/hb.v1/state/peer/b": {
+                "put": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "the bound is ttl + δ: behind by exactly that much, case 0's first heartbeat confirms as there; its second, a millisecond more behind, is late, and each member keeps its last confirmation. Case 0, its times and clocks set",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/link",
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8c39619138cc7bf9e34679e98",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a",
+                    "zk2/lab/n1/hb.v1/state/peer/b"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 100,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc8c3aed9138cc7bd9e34679e90",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "late",
+                "state/peer/{peer}": "late",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 100,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "one-sided: a time that is an instant ahead of the subscriber's clock is never late, and the ahead time carries no instant, whatever the clock reads. Case 0, its first heartbeat's time 5 s ahead of the clock, its second's the ahead time",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/link",
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc9051919138cc7bf9e34679e98",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a",
+                    "zk2/lab/n1/hb.v1/state/peer/b"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 100,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "ffffffffff99138cc7bd9e34679e90",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": []
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 200,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "the unknown time carries no instant: never late, whatever the clock reads. Case 13, across the face",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/link"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "ffffffffffd1138cc7be",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": "not_followed",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "a subscriber that cannot trust its own clock reads no heartbeat as late: its clock unknown at the first, held ahead by its guard at the second, each read as in case 0. Case 0, its clocks set",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/link",
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "00000e103e99138cc7bf9e34679e98",
+            "clock": "unknown"
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a",
+                    "zk2/lab/n1/hb.v1/state/peer/b"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 100,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "00000e103e99138cc7bd9e34679e90",
+            "clock": "ahead"
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": []
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 200,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "no word from the deployment: with no `across` the clock takes no part, and a heartbeat whose time is decades behind it confirms as in case 0. Case 0, its clocks given",
+      "layout": "hb.v1",
+      "follows": [
+        "state/link",
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "00000e103e99138cc7bf9e34679e98",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a",
+                    "zk2/lab/n1/hb.v1/state/peer/b"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 100,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "00000e103e99138cc7bd9e34679e90",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": []
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": 200,
+              "zk2/lab/n1/hb.v1/state/peer/b": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "a `late` section neither adds to a row of divergences nor ends it: case 2's second heartbeat, whose map bit of 0 ended the row there, arrives late here, so the third's divergence is the second in a row and a read is due. Case 2, its second heartbeat late",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8ff190992039530a0",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "not_followed",
+                "state/peer/{peer}": "diverged",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc8c3aec0",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "not_followed",
+                "state/peer/{peer}": "late",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "at": 300,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 2
+            },
+            "body": "6b0cc8ff4b0992039530a0",
+            "clock": 1796000000300
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "not_followed",
+                "state/peer/{peer}": "diverged",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [
+              "state/peer/{peer}"
+            ],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/peer/a": null
+            }
+          }
+        },
+        {
+          "at": 400,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 3
+            },
+            "body": "6b0cc8ff640992039530a0",
+            "clock": 1796000000400
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "not_followed",
+                "state/peer/{peer}": "diverged",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [
+              "state/peer/{peer}"
+            ],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/peer/a": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "a late heartbeat adds no divergence: case 1's second heartbeat arrives late, so the collection that diverged once is not due a read, and `state/link` keeps the first's confirmation. Case 1, its second heartbeat late",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/link",
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8ff1919138cc7be27f695b698",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": "diverged",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": null,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc8c3aed9138cc7be27f695b698",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "late",
+                "state/peer/{peer}": "late",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 100,
+              "zk2/lab/n1/hb.v1/state/peer/a": null,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            }
+          }
+        },
+        {
+          "at": 300,
+          "read": {
+            "collection": "state/peer/{peer}",
+            "asked": 250,
+            "live": [
+              {
+                "key": "zk2/lab/n1/hb.v1/state/peer/a",
+                "stamp": {
+                  "run_width": 16,
+                  "run": 1,
+                  "seq": 7
+                }
+              },
+              {
+                "key": "zk2/lab/n1/hb.v1/state/peer/b",
+                "stamp": {
+                  "run_width": 16,
+                  "run": 1,
+                  "seq": 3
+                }
+              }
+            ]
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/peer/a": null,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            }
+          }
+        },
+        {
+          "at": 400,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 2
+            },
+            "body": "6b0cc8ff6419138cc7be27f695b698",
+            "clock": 1796000000400
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a",
+                    "zk2/lab/n1/hb.v1/state/peer/b"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 400,
+              "zk2/lab/n1/hb.v1/state/peer/a": 400,
+              "zk2/lab/n1/hb.v1/state/peer/b": 400
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "a collection the subscriber does not follow is `not_followed`, late or not: `not_followed` answers first. Case 12, its first heartbeat late",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/link"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/link",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8c395f800000000227198f7fd3364d5ca",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "late",
+                "state/peer/{peer}": "not_followed",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc8ff323800000000227198f7fd3364d5ca",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/link"
+                  ]
+                },
+                "state/peer/{peer}": "not_followed",
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/link": 200,
+              "zk2/lab/n1/hb.v1/state/peer/a": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "a put that arrived late is taken as any put, so the digest counts it, and is no confirmation: `peer/a`, which only a late put showed, is `late` until a heartbeat in time confirms it; its later put of another run, late too, keeps that confirmation until the next heartbeat. A delete is a delete. Case 11, its first and last puts late",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "layout": "hb.v1",
+      "follows": [
+        "state/peer/{peer}"
+      ],
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 5
+            },
+            "late": true
+          }
+        },
+        {
+          "at": 10,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 4
+            }
+          }
+        },
+        {
+          "at": 20,
+          "delete": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/b",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 6
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/peer/a": null,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            },
+            "last": {
+              "zk2/lab/n1/hb.v1/state/peer/a": "late",
+              "zk2/lab/n1/hb.v1/state/peer/b": {
+                "delete": 20
+              }
+            }
+          }
+        },
+        {
+          "at": 100,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8ff190b556574b0a0",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "not_followed",
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/peer/a": 100,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            },
+            "last": {
+              "zk2/lab/n1/hb.v1/state/peer/a": {
+                "put": 100
+              },
+              "zk2/lab/n1/hb.v1/state/peer/b": {
+                "delete": 20
+              }
+            }
+          }
+        },
+        {
+          "at": 150,
+          "put": {
+            "key": "zk2/lab/n1/hb.v1/state/peer/a",
+            "stamp": {
+              "run_width": 16,
+              "run": 2,
+              "seq": 0
+            },
+            "late": true
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/peer/a": null,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            },
+            "last": {
+              "zk2/lab/n1/hb.v1/state/peer/a": {
+                "put": 100
+              },
+              "zk2/lab/n1/hb.v1/state/peer/b": {
+                "delete": 20
+              }
+            }
+          }
+        },
+        {
+          "at": 200,
+          "heartbeat": {
+            "tag": 14,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc8ff3209fc37e5d0a0",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "sections": {
+                "@state/route/{dest}": "not_followed",
+                "state/link": "not_followed",
+                "state/peer/{peer}": {
+                  "confirmed": [
+                    "zk2/lab/n1/hb.v1/state/peer/a"
+                  ]
+                },
+                "state/sdu/{sdu}": "not_followed"
+              }
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": [],
+            "gap": false,
+            "confirmed": {
+              "zk2/lab/n1/hb.v1/state/peer/a": 200,
+              "zk2/lab/n1/hb.v1/state/peer/b": null
+            },
+            "last": {
+              "zk2/lab/n1/hb.v1/state/peer/a": {
+                "put": 200
+              },
+              "zk2/lab/n1/hb.v1/state/peer/b": {
+                "delete": 20
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "late is by collection: an owner heartbeat a millisecond more than 60.5 s behind is late for knob.v1's and vital.v1's collections, of 60 s, and in time for alert.v1's, of 900 s, whose group confirms as in case 15; the next, more than 900.5 s behind, is late for all three. Case 15, its times and clocks set",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "catalog": [
+        "alert.v1",
+        "hb.v1",
+        "knob.v1",
+        "mixed.v1",
+        "vital.v1",
+        "bare.v1"
+      ],
+      "follows": {
+        "alert.v1": [
+          "state/alarms/{alert_key}"
+        ],
+        "knob.v1": [
+          "state/config"
+        ],
+        "vital.v1": [
+          "state/status"
+        ]
+      },
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/vital.v1/state/status",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/knob.v1/state/config",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a1",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a2",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 4
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a3",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 5
+            }
+          }
+        },
+        {
+          "at": 100,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8c395cc0042ee37b971a80dc02522f837a83e4048228bbb02f940",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 0,
+                  "sections": {
+                    "state/alarms/{alert_key}": {
+                      "confirmed": [
+                        "zk2/lab/n1/alert.v1/state/alarms/a1",
+                        "zk2/lab/n1/alert.v1/state/alarms/a2",
+                        "zk2/lab/n1/alert.v1/state/alarms/a3"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 2,
+                  "sections": {
+                    "state/config": "late"
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": "late"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/vital.v1/state/status": null,
+              "zk2/lab/n1/knob.v1/state/config": null,
+              "zk2/lab/n1/alert.v1/state/alarms/a1": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a2": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a3": 100
+            }
+          }
+        },
+        {
+          "at": 200,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc57baecc0042ee37b971a80d402522f837a83e4048228bbb02f900",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 0,
+                  "sections": {
+                    "state/alarms/{alert_key}": "late"
+                  }
+                },
+                {
+                  "index": 2,
+                  "sections": {
+                    "state/config": "late"
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": "late"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/vital.v1/state/status": null,
+              "zk2/lab/n1/knob.v1/state/config": null,
+              "zk2/lab/n1/alert.v1/state/alarms/a1": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a2": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a3": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "a subscriber that cannot trust its own clock reads no owner heartbeat as late: unknown, then held ahead. Case 15, its clocks set",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "catalog": [
+        "alert.v1",
+        "hb.v1",
+        "knob.v1",
+        "mixed.v1",
+        "vital.v1",
+        "bare.v1"
+      ],
+      "follows": {
+        "alert.v1": [
+          "state/alarms/{alert_key}"
+        ],
+        "knob.v1": [
+          "state/config"
+        ],
+        "vital.v1": [
+          "state/status"
+        ]
+      },
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/vital.v1/state/status",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/knob.v1/state/config",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a1",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a2",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 4
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a3",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 5
+            }
+          }
+        },
+        {
+          "at": 100,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "00000e103e8c0042ee37b971a80dc02522f837a83e4048228bbb02f940",
+            "clock": "unknown"
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 0,
+                  "sections": {
+                    "state/alarms/{alert_key}": {
+                      "confirmed": [
+                        "zk2/lab/n1/alert.v1/state/alarms/a1",
+                        "zk2/lab/n1/alert.v1/state/alarms/a2",
+                        "zk2/lab/n1/alert.v1/state/alarms/a3"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 2,
+                  "sections": {
+                    "state/config": {
+                      "confirmed": [
+                        "zk2/lab/n1/knob.v1/state/config"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": {
+                      "confirmed": [
+                        "zk2/lab/n1/vital.v1/state/status"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/vital.v1/state/status": 100,
+              "zk2/lab/n1/knob.v1/state/config": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a1": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a2": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a3": 100
+            }
+          }
+        },
+        {
+          "at": 200,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "00000e103e8c0042ee37b971a80d402522f837a83e4048228bbb02f900",
+            "clock": "ahead"
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 0,
+                  "sections": {
+                    "state/alarms/{alert_key}": {
+                      "confirmed": [
+                        "zk2/lab/n1/alert.v1/state/alarms/a1",
+                        "zk2/lab/n1/alert.v1/state/alarms/a3"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 2,
+                  "sections": {
+                    "state/config": {
+                      "confirmed": [
+                        "zk2/lab/n1/knob.v1/state/config"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": {
+                      "confirmed": []
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/vital.v1/state/status": 100,
+              "zk2/lab/n1/knob.v1/state/config": 200,
+              "zk2/lab/n1/alert.v1/state/alarms/a1": 200,
+              "zk2/lab/n1/alert.v1/state/alarms/a2": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a3": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "two classes: `other_class` answers before `late`. On the `link` key, 60.501 s behind is late for mixed.v1's `status`, of 60 s, and in time for its `uplink`, of 300 s; on the `host` key, 120.501 s behind is late for mixed.v1's `peer/{peer}`, of 120 s, and for vital.v1's `status`. The `link` key's next, after a gap and 300.501 s behind, is late for both `link` collections: the gap stands, a late owner heartbeat being a read one. Case 24, its times and clocks set",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "catalog": [
+        "alert.v1",
+        "hb.v1",
+        "knob.v1",
+        "mixed.v1",
+        "vital.v1",
+        "bare.v1"
+      ],
+      "follows": {
+        "mixed.v1": [
+          "state/peer/{peer}",
+          "state/status",
+          "state/uplink"
+        ],
+        "vital.v1": [
+          "state/status"
+        ]
+      },
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/peer/p1",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 10
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/peer/p2",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 11
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/status",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 12
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/uplink",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 13
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/vital.v1/state/status",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 100,
+          "owner_heartbeat": {
+            "class": "link",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 40
+            },
+            "body": "6b0cc8c395c4037457f2a29dab32e54af080",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 3,
+                  "sections": {
+                    "state/peer/{peer}": "other_class",
+                    "state/status": "late",
+                    "state/uplink": {
+                      "confirmed": [
+                        "zk2/lab/n1/mixed.v1/state/uplink"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "at": 100,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 7
+            },
+            "body": "6b0cc88795c80372a86487b5e84c048228bbb02f94",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 3,
+                  "sections": {
+                    "state/peer/{peer}": "late",
+                    "state/status": "other_class",
+                    "state/uplink": "other_class"
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": "late"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "at": 200,
+          "owner_heartbeat": {
+            "class": "link",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 42
+            },
+            "body": "6b0cc7d3aec4037457f2a29dab32e54af080",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": true,
+              "groups": [
+                {
+                  "index": 3,
+                  "sections": {
+                    "state/peer/{peer}": "other_class",
+                    "state/status": "late",
+                    "state/uplink": "late"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "at": 300,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 8
+            },
+            "body": "6b0cc8ff4b080372a86487b5e84c048228bbb02f94",
+            "clock": 1796000000300
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 3,
+                  "sections": {
+                    "state/peer/{peer}": {
+                      "confirmed": [
+                        "zk2/lab/n1/mixed.v1/state/peer/p1",
+                        "zk2/lab/n1/mixed.v1/state/peer/p2"
+                      ]
+                    },
+                    "state/status": "other_class",
+                    "state/uplink": "other_class"
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": {
+                      "confirmed": [
+                        "zk2/lab/n1/vital.v1/state/status"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "link": true,
+              "host": false
+            },
+            "lost": {
+              "mixed.v1": [
+                "state/status",
+                "state/uplink"
+              ]
+            },
+            "confirmed": {
+              "zk2/lab/n1/mixed.v1/state/peer/p1": 300,
+              "zk2/lab/n1/mixed.v1/state/peer/p2": 300,
+              "zk2/lab/n1/mixed.v1/state/status": null,
+              "zk2/lab/n1/mixed.v1/state/uplink": 100,
+              "zk2/lab/n1/vital.v1/state/status": 300
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "a late group section adds no divergence: mixed.v1's `status` diverges on the `link` key, then that key's next owner heartbeat is late for it, so no read is due where case 36's is; `uplink`, of 300 s, is confirmed by both. Case 36, its last owner heartbeat late for `status`",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "catalog": [
+        "alert.v1",
+        "hb.v1",
+        "knob.v1",
+        "mixed.v1",
+        "vital.v1",
+        "bare.v1"
+      ],
+      "follows": {
+        "mixed.v1": [
+          "state/peer/{peer}",
+          "state/status",
+          "state/uplink"
+        ]
+      },
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/peer/p1",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 10
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/peer/p2",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 11
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/uplink",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 13
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/mixed.v1/state/status",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 14
+            }
+          }
+        },
+        {
+          "at": 100,
+          "owner_heartbeat": {
+            "class": "link",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8ff1904037457f2a29dab32e54af080",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 3,
+                  "sections": {
+                    "state/peer/{peer}": "other_class",
+                    "state/status": "diverged",
+                    "state/uplink": {
+                      "confirmed": [
+                        "zk2/lab/n1/mixed.v1/state/uplink"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "at": 150,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "6b0cc8ff25880372a86487b5e84c048228bbb02f94",
+            "clock": 1796000000150
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 3,
+                  "sections": {
+                    "state/peer/{peer}": {
+                      "confirmed": [
+                        "zk2/lab/n1/mixed.v1/state/peer/p1",
+                        "zk2/lab/n1/mixed.v1/state/peer/p2"
+                      ]
+                    },
+                    "state/status": "other_class",
+                    "state/uplink": "other_class"
+                  }
+                },
+                {
+                  "index": 4,
+                  "not_followed": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "link": false,
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/mixed.v1/state/peer/p1": 150,
+              "zk2/lab/n1/mixed.v1/state/peer/p2": 150,
+              "zk2/lab/n1/mixed.v1/state/status": null,
+              "zk2/lab/n1/mixed.v1/state/uplink": 100
+            }
+          }
+        },
+        {
+          "at": 200,
+          "owner_heartbeat": {
+            "class": "link",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 1
+            },
+            "body": "6b0cc8c3aec4037457f2a29dab32e54af080",
+            "clock": 1796000000200
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 3,
+                  "sections": {
+                    "state/peer/{peer}": "other_class",
+                    "state/status": "late",
+                    "state/uplink": {
+                      "confirmed": [
+                        "zk2/lab/n1/mixed.v1/state/uplink"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "link": false,
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/mixed.v1/state/peer/p1": 150,
+              "zk2/lab/n1/mixed.v1/state/peer/p2": 150,
+              "zk2/lab/n1/mixed.v1/state/status": null,
+              "zk2/lab/n1/mixed.v1/state/uplink": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "an owner heartbeat's ahead time carries no instant: never late. Case 38, across the face",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "catalog": [
+        "alert.v1",
+        "hb.v1",
+        "knob.v1",
+        "mixed.v1",
+        "vital.v1",
+        "bare.v1"
+      ],
+      "follows": {
+        "alert.v1": [
+          "state/alarms/{alert_key}"
+        ],
+        "knob.v1": [
+          "state/config"
+        ],
+        "vital.v1": [
+          "state/status"
+        ]
+      },
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/vital.v1/state/status",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/knob.v1/state/config",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a1",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a2",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 4
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a3",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 5
+            }
+          }
+        },
+        {
+          "at": 100,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 16,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "ffffffffff8c0042ee37b971a80dc02522f837a83e4048228bbb02f940",
+            "clock": 1796000000100
+          },
+          "expect": {
+            "read": {
+              "gap": false,
+              "groups": [
+                {
+                  "index": 0,
+                  "sections": {
+                    "state/alarms/{alert_key}": {
+                      "confirmed": [
+                        "zk2/lab/n1/alert.v1/state/alarms/a1",
+                        "zk2/lab/n1/alert.v1/state/alarms/a2",
+                        "zk2/lab/n1/alert.v1/state/alarms/a3"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 2,
+                  "sections": {
+                    "state/config": {
+                      "confirmed": [
+                        "zk2/lab/n1/knob.v1/state/config"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "index": 4,
+                  "sections": {
+                    "state/status": {
+                      "confirmed": [
+                        "zk2/lab/n1/vital.v1/state/status"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "check": {
+            "reread_due": {},
+            "gap": {
+              "host": false
+            },
+            "lost": {},
+            "confirmed": {
+              "zk2/lab/n1/vital.v1/state/status": 100,
+              "zk2/lab/n1/knob.v1/state/config": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a1": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a2": 100,
+              "zk2/lab/n1/alert.v1/state/alarms/a3": 100
+            }
+          }
+        }
+      ]
+    },
+    {
+      "note": "an owner heartbeat's unknown time carries no instant: never late. Case 31, across the face",
+      "across": {
+        "tolerance_ms": 500
+      },
+      "catalog": [
+        "alert.v1",
+        "hb.v1",
+        "knob.v1",
+        "mixed.v1",
+        "vital.v1",
+        "bare.v1"
+      ],
+      "follows": {
+        "alert.v1": [
+          "state/alarms/{alert_key}"
+        ],
+        "knob.v1": [
+          "state/config"
+        ],
+        "vital.v1": [
+          "state/status"
+        ]
+      },
+      "steps": [
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/vital.v1/state/status",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 1
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/knob.v1/state/config",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 2
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a1",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 3
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a2",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 4
+            }
+          }
+        },
+        {
+          "at": 0,
+          "put": {
+            "key": "zk2/lab/n1/alert.v1/state/alarms/a3",
+            "stamp": {
+              "run_width": 16,
+              "run": 1,
+              "seq": 5
+            }
+          }
+        },
+        {
+          "at": 100,
+          "owner_heartbeat": {
+            "class": "host",
+            "tag": 0,
+            "stamp": {
+              "run_width": 32,
+              "run": 9,
+              "seq": 0
+            },
+            "body": "ffffffffffcc0042ee37b971a80dc02522f837a83e4048228bbb02f940",
+            "clock": 1796000000100
           },
           "expect": {
             "read": {

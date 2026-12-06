@@ -1033,6 +1033,37 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   `tasking.v1` (`desired.v1`'s scenarios), and the conformance corpus's
   contracts (`conformance/contracts/`, `link/conformance/contracts/
   sampler.v1.toml`: streams alone, no collection).
+- **A late delivery across a face** (#1213; `link.v2` 0.33,
+  `freshness.v1` 0.7, `freshness.v2` 0.15): an addition, opt-in per
+  face, no new major, since a policy without the key and a reader told
+  nothing read as before. A link.v2 face may state `clocks_agree`
+  (§2.1, §2.22; a boolean, `false` when absent, `bad_value` otherwise,
+  `unknown_field` under link.v1, read on any face, no finding; the plan
+  carries it only when true): the deployment's word that every clock
+  timing a delivery across the face keeps within the delta of every
+  clock reading one, `freshness.v1` §2.6's first ground. Across such a
+  face a subscriber MUST NOT take as a confirmation a put or sample
+  whose own time (a frame's last record's, else its Zenoh timestamp) is
+  behind its clock at arrival by more than ttl + δ, MUST take every
+  other at its arrival (no time, ahead, within the bound), and MUST NOT
+  refuse one as late while its own clock is unknown or held ahead,
+  counting it (core 0.122's reading of an owner's clock, the same
+  delta). A late delivery's value is taken; the member's age runs on
+  from its last confirmation, and one only late deliveries showed is
+  rule 4's stale (`judgements.json`'s `last: {kind: late}`). v2 §2.5
+  reads a heartbeat's time so, by collection: step 4's `late` after
+  `not_followed` (and an owner heartbeat's `other_class`), before the
+  map bit; a late heartbeat is still read, moves the sequence and no
+  count of divergences. A v2 put with no Zenoh timestamp has no time and
+  confirms at its arrival. Evidence: `freshness/conformance/late.json`
+  (26 cases, new), `judgements.json` (95), `apply.json` (55, 15 with
+  `across`; a step's `clock`, a put's `late`, a check's `last`),
+  `link/conformance/v2/lints.json` (85) and `plan.json` (63);
+  `scenarios.md` §7 and `scenarios-v2.md` §9. Each new case was written
+  by one Python reading and checked by a second, kept out of the repo,
+  and by zk2py (`freshness.evidence`, `freshness_v2.Across`,
+  `link_v2`'s key), never blessed. Not in the core or the observer text:
+  no rule there changed, and RULES.md lists neither profile.
 - **`desired.v2`** (#986's J2, text 0.1, `experimental` until an adopter's
   mapping lists it, written against core 0.112) sits beside `desired.v1`
   in `spec/profiles/desired/`: `v2.md`, `scenarios-v2.md`, the packed

@@ -1,6 +1,6 @@
-//! `spec/profiles/freshness/scenarios.md` §1–§5 (`freshness.v1`, #720),
-//! one test per section, named after it. §6 is a tool's, and runs in
-//! `zenctl/tests/live_zk2.rs`.
+//! `spec/profiles/freshness/scenarios.md` §1–§5 and §7 (`freshness.v1`,
+//! #720, #1213), one test per section, named after it. §6 is a tool's, and
+//! runs in `zenctl/tests/live_zk2.rs`.
 //!
 //! Common setup: R1 is a router (timestamping on, a router's default); the
 //! owner `lab/beacon` implements `beacon.v1` with every resource exposed,
@@ -512,4 +512,155 @@ async fn s5_the_stream_case() {
         c.get(LEVEL, None, T).await.is_err(),
         "a stream is not state"
     );
+}
+
+/// A far side of a `link.v2` face, as `FacePolicy::far_side` reads one:
+/// `arq = true`, so nothing is declared again, and `clocks_agree` as
+/// given.
+fn far(clocks_agree: bool) -> zenkey::model::link::FarSide {
+    zenkey::model::link::FarSide {
+        face: "rf".into(),
+        reply_timeout_ms: 1000,
+        arq: true,
+        clocks_agree,
+        transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+    }
+}
+
+/// S on `resource`, recording whether each delivery arrived late.
+async fn listen_late(c: &Consumer, resource: &str) -> (Subscription, Arc<Mutex<Vec<bool>>>) {
+    let log: Arc<Mutex<Vec<bool>>> = Arc::default();
+    let w = Arc::clone(&log);
+    let sub = c
+        .subscribe(resource, move |d: Delivery| {
+            assert_eq!(d.sample.payload().to_bytes().as_ref(), b"up");
+            w.lock().unwrap().push(d.late);
+        })
+        .await
+        .unwrap();
+    (sub, log)
+}
+
+/// Waits until `log` holds at least `n` deliveries; returns them.
+async fn lates(log: &Arc<Mutex<Vec<bool>>>, n: usize) -> Vec<bool> {
+    eventually(&format!("{n} deliveries"), || async {
+        log.lock().unwrap().len() >= n
+    })
+    .await;
+    log.lock().unwrap().clone()
+}
+
+/// §7: across a face whose policy states `clocks_agree = true`, a put
+/// whose stamp is behind the reader's clock by more than ttl + δ is
+/// delivered and confirms nothing; across a face that states none it
+/// confirms at its arrival; a reader whose clock is unknown refuses
+/// nothing and counts it; a late delivery restarts no age and takes no
+/// confirmation away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s7_a_late_delivery_across_a_face() {
+    let (_r1, ep) = router(None).await;
+    let hs = client(&ep).await;
+    let os = client(&ep).await;
+    let rs = client(&ep).await;
+    let held_key = "zk2/lab/held/beacon.v1/state/status";
+    let beacon_key = "zk2/lab/beacon/beacon.v1/state/status";
+    let held_addr: zenkey::model::grammar::Addr = "lab/held".parse().unwrap();
+    let judged = |c: &Consumer, sub: &Subscription, key: &str| {
+        verdict(c.freshness(STATUS, &[sub.freshness(key)]).unwrap())
+    };
+
+    // A reads both owners across a face with the word; B reads across one
+    // that states none.
+    let a = reader(&rs, "lab/held").across(&far(true));
+    let a2 = reader(&rs, "lab/beacon").across(&far(true));
+    let b = reader(&rs, "lab/held").across(&far(false));
+    let (a_sub, a_log) = listen_late(&a, STATUS).await;
+    let (a2_sub, a2_log) = listen_late(&a2, STATUS).await;
+    let (b_sub, b_log) = listen_late(&b, STATUS).await;
+
+    // 1. `lab/held`'s clock runs 4 s behind: every stamp is 4 s old at
+    // its arrival, beyond ttl + δ (2.5 s).
+    let mut held = owner(&hs, "lab/held", -4000, None).await;
+    let status = held.status.take().unwrap();
+    matched(status.writer()).await;
+    status.put("up").await.unwrap();
+    let got = lates(&a_log, 3).await;
+    assert!(got.iter().all(|late| *late), "1. each marked late: {got:?}");
+    let n = got.len() as u64;
+    assert!(a_sub.deliveries_late() >= n, "1. each counted");
+    assert_eq!(a_sub.deliveries_read_untrusted(), 0);
+    assert_eq!(
+        judged(&a, &a_sub, held_key),
+        (Verdict::Stale, Reason::BeyondHorizon),
+        "1. a value, and no confirmation"
+    );
+    assert_eq!(a_sub.last_seen(&held_addr), None, "1. no liveness evidence");
+    let got = lates(&b_log, 3).await;
+    assert!(got.iter().all(|late| !*late), "1. B refuses none: {got:?}");
+    assert_eq!(b_sub.deliveries_late(), 0);
+    assert_eq!(
+        judged(&b, &b_sub, held_key),
+        (Verdict::Fresh, Reason::WithinHorizon),
+        "1. with no word, a delivery confirms at its arrival"
+    );
+    assert!(b_sub.last_seen(&held_addr).is_some());
+
+    // 2. An owner whose clock is right: nothing is late.
+    let mut o = owner(&os, "lab/beacon", 0, None).await;
+    let right = o.status.take().unwrap();
+    matched(right.writer()).await;
+    right.put("up").await.unwrap();
+    let got = lates(&a2_log, 2).await;
+    assert!(got.iter().all(|late| !*late), "2. in time: {got:?}");
+    assert_eq!(a2_sub.deliveries_late(), 0);
+    assert_eq!(
+        judged(&a2, &a2_sub, beacon_key),
+        (Verdict::Fresh, Reason::WithinHorizon)
+    );
+
+    // 3. A's clock unknown: it refuses nothing, and counts what it could
+    // not judge.
+    a.set_clock_unknown(true);
+    let before = a_log.lock().unwrap().len();
+    let late_before = a_sub.deliveries_late();
+    let got = lates(&a_log, before + 2).await;
+    // A delivery already in its callback when the word was given may
+    // still read late: the two after it do not.
+    let fresh_ones = got[before..].iter().filter(|late| !**late).count();
+    assert!(fresh_ones >= 1, "3. none refused: {got:?}");
+    assert!(a_sub.deliveries_read_untrusted() >= 1, "3. counted apart");
+    assert!(a_sub.deliveries_late() <= late_before + 1);
+    assert_eq!(
+        judged(&a, &a_sub, held_key),
+        (Verdict::Fresh, Reason::WithinHorizon),
+        "3. each confirms at its arrival"
+    );
+
+    // 4. Its clock known again: the next delivery is late, and takes no
+    // confirmation away; the ones after restart no age.
+    a.set_clock_unknown(false);
+    let confirmed = Instant::now();
+    let before = a_log.lock().unwrap().len();
+    let late_before = a_sub.deliveries_late();
+    let got = lates(&a_log, before + 1).await;
+    assert!(got[before], "4. late again: {got:?}");
+    assert!(a_sub.deliveries_late() > late_before);
+    if confirmed.elapsed() < Duration::from_millis(1500) {
+        assert_eq!(
+            judged(&a, &a_sub, held_key),
+            (Verdict::Fresh, Reason::WithinHorizon),
+            "4. step 3's confirmation stands"
+        );
+    }
+    until(confirmed, Duration::from_millis(3000)).await;
+    assert!(
+        a_log.lock().unwrap().len() > before + 1,
+        "4. `lab/held` re-puts throughout"
+    );
+    assert_eq!(
+        judged(&a, &a_sub, held_key),
+        (Verdict::Stale, Reason::BeyondHorizon),
+        "4. a late delivery restarts no age"
+    );
+    drop((status, right));
 }

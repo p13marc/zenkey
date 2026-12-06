@@ -716,3 +716,14 @@ Claude Code loads this file when working in `zenctl/`; the root `CLAUDE.md` is t
   never writes the compact one. `iface show` prints `expires <ms>ms` on
   an expiring operation. `serve --refuse` does not take `expired`, the
   runtime's own code.
+
+- **A late delivery across a face** (#1213; `link.v2` 0.33 §2.22,
+  `freshness.v1` 0.7 §2.5). `acl gen` reads a face's `clocks_agree` and
+  says so in the face's section, and its `face` row carries
+  `clocks_agree: true`. Given `--face-policy` and `--face` of such a
+  face, `watch` draws a late sample and a late heartbeat with a
+  `<late: …>` line (`late: true` in the row) and its summary counts
+  `late` and `read_untrusted`: its subscription is the runtime's
+  `Consumer::across`. The raw observers judge no freshness and read no
+  delivery's time. The reader's clock is this host's; zenctl has no flag
+  that calls it unknown.

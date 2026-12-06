@@ -1535,6 +1535,12 @@ pub struct Face {
     /// link.v2's `opens` (v2 §2.1, §2.5): which end opens the face's links.
     /// [`Opens::Far`] in a `link.v1` policy, and where it states none.
     pub opens: Opens,
+    /// link.v2's `clocks_agree` (v2 §2.1, §2.22): the deployment's word
+    /// that the clocks on both sides of the face agree within the delta,
+    /// so that a reader across it refuses a late delivery as a
+    /// confirmation (`freshness.v1` §2.5). `false` in a `link.v1` policy,
+    /// and where it states none.
+    pub clocks_agree: bool,
 }
 
 /// A listed frame's cadence on a face (v2 §2.7): the deployment's word to
@@ -1720,6 +1726,7 @@ impl FacePolicy {
             face: face.to_owned(),
             reply_timeout_ms,
             arq,
+            clocks_agree: f.clocks_agree,
             transport,
         })
     }
@@ -1744,6 +1751,11 @@ pub struct FarSide {
     pub reply_timeout_ms: u64,
     /// `arq`: whether the medium repairs a lost frame below zenoh.
     pub arq: bool,
+    /// `clocks_agree`: the deployment's word that the clocks on both sides
+    /// of the face agree within the delta (v2 §2.22). `false` where the
+    /// face states none: a delivery's own time then takes no part in what
+    /// it confirms.
+    pub clocks_agree: bool,
     /// The router's `[transport]`, which both ends run (v2 §2.16).
     pub transport: Transport,
 }
@@ -1769,6 +1781,16 @@ impl FarSide {
     #[must_use]
     pub fn redeclares(&self) -> bool {
         !self.arq
+    }
+
+    /// Whether a reader across the face reads a delivery's own time as
+    /// evidence of when it was written (v2 §2.22; `freshness.v1` §2.5,
+    /// "A late delivery"): where the deployment gave its word on the
+    /// clocks. Without it a delivery confirms by its arrival, whatever
+    /// time it carries.
+    #[must_use]
+    pub fn refuses_late(&self) -> bool {
+        self.clocks_agree
     }
 
     /// The configuration a session across the face runs (v2 §2.16, §2.18):
@@ -2294,6 +2316,7 @@ const FACE_KEYS_V2: &[&str] = &[
     "events",
     "devices",
     "opens",
+    "clocks_agree",
 ];
 
 /// What a face's `attach` names, when it is valid (§2.1; v2 §2.1).
@@ -2532,6 +2555,16 @@ fn parse_face(
         },
         _ => Some(Opens::Far),
     };
+    // `clocks_agree` (v2 §2.1, §2.22): a boolean, `false` where the face
+    // states none. A link.v1 face's is `unknown_field`, above.
+    let clocks_agree = match t.get("clocks_agree") {
+        Some(toml::Value::Boolean(b)) if v2 => Some(*b),
+        Some(_) if v2 => {
+            bad(out, Code::BadValue, "clocks_agree");
+            None
+        }
+        _ => Some(false),
+    };
     let link_protocols = match t.get("select") {
         None => {
             bad(out, Code::MissingField, "select");
@@ -2709,6 +2742,7 @@ fn parse_face(
             events: events?,
             horizon_s,
             opens: opens?,
+            clocks_agree: clocks_agree?,
         });
     }
     let batch_bytes = int("batch_bytes", 1, MAX_BATCH, true);
@@ -2755,6 +2789,7 @@ fn parse_face(
         events: None,
         horizon_s: None,
         opens: Opens::Far,
+        clocks_agree: false,
     })
 }
 
@@ -3485,6 +3520,11 @@ pub struct FacePlan {
     /// §2.18). Absent for a face with no `frames`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frames: Option<Vec<ListedFrame>>,
+    /// A link.v2 face's `clocks_agree`, the deployment's word to every
+    /// reader across it (v2 §2.22): present, and `true`, only where the
+    /// face states it true.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub clocks_agree: bool,
     pub findings: Vec<Finding>,
     /// What crosses the face, by name (§0): each resource of a listed
     /// interface whose pushes cross, overlapped ones set aside, each
@@ -4252,6 +4292,7 @@ fn plan_face(
         liveness,
         reply_timeout_ms: face.reply_timeout_ms,
         frames: face.frames.as_ref().map(|_| listed_frames),
+        clocks_agree: face.clocks_agree,
         findings,
         crossing,
     };
@@ -5461,6 +5502,7 @@ mod tests {
             events: None,
             horizon_s: None,
             opens: Opens::Far,
+            clocks_agree: false,
         }
     }
 
@@ -6002,5 +6044,43 @@ mod tests {
             ..policy
         };
         assert_eq!(v1.far_side("rf"), Err(FarSideRefusal::NotV2));
+    }
+
+    /// `clocks_agree` (v2 §2.1, §2.22): a boolean, `false` where the face
+    /// states none; the far side reads it, and the plan states it only when
+    /// true.
+    #[test]
+    fn a_face_states_whether_its_clocks_agree() {
+        let text = |more: &str| {
+            format!(
+                "profile = \"link.v2\"\nsystem = \"lab\"\nservices = []\n\
+                 binding = \"zenoh-1.10.1\"\n\
+                 [transport]\nlease_ms = 240000\nkeep_alive = 4\n\
+                 wait_before_close_ms = 240000\nsequence = \"16bit\"\nbatch_bytes = 222\n\
+                 [face.rf]\nfar = \"ground\"\nattach = \"client\"\n\
+                 select = {{ link_protocols = [\"unixsock-stream\"] }}\n\
+                 class = \"constrained\"\nexpose = \"none\"\nmax_outage_s = 3600\n\
+                 link_bps = 2400\nloss_ppm = 50000\narq = true\nreply_timeout_ms = 15000\n{more}"
+            )
+        };
+        let far = |more: &str| {
+            let policy = parse(&text(more)).policy.expect("a policy");
+            policy.far_side("rf").expect("its face")
+        };
+        assert!(!far("").clocks_agree && !far("").refuses_late());
+        assert!(!far("clocks_agree = false\n").refuses_late());
+        assert!(far("clocks_agree = true\n").refuses_late());
+        for bad in ["\"yes\"", "1", "[true]"] {
+            let parsed = parse(&text(&format!("clocks_agree = {bad}\n")));
+            assert!(parsed.policy.is_none(), "{bad}");
+            assert!(
+                parsed
+                    .findings
+                    .iter()
+                    .any(|f| f.code == Code::BadValue && f.at == "clocks_agree"),
+                "{bad}: {:?}",
+                parsed.findings
+            );
+        }
     }
 }

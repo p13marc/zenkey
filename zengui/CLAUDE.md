@@ -353,3 +353,8 @@ C3 (#980): the Inspector's last-known read goes through the window's
 catalogs (`last_known_state_through`), and the attachment pane shows an
 archive's compact attachment by its fields (`detail::attachment_text`, the
 fleet's `model::attachment`; `the_attachment_pane_reads_an_archives_compact_attachment`).
+
+#1213 (`freshness.v2` 0.15): `freshness::Section::Late` mirrors the
+model's `SectionRead::Late`, and the Inspector's chip for it reads `late
+· confirms nothing`. The window's own views apply heartbeats with no
+face's word (`View::apply`), so none reads late today.

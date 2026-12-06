@@ -559,6 +559,13 @@ pub fn confirmation_lines(c: &zenkey_fleet::report::WatchConfirmation) -> Vec<St
         );
     } else if c.absent {
         lines.push("  <its collection is absent from it: nothing confirmed>".to_owned());
+    } else if c.late {
+        lines.push(
+            "  <late: its time is behind this reader's clock by more than the collection's ttl \
+             and the delta, across a face whose clocks agree, so it confirms nothing \
+             (freshness.v2 §2.5)>"
+                .to_owned(),
+        );
     } else if c.confirmed.is_empty() {
         lines.push("  <heartbeat: its digest is the watch's, and it vouches for none>".to_owned());
     }
@@ -604,6 +611,14 @@ pub fn sample_lines(s: &WatchSample) -> Vec<String> {
         }
         WatchEvent::Delete => lines.push("  <delete — not an empty value>".to_owned()),
     }
+    if s.late {
+        lines.push(
+            "  <late: its time is behind this reader's clock by more than its ttl and the \
+             delta, across a face whose clocks agree, so its value is not current and it \
+             confirms nothing (freshness.v1 §2.5)>"
+                .to_owned(),
+        );
+    }
     if let Some(m) = &s.qos_mismatch {
         lines.push(format!(
             "  QoS not as declared (spec §2.4): {}",
@@ -640,6 +655,20 @@ pub fn summary_lines(s: &WatchSummary) -> Vec<String> {
             "{} heartbeat(s) read: {} after one lost, {} diverged from this watch's view — \
              the reader's word, no finding about the owner (freshness.v2 §5)",
             s.heartbeats, s.heartbeats_lost, s.heartbeats_diverged
+        ));
+    }
+    if s.late > 0 {
+        lines.push(format!(
+            "{} sample(s) or heartbeat(s) arrived late across a face whose clocks agree, and \
+             confirmed nothing (freshness.v1 §2.5)",
+            s.late
+        ));
+    }
+    if s.read_untrusted > 0 {
+        lines.push(format!(
+            "{} sample(s) or heartbeat(s) carried a time this reader could not judge, its own \
+             clock unknown or held ahead: each read as arrived (freshness.v1 §2.5)",
+            s.read_untrusted
         ));
     }
     if s.unresolved > 0 {

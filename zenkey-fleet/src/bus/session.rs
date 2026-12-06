@@ -1112,6 +1112,7 @@ mod tests {
             face: "rf".into(),
             reply_timeout_ms: 15_000,
             arq: false,
+            clocks_agree: false,
             transport: zenkey_model::link::Transport {
                 lease_ms: 240_000,
                 keep_alive: 4,

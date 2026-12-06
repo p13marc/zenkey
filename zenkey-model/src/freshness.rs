@@ -27,6 +27,17 @@
 //! contract that uses it is confirmed by its owner's heartbeats, never by
 //! re-puts ([`uses_v2`]), and its reader's rule is [`View::apply`]'s
 //! (`conformance/apply.json`). The judgement is §2.5's, unchanged.
+//!
+//! **A late delivery** ([`evidence`], #1213; v1 §2.5, v2 §2.5): across a
+//! face whose deployment gave its word on the clocks (`link.v2`'s
+//! `clocks_agree`), a delivery whose own time is behind the reader's clock
+//! by more than ttl plus the delta confirms nothing. The check is
+//! one-sided: with no time, a time ahead, or a reader's clock it cannot
+//! trust, the delivery confirms by its arrival, as it does with no word.
+//! A late put gives a member its value and no confirmation
+//! ([`Last::Late`], [`View::put_late`]), and a late heartbeat's section
+//! reads [`SectionRead::Late`] ([`View::apply_across`]).
+//! `conformance/late.json` pins the check.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -315,10 +326,141 @@ impl ClockTrust {
 /// on the subscriber's monotonic clock (§2.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Last {
-    /// A put (a change or a re-put), or a stream sample.
+    /// A put (a change or a re-put), or a stream sample: how long ago the
+    /// member's last confirmation arrived.
     Put(Duration),
     /// A delete: the member has no value.
     Delete(Duration),
+    /// A value, and no confirmation: every delivery of the member was
+    /// late, across a face whose deployment gave its word on the clocks
+    /// (§2.5, "A late delivery"). It is read as a last delivery older than
+    /// ttl: rule 4, stale.
+    Late,
+}
+
+/// What a delivery's own time says of it (§2.5, "A late delivery";
+/// `freshness.v2` §2.5), the first of these that answers. Only
+/// [`Evidence::Late`] refuses the delivery as a confirmation: under every
+/// other it confirms by its arrival, as it did before the rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Evidence {
+    /// The reader reads across no face whose policy states
+    /// `clocks_agree = true`: the time takes no part.
+    NoWord,
+    /// The resource has no horizon above 0: nothing is late at ttl 0, and
+    /// nothing is judged with none.
+    NoHorizon,
+    /// The delivery carries no instant: no time, the unknown time, or the
+    /// ahead time.
+    NoTime,
+    /// The reader cannot trust its own clock, unknown or held ahead: it
+    /// refuses nothing, and counts the delivery apart.
+    ClockUntrusted,
+    /// Its time is behind the reader's clock by more than ttl plus the
+    /// tolerance: it confirms nothing.
+    Late,
+    /// Its time is behind by that much or less, or ahead.
+    InTime,
+}
+
+impl Evidence {
+    /// `conformance/late.json`'s token.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NoWord => "no_word",
+            Self::NoHorizon => "no_horizon",
+            Self::NoTime => "no_time",
+            Self::ClockUntrusted => "clock_untrusted",
+            Self::Late => "late",
+            Self::InTime => "in_time",
+        }
+    }
+
+    /// Whether the delivery confirms by its arrival: every reading but
+    /// [`Evidence::Late`].
+    #[must_use]
+    pub const fn confirms(self) -> bool {
+        !matches!(self, Self::Late)
+    }
+}
+
+impl fmt::Display for Evidence {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Reads a delivery's own time (§2.5, "A late delivery").
+/// - `word`: whether the reader reads across a face whose policy states
+///   `clocks_agree = true` (`link.v2` §2.22).
+/// - `h`: the horizon of the resource the delivery would confirm a member
+///   of.
+/// - `time_ms`: the instant the delivery carries, in milliseconds since
+///   the Unix epoch; `None` for none, the unknown time or the ahead time.
+/// - `clock`: the reader's clock at the delivery's arrival, as
+///   [`crate::deadline::Clock`] reads an owner's (core §5.1).
+/// - `tolerance_ms`: the delta ([`crate::deadline::TOLERANCE_MS`]).
+///
+/// Late is `clock − time > ttl + tolerance`, in whole milliseconds. A
+/// time ahead of the clock is never late.
+#[must_use]
+pub fn evidence(
+    word: bool,
+    h: &Horizon,
+    time_ms: Option<i128>,
+    clock: crate::deadline::Clock,
+    tolerance_ms: u64,
+) -> Evidence {
+    if !word {
+        return Evidence::NoWord;
+    }
+    let Some(ttl) = h.ttl() else {
+        return Evidence::NoHorizon;
+    };
+    let Some(time) = time_ms else {
+        return Evidence::NoTime;
+    };
+    let crate::deadline::Clock::At(now) = clock else {
+        return Evidence::ClockUntrusted;
+    };
+    let bound = i128::try_from(ttl.as_millis())
+        .unwrap_or(i128::MAX)
+        .saturating_add(i128::from(tolerance_ms));
+    if now.saturating_sub(time) > bound {
+        Evidence::Late
+    } else {
+        Evidence::InTime
+    }
+}
+
+/// A reader across a face whose policy states `clocks_agree = true`
+/// (`link.v2` §2.22), as it reads one heartbeat's time (`freshness.v2`
+/// §2.5, "A late heartbeat").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Across {
+    /// The reader's clock at the heartbeat's arrival.
+    pub clock: crate::deadline::Clock,
+    /// The deployment epoch the reader counts a heartbeat's time from, in
+    /// seconds (core §8.6): its catalog's, or 0 with none.
+    pub epoch: i64,
+    /// The clock tolerance in milliseconds: the delta.
+    pub tolerance_ms: u64,
+}
+
+impl Across {
+    /// What a heartbeat's `time` says of a collection whose horizon is
+    /// `ttl`.
+    #[must_use]
+    pub fn evidence(&self, time: crate::heartbeat::Time, ttl: Duration) -> Evidence {
+        evidence(
+            true,
+            &Horizon::Within(ttl),
+            time.unix_ms(self.epoch),
+            self.clock,
+            self.tolerance_ms,
+        )
+    }
 }
 
 /// The owner's reply for a member (§2.6).
@@ -687,8 +829,23 @@ struct Held<T> {
     deleted: bool,
     /// The last mutation's arrival.
     at: T,
+    /// Where its age runs from at its last mutation: that mutation's
+    /// arrival, or, for a put that arrived late (§2.5), the confirmation
+    /// that stood before it, `None` when there was none.
+    since: Option<T>,
     /// The last heartbeat that vouched for it, since its last mutation.
     confirmed: Option<T>,
+}
+
+impl<T: Arrival> Held<T> {
+    /// Its last confirmation: the later of where its age runs from and
+    /// the last heartbeat that vouched for it.
+    fn last_confirmation(&self) -> Option<T> {
+        match (self.since, self.confirmed) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        }
+    }
 }
 
 /// What one section of a heartbeat did to the [`View`] (#978's design
@@ -701,6 +858,11 @@ pub enum SectionRead {
     /// of the key's class: not read, whatever its map bit says (v2 §2.5).
     /// A heartbeat's own section is never this.
     OtherClass,
+    /// Across a face whose deployment gave its word on the clocks, the
+    /// heartbeat's time is behind the reader's clock by more than the
+    /// collection's ttl plus the delta: nothing confirmed there, and no
+    /// count of divergences moved (v2 §2.5, "A late heartbeat").
+    Late,
     /// Its map bit is 0: nothing confirmed there.
     Absent,
     /// The digest, or the live count, is not the view's: nothing
@@ -712,12 +874,14 @@ pub enum SectionRead {
 }
 
 impl SectionRead {
-    /// `not_followed`, `other_class`, `absent`, `diverged` or `confirmed`.
+    /// `not_followed`, `other_class`, `late`, `absent`, `diverged` or
+    /// `confirmed`.
     #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::NotFollowed => "not_followed",
             Self::OtherClass => "other_class",
+            Self::Late => "late",
             Self::Absent => "absent",
             Self::Diverged => "diverged",
             Self::Confirmed(_) => "confirmed",
@@ -942,28 +1106,47 @@ impl<T: Arrival> View<T> {
     /// carried none). A key of no collection is not held, and a put older
     /// than the one held within one run is not taken.
     pub fn put(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, false, at);
+        self.mutation(key, stamp, false, false, at);
+    }
+
+    /// A put of `key` heard at `at` that arrived late (v1 §2.5, "A late
+    /// delivery"): the view takes its value and its stamp as
+    /// [`View::put`] does, so a digest counts it, and it is no
+    /// confirmation. The member's age runs on from the confirmation that
+    /// stood before it; with none, the member is [`Last::Late`] until a
+    /// heartbeat confirms it or a put arrives in time.
+    pub fn put_late(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
+        self.mutation(key, stamp, false, true, at);
     }
 
     /// A delete of `key` heard at `at`, with its in-band stamp where its
     /// attachment carried one.
     pub fn delete(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, true, at);
+        self.mutation(key, stamp, true, false, at);
     }
 
-    fn mutation(&mut self, key: &str, stamp: Option<Stamp>, deleted: bool, at: T) {
+    fn mutation(&mut self, key: &str, stamp: Option<Stamp>, deleted: bool, late: bool, at: T) {
         let Some(k) = crate::heartbeat::base_relative(key) else {
             return;
         };
         let Some(collection) = self.layout.collection_of(k) else {
             return;
         };
-        if let (Some(h), Some(s)) = (self.members.get(k).and_then(|h| h.stamp), stamp)
+        let held = self.members.get(k);
+        if let (Some(h), Some(s)) = (held.and_then(|h| h.stamp), stamp)
             && h.run == s.run
             && s.seq <= h.seq
         {
             return;
         }
+        // A late put restarts no age: the confirmation of the value held
+        // before it stands, where one was held live.
+        let since = if late {
+            held.filter(|h| !h.deleted)
+                .and_then(Held::last_confirmation)
+        } else {
+            Some(at)
+        };
         self.members.insert(
             k.to_owned(),
             Held {
@@ -971,6 +1154,7 @@ impl<T: Arrival> View<T> {
                 stamp,
                 deleted,
                 at,
+                since,
                 confirmed: None,
             },
         );
@@ -1000,6 +1184,7 @@ impl<T: Arrival> View<T> {
                         stamp,
                         deleted: false,
                         at,
+                        since: Some(at),
                         confirmed: None,
                     },
                 );
@@ -1065,8 +1250,28 @@ impl<T: Arrival> View<T> {
     }
 
     /// A heartbeat heard at `at`: CH's tag, its stamp and its body. See
-    /// [`View`]'s doc for what it confirms.
+    /// [`View`]'s doc for what it confirms. Its time takes no part: a
+    /// reader across no face whose deployment gave its word on the clocks
+    /// ([`View::apply_across`] with `None`).
     pub fn apply(&mut self, tag: crate::wire::Tag, stamp: Stamp, body: &[u8], at: T) -> Applied {
+        self.apply_across(tag, stamp, body, at, None)
+    }
+
+    /// [`View::apply`] by a reader `across` a face whose policy states
+    /// `clocks_agree = true` (`link.v2` §2.22; v2 §2.5, "A late
+    /// heartbeat"): a followed collection whose ttl plus the delta the
+    /// heartbeat's time is behind the reader's clock by more than reads
+    /// [`SectionRead::Late`], confirms nothing and moves no count of
+    /// divergences. The heartbeat is still a read one: it moves its key's
+    /// sequence. With `None` it is [`View::apply`].
+    pub fn apply_across(
+        &mut self,
+        tag: crate::wire::Tag,
+        stamp: Stamp,
+        body: &[u8],
+        at: T,
+        across: Option<&Across>,
+    ) -> Applied {
         use crate::heartbeat::Heartbeat;
         if tag != self.layout.tag {
             return Applied::Revision;
@@ -1082,16 +1287,24 @@ impl<T: Arrival> View<T> {
         self.heartbeats += 1;
         let mut sections = Vec::with_capacity(hb.sections.len());
         for (i, section) in hb.sections.iter().enumerate() {
-            sections.push(if self.follows[i] {
-                self.read_section(i, section.as_ref(), at)
-            } else {
+            sections.push(if !self.follows[i] {
                 SectionRead::NotFollowed
+            } else if self.is_late(i, hb.time, across) {
+                SectionRead::Late
+            } else {
+                self.read_section(i, section.as_ref(), at)
             });
         }
         Applied::Read {
             gap: read.gap,
             sections,
         }
+    }
+
+    /// Whether a heartbeat's `time` is late for the collection at `i`, to
+    /// a reader `across` a face on the deployment's word (v2 §2.5).
+    fn is_late(&self, i: usize, time: crate::heartbeat::Time, across: Option<&Across>) -> bool {
+        across.is_some_and(|a| a.evidence(time, self.layout.collections[i].ttl) == Evidence::Late)
     }
 
     /// One followed collection's section, read against the view (v2 §2.5,
@@ -1161,6 +1374,24 @@ impl<T: Arrival> View<T> {
         time: crate::heartbeat::Time,
         at: T,
     ) -> GroupRead {
+        self.apply_group_across(class, entry, group, time, at, None)
+    }
+
+    /// [`View::apply_group`] by a reader `across` a face whose policy
+    /// states `clocks_agree = true`: a followed collection of `class` for
+    /// which the owner heartbeat's time is late reads
+    /// [`SectionRead::Late`], as [`View::apply_across`] reads a
+    /// heartbeat's. A group whose every section read is late is still a
+    /// heartbeat applied.
+    pub fn apply_group_across(
+        &mut self,
+        class: crate::heartbeat::Class,
+        entry: &crate::catalog::Entry,
+        group: &crate::heartbeat::Group,
+        time: crate::heartbeat::Time,
+        at: T,
+        across: Option<&Across>,
+    ) -> GroupRead {
         if entry.iface != self.layout.iface || !self.follows_any() {
             return GroupRead::NotFollowed;
         }
@@ -1177,6 +1408,8 @@ impl<T: Arrival> View<T> {
                 SectionRead::NotFollowed
             } else if self.layout.collections[i].class != class {
                 SectionRead::OtherClass
+            } else if self.is_late(i, time, across) {
+                SectionRead::Late
             } else {
                 self.read_section(i, section.as_ref(), at)
             });
@@ -1217,6 +1450,20 @@ impl<T: Arrival> View<T> {
     pub fn confirmed(&self, key: &str) -> Option<T> {
         let k = crate::heartbeat::base_relative(key)?;
         self.members.get(k).and_then(|h| h.confirmed)
+    }
+
+    /// Where the age of the live member `key` runs from (v1 §2.5): the
+    /// later of its last put that arrived in time and the last heartbeat
+    /// that vouched for it, a late put keeping the confirmation that stood
+    /// before it. `None` for a member the view does not hold, a deleted
+    /// one, and one only late puts showed.
+    #[must_use]
+    pub fn last_confirmation(&self, key: &str) -> Option<T> {
+        let k = crate::heartbeat::base_relative(key)?;
+        self.members
+            .get(k)
+            .filter(|h| !h.deleted)
+            .and_then(Held::last_confirmation)
     }
 
     /// The collections due a read: two heartbeats in a row diverged there.
@@ -1290,7 +1537,10 @@ impl<T: Arrival> View<T> {
         Some(if h.deleted {
             Last::Delete(now.since(h.at))
         } else {
-            Last::Put(now.since(h.confirmed.map_or(h.at, |c| c.max(h.at))))
+            match h.last_confirmation() {
+                Some(c) => Last::Put(now.since(c)),
+                None => Last::Late,
+            }
         })
     }
 
@@ -1454,6 +1704,26 @@ impl<T: Arrival> Views<T> {
         through: Catalogs<'_>,
         at: T,
     ) -> OwnerApplied {
+        self.apply_owner_across(class, tag, stamp, body, through, at, None)
+    }
+
+    /// [`Views::apply_owner`] by a reader `across` a face whose policy
+    /// states `clocks_agree = true` (`link.v2` §2.22): each group's
+    /// sections read as [`View::apply_group_across`] reads them, a
+    /// collection the owner heartbeat's time is late for reading
+    /// [`SectionRead::Late`]. The owner heartbeat is still a read one, on
+    /// its key's sequence.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_owner_across(
+        &mut self,
+        class: crate::heartbeat::Class,
+        tag: crate::wire::Tag,
+        stamp: Stamp,
+        body: &[u8],
+        through: Catalogs<'_>,
+        at: T,
+        across: Option<&Across>,
+    ) -> OwnerApplied {
         let hb = match crate::heartbeat::OwnerHeartbeat::parse(tag, body) {
             Ok(hb) => hb,
             Err(r) => return OwnerApplied::Refused(r),
@@ -1485,7 +1755,7 @@ impl<T: Arrival> Views<T> {
             // becomes of it after.
             key.named.insert(entry.iface.clone());
             let read = match self.views.get_mut(&entry.iface) {
-                Some(v) => v.apply_group(class, entry, g, hb.time, at),
+                Some(v) => v.apply_group_across(class, entry, g, hb.time, at, across),
                 None => GroupRead::NotFollowed,
             };
             groups.push(GroupApplied {
@@ -1595,7 +1865,9 @@ fn iface_of(key: &str) -> Option<crate::grammar::IfaceId> {
 pub fn confirmed_last(delivered: Option<Last>, heartbeat: Option<Duration>) -> Option<Last> {
     match (delivered, heartbeat) {
         (Some(Last::Put(a)), Some(h)) => Some(Last::Put(a.min(h))),
-        (None, Some(h)) => Some(Last::Put(h)),
+        // A value that only late deliveries showed is confirmed by the
+        // heartbeat that vouches for it.
+        (None | Some(Last::Late), Some(h)) => Some(Last::Put(h)),
         (d, _) => d,
     }
 }
@@ -1628,6 +1900,44 @@ mod tests {
         assert_eq!(
             h(json!(61)).refresh_bound(),
             Some(Duration::from_millis(30_500))
+        );
+    }
+
+    /// §2.5, "A late delivery": the readings in the order they answer, and
+    /// the bound to the millisecond.
+    #[test]
+    fn a_deliverys_own_time_is_read_one_sided() {
+        use crate::deadline::Clock;
+        let h = Horizon::Within(Duration::from_secs(60));
+        let now = 1_800_000_000_000_i128;
+        let read =
+            |word, h: &Horizon, time: Option<i128>, clock| evidence(word, h, time, clock, 500);
+        assert_eq!(
+            read(false, &Horizon::Undeclared, None, Clock::Unknown),
+            Evidence::NoWord
+        );
+        for none in [Horizon::Undeclared, Horizon::Ignored, Horizon::Never] {
+            assert_eq!(
+                read(true, &none, Some(0), Clock::At(now)),
+                Evidence::NoHorizon,
+                "nothing is late at ttl 0 or with no horizon"
+            );
+        }
+        assert_eq!(read(true, &h, None, Clock::Unknown), Evidence::NoTime);
+        for untrusted in [Clock::Unknown, Clock::Ahead] {
+            let got = read(true, &h, Some(0), untrusted);
+            assert_eq!(got, Evidence::ClockUntrusted);
+            assert!(got.confirms(), "it refuses nothing");
+        }
+        let at = |behind: i128| read(true, &h, Some(now - behind), Clock::At(now));
+        assert_eq!(at(60_500), Evidence::InTime, "ttl + δ exactly");
+        assert_eq!(at(60_501), Evidence::Late);
+        assert!(!at(60_501).confirms());
+        assert_eq!(at(-3_600_000), Evidence::InTime, "ahead is never late");
+        assert_eq!(
+            read(true, &h, Some(i128::MIN), Clock::At(i128::MAX)),
+            Evidence::Late,
+            "no overflow"
         );
     }
 
@@ -1783,6 +2093,129 @@ annotations = { "freshness.ttl_s" = 2 }
             );
             // A namespace in front reads as the base-relative key.
             assert_eq!(v.confirmed(&format!("prod/{LINK}")), Some(ms(1500)));
+        }
+
+        /// v2 §2.5, "A late heartbeat": across a face whose clocks agree, a
+        /// heartbeat behind the reader's clock by more than ttl + δ
+        /// confirms nothing and is still a read heartbeat; one in time, one
+        /// read with a clock the reader cannot trust, and one read with no
+        /// word each confirm as [`View::apply`] has them.
+        #[test]
+        fn a_late_heartbeat_confirms_nothing_across_a_face_whose_clocks_agree() {
+            use crate::deadline::Clock;
+            let l = layout();
+            // Both of the layout's collections have a horizon of 2 s.
+            let ttl_ms = 2000;
+            let behind = |by_ms: u64, seq: u32, v: &mut View<Mono>, clock: Option<Clock>| {
+                let now_ms = 1_800_000_000_000_i128;
+                let at = now_ms - i128::from(by_ms);
+                let time = Time::At {
+                    secs: u32::try_from(at / 1000).unwrap(),
+                    ms: u16::try_from(at % 1000).unwrap(),
+                };
+                let link = Section {
+                    digest: Digest::of([(LINK, st(1, 1))]),
+                    members: Members::One { vouched: true },
+                };
+                let peers = Section {
+                    digest: Digest::of([(A, st(1, 2))]),
+                    members: Members::templated(1, [0]),
+                };
+                let body = Heartbeat {
+                    time,
+                    sections: vec![Some(link), Some(peers)],
+                }
+                .write(&l)
+                .unwrap();
+                let across = clock.map(|clock| Across {
+                    clock,
+                    epoch: 0,
+                    tolerance_ms: 500,
+                });
+                v.apply_across(l.tag, st(9, seq), &body, ms(1000), across.as_ref())
+            };
+            let held = || {
+                let mut v = view();
+                v.put(LINK, Some(st(1, 1)), ms(0));
+                v.put(A, Some(st(1, 2)), ms(0));
+                v
+            };
+            let now = Clock::At(1_800_000_000_000);
+            let confirmed = |a: &str, b: &str| Applied::Read {
+                gap: false,
+                sections: vec![
+                    SectionRead::Confirmed(vec![a.into()]),
+                    SectionRead::Confirmed(vec![b.into()]),
+                ],
+            };
+            // A millisecond past ttl + δ is late, twice running; the bound
+            // itself is in time.
+            let mut v = held();
+            let late = Applied::Read {
+                gap: false,
+                sections: vec![SectionRead::Late, SectionRead::Late],
+            };
+            assert_eq!(behind(ttl_ms + 501, 0, &mut v, Some(now)), late);
+            assert_eq!(v.confirmed(LINK), None);
+            assert_eq!(
+                behind(ttl_ms + 501, 1, &mut v, Some(now)),
+                late,
+                "still a read heartbeat: no gap follows the late one"
+            );
+            assert!(v.reread_due().is_empty(), "late is no divergence");
+            assert_eq!(
+                behind(ttl_ms + 500, 2, &mut v, Some(now)),
+                confirmed(LINK, A)
+            );
+            assert_eq!(v.confirmed(LINK), Some(ms(1000)));
+            // One-sided: a clock the reader cannot trust refuses nothing,
+            // and without the word the time takes no part.
+            for clock in [Some(Clock::Unknown), Some(Clock::Ahead), None] {
+                let mut v = held();
+                assert_eq!(
+                    behind(3_600_000, 0, &mut v, clock),
+                    confirmed(LINK, A),
+                    "{clock:?}"
+                );
+            }
+        }
+
+        /// v1 §2.5, "What a late delivery still does": a late put gives the
+        /// view its value and its stamp, and no confirmation.
+        #[test]
+        fn a_late_put_is_taken_and_restarts_no_age() {
+            let mut v = view();
+            v.put_late(A, Some(st(1, 1)), ms(100));
+            assert_eq!(v.last(A, ms(200)), Some(Last::Late), "a value, no age");
+            assert_eq!(v.last_confirmation(A), None);
+            let h = Horizon::Within(Duration::from_secs(4));
+            let judged = |v: &View<Mono>, at: u64| {
+                judge(&h, &v.observation(A, ms(at), Duration::from_secs(1), true)).verdict
+            };
+            assert_eq!(judged(&v, 200), Verdict::Stale, "rule 4, whatever its age");
+            // A put in time confirms, and a later late put keeps that age.
+            v.put(A, Some(st(1, 2)), ms(1000));
+            assert_eq!(judged(&v, 1200), Verdict::Fresh);
+            v.put_late(A, Some(st(1, 3)), ms(3000));
+            assert_eq!(v.last_confirmation(A), Some(ms(1000)));
+            assert_eq!(
+                v.last(A, ms(3500)),
+                Some(Last::Put(Duration::from_millis(2500)))
+            );
+            assert_eq!(
+                judged(&v, 5001),
+                Verdict::Stale,
+                "4 s after the put in time"
+            );
+            // A late delete is a delete.
+            v.delete(A, Some(st(1, 4)), ms(6000));
+            assert_eq!(v.last(A, ms(6000)), Some(Last::Delete(Duration::ZERO)));
+            v.put_late(A, Some(st(1, 5)), ms(7000));
+            assert_eq!(
+                v.last(A, ms(7000)),
+                Some(Last::Late),
+                "a deleted member's confirmation does not stand for the next value"
+            );
         }
 
         #[test]

@@ -412,6 +412,7 @@ mod tests {
             face: "rf".into(),
             reply_timeout_ms: 15_000,
             arq: false,
+            clocks_agree: false,
             transport: zenkey_model::link::Binding::Zenoh1_10_1.defaults(),
         };
         let link = |timeout: Option<u64>, stored: Option<&StoredContext>| {

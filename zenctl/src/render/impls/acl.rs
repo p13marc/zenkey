@@ -548,6 +548,12 @@ fn face_table(t: &mut Table, f: &FacePlan) {
         }
         t.grid(g);
     }
+    if f.clocks_agree {
+        t.line(
+            "  clocks agree across the face (link.v2 §2.22): a reader across it takes no late \
+             delivery as a confirmation (freshness.v1 §2.5)",
+        );
+    }
 }
 
 impl Render for FaceCheck {

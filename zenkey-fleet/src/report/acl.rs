@@ -1319,6 +1319,7 @@ history   = true
             }],
             reply_timeout_ms: None,
             frames: None,
+            clocks_agree: false,
             findings: vec![],
             crossing: Default::default(),
         }];

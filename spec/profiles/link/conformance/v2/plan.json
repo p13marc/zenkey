@@ -259,7 +259,7 @@
         "ground",
         "local"
       ],
-      "note": "the RF router of Appendix B over radio.v1: link.v1's plan for the face, with its reply timeout, and the router's transport, binding and catalog (\u00a72.18); `ground` narrowed off nothing, `local` off the face's `unixsock-stream` (\u00a72.4)",
+      "note": "the RF router of Appendix B over radio.v1: link.v1's plan for the face, with its reply timeout, and the router's transport, binding and catalog (§2.18); `ground` narrowed off nothing, `local` off the face's `unixsock-stream` (§2.4)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -522,7 +522,7 @@
         "ground",
         "local"
       ],
-      "note": "the fork's router, its face on `unixsock-dgram`: `local` is narrowed to the fork's list less the face's, `unixsock-stream` among what it keeps (\u00a72.4); the absent timeouts are zenoh's 10 s (\u00a72.1)",
+      "note": "the fork's router, its face on `unixsock-dgram`: `local` is narrowed to the fork's list less the face's, `unixsock-stream` among what it keeps (§2.4); the absent timeouts are zenoh's 10 s (§2.1)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-dgram\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -712,7 +712,7 @@
           "radio.v1"
         ]
       },
-      "note": "the SBD router of Appendix B: a face that exposes none, every push denied wholesale (link.v1 \u00a72.7), and the transport of zenoh-modem's terminal",
+      "note": "the SBD router of Appendix B: a face that exposes none, every push denied wholesale (link.v1 §2.7), and the transport of zenoh-modem's terminal",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -740,7 +740,7 @@
           "radio.v1"
         ]
       },
-      "note": "a link.v2 policy with no `[transport]` has no plan: `transport_missing` refuses it (\u00a72.1)",
+      "note": "a link.v2 policy with no `[transport]` has no plan: `transport_missing` refuses it (§2.1)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -1201,7 +1201,7 @@
           "probe.v1"
         ]
       },
-      "note": "probe.v1, a contract that lists link.v2, on an RF face listing `frames/link` at 60 s (\u00a72.3, \u00a72.7, \u00a72.8, \u00a72.16): the listed frame crosses whole and the unlisted `frames/detail` is denied by name (`frame_unlisted`); the timed `setpoint` is denied (`timed_downsampled`); `level` alone is downsampled; `status` crosses, and with it the heartbeat; `config`'s 232-byte put is above the 222-byte batch (`block_over_batch`); a frame a minute at a 60-s keep-alive interval: each keep-alive races a frame, and goes first when the frame is later than the one before (`keep_alive_not_suppressed`, \u00a72.16)",
+      "note": "probe.v1, a contract that lists link.v2, on an RF face listing `frames/link` at 60 s (§2.3, §2.7, §2.8, §2.16): the listed frame crosses whole and the unlisted `frames/detail` is denied by name (`frame_unlisted`); the timed `setpoint` is denied (`timed_downsampled`); `level` alone is downsampled; `status` crosses, and with it the heartbeat; `config`'s 232-byte put is above the 222-byte batch (`block_over_batch`); a frame a minute at a 60-s keep-alive interval: each keep-alive races a frame, and goes first when the frame is later than the one before (`keep_alive_not_suppressed`, §2.16)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 300\nframes           = { \"probe.v1/frames/link\" = { every_s = 60, keyframe_s = 900 } }\n"
     },
     {
@@ -1464,7 +1464,7 @@
           "probe.v1"
         ]
       },
-      "note": "the same face at a slower cadence (\u00a72.7, \u00a72.12, \u00a72.16): `frames/link` every 300 s is above half its 300-s horizon (`interval_over_horizon`); the face affords 900-s horizons, and the frame's 300 s and the heartbeat's 600 s are below (`horizon_under_face`); its shortest cadence, 300 s, leaves keep-alives every 60 s (`keep_alive_not_suppressed`)",
+      "note": "the same face at a slower cadence (§2.7, §2.12, §2.16): `frames/link` every 300 s is above half its 300-s horizon (`interval_over_horizon`); the face affords 900-s horizons, and the frame's 300 s and the heartbeat's 600 s are below (`horizon_under_face`); its shortest cadence, 300 s, leaves keep-alives every 60 s (`keep_alive_not_suppressed`)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 900\nframes           = { \"probe.v1/frames/link\" = { every_s = 300 } }\n"
     },
     {
@@ -1492,7 +1492,7 @@
           "probe.v1"
         ]
       },
-      "note": "a `keyframe_s` the contract cannot reach, and an entry naming no frame resource (\u00a72.7): `frames/link` keyframes at least every 15 records, at one frame a minute every 900 s at most, so an hour is `keyframe_unreachable`; `level` is no frame resource (`frame_unknown`); no plan",
+      "note": "a `keyframe_s` the contract cannot reach, and an entry naming no frame resource (§2.7): `frames/link` keyframes at least every 15 records, at one frame a minute every 900 s at most, so an hour is `keyframe_unreachable`; `level` is no frame resource (`frame_unknown`); no plan",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nframes           = { \"probe.v1/frames/link\" = { every_s = 60, keyframe_s = 3600 }, \"probe.v1/level\" = { every_s = 60 } }\n"
     },
     {
@@ -1929,7 +1929,7 @@
           "probe.v1"
         ]
       },
-      "note": "two faces, each listing one frame (\u00a72.7): `frames/link` crosses `radio` and `frames/detail` crosses `sat`, so neither is `frame_unlisted`; each face denies the other's",
+      "note": "two faces, each listing one frame (§2.7): `frames/link` crosses `radio` and `frames/detail` crosses `sat`, so neither is `frame_unlisted`; each face denies the other's",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nframes           = { \"probe.v1/frames/link\" = { every_s = 60 } }\n\n[face.sat]\nfar              = \"ground-sat\"\nattach           = \"client\"\nselect           = { link_protocols = [\"serial\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nframes           = { \"probe.v1/frames/detail\" = { every_s = 60 } }\n"
     },
     {
@@ -2155,7 +2155,7 @@
           "probe.v1"
         ]
       },
-      "note": "a face with no `frames` keeps link.v1's rule (\u00a72.7): both frame resources cross, and the plan lists no frames",
+      "note": "a face with no `frames` keeps link.v1's rule (§2.7): both frame resources cross, and the plan lists no frames",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -2345,7 +2345,7 @@
           "probe.v1"
         ]
       },
-      "note": "a link.v1 policy over probe.v1 derives link.v1's plan (\u00a72.3): both frames cross, the timed `setpoint` is downsampled, and none of link.v2's warnings is weighed",
+      "note": "a link.v1 policy over probe.v1 derives link.v1's plan (§2.3): both frames cross, the timed `setpoint` is downsampled, and none of link.v2's warnings is weighed",
       "policy": "system   = \"lab\"\nservices = [\"probe-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"client\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 60\nmax_outage_s = 3600\nbatch_bytes  = 222\nlink_bps     = 2400\nlease_ms     = 240000\n"
     },
     {
@@ -2393,7 +2393,7 @@
           ]
         }
       },
-      "note": "a revision that lists link.v2 and exposes a stream whose type is not packed is refused (`packed_required`, \u00a72.17); its packed stream is not",
+      "note": "a revision that lists link.v2 and exposes a stream whose type is not packed is refused (`packed_required`, §2.17); its packed stream is not",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -2643,7 +2643,7 @@
           "probe.v1"
         ]
       },
-      "note": "given the far side's catalog, which lists probe.v1 at its fingerprint, the plan is derived (\u00a72.18)",
+      "note": "given the far side's catalog, which lists probe.v1 at its fingerprint, the plan is derived (§2.18)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nframes           = { \"probe.v1/frames/link\" = { every_s = 60 } }\n"
     },
     {
@@ -2676,7 +2676,7 @@
           "probe.v1"
         ]
       },
-      "note": "given a catalog that does not list probe.v1, whose resources cross, the plan is refused (`catalog_missing`, \u00a72.18)",
+      "note": "given a catalog that does not list probe.v1, whose resources cross, the plan is refused (`catalog_missing`, §2.18)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nframes           = { \"probe.v1/frames/link\" = { every_s = 60 } }\n"
     },
     {
@@ -4938,7 +4938,7 @@
           "probe.v1"
         ]
       },
-      "note": "probe.v1 on an RF face whose `frames` is empty (\u00a72.1, \u00a72.3, \u00a72.7; 0.6, F-465): a face with `frames` that lists none, so no frame resource crosses it: `frames/link` and `frames/detail` are each denied by name and warned `frame_unlisted`, and the plan's `frames` is empty; with no frame crossing, the face's shortest cadence is the heartbeat's 300 s, above its 60-s keep-alive interval (`keep_alive_not_suppressed`)",
+      "note": "probe.v1 on an RF face whose `frames` is empty (§2.1, §2.3, §2.7; 0.6, F-465): a face with `frames` that lists none, so no frame resource crosses it: `frames/link` and `frames/detail` are each denied by name and warned `frame_unlisted`, and the plan's `frames` is empty; with no frame crossing, the face's shortest cadence is the heartbeat's 300 s, above its 60-s keep-alive interval (`keep_alive_not_suppressed`)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 300\nframes           = {}\n"
     },
     {
@@ -5210,7 +5210,7 @@
           ]
         }
       },
-      "note": "two revisions of probe.v1 read together (\u00a72.3; 0.6, F-469): the contract's, every resource packed, and one, inline, in which `level` and `config` are raw. Each revision is judged alone: both draw `not_packed`, the raw revision's, and `config` still draws `block_over_batch`, its packed revision's 232-byte put being above the 222-byte batch",
+      "note": "two revisions of probe.v1 read together (§2.3; 0.6, F-469): the contract's, every resource packed, and one, inline, in which `level` and `config` are raw. Each revision is judged alone: both draw `not_packed`, the raw revision's, and `config` still draws `block_over_batch`, its packed revision's 232-byte put being above the 222-byte batch",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 300\nframes           = { \"probe.v1/frames/link\" = { every_s = 60, keyframe_s = 900 } }\n"
     },
     {
@@ -5232,7 +5232,7 @@
           "probe.v1"
         ]
       },
-      "note": "a deployment that names no interfaces for the listed `probe-b` is refused (`service_unknown`, link.v1 \u00a72.3; 0.6, F-468): the refusal lists its errors alone, without the policy's `no_arq` or any warning of the plan's",
+      "note": "a deployment that names no interfaces for the listed `probe-b` is refused (`service_unknown`, link.v1 §2.3; 0.6, F-468): the refusal lists its errors alone, without the policy's `no_arq` or any warning of the plan's",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\", \"probe-b\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 300\nframes           = { \"probe.v1/frames/link\" = { every_s = 60, keyframe_s = 900 } }\n"
     },
     {
@@ -5493,7 +5493,7 @@
           "probe.v1"
         ]
       },
-      "note": "case 5's RF face as a device face, its one owner `lab/probe-a` a device on a first hop (\u00a72.5, \u00a72.6, \u00a72.8): `zk` is \u00a72.6's three denies, so the instance key crosses on the Own row's pairs alone; the device is listed, so the exposure denies, windows, liveness and warnings are case 5's; its own stream `level` has no downsampling rule on its own face, so there is none. Written by reading link.v2 0.7, not derived by the reference",
+      "note": "case 5's RF face as a device face, its one owner `lab/probe-a` a device on a first hop (§2.5, §2.6, §2.8): `zk` is §2.6's three denies, so the instance key crosses on the Own row's pairs alone; the device is listed, so the exposure denies, windows, liveness and warnings are case 5's; its own stream `level` has no downsampling rule on its own face, so there is none. Written by reading link.v2 0.7, not derived by the reference",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = []\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"probe-a\"\nattach           = \"device\"\ndevices          = [\"lab/probe-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 300\nframes           = { \"probe.v1/frames/link\" = { every_s = 60, keyframe_s = 900 } }\n"
     },
     {
@@ -5951,7 +5951,7 @@
           "probe.v1"
         ]
       },
-      "note": "case 8's two faces, `radio` a device face listing `lab/probe-a` (\u00a72.5, \u00a72.8): the device is listed on every face, so `sat`, a client face, keeps case 8's plan, `level` downsampled there and `frames/detail` crossing; on its own face the device's `level` has no rule, and `radio` keeps `zk` carved (\u00a72.6). Written by reading link.v2 0.7, not derived by the reference",
+      "note": "case 8's two faces, `radio` a device face listing `lab/probe-a` (§2.5, §2.8): the device is listed on every face, so `sat`, a client face, keeps case 8's plan, `level` downsampled there and `frames/detail` crossing; on its own face the device's `level` has no rule, and `radio` keeps `zk` carved (§2.6). Written by reading link.v2 0.7, not derived by the reference",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = []\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"probe-a\"\nattach           = \"device\"\ndevices          = [\"lab/probe-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nframes           = { \"probe.v1/frames/link\" = { every_s = 60 } }\n\n[face.sat]\nfar              = \"ground-sat\"\nattach           = \"client\"\nselect           = { link_protocols = [\"serial\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nframes           = { \"probe.v1/frames/detail\" = { every_s = 60 } }\n"
     },
     {
@@ -5973,7 +5973,7 @@
           "probe.v1"
         ]
       },
-      "note": "a device the deployment names no interfaces for is `service_unknown`, at its address, as a listed service is (\u00a72.3). Written by reading link.v2 0.7",
+      "note": "a device the deployment names no interfaces for is `service_unknown`, at its address, as a listed service is (§2.3). Written by reading link.v2 0.7",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = []\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"probe-b\"\nattach           = \"device\"\ndevices          = [\"lab/probe-b\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -6024,7 +6024,7 @@
           ]
         }
       },
-      "note": "a device that implements `archive.v1`, and `gov.v1`, whose revision uses `redundancy.v1`: `presence_required` for each, on the device's face, and no plan (\u00a72.3, \u00a72.5; core \u00a78.1). Written by reading link.v2 0.7",
+      "note": "a device that implements `archive.v1`, and `gov.v1`, whose revision uses `redundancy.v1`: `presence_required` for each, on the device's face, and no plan (§2.3, §2.5; core §8.1). Written by reading link.v2 0.7",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = []\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"gov-a\"\nattach           = \"device\"\ndevices          = [\"lab/gov-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -6263,7 +6263,7 @@
           ]
         }
       },
-      "note": "a device's interface whose template declares `epoch`: its member tokens cross the face at each transport and `zk` denies them, so `epoch_on_device` (\u00a72.5); its one state stays home, so every push is denied wholesale (link.v1 \u00a72.7), and its state is read by snapshot, under the key `tracks`, so it has no window (\u00a72.11), where link.v1 \u00a72.11 floors every owner of state. Written by reading link.v2 0.7, its windows by 0.9's \u00a72.11",
+      "note": "a device's interface whose template declares `epoch`: its member tokens cross the face at each transport and `zk` denies them, so `epoch_on_device` (§2.5); its one state stays home, so every push is denied wholesale (link.v1 §2.7), and its state is read by snapshot, under the key `tracks`, so it has no window (§2.11), where link.v1 §2.11 floors every owner of state. Written by reading link.v2 0.7, its windows by 0.9's §2.11",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = []\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"tracker-a\"\nattach           = \"device\"\ndevices          = [\"lab/tracker-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -6459,7 +6459,7 @@
           }
         ]
       },
-      "note": "\u00a72.11: a state whose template's first chunk is a parameter has no snapshot key, so only a tombstone proves its deletes: its owner's window is floored at the face's outage",
+      "note": "§2.11: a state whose template's first chunk is a parameter has no snapshot key, so only a tombstone proves its deletes: its owner's window is floored at the face's outage",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -6655,7 +6655,7 @@
           }
         ]
       },
-      "note": "\u00a72.11: states read by snapshot, a template with a literal prefix and one with no parameter: no floor, where link.v1 floors every listed owner of state",
+      "note": "§2.11: states read by snapshot, a template with a literal prefix and one with no parameter: no floor, where link.v1 floors every listed owner of state",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -6853,7 +6853,7 @@
           }
         ]
       },
-      "note": "\u00a72.11: a state with a horizon, of a revision that does not use `freshness.v2`, is a per-key resource (core \u00a74.2): floored",
+      "note": "§2.11: a state with a horizon, of a revision that does not use `freshness.v2`, is a per-key resource (core §4.2): floored",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -7051,7 +7051,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: the same state, of a revision that uses `freshness.v2`, is read by snapshot: no floor",
+      "note": "§2.11: the same state, of a revision that uses `freshness.v2`, is read by snapshot: no floor",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -7254,7 +7254,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: a `desired.v1` desired resource is a per-key resource: floored",
+      "note": "§2.11: a `desired.v1` desired resource is a per-key resource: floored",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -7457,7 +7457,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: a state metric resource of a revision that uses `telemetry.v1` is a per-key resource: floored",
+      "note": "§2.11: a state metric resource of a revision that uses `telemetry.v1` is a per-key resource: floored",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -7658,7 +7658,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: every state of a revision that uses `redundancy.v1` is a per-key resource: floored",
+      "note": "§2.11: every state of a revision that uses `redundancy.v1` is a per-key resource: floored",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -7874,7 +7874,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: two revisions of one interface are read together: the earlier one's per-key state floors the owner",
+      "note": "§2.11: two revisions of one interface are read together: the earlier one's per-key state floors the owner",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -8063,7 +8063,7 @@
           "modem.v3"
         ]
       },
-      "note": "\u00a72.11: zenoh-modem's modem.v3, config.v1 and health.v1 are read by snapshot: rf0's window needs no floor on this face either",
+      "note": "§2.11: zenoh-modem's modem.v3, config.v1 and health.v1 are read by snapshot: rf0's window needs no floor on this face either",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -8254,7 +8254,7 @@
           }
         ]
       },
-      "note": "\u00a72.11: a listed service that owns no state has no floor, as link.v1's",
+      "note": "§2.11: a listed service that owns no state has no floor, as link.v1's",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -8456,7 +8456,7 @@
           }
         ]
       },
-      "note": "a face lists one event of two (\u00a72.7): `fault` crosses, whole, and `change`, exposed too, is denied by name in `events:probe.v1`",
+      "note": "a face lists one event of two (§2.7): `fault` crosses, whole, and `change`, exposed too, is denied by name in `events:probe.v1`",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 1800\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\nevents           = [\"probe.v1/fault\"]\n"
     },
     {
@@ -8658,7 +8658,7 @@
           }
         ]
       },
-      "note": "an empty `events` lists none (\u00a72.7): no event crosses, so `events` is denied whole, both exposed ones under it",
+      "note": "an empty `events` lists none (§2.7): no event crosses, so `events` is denied whole, both exposed ones under it",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 1800\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\nevents           = []\n"
     },
     {
@@ -8697,7 +8697,7 @@
           }
         ]
       },
-      "note": "an entry of `events` that names no event resource of a listed interface refuses the plan (`event_unknown`, \u00a72.7)",
+      "note": "an entry of `events` that names no event resource of a listed interface refuses the plan (`event_unknown`, §2.7)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 1800\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\nevents           = [\"probe.v1/fault\", \"probe.v1/nothing\"]\n"
     },
     {
@@ -8899,7 +8899,7 @@
           }
         ]
       },
-      "note": "a face's `events` that lists an event its contract does not expose `link` (`probe.v1/fault`, host): the entry names an event resource, so no `event_unknown`; the event is denied, as an unexposed frame a face lists is; `change`, exposed but unlisted, is denied too, so no event crosses and the face denies `events/**` whole, with no finding (\u00a72.7)",
+      "note": "a face's `events` that lists an event its contract does not expose `link` (`probe.v1/fault`, host): the entry names an event resource, so no `event_unknown`; the event is denied, as an unexposed frame a face lists is; `change`, exposed but unlisted, is denied too, so no event crosses and the face denies `events/**` whole, with no finding (§2.7)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 1800\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\nevents           = [\"probe.v1/fault\"]\n"
     },
     {
@@ -9713,7 +9713,7 @@
           "probe.v1"
         ]
       },
-      "note": "case 5's face with `frames/link` every 45 s, and a full record every 675 s, the longest its `keyframe_every` of 15 reaches at that cadence (\u00a72.7): 45 s \u00d7 4 keep-alives is 180,000 ms, below the 240,000-ms lease, so the cadence is below the 60-s keep-alive interval and the plan warns no `keep_alive_not_suppressed` (\u00a72.16); it is below the face's `interval_s` too, `frame_over_interval` (\u00a72.8); at the interval itself, case 5, the plan warns",
+      "note": "case 5's face with `frames/link` every 45 s, and a full record every 675 s, the longest its `keyframe_every` of 15 reaches at that cadence (§2.7): 45 s × 4 keep-alives is 180,000 ms, below the 240,000-ms lease, so the cadence is below the 60-s keep-alive interval and the plan warns no `keep_alive_not_suppressed` (§2.16); it is below the face's `interval_s` too, `frame_over_interval` (§2.8); at the interval itself, case 5, the plan warns",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 300\nframes           = { \"probe.v1/frames/link\" = { every_s = 45, keyframe_s = 675 } }\n"
     },
     {
@@ -9947,7 +9947,7 @@
           "probe.v1"
         ]
       },
-      "note": "case 5's face whole, under a lease of 240,001 ms (\u00a72.16): the frame's 60 s \u00d7 4 keep-alives is 240,000 ms, one below the lease, so its cadence is below the keep-alive interval and the plan warns no `keep_alive_not_suppressed`; at a lease of 240,000 ms, case 5, cadence \u00d7 `keep_alive` is the lease and it does",
+      "note": "case 5's face whole, under a lease of 240,001 ms (§2.16): the frame's 60 s × 4 keep-alives is 240,000 ms, one below the lease, so its cadence is below the keep-alive interval and the plan warns no `keep_alive_not_suppressed`; at a lease of 240,000 ms, case 5, cadence × `keep_alive` is the lease and it does",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"probe-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240001\nkeep_alive           = 4\nwait_before_close_ms = 240001\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nhorizon_s        = 300\nframes           = { \"probe.v1/frames/link\" = { every_s = 60, keyframe_s = 900 } }\n"
     },
     {
@@ -11142,7 +11142,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: a `desired.v2` desired resource is read by snapshot, its target reverting on a snapshot with no entry (`desired.v2` \u00a72.8): case 31's state, of a revision that uses `desired.v2`, has no floor",
+      "note": "§2.11: a `desired.v2` desired resource is read by snapshot, its target reverting on a snapshot with no entry (`desired.v2` §2.8): case 31's state, of a revision that uses `desired.v2`, has no floor",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -11345,7 +11345,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: a `desired.v2` desired resource whose template's first chunk is a parameter has no snapshot key (core \u00a74.2), so it keeps its floor: case 49's state at `{vehicle}/plan`, floored as case 31's is",
+      "note": "§2.11: a `desired.v2` desired resource whose template's first chunk is a parameter has no snapshot key (core §4.2), so it keeps its floor: case 49's state at `{vehicle}/plan`, floored as case 31's is",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -11607,7 +11607,7 @@
         "ground",
         "local"
       ],
-      "note": "case 0's router on `zenoh-1.10.2`: the same plan, its binding 1.10.2, and each principal narrowed over the same nine (\u00a72.4). Written by reading link.v2 0.25",
+      "note": "case 0's router on `zenoh-1.10.2`: the same plan, its binding 1.10.2, and each principal narrowed over the same nine (§2.4). Written by reading link.v2 0.25",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.2\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -11811,7 +11811,7 @@
           ]
         }
       },
-      "note": "\u00a72.11: a `desired.v2` desired resource of a revision that also uses `redundancy.v1` is a per-key resource (core \u00a74.2), so it keeps its floor: case 49's state, its revision's `uses` grown, floored as case 33's is. Written by reading link.v2 0.26",
+      "note": "§2.11: a `desired.v2` desired resource of a revision that also uses `redundancy.v1` is a per-key resource (core §4.2), so it keeps its floor: case 49's state, its revision's `uses` grown, floored as case 33's is. Written by reading link.v2 0.26",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 3600000\nkeep_alive           = 2\nwait_before_close_ms = 3600000\nsequence             = \"16bit\"\nbatch_bytes          = 271\nopen_timeout_ms      = 1000000\naccept_timeout_ms    = 1000000\ninterests_timeout_ms = 1000000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 86400\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 1000000\n"
     },
     {
@@ -12556,7 +12556,7 @@
           ]
         }
       },
-      "note": "case 25's device, implementing `gov.v1` alone, its revision using `redundancy.v2`: `presence_required` on the device's face, and no plan (\u00a72.5; redundancy.v2 \u00a72.13). Written by reading link.v2 0.29, not derived by the reference, and inserted as text",
+      "note": "case 25's device, implementing `gov.v1` alone, its revision using `redundancy.v2`: `presence_required` on the device's face, and no plan (§2.5; redundancy.v2 §2.13). Written by reading link.v2 0.29, not derived by the reference, and inserted as text",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = []\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"gov-a\"\nattach           = \"device\"\ndevices          = [\"lab/gov-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
     },
     {
@@ -14153,7 +14153,532 @@
         "local",
         "radio-a"
       ]
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "clocks_agree": true,
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "zk2/**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "zk2/**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 3600,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "`clocks_agree = true` on the face: its plan states `clocks_agree: true`, and nothing else of the plan moves (§2.3, §2.22). Case 0, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nclocks_agree     = true\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "zk2/**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "zk2/**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 3600,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "`clocks_agree = false` on the face: the plan omits the member, as for a face that states none (§2.3). Case 0, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nclocks_agree     = false\n"
     }
   ],
-  "description": "link.v2's plan (v2.md §2.3, §2.4, §2.7, §2.8, §2.11, §2.12, §2.16, §2.17, §2.18). Each case is a face policy, `policy`, and a deployment as link.v1's plan.json writes it (`implements`, `contracts` loaded from the repository's root, or `interfaces` inline). A case may give `owner_heartbeats`, as link.v1's plan.json does: a link.v2 plan draws nothing from it (§0, §2.9). A case may give `users`, the principals the deployment binds by a user name (§2.5): `near_opens_user` reads them, and a case that gives none binds no principal by one. `expect` is `{refused}`, the findings that refuse it (a policy's linter's, warnings included, or a deployment's errors alone, link.v1 §2.3), or the plan: `binding`, `catalog` (null when the policy names none), `transport` (null for a link.v1 policy) and `faces`, each face as link.v1's plan.json writes it with `reply_timeout_ms` for a link.v2 face. A face's plan carries `frames` for a link.v2 face with `frames`: each listed frame that crosses, `{resource, every_s, keyframe_s}`, and none for an empty `frames` (§2.3). A case's own `catalog`, where it gives one, is the core §8.6 catalog the far side holds (§2.18); an inline revision has no fingerprint, so a case about the catalog loads contracts. An inline resource may state `type`, its type's kind: `packed` is packed, and any other or none is not (§2.17). `narrow` names principals: `expect.narrowed` gives, for each, the link protocols a subject bound to it is selected by (link.v1 §2.4 over the binding's list), null when no face excludes any. A device face (§2.5) names its devices by address: `implements` maps a listed service's name, or a device's `<system>/<service>`, to its interfaces, and its plan's `attach` is `{shape: \"device\", devices}`. An inline interface may state `uses`, which a device's `presence_required` reads for `redundancy.v1`, and an inline resource `epoch`, the parameter its template declares as its epoch (`epoch_on_device`). The device cases, from case 22, were written by reading the text, not derived by the reference. A link.v2 face's `windows` is §2.11's floor: each listed service that owns a state or @state resource whose deletes only a tombstone proves, a per-key resource (core §4.2) or a template whose first chunk is a parameter, read from its revisions' kinds, templates, resolved annotations and `uses`. A device's address is its window's `service`, as it is a listed service's. An inline revision uses what its `uses` lists, and none where it states none. An inline resource may state `cardinality`, a templated one's (core §2.2), which an owner heartbeat's longest put reads of a collection (§2.16); a templated one that states none is read there as no ceiling. Since 0.19 a link.v2 face that a heartbeat crosses denies the `host` class's owner heartbeat key by name and lists the `link` class's as evidence (§2.9); cases 46 and 47, an owner heartbeat's longest put on both sides of the batch, were written by reading the text, not derived by the reference. Case 48, a listed interface with no heartbeat that an owner heartbeat's plan does not count, was derived by the reference and then read by hand. Case 49, a `desired.v2` desired resource with no floor (§2.11, 0.23), is case 31 with its revision's `uses` moved: derived by the reference into a copy, read by hand, and inserted as text. Case 50, the same resource at a template whose first chunk is a parameter (§2.11), keeps its floor: derived by the reference into a copy, read by hand against cases 31 and 49, and inserted as text. Case 52, the same resource of a revision that also uses `redundancy.v1` (§2.11), keeps its floor: written by reading link.v2 0.26 against cases 33 and 50, and inserted as text. Case 54, a collection two revisions disagree on (§2.9, F-573), is case 48 with a second revision of quiet.v1 that reads `note` `link`: written by reading link.v2 0.28 and the reference's merge, its plan case 48's with one warning by hand, not derived by the reference, and inserted as text. Case 55, a device implementing an interface whose revision uses `redundancy.v2` (§2.5), is refused `presence_required` as case 25's `gov.v1` is: written by reading link.v2 0.29, and inserted as text. A put's allowance (link.v1 §2.8, §2.16; 0.30): cases 56 and 57, case 14 at the bound of `frames/fast`'s 216 bytes and their 10-byte allowance, and cases 58 and 59, case 5 at the bound of `config`'s 232 bytes and a `block` put's 12-byte allowance, were computed twice by two readings of the text sharing no code, not derived by the reference; cases 46 to 48, 53 and 54 moved their batches by 10 bytes to keep the owner heartbeat's bound. A case may give `default_permission`, the routers' posture (core §11.2): `allow` reads §2.5's near-opened face as a warning, and a case that gives none reads as `deny`. Case 60, case 41 under `allow`, was derived by the reference and read by hand (0.32)."
+  "description": "link.v2's plan (v2.md §2.3, §2.4, §2.7, §2.8, §2.11, §2.12, §2.16, §2.17, §2.18). Each case is a face policy, `policy`, and a deployment as link.v1's plan.json writes it (`implements`, `contracts` loaded from the repository's root, or `interfaces` inline). A case may give `owner_heartbeats`, as link.v1's plan.json does: a link.v2 plan draws nothing from it (§0, §2.9). A case may give `users`, the principals the deployment binds by a user name (§2.5): `near_opens_user` reads them, and a case that gives none binds no principal by one. `expect` is `{refused}`, the findings that refuse it (a policy's linter's, warnings included, or a deployment's errors alone, link.v1 §2.3), or the plan: `binding`, `catalog` (null when the policy names none), `transport` (null for a link.v1 policy) and `faces`, each face as link.v1's plan.json writes it with `reply_timeout_ms` for a link.v2 face. A face's plan carries `frames` for a link.v2 face with `frames`: each listed frame that crosses, `{resource, every_s, keyframe_s}`, and none for an empty `frames` (§2.3). A case's own `catalog`, where it gives one, is the core §8.6 catalog the far side holds (§2.18); an inline revision has no fingerprint, so a case about the catalog loads contracts. An inline resource may state `type`, its type's kind: `packed` is packed, and any other or none is not (§2.17). `narrow` names principals: `expect.narrowed` gives, for each, the link protocols a subject bound to it is selected by (link.v1 §2.4 over the binding's list), null when no face excludes any. A device face (§2.5) names its devices by address: `implements` maps a listed service's name, or a device's `<system>/<service>`, to its interfaces, and its plan's `attach` is `{shape: \"device\", devices}`. An inline interface may state `uses`, which a device's `presence_required` reads for `redundancy.v1`, and an inline resource `epoch`, the parameter its template declares as its epoch (`epoch_on_device`). The device cases, from case 22, were written by reading the text, not derived by the reference. A link.v2 face's `windows` is §2.11's floor: each listed service that owns a state or @state resource whose deletes only a tombstone proves, a per-key resource (core §4.2) or a template whose first chunk is a parameter, read from its revisions' kinds, templates, resolved annotations and `uses`. A device's address is its window's `service`, as it is a listed service's. An inline revision uses what its `uses` lists, and none where it states none. An inline resource may state `cardinality`, a templated one's (core §2.2), which an owner heartbeat's longest put reads of a collection (§2.16); a templated one that states none is read there as no ceiling. Since 0.19 a link.v2 face that a heartbeat crosses denies the `host` class's owner heartbeat key by name and lists the `link` class's as evidence (§2.9); cases 46 and 47, an owner heartbeat's longest put on both sides of the batch, were written by reading the text, not derived by the reference. Case 48, a listed interface with no heartbeat that an owner heartbeat's plan does not count, was derived by the reference and then read by hand. Case 49, a `desired.v2` desired resource with no floor (§2.11, 0.23), is case 31 with its revision's `uses` moved: derived by the reference into a copy, read by hand, and inserted as text. Case 50, the same resource at a template whose first chunk is a parameter (§2.11), keeps its floor: derived by the reference into a copy, read by hand against cases 31 and 49, and inserted as text. Case 52, the same resource of a revision that also uses `redundancy.v1` (§2.11), keeps its floor: written by reading link.v2 0.26 against cases 33 and 50, and inserted as text. Case 54, a collection two revisions disagree on (§2.9, F-573), is case 48 with a second revision of quiet.v1 that reads `note` `link`: written by reading link.v2 0.28 and the reference's merge, its plan case 48's with one warning by hand, not derived by the reference, and inserted as text. Case 55, a device implementing an interface whose revision uses `redundancy.v2` (§2.5), is refused `presence_required` as case 25's `gov.v1` is: written by reading link.v2 0.29, and inserted as text. A put's allowance (link.v1 §2.8, §2.16; 0.30): cases 56 and 57, case 14 at the bound of `frames/fast`'s 216 bytes and their 10-byte allowance, and cases 58 and 59, case 5 at the bound of `config`'s 232 bytes and a `block` put's 12-byte allowance, were computed twice by two readings of the text sharing no code, not derived by the reference; cases 46 to 48, 53 and 54 moved their batches by 10 bytes to keep the owner heartbeat's bound. A case may give `default_permission`, the routers' posture (core §11.2): `allow` reads §2.5's near-opened face as a warning, and a case that gives none reads as `deny`. Case 60, case 41 under `allow`, was derived by the reference and read by hand (0.32). A face's plan carries `clocks_agree: true` where its face states it true, and omits the member otherwise (§2.3, §2.22): cases 61 and 62, case 0 with the key added, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference."
 }
