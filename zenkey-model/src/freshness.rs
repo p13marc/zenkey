@@ -451,11 +451,21 @@ pub struct Across {
 impl Across {
     /// What a heartbeat's `time` says of a collection whose horizon is
     /// `ttl`.
+    ///
+    /// A layout's collections each have a horizon above 0
+    /// ([`crate::heartbeat::Layout::of`] takes no other), so the views
+    /// never pass a zero `ttl`. One passed all the same is read as ttl 0
+    /// is: nothing is late (v1 §2.5, "Where nothing is late").
     #[must_use]
     pub fn evidence(&self, time: crate::heartbeat::Time, ttl: Duration) -> Evidence {
+        let horizon = if ttl.is_zero() {
+            Horizon::Never
+        } else {
+            Horizon::Within(ttl)
+        };
         evidence(
             true,
-            &Horizon::Within(ttl),
+            &horizon,
             time.unix_ms(self.epoch),
             self.clock,
             self.tolerance_ms,
@@ -1938,6 +1948,23 @@ mod tests {
             read(true, &h, Some(i128::MIN), Clock::At(i128::MAX)),
             Evidence::Late,
             "no overflow"
+        );
+        // A heartbeat's time, read for a collection: a zero ttl is ttl 0,
+        // where nothing is late, though no layout holds such a collection.
+        let across = Across {
+            clock: Clock::At(now),
+            epoch: 0,
+            tolerance_ms: 500,
+        };
+        let old = crate::heartbeat::Time::At { secs: 1, ms: 0 };
+        assert_eq!(across.evidence(old, Duration::ZERO), Evidence::NoHorizon);
+        assert_eq!(
+            across.evidence(old, Duration::from_secs(60)),
+            Evidence::Late
+        );
+        assert_eq!(
+            across.evidence(crate::heartbeat::Time::Ahead, Duration::from_secs(60)),
+            Evidence::NoTime
         );
     }
 
