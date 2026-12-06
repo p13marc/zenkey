@@ -6,7 +6,17 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
-## Unreleased
+## 0.26.0 (2026-12-06)
+
+Released with zenkey 0.26.0 at the `0.26.0` tag. Three changes, each with
+its section below.
+- **One new flag:** `call --expires-ms`. No flag is spelled differently,
+  and no exit code means something else.
+- **Words a script may match changed:** the lines `acl gen` and
+  `check face` print for a binding (#1208).
+- **JSON rows gain members and lose none.**
+- **Against a 0.25 owner** a deadline does nothing: that owner reads none,
+  and runs the call whenever it arrives.
 
 ### Across a face whose clocks agree, a late delivery is shown as late (#1213)
 

@@ -7,15 +7,94 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own |
+
+---
+
+## 0.26.0 — a call expires, and a late delivery confirms nothing (2026-12-06)
+
+**Release commit** on 2026-12-06, with the `0.26.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.26.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.26.0.
+
+The two changes of substance are for a face that holds traffic through an outage and delivers
+it when its link returns. The case is zenoh-modem's: an AUV dives under SBD for less than the
+link's lease, and what was queued crosses when it surfaces, up to about 50 minutes late.
+- **A call expires** (core 0.122, O8, [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)).
+  An operation may declare `expires_ms`, and a caller may state a deadline: `Client::with_expiry`,
+  `Client::with_deadline`, and `zenctl call --expires-ms`. An owner refuses a call past its
+  deadline with `expired`, the ninth code, before any handler runs. The deadline is the caller's
+  clock's, judged by the owner's with a tolerance of 500 ms. An owner that cannot trust its clock
+  runs the call and counts it (`Service::calls_run_untrusted`).
+- **Across a face whose clocks agree, a late delivery confirms nothing** (`link.v2` 0.33 §2.22,
+  `freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5, [#1213](https://git.marcpardo.eu/marcpardo/zenkey/issues/1213)).
+  A link.v2 face policy may state `clocks_agree = true`. Late is a time behind the reader's
+  clock by more than the resource's ttl plus 500 ms. A consumer across such a face still
+  delivers a late put or sample, with `Delivery::late` set, and takes neither it nor a late
+  heartbeat as a confirmation (`Subscription::deliveries_late`). `zenctl watch` shows each as
+  late. A face that states no `clocks_agree` is read as before.
+- **`acl gen`'s table and `check face`'s words name the release the policy names**
+  ([#1208](https://git.marcpardo.eu/marcpardo/zenkey/issues/1208)), as the generated block's
+  comment has since 0.25.0.
+- **`examples/zk2/zenoh-modem`** says its faces are the draft's, and how zenoh-modem's own have
+  moved on ([#1209](https://git.marcpardo.eu/marcpardo/zenkey/issues/1209)).
+
+**Breaking from 0.25: the wire, the authoring format and the face policy.** A 0.25 service and
+a 0.26 one understand each other wherever no call states a deadline and no operation declares
+`expires_ms`. Elsewhere:
+- **The error byte** (core §7.5). Its bit 0 was the extension bit, and is now the code's high
+  bit: `expired` is `0x01`. A reader built on 0.25 refuses that byte as `extension`, so it reads
+  the reply as the transport's and reports silence. The first eight codes keep their bytes.
+- **An owner built on 0.25 reads no deadline.** It ignores `not_after` in the attachment's JSON
+  form, and the compact form whole, and runs the call whenever it arrives. A deadline holds only
+  where the owner is built on 0.26.
+- **An owner built on 0.26 refuses two calls a 0.25 owner ran**, each with `invalid_request`:
+  a call to an operation that declares `expires_ms` and states no deadline, and a call whose
+  attachment states a deadline it cannot read. A caller built on 0.25 states no deadline, so it
+  cannot call an expiring operation.
+- **The authoring format is draft 5**: an operation may declare `expires_ms`. 0.25 refuses a
+  contract file that does. A contract that builds under 0.25 builds under 0.26, at the same
+  fingerprint: the canonical form holds `expires_ms` only where it is declared. `compat` classes
+  `expires_ms` added or removed as breaking.
+- **A face policy that states `clocks_agree`** is refused by 0.25's reader (`unknown_field`),
+  so by 0.25's `zenctl`, `zengui` and `zenwatch`. No byte moved for #1213: a policy without the
+  key plans byte-equal, and a 0.25 reader across such a face confirms a late delivery at its
+  arrival, as before.
+
+**Breaking from 0.25, for code built on the libraries** (each crate's README, "Changes since
+0.25"). No type below is `#[non_exhaustive]`: a struct literal needs the new field, and an
+exhaustive `match` the new arm.
+- **`zenkey-model`:** `envelope::Code` has a ninth variant, `Expired`, and `Code::ALL` and
+  `envelope::CODES` nine entries. `wire::Refusal::Extension` is gone, and `Refusal::Code` is new.
+  `freshness::Last` and `freshness::SectionRead` each gain `Late`. `contract::Operation` and
+  `authoring::ResourceSpec` gain `expires_ms`. `link::Face`, `FarSide` and `FacePlan` gain
+  `clocks_agree`.
+- **`zenkey`:** `consumer::HeartbeatSection` gains `Late`, and `Delivery` gains `late`.
+  `call::Refusal::code` and an `OpError`'s code can be `expired`.
+- **`zenkey-fleet`:** `report::FaceCheck` gains `binding_name`. `report::WatchSample` and
+  `report::WatchConfirmation` gain `late`, and `report::WatchSummary` gains `late` and
+  `read_untrusted`. `OperationCall` gains `expiry`, and
+  `report::contract::ResourceBody::Operation` gains `expires_ms`.
+- **`zenkey-build`:** nothing breaks. A generated `Client` and `Fleet` gain `with_expiry` and
+  `with_deadline`.
+- **`zenctl`'s output** ([`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md), 0.26.0): the lines
+  `acl gen` and `check face` print for a binding are reworded, for every binding. Its JSON rows
+  gain members and lose none.
+
+**Not run before this release:** neither change has crossed a face that held traffic for long.
+Core 0.122's scenario runs on one router, and `freshness.v2`'s on a link that stalls for 6 s.
+The 50-minute SBD stall is zenoh-modem's to run, so #1212 and #1213 stay open.
+
+**The texts:** `spec/core.md` 0.122, `link.v2` 0.33, `freshness.v1` 0.7 and `freshness.v2` 0.15.
+`spec/observer.md` 0.39, unchanged. **The stack:** zenoh 1.10.2 and Rust 1.98, unchanged.
 
 ---
 

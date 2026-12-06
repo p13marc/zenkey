@@ -4,6 +4,18 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
+## 0.26.0 (2026-12-06)
+
+Released with zenkey 0.26.0 at the `0.26.0` tag, on its libraries. One
+change of its own, a chip no window shows yet. Two more come through the
+libraries.
+
+| Before | Now | Notes |
+|---|---|---|
+| — | the Inspector's freshness section has a chip, `late · confirms nothing` | for a collection a late heartbeat left unconfirmed (`freshness.v2` 0.15 §2.5, #1213). The window's views read heartbeats with no face's word, so none shows it yet |
+| a `--face-policy` whose face states `clocks_agree`: refused at launch (`unknown_field`) | read | `link.v2` 0.33 §2.22. The window reads no delivery's time across it, and shows nothing as late |
+| — | a call to an operation whose contract declares `expires_ms` states the deadline the contract bounds | core 0.122, O8, #1212. An owner that receives it too late answers `expired`, shown as any refusal. The window has no field for a deadline of the operator's own |
+
 ## 0.25.0 (2026-12-05)
 
 Released with zenkey 0.25.0 at the `0.25.0` tag, on its libraries. Nothing

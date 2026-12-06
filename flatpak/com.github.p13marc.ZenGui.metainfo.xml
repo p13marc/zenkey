@@ -53,6 +53,11 @@
     <keyword>iced</keyword>
   </keywords>
   <releases>
+    <release version="0.26.0" date="2026-12-06">
+      <description>
+        <p>zengui 0.26.0, built on zenkey 0.26.0's libraries. A face policy that states clocks_agree is read, where it was refused. A call to an operation that expires states its deadline.</p>
+      </description>
+    </release>
     <release version="0.25.0" date="2026-12-05">
       <description>
         <p>zengui 0.25.0, built on zenkey 0.25.0's libraries. Nothing the explorer does changed.</p>
