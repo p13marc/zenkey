@@ -982,7 +982,7 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 ## Rule ids
 
 Each id the texts give a rule, in its text's order. R1–R7 are the binding
-rules, S1–S7 the state rules and O1–O7 the operation rules. D000–D012 are
+rules, S1–S7 the state rules and O1–O8 the operation rules. D000–D012 are
 the descriptor checker's codes, and the E and W codes the lints'. A row's
 MAY, and a row with no keyword, are listed here alone.
 

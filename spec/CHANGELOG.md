@@ -60,6 +60,8 @@ the caller and bounded by the contract. It allowed a break of the wire.
 - **§9.8:** `expires_ms` added or removed is breaking (`expiry_added`,
   `expiry_removed`). Changed, it is review (`expiry_changed`).
 - **§8.6:** a caller that writes a compact deadline holds a catalog too.
+- **The preamble** names the operation rules O1–O8, as
+  `scenarios/README.md` and `RULES.md`'s own preamble now do.
 - **Appendix C and E** index `conformance/calls/`, and
   `scenarios/operations.md` gains §10.
 - `RULES.md` gains twelve rules, six an owner's and six a caller's: 324

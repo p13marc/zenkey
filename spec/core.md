@@ -72,7 +72,7 @@ only stable Zenoh API in the core; unstable features are opt-in and never
 change a key's shape.
 
 **Spikes.** "Spike Sn" refers to a measurement in the spike report. State
-rules are named S1–S7 in §4, and operation rules O1–O7 in §5.
+rules are named S1–S7 in §4, and operation rules O1–O8 in §5.
 
 **Examples** are informative. Keys in examples are base-relative (§1.6).
 
