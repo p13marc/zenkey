@@ -52,12 +52,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use zenkey_model::authoring::{Encoding as WireEncoding, Kind, Serving};
 use zenkey_model::contract::{Body, Contract, Fanout, Operation, Replies, Resource};
+use zenkey_model::deadline::{self, Clock, Unjudged, Verdict};
 use zenkey_model::descriptor::Cause;
 use zenkey_model::envelope::{Cause as FormCause, Code, Detail};
 use zenkey_model::forms::Forms;
@@ -415,13 +417,93 @@ impl OpSpec {
             .get(&self.iface, &self.name)
             .map(|(cause, why)| OpError::unavailable(cause, why))
     }
+
+    /// The call's deadline (O8), step 4 of §5.1's order of refusals: what
+    /// the request's attachment says of the call, or the refusal it gets
+    /// before any handler runs.
+    /// - `invalid_request` for a deadline this owner cannot read, and for
+    ///   none on an expiring operation, whatever its clock.
+    /// - `expired` for a deadline its clock has passed by more than the
+    ///   tolerance, [`HLC_DELTA`](crate::state::HLC_DELTA).
+    /// - While it cannot trust its clock ([`Minter::clock_trust`]) it
+    ///   refuses none `expired`: the call runs, and is counted apart.
+    fn deadline(
+        &self,
+        q: &Query,
+        counts: &DeadlineCounts,
+    ) -> std::result::Result<deadline::Attachment, OpError> {
+        let bytes = q.attachment().map(|a| a.to_bytes().into_owned());
+        let read = deadline::read(bytes.as_deref().unwrap_or_default(), self.epoch);
+        let clock = self.minter.clock_trust();
+        let tolerance = u64::try_from(crate::state::HLC_DELTA.as_millis()).unwrap_or(u64::MAX);
+        let verdict = deadline::judge(
+            clock,
+            read.as_ref().map(|a| a.not_after).map_err(|r| *r),
+            self.op.expires_ms.is_some(),
+            tolerance,
+        );
+        match (verdict, read) {
+            (Verdict::Run, Ok(a)) => Ok(a),
+            (Verdict::RunUntrusted, Ok(a)) => {
+                counts.untrusted.fetch_add(1, Ordering::Relaxed);
+                tracing::debug!(
+                    key = %q.key_expr(),
+                    "a call with a deadline runs unjudged: this owner cannot trust its clock (O8)"
+                );
+                Ok(a)
+            }
+            (Verdict::Expired, Ok(a)) => {
+                counts.expired.fetch_add(1, Ordering::Relaxed);
+                let late = match (clock, a.not_after) {
+                    (Clock::At(now), Some(at)) => (now - i128::from(at) * 1000).max(0),
+                    _ => 0,
+                };
+                Err(OpError::expired(format!(
+                    "the call's deadline passed {late} ms ago by this owner's clock (O8)"
+                )))
+            }
+            (Verdict::InvalidRequest(Unjudged::Missing), _) => {
+                Err(OpError::invalid_request(format!(
+                    "{} {:?} declares expires_ms, and this call states no deadline (O8)",
+                    self.iface, self.name
+                )))
+            }
+            (Verdict::InvalidRequest(Unjudged::Unreadable(r)), _) | (_, Err(r)) => {
+                Err(OpError::invalid_request(format!(
+                    "the call's deadline cannot be read: {r} (core §5.1, \"Call metadata\")"
+                )))
+            }
+        }
+    }
+}
+
+/// What O8 has an owner count: the calls it refused `expired`, and the
+/// calls that stated a deadline and ran while it could not trust its clock.
+#[derive(Debug, Default)]
+pub(crate) struct DeadlineCounts {
+    expired: AtomicU64,
+    untrusted: AtomicU64,
+}
+
+impl DeadlineCounts {
+    pub(crate) fn expired(&self) -> u64 {
+        self.expired.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn untrusted(&self) -> u64 {
+        self.untrusted.load(Ordering::Relaxed)
+    }
 }
 
 /// The optional operations this instance does not expose now, and why
 /// (O3, §3.3). Shared by a service and its operation servers, and refreshed
 /// whenever the capabilities or the `unavailable` list change.
 #[derive(Debug, Default)]
-pub(crate) struct Availability(RwLock<BTreeMap<(IfaceId, String), (Cause, String)>>);
+pub(crate) struct Availability(
+    RwLock<BTreeMap<(IfaceId, String), (Cause, String)>>,
+    /// The service's deadline counts (O8), kept by its operation servers.
+    DeadlineCounts,
+);
 
 impl Availability {
     /// Recomputes the map: an optional operation gated on a capability not
@@ -459,6 +541,10 @@ impl Availability {
             .expect("not poisoned")
             .get(&(iface.clone(), name.to_owned()))
             .cloned()
+    }
+
+    pub(crate) fn deadlines(&self) -> &DeadlineCounts {
+        &self.1
     }
 }
 
@@ -634,6 +720,8 @@ pub struct Call {
     bound: Bindings,
     member: Arc<OnceLock<Member>>,
     metadata: Option<CallMetadata>,
+    /// The call's deadline, in whole seconds since the Unix epoch (O8).
+    not_after: Option<u64>,
     sent: Arc<Mutex<Sent>>,
     /// The request's record, and its form's CH tag (§5.1, "The request").
     request: Arc<(Vec<u8>, Tag)>,
@@ -645,17 +733,16 @@ impl Call {
         spec: Arc<OpSpec>,
         bound: Bindings,
         member: Option<Member>,
+        attachment: deadline::Attachment,
         request: (Vec<u8>, Tag),
     ) -> Self {
-        let metadata = query
-            .attachment()
-            .and_then(|a| CallMetadata::from_bytes(&a.to_bytes()));
         Self {
             query,
             spec,
             bound,
             member: Arc::new(member.map(OnceLock::from).unwrap_or_default()),
-            metadata,
+            metadata: attachment.claim.map(CallMetadata::of_claim),
+            not_after: attachment.not_after,
             sent: Arc::default(),
             request: Arc::new(request),
         }
@@ -702,6 +789,18 @@ impl Call {
     #[must_use]
     pub fn metadata(&self) -> Option<&CallMetadata> {
         self.metadata.as_ref()
+    }
+
+    /// The call's deadline (O8), the instant after which it is void, where
+    /// its caller stated one, in either form of the attachment. A call
+    /// whose deadline had passed by more than the clock tolerance never
+    /// reaches a handler: the runtime refused it `expired`. An owner that
+    /// cannot trust its clock runs it all the same
+    /// ([`Minter::set_clock_unknown`]).
+    #[must_use]
+    pub fn not_after(&self) -> Option<std::time::SystemTime> {
+        self.not_after
+            .map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s))
     }
 
     /// The query's payload as it arrived: a request form's CH included
@@ -1027,6 +1126,15 @@ where
                 }
             }
         };
+        // The call's deadline (O8), before the request is read: a call
+        // past its deadline is `expired`, whatever its request holds.
+        let attachment = match spec.deadline(&q, availability.deadlines()) {
+            Ok(a) => a,
+            Err(e) => {
+                spec.refuse_now(&q, &e);
+                return;
+            }
+        };
         // The request, after the refusals that come before any decode
         // (§5.1, "The order of refusals"): one §7.5 or a packed record's
         // reader refuses is `invalid_request`, and no handler runs.
@@ -1037,7 +1145,7 @@ where
                 return;
             }
         };
-        let call = Call::new(q, Arc::clone(&spec), bound, member, request);
+        let call = Call::new(q, Arc::clone(&spec), bound, member, attachment, request);
         let h = Arc::clone(&handler);
         rt.spawn(async move {
             let outcome = h(call.clone()).await;

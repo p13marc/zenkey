@@ -7,7 +7,7 @@ It reads `spec/core.md` and `spec/observer.md`, takes every sentence that
 states a rule with MUST, MUST NOT, SHOULD or SHOULD NOT, and writes
 `spec/RULES.md`: the sentences grouped by the role they bind, then by
 section, each with its rule ids and its evidence, and a table of the rule
-ids (R1–R7, S1–S7, O1–O7, D000–D012 and the lint codes).
+ids (R1–R7, S1–S7, O1–O8, D000–D012 and the lint codes).
 
 A text is read in blocks and sentences as `check-spec-prose.py` reads it: a
 paragraph or a list item is a block, and so is a table row's rule cells.
@@ -1122,7 +1122,7 @@ def render(rules: list, ids: list) -> str:
     w("## Rule ids")
     w("")
     para(w, "Each id the texts give a rule, in its text's order. R1–R7 are the "
-         "binding rules, S1–S7 the state rules and O1–O7 the operation rules. "
+         "binding rules, S1–S7 the state rules and O1–O8 the operation rules. "
          "D000–D012 are the descriptor checker's codes, and the E and W codes the "
          "lints'. A row's MAY, and a row with no keyword, are listed here alone.")
     w("| Id | Binds | Section | Its row |")

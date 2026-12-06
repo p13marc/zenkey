@@ -961,6 +961,21 @@ fn emit_client(s: &mut String, cfg: &str, ops: &[Op<'_>]) {
         pub fn with_metadata(self, metadata: ::zenkey::CallMetadata) -> Self {{
             Self {{ inner: self.inner.with_metadata(metadata) }}
         }}
+
+        /// Every call is void `expiry` after it is made (O8): an owner that
+        /// receives it later refuses it `expired` and does not run it. An
+        /// operation that declares `expires_ms` has every call state a
+        /// deadline without this, and the sooner of the two holds.
+        #[must_use]
+        pub fn with_expiry(self, expiry: ::std::time::Duration) -> Self {{
+            Self {{ inner: self.inner.with_expiry(expiry) }}
+        }}
+
+        /// Every call is void after the instant `not_after` (O8).
+        #[must_use]
+        pub fn with_deadline(self, not_after: ::std::time::SystemTime) -> Self {{
+            Self {{ inner: self.inner.with_deadline(not_after) }}
+        }}
 {fleet_fn}    }}
 
 {cfg}    impl Api for Client {{"#
@@ -1014,6 +1029,19 @@ fn emit_client(s: &mut String, cfg: &str, ops: &[Op<'_>]) {
         #[must_use]
         pub fn with_timeout(self, timeout: ::std::time::Duration) -> Self {{
             Self {{ inner: self.inner.with_timeout(timeout) }}
+        }}
+
+        /// Every fan-out is void `expiry` after it is made (O8): each owner
+        /// it reaches later refuses it `expired`.
+        #[must_use]
+        pub fn with_expiry(self, expiry: ::std::time::Duration) -> Self {{
+            Self {{ inner: self.inner.with_expiry(expiry) }}
+        }}
+
+        /// Every fan-out is void after the instant `not_after` (O8).
+        #[must_use]
+        pub fn with_deadline(self, not_after: ::std::time::SystemTime) -> Self {{
+            Self {{ inner: self.inner.with_deadline(not_after) }}
         }}"#
     );
     for o in fanout {

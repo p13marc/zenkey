@@ -6,6 +6,12 @@
       ],
       "fingerprint": null
     },
+    "e000-expires-defaults": {
+      "codes": [
+        "E000"
+      ],
+      "fingerprint": null
+    },
     "e000-frame-defaults": {
       "codes": [
         "E000"
@@ -106,6 +112,12 @@
     "e013-cardinality": {
       "codes": [
         "E013"
+      ],
+      "fingerprint": null
+    },
+    "e014-expires": {
+      "codes": [
+        "E014"
       ],
       "fingerprint": null
     },
@@ -587,6 +599,13 @@
       ],
       "fingerprint": null
     },
+    "e052-expires": {
+      "codes": [
+        "E052",
+        "E052"
+      ],
+      "fingerprint": null
+    },
     "ok-alarms-v2-rules": {
       "codes": [],
       "fingerprint": "sha256:f5f8920ecbec57188db9c0025b0a048ac2eab002c3b7ffc29eacdc7ae84a6584"
@@ -606,6 +625,10 @@
     "ok-defaults-spelled": {
       "codes": [],
       "fingerprint": "sha256:22ad11b3439f67716e76aeb199542544e61dc7f38391ff2010bcdabdf4d78c7e"
+    },
+    "ok-expires": {
+      "codes": [],
+      "fingerprint": "sha256:5ea425ee3abcf315150493d442406d7acdd220aa971c743a41238f7c81bb93b5"
     },
     "ok-float-integral": {
       "codes": [],

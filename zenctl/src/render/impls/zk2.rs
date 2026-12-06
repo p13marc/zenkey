@@ -883,6 +883,7 @@ fn resource_qos(r: &ResourceView) -> String {
             serving,
             replies,
             timeout_ms,
+            expires_ms,
             priority,
             ..
         } => {
@@ -897,6 +898,9 @@ fn resource_qos(r: &ResourceView) -> String {
             }
             if let Some(ms) = timeout_ms {
                 parts.push(format!("timeout {ms}ms"));
+            }
+            if let Some(ms) = expires_ms {
+                parts.push(format!("expires {ms}ms"));
             }
             parts.join(" ")
         }

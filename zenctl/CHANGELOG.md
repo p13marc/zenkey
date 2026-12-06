@@ -8,6 +8,26 @@ sitting.
 
 ## Unreleased
 
+### `call --expires-ms`: a call can expire (#1212)
+
+Core 0.122 gives a call a deadline (§5.1, O8). `zenctl call
+--expires-ms <MS>` states one: the call is void that long after it is
+made, and an owner that receives it later answers `expired` and does not
+run it. A call to an operation whose contract declares `expires_ms`
+states one without the flag, and the sooner of the two holds.
+
+| Before | Now | Notes |
+|---|---|---|
+| a call held through an outage ran whenever it arrived | `call … --expires-ms 15000`: refused `expired` by its owner once 15 s and the clock tolerance have passed | exit 1, an owner's error, never silence |
+| `iface show`, an operation's row: `… replies one interactive_high` | `… replies one interactive_high expires 60000ms` on an expiring operation | its JSON gains `expires_ms`, absent where none is declared |
+
+- The deadline is this host's clock's, judged by the owner's with a
+  tolerance of 500 ms. Use it only where both are kept that close.
+- It travels in the attachment's JSON form, 26 bytes on the wire. The
+  runtime's own callers write 7 where they hold the deployment's catalog.
+- `serve --refuse` does not take `expired`: it is the runtime's own
+  refusal, as `fanout_forbidden` is.
+
 ### `acl gen` and `check face` name the release the policy names (#1208)
 
 0.25.0 fixed the generated block's comment (#1204). Over the same `r2`

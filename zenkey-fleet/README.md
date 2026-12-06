@@ -142,6 +142,15 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   leaves it out. zenctl's words name it.
   - **Breaking:** a `FaceCheck` struct literal needs `binding_name`.
 
+- **A call can state a deadline** (core 0.122, O8,
+  [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)). `OperationCall::expiry` is the caller's own, beside what
+  an operation's `expires_ms` has every call state.
+  `report::contract::ResourceBody::Operation` gains `expires_ms`, left
+  out of the JSON where the operation declares none. An owner's
+  `expired` is a refusal like any other, exit 1.
+  - **Breaking:** an `OperationCall` struct literal needs `expiry`, and a
+    `ResourceBody::Operation` one `expires_ms`.
+
 ## Changes since 0.24
 
 - **The block `acl gen` writes names the binding the policy names**

@@ -1135,6 +1135,7 @@ async fn call(
                     epoch: crate::model::deployment::Epoch::Assumed,
                     timeout: spec.timeout,
                     retries: 0,
+                    expiry: None,
                 },
             )
             .await

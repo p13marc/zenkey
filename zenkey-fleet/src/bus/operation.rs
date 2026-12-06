@@ -58,6 +58,13 @@ pub struct OperationCall<'a> {
     /// Retries after silence: honoured for an idempotent operation alone
     /// (O4), and never for a fan-out.
     pub retries: u32,
+    /// The caller's own deadline (core §5.1, O8): the call is void this
+    /// long after it is made, and an owner that receives it later refuses
+    /// it `expired`. `None` states none, beyond what the operation's
+    /// `expires_ms` has every call state. It travels in the attachment's
+    /// JSON form, counted from the Unix epoch: this client is given no
+    /// catalog.
+    pub expiry: Option<Duration>,
 }
 
 /// A runtime error, in the crate's terms: a contract the call breaks is
@@ -82,6 +89,7 @@ pub async fn call(session: &Session, c: OperationCall<'_>) -> Result<OperationRe
         epoch,
         timeout,
         retries,
+        expiry,
     } = c;
     let contract = revision.shared_contract();
     let address = plan.target.address.as_str();
@@ -92,6 +100,10 @@ pub async fn call(session: &Session, c: OperationCall<'_>) -> Result<OperationRe
                 .map_err(|e| runtime("call", address, e))?
                 .with_timeout(timeout)
                 .with_retries(retries);
+            let client = match expiry {
+                Some(e) => client.with_expiry(e),
+                None => client,
+            };
             let key = client
                 .key(addr, name, &plan.values)
                 .map_err(|e| runtime("call", address, e))?
@@ -120,6 +132,10 @@ pub async fn call(session: &Session, c: OperationCall<'_>) -> Result<OperationRe
             let fleet = zenkey::Fleet::new(session, contract, &[address])
                 .map_err(|e| runtime("call", address, e))?
                 .with_timeout(timeout);
+            let fleet = match expiry {
+                Some(e) => fleet.with_expiry(e),
+                None => fleet,
+            };
             let selectors = fleet
                 .selectors(name, &plan.values)
                 .map_err(|e| runtime("call", address, e))?

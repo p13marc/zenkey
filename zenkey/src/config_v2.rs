@@ -1441,7 +1441,9 @@ fn code_of(code: zenkey_model::envelope::Code) -> model::Code {
         E::NotFound => model::Code::NotFound,
         E::Unavailable => model::Code::Unavailable,
         E::Forbidden => model::Code::Forbidden,
-        E::Busy | E::FanoutForbidden | E::Internal => model::Code::Busy,
+        // `expired` cannot come: this owner's own `set` states no deadline
+        // (core §5.1, O8).
+        E::Busy | E::FanoutForbidden | E::Internal | E::Expired => model::Code::Busy,
         E::App => model::Code::App,
     }
 }

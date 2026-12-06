@@ -1,5 +1,5 @@
 {
-  "description": "core §7.5, the zk2c envelope, a call's forms and a snapshot's envelope. Written by hand from the text, checked, never blessed. `headers`: one byte in hex → CH's three fields: `form` (bits 7–5, the code's name), `run_width` (bit 4: 0 is 16, 1 is 32) and `tag` (bits 3–0). Every byte reads as a header, a reserved form's included, and writes back to the same byte. `cases`: an envelope's or a form's bytes in hex, and `sample`, what carries them (`put`: a put's payload, or a GET reply's that represents a put or carries a snapshot; `delete`: a delete's attachment, or a `reply_del`'s; `query`, `reply` and `reply_err`: a call's query, reply and reply error, each one's payload) → `expect`, the parse, or `{\"refused\": token}`. A parse is `form`, `run_width`, `run` and `seq` (integers, each big-endian on the wire; a snapshot's `seq` is its asof), `tag`, and `record`: the bytes after the seq in hex (a mutation's or a value's record, a heartbeat's, a frame's or a snapshot's body), or after a request's CH, or `null` for a delete and an error. A request, a value on a query, has `run_width`, `run` and `seq` `null`. An error's parse adds `error`: `code` and `cause` (§5.2's names, `cause` `null` for none), `message` (a string, or `null` when its bit is 0) and `detail` (the bytes after the message in hex, or `null` when its bit is 0). A refusal is the first that applies, in §7.5's order: `short` (no CH), `form` (a reserved form: this version reserves none, so no case draws it), `sample_kind` (a form its sample does not carry: a put carries a mutation, an event, a heartbeat, a frame or a snapshot, a delete's attachment a delete, a query and a reply a value, a reply_err an error), `tag` (a delete whose tag is not 0), `request_run` (a request whose width bit is 1), `key_stamp` (an event whose key's last chunk is not an occurrence chunk of CH's width), `short` (fewer bytes than CH, the run and the seq need, an event's CH, t32 and ms16, and an error's byte after them), `trailing` (a byte after a delete's seq), `time` (an event whose ms16 is above 999, or above 0 under a t32 of all ones), then on an error's byte and what follows it: `cause` (a cause on a code other than `unavailable`, or none on it), `detail` (a detail on a code other than `app`), `extension` (bit 0 set), `short` (a message with no length byte, or fewer bytes than it states), `utf8` (a message that is not UTF-8), and `trailing` (a byte after the message, or after the error's byte without one, where no detail follows). An event (form 4) is a put's payload `CH · t32 · ms16 · record` on an `events` key whose last chunk is an occurrence chunk (core §1.2), and its stamp is that chunk's: an event's case carries its `key`, and its parse adds `time`, `{s, ms}` from the deployment epoch or `\"unknown\"` for a t32 of all ones (its `run` and `seq` read from the key). Every other case's parse reads no contract and no key, so the tag of every form but a delete is reported, never checked against a type, a revision or a declaration, and a frame and a snapshot are parsed whatever their key: `key_kind`, which reads the key, is `carries.json`'s `reads`. An error's detail is never read, and neither is a snapshot's body, which `snapshot/bodies.json` reads. Every accepted case writes back to its bytes.",
+  "description": "core §7.5, the zk2c envelope, a call's forms and a snapshot's envelope. Written by hand from the text, checked, never blessed. `headers`: one byte in hex → CH's three fields: `form` (bits 7–5, the code's name), `run_width` (bit 4: 0 is 16, 1 is 32) and `tag` (bits 3–0). Every byte reads as a header, a reserved form's included, and writes back to the same byte. `cases`: an envelope's or a form's bytes in hex, and `sample`, what carries them (`put`: a put's payload, or a GET reply's that represents a put or carries a snapshot; `delete`: a delete's attachment, or a `reply_del`'s; `query`, `reply` and `reply_err`: a call's query, reply and reply error, each one's payload) → `expect`, the parse, or `{\"refused\": token}`. A parse is `form`, `run_width`, `run` and `seq` (integers, each big-endian on the wire; a snapshot's `seq` is its asof), `tag`, and `record`: the bytes after the seq in hex (a mutation's or a value's record, a heartbeat's, a frame's or a snapshot's body), or after a request's CH, or `null` for a delete and an error. A request, a value on a query, has `run_width`, `run` and `seq` `null`. An error's parse adds `error`: `code` and `cause` (§5.2's names, `cause` `null` for none), `message` (a string, or `null` when its bit is 0) and `detail` (the bytes after the message in hex, or `null` when its bit is 0). A refusal is the first that applies, in §7.5's order: `short` (no CH), `form` (a reserved form: this version reserves none, so no case draws it), `sample_kind` (a form its sample does not carry: a put carries a mutation, an event, a heartbeat, a frame or a snapshot, a delete's attachment a delete, a query and a reply a value, a reply_err an error), `tag` (a delete whose tag is not 0), `request_run` (a request whose width bit is 1), `key_stamp` (an event whose key's last chunk is not an occurrence chunk of CH's width), `short` (fewer bytes than CH, the run and the seq need, an event's CH, t32 and ms16, and an error's byte after them), `trailing` (a byte after a delete's seq), `time` (an event whose ms16 is above 999, or above 0 under a t32 of all ones), then on an error's byte and what follows it: `code` (a code from 9 to 15: an error's code is its byte's bits 7–5, plus 8 when bit 0 is 1), `cause` (a cause on a code other than `unavailable`, or none on it), `detail` (a detail on a code other than `app`), `short` (a message with no length byte, or fewer bytes than it states), `utf8` (a message that is not UTF-8), and `trailing` (a byte after the message, or after the error's byte without one, where no detail follows). An event (form 4) is a put's payload `CH · t32 · ms16 · record` on an `events` key whose last chunk is an occurrence chunk (core §1.2), and its stamp is that chunk's: an event's case carries its `key`, and its parse adds `time`, `{s, ms}` from the deployment epoch or `\"unknown\"` for a t32 of all ones (its `run` and `seq` read from the key). Every other case's parse reads no contract and no key, so the tag of every form but a delete is reported, never checked against a type, a revision or a declaration, and a frame and a snapshot are parsed whatever their key: `key_kind`, which reads the key, is `carries.json`'s `reads`. An error's detail is never read, and neither is a snapshot's body, which `snapshot/bodies.json` reads. Every accepted case writes back to its bytes.",
   "headers": [
     {
       "note": "a mutation with a 16-bit run",
@@ -1584,27 +1584,97 @@
       }
     },
     {
-      "note": "the extension bit",
+      "note": "busy's byte with bit 0 set: code 13, which this version does not define",
       "sample": "reply_err",
       "hex": "600001000007a1",
       "expect": {
-        "refused": "extension"
+        "refused": "code"
       }
     },
     {
-      "note": "a detail on busy and the extension bit: the detail first",
+      "note": "code 13 with a detail: the code first",
       "sample": "reply_err",
       "hex": "600001000007a5",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "code 13, before a message with no length byte",
+      "sample": "reply_err",
+      "hex": "600001000007a3",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "expired: the code's high bit is the byte's bit 0",
+      "sample": "reply_err",
+      "hex": "60000100000701",
+      "expect": {
+        "form": "error",
+        "run_width": 16,
+        "run": 1,
+        "seq": 7,
+        "tag": 0,
+        "record": null,
+        "error": {
+          "code": "expired",
+          "cause": null,
+          "message": null,
+          "detail": null
+        }
+      }
+    },
+    {
+      "note": "expired with a message",
+      "sample": "reply_err",
+      "hex": "600001000007030934322073206c617465",
+      "expect": {
+        "form": "error",
+        "run_width": 16,
+        "run": 1,
+        "seq": 7,
+        "tag": 0,
+        "record": null,
+        "error": {
+          "code": "expired",
+          "cause": null,
+          "message": "42 s late",
+          "detail": null
+        }
+      }
+    },
+    {
+      "note": "expired with a cause",
+      "sample": "reply_err",
+      "hex": "60000100000711",
+      "expect": {
+        "refused": "cause"
+      }
+    },
+    {
+      "note": "expired with a detail",
+      "sample": "reply_err",
+      "hex": "60000100000705",
       "expect": {
         "refused": "detail"
       }
     },
     {
-      "note": "the extension bit, before a message with no length byte",
+      "note": "code 9 with a cause and a detail: the code first",
       "sample": "reply_err",
-      "hex": "600001000007a3",
+      "hex": "6000010000072d",
       "expect": {
-        "refused": "extension"
+        "refused": "code"
+      }
+    },
+    {
+      "note": "expired with a message bit and no length byte",
+      "sample": "reply_err",
+      "hex": "60000100000703",
+      "expect": {
+        "refused": "short"
       }
     },
     {

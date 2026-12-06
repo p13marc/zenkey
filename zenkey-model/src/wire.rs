@@ -491,6 +491,10 @@ pub enum Refusal {
     /// message or its byte, where no detail follows.
     #[error("{0} bytes after the form's end")]
     Trailing(usize),
+    /// An error's code this version does not define: 9 to 15 (core
+    /// 0.122). The first of the checks on an error's byte.
+    #[error("the error's code is {0}, and this version defines 0 to 8")]
+    Code(u8),
     /// An error's cause on a code other than `unavailable`, or none on
     /// `unavailable` (core 0.92).
     #[error("{}", cause_text(*.code, *.cause))]
@@ -498,9 +502,6 @@ pub enum Refusal {
     /// An error's detail on a code other than `app`.
     #[error("a detail on {0}, where only app carries one")]
     Detail(Code),
-    /// An error's extension bit set, which this version leaves 0.
-    #[error("the error's extension bit is set")]
-    Extension,
     /// An error's message cut short: no length byte, or fewer bytes than
     /// it states.
     #[error("a message of {need} bytes, {have} given")]
@@ -538,7 +539,7 @@ impl Refusal {
     /// The reason token `spec/conformance/envelope/vectors.json`,
     /// `carries.json` and `spec/conformance/errors/forms.json` pin:
     /// `short`, `form`, `sample_kind`, `key_kind`, `tag`, `request_run`,
-    /// `key_stamp`, `trailing`, `time`, `cause`, `detail`, `extension` or
+    /// `key_stamp`, `trailing`, `time`, `code`, `cause`, `detail` or
     /// `utf8`; and `held`, `seed/held.json`'s, for a held stamp that is no
     /// answer.
     #[must_use]
@@ -554,9 +555,9 @@ impl Refusal {
             Refusal::KeyStamp { .. } => "key_stamp",
             Refusal::Time => "time",
             Refusal::Trailing(_) => "trailing",
+            Refusal::Code(_) => "code",
             Refusal::Cause { .. } => "cause",
             Refusal::Detail(_) => "detail",
-            Refusal::Extension => "extension",
             Refusal::Utf8 => "utf8",
         }
     }
@@ -1088,7 +1089,7 @@ pub fn read_reply(payload: &[u8]) -> Result<Envelope<'_>, Refusal> {
 ///
 /// [`Refusal::Empty`], [`Refusal::Reserved`], [`Refusal::WrongSample`]
 /// for any form but an error, [`Refusal::Short`], then on the error's byte
-/// [`Refusal::Cause`], [`Refusal::Detail`], [`Refusal::Extension`],
+/// [`Refusal::Code`], [`Refusal::Cause`], [`Refusal::Detail`],
 /// [`Refusal::MessageShort`], [`Refusal::Utf8`] or [`Refusal::Trailing`],
 /// in that order.
 pub fn read_reply_err(payload: &[u8]) -> Result<ErrorForm<'_>, Refusal> {

@@ -435,7 +435,33 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   `conformance/repair/keys.json` (Appendix E; a reading of the text, never
   blessed; zk2py lists it `NOT_RUN`), `constrained.md` §9 step 5 and step
   4's repair; the live check is the wire baseline's
-  `rc-023-repair-check-1`; 312 rules. Core 0.92 (#985 C4a, for #980): §7.5 defines a call's forms,
+  `rc-023-repair-check-1`; 312 rules. Core 0.122 (#1212): a call's
+  deadline, O8. An operation MAY declare `expires_ms` (1 to 2^32 − 1,
+  E052, an operation's own and never defaulted, authoring draft 5; the
+  canonical resource holds it only when declared, so no other
+  fingerprint moves; §9.8 added or removed breaking, changed review). A
+  caller MUST state a deadline on each call to an expiring operation, at
+  most `expires_ms` after it makes it and rounded up to the second, MAY
+  state one on any call, and MUST NOT send a call, a retry included, once
+  it has passed by its own clock. An owner MUST refuse `expired`, the
+  ninth code and its own as `fanout_forbidden` is, before any handler
+  runs and before the request is read ("The order of refusals", step 4),
+  a call whose deadline passed by more than the HLC's delta; MUST refuse
+  `invalid_request` a deadline it cannot read and none on an expiring
+  operation; and MUST NOT refuse `expired` while its clock is unknown or
+  held ahead (§4.3): it runs the call, and SHOULD count it apart. O7's
+  attachment has two forms told by their first byte: the JSON object,
+  whose `not_after` counts whole seconds from the Unix epoch, and 5
+  bytes `0x00 · t32` from the deployment epoch, written only by a
+  caller given a catalog and only for a deadline alone; the deadline is
+  read first and alone (`length`, `not_after`). §7.5's error byte: bit 0
+  is the code's high bit (`expired` is `0x01`), a code from 9 to 15 is
+  refused `code` before `cause` and `detail`, and the refusal
+  `extension` is gone from the error byte. `conformance/calls/`
+  (`attachments.json`, `deadlines.json`), `errors/forms.json` and
+  `envelope/vectors.json` recomputed, each by two readings of the text
+  kept out of the repo, never blessed, and by zk2py's `calls` family;
+  `scenarios/operations.md` §10; 324 rules (owner 98, caller 23). Core 0.92 (#985 C4a, for #980): §7.5 defines a call's forms,
   a request `CH · record` (`request_run`), a value and an error (the
   error byte, a message of up to 255 bytes cut at a character, a detail;
   `cause`, `detail`, `extension`, `utf8`), adopted by no rule until C4c;

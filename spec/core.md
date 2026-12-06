@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.121** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.122** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -72,7 +72,7 @@ only stable Zenoh API in the core; unstable features are opt-in and never
 change a key's shape.
 
 **Spikes.** "Spike Sn" refers to a measurement in the spike report. State
-rules are named S1–S7 in §4, and operation rules O1–O7 in §5.
+rules are named S1–S7 in §4, and operation rules O1–O8 in §5.
 
 **Examples** are informative. Keys in examples are base-relative (§1.6).
 
@@ -2054,7 +2054,8 @@ reserved     5 bits: 0
 | O4 | **Caller:** MUST NOT retry an operation that is not declared `idempotent`, and retries one that is only after silence (below). | `[Sc: operations.md §4]` |
 | O5 | **Caller and tool:** MUST NOT treat an empty reply set as a verdict. Access-control refusals return empty since zenoh 1.3. A tool attributes silence through presence, which a refusal can empty too (observer.md §3.4). | `[Sc: operations.md §5]` |
 | O6 | **Owner:** an operation declared `replies = "many"` gives zero or more value replies, then completion. With a declared `summary`, each replier MUST end with exactly one summary reply, whose attachment is the ASCII bytes `summary`; value replies carry none. **Caller:** MUST use consolidation `None`, since `Latest` and `Auto` drop replies (spike S6, Appendix B). A replier without exactly one summary is possibly partial (below). | `[Sc: operations.md §6]`; `[F: contracts/e033-summary]` |
-| O7 | **Caller:** a request MAY carry an attachment, the JSON object `{"actor", "request_id"}` (strings), which an owner MAY record for audit. It is claimed, never authentication, and never a reason to refuse a call (below). | `[Sc: operations.md §7]` |
+| O7 | **Caller:** a request MAY carry an attachment, its call metadata, in one of two forms (below). Its `actor` and `request_id` are strings, which an owner MAY record for audit. They are claimed, never authentication, and never a reason to refuse a call. Its `not_after` is the call's deadline (O8). | `[Sc: operations.md §7]`; `[F: calls/attachments.json]` |
+| O8 | **Caller:** a call MAY state a deadline, the instant after which it is void. A caller MUST state one on each call to an operation that declares `expires_ms` (below). **Owner:** an owner MUST refuse with `expired`, before any handler runs, a call whose deadline has passed by more than the clock tolerance, unless it cannot trust its clock (below). | `[Sc: operations.md §10]`; `[F: calls/deadlines.json]` |
 
 Work that outlives a query timeout belongs to `jobs.v1`. A request type
 SHOULD NOT repeat a template parameter (W102). `[F: contracts/w102-repeat]`
@@ -2085,6 +2086,7 @@ SHOULD NOT repeat a template parameter (W102). `[F: contracts/w102-repeat]`
     it came on the call's key.
   - The reference retries no fan-out: every service that answered would
     run it again.
+  - A retry is the same call, so it keeps its deadline (O8, below).
 
   `[Sc: operations.md §4]`
 
@@ -2113,14 +2115,18 @@ SHOULD NOT repeat a template parameter (W102). `[F: contracts/w102-repeat]`
      fan-out: `fanout_forbidden` (O2);
   2. an operation the instance does not expose now: `unavailable`, with
      its cause (O3);
-  3. a key that names no member (below): `invalid_request`.
+  3. a key that names no member (below): `invalid_request`;
+  4. its deadline (O8, below): `invalid_request` for a deadline the owner
+     cannot read, and for none on an operation that declares
+     `expires_ms`; then `expired` for one that has passed.
 
   So a wildcard call to an operation that forbids fan-out is
   `fanout_forbidden`, whatever its other chunks hold and whatever the
   query's `Encoding`. The request is read after these ("The request",
   below). A query under another `Encoding`, a request the parse refuses,
   and one that does not decode are refused then, with `invalid_request`.
-  `[Sc: operations.md §2, §9]`
+  So a call past its deadline is `expired`, whatever its request holds.
+  `[Sc: operations.md §2, §9, §10]`
 - **A key that names no member.** A concrete call whose resource chunks
   resolve to no member of the operation's template, because a parameter
   chunk is not a canonical slug (§1.4, §2.2), is refused with
@@ -2215,12 +2221,104 @@ SHOULD NOT repeat a template parameter (W102). `[F: contracts/w102-repeat]`
   A caller reports both as possibly partial. Without a declared `summary`,
   a replier's completion cannot be told. `[Sc: operations.md §6]`
 
-**Call metadata (O7).** An owner reads a request's attachment as call
-metadata only when it is a JSON object whose `actor` and `request_id`,
-each optional, are strings where present. Other members are ignored.
-Anything else is no metadata: bytes that are not JSON, a value that is not
-an object, or a member of another type, `null` included. A call is never
-refused for its attachment. `[Sc: operations.md §7]`
+**Call metadata (O7).** A request's attachment says three things of its
+call, each optional: who claims to make it (`actor`), the caller's id for
+it (`request_id`), and its deadline (`not_after`, O8). It has two forms,
+told apart by their first byte. `[F: calls/attachments.json]`
+`[Sc: operations.md §7, §10]`
+- **The JSON form** is a JSON object.
+  - Its `actor` and `request_id` are strings.
+  - Its `not_after` is the deadline in whole seconds since the Unix
+    epoch. It is an integer as §8.6 defines one, from 0 to 2^53 − 1.
+  - Other members are ignored.
+- **The compact form** is exactly 5 bytes: `0x00`, then the deadline as
+  an unsigned 32-bit integer, big-endian. It counts whole seconds from
+  the deployment epoch (§7.6). It carries a deadline, and no `actor` or
+  `request_id`. No JSON text begins with `0x00` (RFC 8259), so the first
+  byte tells the forms apart. An attachment costs 2 bytes on the wire
+  (§7.5), so a compact deadline costs 7.
+- **Writing.** A caller MUST write the JSON form on a call that carries
+  an `actor` or a `request_id`. A caller given no catalog (§8.6) MUST
+  write the JSON form too: nothing would tell its owner which epoch a
+  compact deadline counts from. A caller given a catalog SHOULD write the
+  compact form on a call that carries a deadline alone. A deadline before
+  the deployment epoch, or 2^32 seconds or more after it, has no compact
+  form. `[F: calls/attachments.json]` `[Sc: operations.md §10]`
+- **Reading.** An owner MUST read both forms. It counts a compact
+  deadline from its own deployment epoch: its catalog's, or 0 with none
+  (§7.6). The two forms of one instant read alike.
+  `[F: calls/attachments.json]` `[Sc: operations.md §10]`
+- **The deadline is read first,** and alone. An attachment states one
+  when its first byte is `0x00`, or when it is a JSON object with a
+  `not_after` member.
+  - A first byte of `0x00` on any length but 5 is a deadline the owner
+    cannot read (`length`).
+  - So is a `not_after` that is no such integer: a string, `null`, a
+    negative number, a fraction or an exponent among them (`not_after`).
+  - An owner refuses a call whose deadline it cannot read (O8). Its
+    caller asked for a limit, and running the call would ignore it.
+- **The claim is read next.** An owner reads `actor` and `request_id`
+  only from a JSON object where each, when present, is a string. A
+  member of another type, `null` included, leaves both unread. It does
+  not touch the deadline.
+- **No metadata.** A request with no attachment has none. Neither have
+  bytes that are no JSON text and do not begin with `0x00`, nor a JSON
+  value that is not an object.
+- **Never for the claim.** A call is never refused for its `actor`, its
+  `request_id`, or an attachment that states no deadline.
+
+**A call's deadline (O8).** A call is void after its deadline: its owner
+refuses it, and does not run it. Zenoh cannot recall a query. Across a
+face that holds traffic through an outage (§8.5), a call can reach its
+owner long after its caller gave up. A deadline is opt-in, per operation
+or per call. A call that states none is never refused for its age.
+- **An expiring operation** declares `expires_ms`, from 1 to 2^32 − 1
+  (§9.2, E052). Its calls are void that long after they are made.
+  `[F: contracts/ok-expires, e052-expires]`
+- **Caller:** a caller states a deadline on each call to an expiring
+  operation (O8). A caller MUST NOT state one there later than
+  `expires_ms` after it makes the call, rounded up to the whole second.
+  It MAY state a sooner one, and MAY state one on any other operation.
+  The instant is its own clock's, and every deadline is rounded up so.
+  `[F: calls/deadlines.json]` `[Sc: operations.md §10]`
+- **A retry (O4)** is the same call, and carries the first attempt's
+  deadline. A caller MUST NOT send a call, a retry included, once its
+  deadline has passed by its own clock. `[Sc: operations.md §10]`
+- **Owner:** an owner MUST refuse with `invalid_request` a call that
+  states a deadline it cannot read ("Call metadata", above), and a call
+  to an expiring operation that states none. A deadline has passed by
+  more than the clock tolerance (O8) when the owner's clock reads later
+  than the deadline plus the tolerance. The owner refuses before any
+  handler runs ("The order of refusals", above), and runs every other
+  call. `[F: calls/deadlines.json]`
+  `[Sc: operations.md §10]`
+- **The clock tolerance** is the HLC's delta (§4.1): 500 ms, unless the
+  deployment's routers run with another.
+- **A clock it cannot trust.** An owner whose clock is unknown, or held
+  ahead by its clock guard (§4.3, "Ahead"), MUST NOT refuse a call with
+  `expired`. It runs the call, as an owner did before deadlines. So a
+  vehicle whose clock is bad stays commandable, and an order that came
+  late runs there. It still refuses a deadline it cannot read, and a
+  call to an expiring operation that states none.
+  `[F: calls/deadlines.json]` `[Sc: operations.md §10]`
+- **Counting.** An owner SHOULD count the calls it refuses with
+  `expired`. An owner SHOULD count apart the calls that stated a
+  deadline and ran while it could not trust its clock. `[Sc: operations.md §10]`
+- **What `expired` tells a caller.** The owner did not run the call. It
+  is an answer, never silence (O5), and no retry follows it (O4).
+  - One that comes before the caller's own clock reaches the deadline
+    shows a disagreement. The two clocks differ by more than the
+    tolerance, or the two sides count from different deployment epochs.
+- **What a deadline bounds.** It bounds when a call starts, never how
+  long its handler runs. The caller's wait is still its timeout
+  ("Calling", above).
+  - A call whose deadline is at or before its caller's timeout does not
+    start after its caller gave up, give or take the tolerance and the
+    rounding. Then a retry after silence does not run beside a late
+    original (O4).
+- **Clocks that are not synchronised.** A deployment whose clocks are
+  not kept within the tolerance declares no `expires_ms` and states no
+  deadline. Its calls behave as before.
 
 **The forms.** A call travels in §7.5's forms, whatever its types'
 kind: a JSON Schema, protobuf, raw or packed record is carried alike. A
@@ -2278,7 +2376,7 @@ fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `code` | one of eight | `invalid_request`, `not_found`, `unavailable`, `forbidden`, `fanout_forbidden`, `busy`, `internal`, `app` |
+| `code` | one of nine | `invalid_request`, `not_found`, `unavailable`, `forbidden`, `fanout_forbidden`, `busy`, `internal`, `app`, `expired` |
 | `message` | text, optional | For a human, never parsed: at most 255 bytes of UTF-8 |
 | `cause` | one of three | With `unavailable` only, and then required: `build`, `config` or `capability` (§2.3) |
 | `detail` | bytes, optional | With `app` only: a value of the operation's declared `error` type, encoded as that type says |
@@ -2304,6 +2402,9 @@ message:
 - `internal`: the owner failed, as a handler that ends without replying
   does (O3).
 - `app`: the operation's own failure (below).
+- `expired`: the call's deadline had passed when it reached the owner,
+  which did not run it (O8). It is the owner's refusal before any handler
+  runs, as `fanout_forbidden` is: no handler sends it.
 
 Only `app` carries a detail. A refusal of another code that has
 something for a program to read leaves it in the owner's state, which a
@@ -2326,8 +2427,9 @@ form, under the `Encoding` `zenoh/bytes`, with its as-of mark (§5.1).
   record (§7.6).
 - **Its refusals.** §7.5's parse refuses a cause on a code other than
   `unavailable`, `unavailable` without one (`cause`), and a detail on a
-  code other than `app` (`detail`). No code is unknown: three bits hold
-  eight.
+  code other than `app` (`detail`). The byte's four code bits hold
+  sixteen numbers, and this version defines nine: §7.5's parse refuses a
+  code from 9 to 15 (`code`).
 
 **`app`** is the operation's own failure, and any operation MAY refuse
 with it.
@@ -2434,7 +2536,7 @@ has a **type identity**: (kind, name, sha256 of its schema artifact).
 | `packed` | Records of bit fields, sized from declared ranges and resolutions (§7.6) |
 
 `flatbuffer`, `ros2msg` and `cdr` are reserved kinds. Authoring format
-draft 4 has no spelling for them, so a contract declares such payloads as
+draft 5 has no spelling for them, so a contract declares such payloads as
 `raw` with a media type. `[Sc: types.md §2]` What a tool that shows or
 judges a payload decodes, these kinds through a plugin included:
 [`observer.md`](observer.md) §7.3.
@@ -2689,18 +2791,29 @@ message    its length in bytes, from 0 to 255, in one byte · that many bytes of
 detail     every byte after the message, or after the byte without one
 ```
 
-The byte holds five fields, its bits numbered as CH's are:
+The byte holds four fields, its bits numbered as CH's are. The code is
+split: its three low bits lead the byte, and its high bit ends it.
 
 | Bits | Field | Value |
 |---|---|---|
-| 7–5 | code | §5.2's code, numbered in its table's order: 0 `invalid_request`, 1 `not_found`, 2 `unavailable`, 3 `forbidden`, 4 `fanout_forbidden`, 5 `busy`, 6 `internal`, 7 `app` |
+| 7–5 | code, low bits | the three low bits of §5.2's code (below) |
 | 4–3 | cause | 0 for none, 1 `build`, 2 `config`, 3 `capability` |
 | 2 | detail | 1 when a detail follows |
 | 1 | message | 1 when a message follows |
-| 0 | extension | 0. A later version may define 1. |
+| 0 | code, high bit | 0 for a code from 0 to 7, 1 for a code from 8 to 15 |
+
+**The code** is §5.2's, numbered in its table's order: 0
+`invalid_request`, 1 `not_found`, 2 `unavailable`, 3 `forbidden`, 4
+`fanout_forbidden`, 5 `busy`, 6 `internal`, 7 `app`, 8 `expired`. Its
+number is bits 7–5, plus 8 when bit 0 is 1. This version defines no code
+from 9 to 15.
 
 So `0xa0` is `busy`, with no cause, detail or message. `0x50` is
-`unavailable` for `config`, and `0xe4` is `app` with a detail.
+`unavailable` for `config`, and `0xe4` is `app` with a detail. `0x01` is
+`expired`, and `0x03` is `expired` with a message.
+- **Why the code is split.** A code below 8 has the byte a three-bit
+  code and a last bit of 0 give it. An implementation that reads those
+  eight alone refuses a byte whose last bit is 1, and misreads none.
 - **The message** is for a human, never parsed (§5.2). An empty one has
   its bit set and length 0, and reads back empty, not absent.
 - **The detail** is a value of the operation's `error` type, encoded as
@@ -2798,10 +2911,10 @@ that applies, in this order:
 - a byte after a delete's seq (`trailing`);
 - an event whose time is unused (`time`);
 - then, reading an error's byte and what follows it:
+  - a code this version does not define, from 9 to 15 (`code`);
   - a cause on a code other than `unavailable`, or none on `unavailable`
     (`cause`);
   - a detail on a code other than `app` (`detail`);
-  - the extension bit set (`extension`);
   - a message cut short: no length byte, or fewer bytes than it states
     (`short`);
   - a message that is not UTF-8, as RFC 3629 defines it (`utf8`);
@@ -4344,7 +4457,8 @@ epoch**, which §7.6's `time` fields count from. It also gives each
 contract revision it lists an **index**. A later form can carry that
 small number in place of an interface id and a fingerprint. A catalog is
 never fetched, and no participant serves one on the bus, so no key form
-names one (§1.1).
+names one (§1.1). A caller that writes a compact deadline holds one too
+(§5.1).
 
 ```json
 {
@@ -4512,6 +4626,8 @@ is not TOML is **E000**, reported once, and it stops the load.
 - `frame` is another. Outside a plain stream whose template has no
   parameter, it is **E046**. It is a resource's own, so `[defaults]` and
   `[defaults.<kind>]` take none (E000).
+- `expires_ms` is an operation's own too, and no `[defaults]` table
+  takes it (E000). `[F: contracts/e014-expires, e000-expires-defaults]`
 - The same rules apply to `[defaults.<kind>]`, where `<kind>` decides.
 
 `[F: contracts/e014-field, e019-history, e046-frame-place]`
@@ -4596,6 +4712,7 @@ not. An implementation MUST report, for each fixture, exactly the codes
 | E049 | a deadband naming no field of the record type, or a field that is not an `int`, `fixed` or `counter` (§7.7) | per deadband entry |
 | E050 | timing a frame resource cannot keep (`timing.v1` §2.3): a `timing.deadline_ms` below its span; a deadband beside a `timing.deadline_ms`, unless its `max_records` × the frame's interval is at most the deadline, an unstated interval never; a `timing.lifespan_ms` | per condition: the deadline once, each deadband once, the lifespan once |
 | E051 | a packed type whose layout tag is 0 (§7.6), the tag a record of any other kind carries (§7.5); a type a profile derives aside | per type |
+| E052 | an operation's `expires_ms` not from 1 to 2^32 − 1 (§5.1) | per resource |
 | W101 | two resolved resources under one token whose templates overlap, with different types (the payload type, or an operation's request and response) | per pair |
 | W102 | an operation's request type has a top-level field named like a template parameter | per resource |
 | W103 | `encoding` or `attachment_encoding` written on a resource where no JSON Schema type takes it, judged on resolved types only (cascade 6) | per field (a defaulted one is silent) |
@@ -4862,6 +4979,16 @@ always present.
 | `encoding` | `json`, `cbor`, or `null` |
 | `idempotent`, `fanout`, `serving`, `replies`, `timeout_ms`, `priority` | resolved (§9.3); `timeout_ms` may be `null` |
 
+**An expiring operation** (§5.1) adds `expires_ms`, and no other
+resource has the member:
+
+| Member | Value |
+|---|---|
+| `expires_ms` | the integer declared |
+
+A contract with no expiring operation keeps its bytes, and its
+fingerprint. `[F: contracts/ok-expires, ok-resolved-operation]`
+
 **A type** is one of these:
 - `{"kind": "protobuf", "name": <fully qualified message>, "schema": <artifact id>}`;
 - `{"kind": "jsonschema", "name": <the $defs key, without any stem>, "schema": <artifact id>}`;
@@ -4875,13 +5002,15 @@ or `null` for "all".
 **Excluded:** `minor`, the interface's `summary`, and every `doc`. An
 operation's `summary` *type* is included, and so is `deprecated.reason`.
 
-**The format tag** is unchanged by authoring drafts 3 and 4. A contract
+**The format tag** is unchanged by authoring drafts 3, 4 and 5. A contract
 that lists no packed file has the canonical bytes, and the fingerprint, it
 had under draft 2. One that lists one holds the kind `packed`, which no
 earlier form holds, so the two cannot be confused. Draft 4 adds `frame`.
 A contract with no frame resource keeps its draft 3 bytes, and one with a
-frame resource holds a member no earlier form holds.
-`[F: contracts/ok-packed, ok-frame]`
+frame resource holds a member no earlier form holds. Draft 5 adds
+`expires_ms`, on the same terms: a contract with no expiring operation
+keeps its draft 4 bytes.
+`[F: contracts/ok-packed, ok-frame, ok-expires]`
 
 **Restrictions.** Every string, keys included, is printable ASCII
 (0x20–0x7E), and every number is in the **canonical domain**:
@@ -5169,6 +5298,9 @@ revision then refuses its frames by tag 15 times in 16.
 | `replies` many → one | compatible | |
 | An `error` or `summary` type added or removed | review | `error_type_changed`, `summary_type_changed` |
 | `serving`, `timeout_ms` or `priority` changed | review | `serving_changed`, `timeout_changed`, `priority_changed` |
+| `expires_ms` added | breaking (old callers state no deadline, and are refused) | `expiry_added` |
+| `expires_ms` removed | breaking (new callers state no deadline, and old owners refuse them) | `expiry_removed` |
+| `expires_ms` changed | review (how long an order stays valid) | `expiry_changed` |
 
 The request, response, error and summary types follow the type rules below.
 
@@ -6519,6 +6651,7 @@ section each was written against, whose pointer leads on.
 | `conformance/budget/` | §2.7, `lossless.json` and the reader's stall included |
 | `conformance/seed/` | §4.2 a late joiner's merge: `merge.json` the Zenoh timestamps' order, unstamped samples, and a tool's across two ids; `inband.json` §4.3's in-band stamps, plain and serial order, and a tool's and a consumer's across two runs; `snapshot.json` a seed over snapshots, their pages, asof, the omission rule and the revision that maps a collection's index; `held.json` a conditional read's reader: the held stamp it sends, and its merge of the answer |
 | `conformance/errors/` | §5.2: `forms.json` §7.5's error form, and every reply error it refuses read as the transport's, a router's `Timeout`, a querier's and one under another `Encoding` among them |
+| `conformance/calls/` | §5.1: `attachments.json` a request's attachment, its two forms told by their first byte, a caller's writes and an owner's reading; `deadlines.json` the deadline a caller states, and an owner's judgement of one |
 | `conformance/envelope/` | §7.5, a call's forms, an event and a snapshot's envelope included; `calls.json` §5.1's and §5.2's forms by an operation's types; `held.json` the held stamp, on a state GET and on its reply, and §4.2's answer of an owner to a conditional read |
 | `conformance/snapshot/` | §7.5, a snapshot's pages: their bytes, their reading and the paging rule |
 | `conformance/heartbeat/` | §7.5, a heartbeat and an owner heartbeat: a revision's collections and tag, a body's bytes and its refusals, a digest, a time under an epoch, an owner heartbeat's groups read with no contract and then through a catalog, another form on either key, and one body read both ways |
@@ -6529,7 +6662,7 @@ section each was written against, whose pointer leads on.
 | `conformance/archive/` | §4.4: `attachments.json` an archive reply's attachment, its two forms told by their length, the compact form's bytes and its reading through the archive's catalog and a revision, and every refusal |
 | `scenarios/grammar.md` | §1.3, §1.6 |
 | `scenarios/state.md` | §4; §1 in-band stamps through a router that stamps nothing and one that stamps, and §8.2's session posture; §7 runs, a record's and a random draw's, the run before the seq wraps, and a consumer's and a tool's late joiner across two runs, after their seed and inside it; §8 a replay filtered and ordered by each event's time, against the seqs, an unknown time and a run change among them, and two puts that carry no event; §9 an archive within a run and across two; §10 a late joiner's seed; §11 its merge's open cases; §12 S4's check reads beside a router that is declaring, where its recorder can hear a read that freezes a node; §13 a stream key's seq wrapping, and kept across a takeover; §14 a collection's snapshot in pages, a member read, a page lost, `Latest`'s control, a delete beyond the window and two instances answering; §15 a stray `reply_del`, and an owner on an earlier revision whose state is per key; §16 a conditional read answered by the held stamp alone, and whole after a put, for another stamp, for a payload that is no held stamp, on every other kind of GET, after a delete and across a restart, and a reader's merge of each answer |
-| `scenarios/operations.md` | §5, §6; §9 a call's forms for each kind of type, the as-of mark, an owner's error beside a router's `Timeout`, a querier's and a malformed one, an earlier version's envelope read as the transport's, and a request under another `Encoding` refused |
+| `scenarios/operations.md` | §5, §6; §9 a call's forms for each kind of type, the as-of mark, an owner's error beside a router's `Timeout`, a querier's and a malformed one, an earlier version's envelope read as the transport's, and a request under another `Encoding` refused; §10 a call's deadline: refused once passed, run within it, required by an expiring operation, in both forms of the attachment, and run by an owner that cannot trust its clock |
 | `scenarios/presence.md` | §1.5, §3.2, §3.3, §8.1–§8.2; §4 the handler rule on the watch session's round trip; §7–§9 what a complete presence read is: a session cut off, before a read or while it runs, a withdrawal heard live, a read beside a liveliness subscriber, each observing the reader's own verdict; §10 the round trip at a population, its GET matching no token, subscribers without history and a namespace's, a round trip lost with its transport, and a read that runs to the interests timeout; a watch session in no namespace on the wire keys, a round trip through a watch session cut off, and a move unconfirming what a reader holds; a reopen telling every token, the round trip after it waiting for them, and one round trip and one read at a time; step 10's counts, the reader's own sessions'; what a black box is judged on there, at what period its output is sampled, and one that prints nothing while its link is cut; Appendix B |
 | `scenarios/bindings.md` | §3.2; §6 a binding's order kept by the descriptor |
 | `scenarios/retrieval.md` | §8.4 |
@@ -6570,6 +6703,7 @@ E019; `frame`: E046).
 | `rate`, `retention` | — | — | required | — | no |
 | `request`, `response` | — | — | — | required | no |
 | `error`, `summary`, `idempotent`, `fanout`, `serving`, `replies`, `timeout_ms` | — | — | — | ✓ | yes, except `error` and `summary` |
+| `expires_ms` | — | — | — | ✓ | no |
 
 **Published annotation vocabularies** (W105 outside them): the
 profile's own table replaces its interim one.
@@ -6829,6 +6963,22 @@ brief:
     and its identity, the JSON form's members, or to the refusal's token,
     the first in §4.4's order, with its `confirmed` where it was read
     (`reads`).
+- **`calls/`**: a request's attachment, and its deadline.
+  - What a call carries, the caller's catalog epoch or none → the
+    attachment's form, a compact one's bytes in hex and a JSON one's
+    object, or none (`attachments.json`'s `writes`).
+  - An attachment's bytes and the owner's deployment epoch → its claim,
+    `actor` and `request_id`, and its `not_after` in seconds since the
+    Unix epoch, or the refusal's token, `length` or `not_after`
+    (`reads`).
+  - The instant a caller makes a call, the operation's `expires_ms` or
+    none, and what the caller asks → the `not_after` it states, or none
+    (`deadlines.json`'s `states`).
+  - A caller's clock and a call's `not_after` → whether it may still
+    send the call (`sends`).
+  - An owner's clock, a call's `not_after` or none, whether the
+    operation expires, and the tolerance → `run`, `expired`,
+    `invalid_request` or `run_untrusted` (`judgements`).
 - **`catalog/`**: a catalog's text → its id, or the reader's refusal,
   the first in §8.6's order (`documents.json`). A catalog's text → its
   JCS bytes, their sha256 and its id (`ids.json`). Named catalogs, each a

@@ -822,3 +822,22 @@ reads, every refusal; every accepted read writes back).
   `qos()`. `a_puts_allowance_is_the_measured_bound` pins the bound measured
   on rf0's face, and `tests/examples.rs` reads modem.v3's frames against
   RF's and LoRa's batches with it.
+
+- **`deadline`** (#1212, core 0.122 §5.1 O7 and O8): a call's deadline
+  and the request attachment that carries it. `read(bytes, epoch)` reads
+  both forms, the deadline first and alone (`Refusal::Length`,
+  `NotAfter`), then the `Claim`; `write(claim, not_after, catalog_epoch)`
+  picks the form, compact (`0x00 · t32` from the deployment epoch) only
+  with a catalog epoch and no stated claim; `state` is the deadline a
+  caller states (the soonest bound, rounded up to the second), `passed`
+  whether it may still send, and `judge(Clock, deadline, expiring,
+  tolerance)` the owner's `Verdict` (`Run`, `RunUntrusted`, `Expired`,
+  `InvalidRequest`). The JSON form's `not_after` counts from the Unix
+  epoch, so it needs no catalog. `contract::Operation::expires_ms`
+  (`EXPIRES_MS_MAX`, E052; canonical only when declared; `compat`'s
+  `expiry_added`, `expiry_removed`, `expiry_changed`).
+  `envelope::Code::Expired` is the ninth code: the error byte's bit 0 is
+  the code's high bit, a code from 9 to 15 is `wire::Refusal::Code`, and
+  `Refusal::Extension` is gone. `tests/conformance.rs` runs
+  `spec/conformance/calls/` (`call_attachments`, `call_deadlines`); the
+  fixtures were computed by two Python readings kept out of the repo.

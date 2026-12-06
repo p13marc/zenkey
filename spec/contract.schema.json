@@ -792,6 +792,16 @@
           ],
           "default": null
         },
+        "expires_ms": {
+          "description": "An expiring operation's (core §5.1, O8; draft 5): its calls are\nvoid this many milliseconds after they are made, 1 to 2^32 − 1\n(E052). An operation's alone, never defaulted. The schema states\nno range: a value outside it is E052's to refuse, where a shape\nthe schema refuses is E000.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "default": null,
+          "minimum": 0
+        },
         "explicit": {
           "type": [
             "boolean",

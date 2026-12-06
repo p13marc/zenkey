@@ -165,6 +165,12 @@
 //!   0.94; #985's C4c): each type's tag and a packed type's layout, the
 //!   request, value, summary and error written, and an owner's read of a
 //!   request, refused `invalid_request`.
+//! - [`deadline`]: a call's deadline and the attachment that carries it
+//!   (core §5.1's O7 and O8, 0.122; #1212): the attachment's two forms,
+//!   JSON and the 5-byte compact one, a caller's writes and an owner's
+//!   reading, the deadline a caller states, and an owner's judgement of
+//!   one: run, `expired`, `invalid_request`, or run by a clock it cannot
+//!   trust.
 //! - [`heartbeat`]: the zk2c envelope's form 6 (core §7.5, 0.81; #978's
 //!   F1): a revision's collections (its `state` and `@state` resources with
 //!   a horizon above 0) as a [`heartbeat::Layout`] with its tag, a body
@@ -197,6 +203,7 @@ pub mod collection;
 pub mod compat;
 pub mod config;
 pub mod contract;
+pub mod deadline;
 pub mod decode;
 pub mod descriptor;
 pub mod desired;

@@ -377,6 +377,34 @@ async fn the_tcgui_backend_is_called_fanned_out_and_read() {
     assert_eq!(who, ["h-1/tc", "h-2/tc"]);
     assert!(replies.values().all(|v| v.results["link"] == "up"));
 
+    // A deadline (O8, #1212) through the generated wrappers. One ahead of
+    // every clock here changes no answer: both hosts run the fan-out.
+    let fleet = tool
+        .fleet()
+        .with_timeout(T)
+        .with_expiry(Duration::from_secs(60));
+    let in_time = fleet
+        .diagnostics(tc_netif_v1::types::DiagnosticsRequest {
+            interface: "eth0".into(),
+            namespace: "default".into(),
+            target: None,
+            timeout_ms: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(in_time.repliers.len(), 2, "both hosts ran it in time");
+    assert!(in_time.refusals.is_empty());
+    // One already past is `expired`, and is not sent: no owner's mark.
+    let late = tc_netif_v1::Client::new(&ui, &["*/tc"])
+        .unwrap()
+        .with_deadline(std::time::SystemTime::now() - Duration::from_secs(60));
+    let refused = tc_netif_v1::Api::interfaces_set(&late, &h1, "default", "eth0", enable())
+        .await
+        .unwrap();
+    let env = refused.refusal().unwrap();
+    assert!(env.is_expired(), "{env:?}");
+    assert!(env.form.is_none(), "no owner made this refusal: {env:?}");
+
     // Current state, typed, from every bound provider (S4).
     let mut b = ServiceBuilder::new(
         &ui,

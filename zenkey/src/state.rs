@@ -181,6 +181,9 @@ pub struct Minter {
     last: Mutex<Option<Timestamp>>,
     offset_ms: AtomicI64,
     ahead: AtomicBool,
+    /// The application's word that this owner's clock reads no instant it
+    /// trusts ([`Minter::set_clock_unknown`]).
+    clock_unknown: AtomicBool,
     /// The guard's hold, for what reports it (`health.v1` §2.5): the offset
     /// last measured while it holds, `None` while it does not. Receivers
     /// are woken on a change of hold only; the offset is kept current.
@@ -243,6 +246,7 @@ impl Minter {
             last: Mutex::new(None),
             offset_ms: AtomicI64::new(0),
             ahead: AtomicBool::new(false),
+            clock_unknown: AtomicBool::new(false),
             held: tokio::sync::watch::Sender::new(None),
             session_hlc: timestamping(session),
             runs: Mutex::new(Runs::default()),
@@ -703,6 +707,40 @@ impl Minter {
     #[must_use]
     pub fn is_ahead(&self) -> bool {
         self.ahead.load(Ordering::Relaxed)
+    }
+
+    /// Says whether this owner's clock is unknown: a clock its application
+    /// does not trust to read the time, one never set since power-up among
+    /// them. While it is, the owner refuses no call `expired` (core §5.1,
+    /// O8, "A clock it cannot trust"): a call that states a deadline runs,
+    /// and is counted apart (`Service::calls_run_untrusted`). It changes
+    /// nothing else: an event's time is the caller's to leave unknown
+    /// (`EventWriter::put_untimed`), and stamps are minted as before.
+    pub fn set_clock_unknown(&self, unknown: bool) {
+        self.clock_unknown.store(unknown, Ordering::Relaxed);
+    }
+
+    /// Whether the application said this owner's clock is unknown
+    /// ([`Minter::set_clock_unknown`]).
+    #[must_use]
+    pub fn clock_unknown(&self) -> bool {
+        self.clock_unknown.load(Ordering::Relaxed)
+    }
+
+    /// The clock a call's deadline is judged by (core §5.1, O8): unknown
+    /// by the application's word, ahead while the clock guard holds (§4.3),
+    /// else the session's clock now, offset as [`Minter::simulate_offset`]
+    /// says, in milliseconds since the Unix epoch.
+    pub(crate) fn clock_trust(&self) -> zenkey_model::deadline::Clock {
+        use zenkey_model::deadline::Clock;
+        if self.clock_unknown() {
+            Clock::Unknown
+        } else if self.is_ahead() {
+            Clock::Ahead
+        } else {
+            let ms = self.now().get_time().to_duration().as_millis();
+            Clock::At(i128::try_from(ms).unwrap_or(i128::MAX))
+        }
     }
 
     /// The guard's hold as a watch: `Some(offset)` while it holds this

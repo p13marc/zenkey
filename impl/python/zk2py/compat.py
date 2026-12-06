@@ -985,6 +985,17 @@ def _operation_rules(v: Verdict, a: dict[str, Any], b: dict[str, Any]) -> None:
         v.add(BREAKING, "fanout_forbidden", "fanout allowed → forbidden")
     if a["replies"] == "one" and b["replies"] == "many":
         v.add(BREAKING, "replies_many", "replies one → many")
+    # core 0.122 (#1212): "`expires_ms` added | breaking (old callers state
+    # no deadline, and are refused)", "removed | breaking (new callers state
+    # no deadline, and old owners refuse them)", "changed | review". The
+    # member is an expiring operation's alone (§9.5), absent otherwise.
+    ea, eb = a.get("expires_ms"), b.get("expires_ms")
+    if ea is None and eb is not None:
+        v.add(BREAKING, "expiry_added", f"expires_ms added: {eb}")
+    elif ea is not None and eb is None:
+        v.add(BREAKING, "expiry_removed", f"expires_ms removed: {ea}")
+    elif ea != eb:
+        v.add(REVIEW, "expiry_changed", f"expires_ms {ea} → {eb}")
 
 
 # ===========================================================================

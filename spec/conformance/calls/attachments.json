@@ -1,0 +1,677 @@
+{
+  "description": "core §5.1, \"Call metadata\" (O7, O8): a request's attachment in its two forms. Computed twice, by two readings of the text that shared no code, never blessed. `writes`: what a call carries (`actor` and `request_id`, each a string or `null`; `claim`, whether it carries a claim at all, since a claim with neither member is written `{}` where there is no deadline; `not_after`, the deadline in whole seconds since the Unix epoch, or `null`) and `catalog_epoch`, the deployment epoch of the catalog the caller was given, `null` with none → `form`, `compact`, `json` or `null` for no attachment. A compact one gives its 5 bytes in hex. A JSON one gives its `value`: any JSON text of that object is right, its members in any order. `reads`: an attachment's bytes in hex (`text` repeats them where they are text) and `epoch`, the owner's deployment epoch, its catalog's or 0 with none → `claim`, `{actor, request_id}` or `null` where the claim is not read, and `not_after` in whole seconds since the Unix epoch or `null`; or `{\"refused\": token}` for a deadline the owner cannot read, `length` (a first byte of 0x00 on any length but 5) or `not_after` (no integer from 0 to 2^53 − 1 written as digits alone), which its owner answers `invalid_request`. The deadline is read first and alone, so a claim of another type leaves the deadline read.",
+  "writes": [
+    {
+      "note": "a deadline alone, by a caller given a catalog: 5 bytes, an hour after the epoch",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 1767229200
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "compact",
+        "hex": "0000000e10"
+      }
+    },
+    {
+      "note": "the same deadline by a caller given no catalog: JSON, in seconds since the Unix epoch",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 1767229200
+      },
+      "catalog_epoch": null,
+      "expect": {
+        "form": "json",
+        "value": {
+          "not_after": 1767229200
+        }
+      }
+    },
+    {
+      "note": "a deadline at the epoch itself: t32 is 0",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 1767225600
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "compact",
+        "hex": "0000000000"
+      }
+    },
+    {
+      "note": "the last second a compact deadline holds",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 6062192895
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "compact",
+        "hex": "00ffffffff"
+      }
+    },
+    {
+      "note": "2^32 seconds after the epoch: no compact form",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 6062192896
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "json",
+        "value": {
+          "not_after": 6062192896
+        }
+      }
+    },
+    {
+      "note": "a second before the epoch: no compact form",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 1767225599
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "json",
+        "value": {
+          "not_after": 1767225599
+        }
+      }
+    },
+    {
+      "note": "a catalog whose epoch is 0 counts from the Unix epoch",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 1796515200
+      },
+      "catalog_epoch": 0,
+      "expect": {
+        "form": "compact",
+        "hex": "006b14a580"
+      }
+    },
+    {
+      "note": "an actor beside the deadline: JSON, though a catalog was given",
+      "call": {
+        "actor": "ops@ws-01",
+        "request_id": null,
+        "claim": true,
+        "not_after": 1767225660
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "json",
+        "value": {
+          "actor": "ops@ws-01",
+          "not_after": 1767225660
+        }
+      }
+    },
+    {
+      "note": "a request id beside the deadline: JSON",
+      "call": {
+        "actor": null,
+        "request_id": "r-42",
+        "claim": true,
+        "not_after": 1767225660
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "json",
+        "value": {
+          "request_id": "r-42",
+          "not_after": 1767225660
+        }
+      }
+    },
+    {
+      "note": "both, and a deadline",
+      "call": {
+        "actor": "ops@ws-01",
+        "request_id": "r-42",
+        "claim": true,
+        "not_after": 1767225660
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "json",
+        "value": {
+          "actor": "ops@ws-01",
+          "request_id": "r-42",
+          "not_after": 1767225660
+        }
+      }
+    },
+    {
+      "note": "both, and no deadline: the claim alone",
+      "call": {
+        "actor": "ops@ws-01",
+        "request_id": "r-42",
+        "claim": true,
+        "not_after": null
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "json",
+        "value": {
+          "actor": "ops@ws-01",
+          "request_id": "r-42"
+        }
+      }
+    },
+    {
+      "note": "a claim with neither member and no deadline: `{}`",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": true,
+        "not_after": null
+      },
+      "catalog_epoch": null,
+      "expect": {
+        "form": "json",
+        "value": {}
+      }
+    },
+    {
+      "note": "a claim with neither member carries none: the deadline is compact",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": true,
+        "not_after": 1767225660
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": "compact",
+        "hex": "000000003c"
+      }
+    },
+    {
+      "note": "nothing to carry: no attachment",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": null
+      },
+      "catalog_epoch": 1767225600,
+      "expect": {
+        "form": null
+      }
+    },
+    {
+      "note": "nothing to carry, and no catalog",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": null
+      },
+      "catalog_epoch": null,
+      "expect": {
+        "form": null
+      }
+    },
+    {
+      "note": "the greatest deadline JSON states",
+      "call": {
+        "actor": null,
+        "request_id": null,
+        "claim": false,
+        "not_after": 9007199254740991
+      },
+      "catalog_epoch": null,
+      "expect": {
+        "form": "json",
+        "value": {
+          "not_after": 9007199254740991
+        }
+      }
+    }
+  ],
+  "reads": [
+    {
+      "note": "the compact form, an hour after the owner's epoch",
+      "hex": "0000000e10",
+      "epoch": 1767225600,
+      "expect": {
+        "claim": null,
+        "not_after": 1767229200
+      }
+    },
+    {
+      "note": "the same bytes by an owner given no catalog: counted from 0",
+      "hex": "0000000e10",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": 3600
+      }
+    },
+    {
+      "note": "t32 of 0 is the epoch",
+      "hex": "0000000000",
+      "epoch": 1767225600,
+      "expect": {
+        "claim": null,
+        "not_after": 1767225600
+      }
+    },
+    {
+      "note": "t32 of all ones is an instant, 2^32 - 1 seconds after the epoch",
+      "hex": "00ffffffff",
+      "epoch": 1767225600,
+      "expect": {
+        "claim": null,
+        "not_after": 6062192895
+      }
+    },
+    {
+      "note": "0x00 alone",
+      "hex": "00",
+      "epoch": 1767225600,
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "0x00 and three bytes",
+      "hex": "00000e10",
+      "epoch": 1767225600,
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "0x00 and five bytes",
+      "hex": "000000000e10",
+      "epoch": 1767225600,
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "0x00 before a JSON object: the first byte decides",
+      "hex": "007b226e6f745f6166746572223a357d",
+      "epoch": 1767225600,
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "the JSON form of the first case's instant: the two forms read alike",
+      "hex": "7b226e6f745f6166746572223a313736373232393230307d",
+      "epoch": 1767225600,
+      "expect": {
+        "claim": {
+          "actor": null,
+          "request_id": null
+        },
+        "not_after": 1767229200
+      },
+      "text": "{\"not_after\":1767229200}"
+    },
+    {
+      "note": "JSON is counted from the Unix epoch, whatever the owner's epoch",
+      "hex": "7b226e6f745f6166746572223a333630307d",
+      "epoch": 1767225600,
+      "expect": {
+        "claim": {
+          "actor": null,
+          "request_id": null
+        },
+        "not_after": 3600
+      },
+      "text": "{\"not_after\":3600}"
+    },
+    {
+      "note": "a claim and a deadline",
+      "hex": "7b226163746f72223a226f70734077732d3031222c22726571756573745f6964223a22722d3432222c226e6f745f6166746572223a313736373232353636307d",
+      "epoch": 1767225600,
+      "expect": {
+        "claim": {
+          "actor": "ops@ws-01",
+          "request_id": "r-42"
+        },
+        "not_after": 1767225660
+      },
+      "text": "{\"actor\":\"ops@ws-01\",\"request_id\":\"r-42\",\"not_after\":1767225660}"
+    },
+    {
+      "note": "a claim alone",
+      "hex": "7b226163746f72223a226f70734077732d3031222c22726571756573745f6964223a22722d3432227d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": "ops@ws-01",
+          "request_id": "r-42"
+        },
+        "not_after": null
+      },
+      "text": "{\"actor\":\"ops@ws-01\",\"request_id\":\"r-42\"}"
+    },
+    {
+      "note": "an actor alone",
+      "hex": "7b226163746f72223a226f70734077732d3031227d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": "ops@ws-01",
+          "request_id": null
+        },
+        "not_after": null
+      },
+      "text": "{\"actor\":\"ops@ws-01\"}"
+    },
+    {
+      "note": "an empty object: a claim with neither member",
+      "hex": "7b7d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": null,
+          "request_id": null
+        },
+        "not_after": null
+      },
+      "text": "{}"
+    },
+    {
+      "note": "other members are ignored",
+      "hex": "7b226163746f72223a2261222c227472616365223a5b312c325d2c226e6f745f6166746572223a377d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": "a",
+          "request_id": null
+        },
+        "not_after": 7
+      },
+      "text": "{\"actor\":\"a\",\"trace\":[1,2],\"not_after\":7}"
+    },
+    {
+      "note": "white space before the object",
+      "hex": "200a7b226e6f745f6166746572223a20377d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": null,
+          "request_id": null
+        },
+        "not_after": 7
+      },
+      "text": " \n{\"not_after\": 7}"
+    },
+    {
+      "note": "an actor of another type leaves the claim unread, and the deadline read",
+      "hex": "7b226163746f72223a312c22726571756573745f6964223a2272222c226e6f745f6166746572223a377d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": 7
+      },
+      "text": "{\"actor\":1,\"request_id\":\"r\",\"not_after\":7}"
+    },
+    {
+      "note": "a null request id leaves the claim unread",
+      "hex": "7b226163746f72223a2261222c22726571756573745f6964223a6e756c6c7d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "{\"actor\":\"a\",\"request_id\":null}"
+    },
+    {
+      "note": "not_after of 0",
+      "hex": "7b226e6f745f6166746572223a307d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": null,
+          "request_id": null
+        },
+        "not_after": 0
+      },
+      "text": "{\"not_after\":0}"
+    },
+    {
+      "note": "the greatest not_after",
+      "hex": "7b226e6f745f6166746572223a393030373139393235343734303939317d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": null,
+          "request_id": null
+        },
+        "not_after": 9007199254740991
+      },
+      "text": "{\"not_after\":9007199254740991}"
+    },
+    {
+      "note": "2^53",
+      "hex": "7b226e6f745f6166746572223a393030373139393235343734303939327d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":9007199254740992}"
+    },
+    {
+      "note": "a string",
+      "hex": "7b226e6f745f6166746572223a2231373637323235363630227d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":\"1767225660\"}"
+    },
+    {
+      "note": "null",
+      "hex": "7b226e6f745f6166746572223a6e756c6c7d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":null}"
+    },
+    {
+      "note": "a negative number",
+      "hex": "7b226e6f745f6166746572223a2d317d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":-1}"
+    },
+    {
+      "note": "-0 is no integer of §8.6",
+      "hex": "7b226e6f745f6166746572223a2d307d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":-0}"
+    },
+    {
+      "note": "a fraction",
+      "hex": "7b226e6f745f6166746572223a372e307d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":7.0}"
+    },
+    {
+      "note": "an exponent",
+      "hex": "7b226e6f745f6166746572223a3765307d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":7e0}"
+    },
+    {
+      "note": "an array",
+      "hex": "7b226e6f745f6166746572223a5b375d7d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":[7]}"
+    },
+    {
+      "note": "true",
+      "hex": "7b226e6f745f6166746572223a747275657d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"not_after\":true}"
+    },
+    {
+      "note": "a deadline it cannot read beside a claim it can",
+      "hex": "7b226163746f72223a2261222c226e6f745f6166746572223a22736f6f6e227d",
+      "epoch": 0,
+      "expect": {
+        "refused": "not_after"
+      },
+      "text": "{\"actor\":\"a\",\"not_after\":\"soon\"}"
+    },
+    {
+      "note": "no attachment's bytes",
+      "hex": "",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      }
+    },
+    {
+      "note": "the bytes of a summary reply's attachment: no JSON text",
+      "hex": "73756d6d617279",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      }
+    },
+    {
+      "note": "0x01 begins neither form",
+      "hex": "010000000e",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      }
+    },
+    {
+      "note": "0xff begins neither form",
+      "hex": "ff0000000e",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      }
+    },
+    {
+      "note": "a JSON array",
+      "hex": "5b375d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "[7]"
+    },
+    {
+      "note": "a JSON number",
+      "hex": "37",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "7"
+    },
+    {
+      "note": "a JSON string that names the member",
+      "hex": "226e6f745f616674657222",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "\"not_after\""
+    },
+    {
+      "note": "an object cut short is no JSON text, so it states nothing",
+      "hex": "7b226e6f745f6166746572223a37",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "{\"not_after\":7"
+    },
+    {
+      "note": "a trailing comma is no JSON text",
+      "hex": "7b226e6f745f6166746572223a372c7d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "{\"not_after\":7,}"
+    },
+    {
+      "note": "NaN is no JSON number (RFC 8259): the bytes are no JSON text, and state nothing",
+      "hex": "7b226e6f745f6166746572223a4e614e7d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "{\"not_after\":NaN}"
+    },
+    {
+      "note": "-Infinity beside a claim: no JSON text, so no claim either",
+      "hex": "7b226163746f72223a2261222c226e6f745f6166746572223a2d496e66696e6974797d",
+      "epoch": 0,
+      "expect": {
+        "claim": null,
+        "not_after": null
+      },
+      "text": "{\"actor\":\"a\",\"not_after\":-Infinity}"
+    },
+    {
+      "note": "not_after inside another member is not the object's",
+      "hex": "7b22636c61696d223a7b226e6f745f6166746572223a2278227d7d",
+      "epoch": 0,
+      "expect": {
+        "claim": {
+          "actor": null,
+          "request_id": null
+        },
+        "not_after": null
+      },
+      "text": "{\"claim\":{\"not_after\":\"x\"}}"
+    }
+  ]
+}

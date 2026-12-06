@@ -107,6 +107,19 @@ fn resource(v: &Value, i: usize) -> Result<Resource, BundleError> {
             serving: de(m, "serving", &at)?,
             replies: de(m, "replies", &at)?,
             timeout_ms: de(m, "timeout_ms", &at)?,
+            expires_ms: match m.get("expires_ms") {
+                None => None,
+                Some(_) => {
+                    let ms: u64 = de(m, "expires_ms", &at)?;
+                    if !(1..=crate::contract::EXPIRES_MS_MAX).contains(&ms) {
+                        return Err(shape(
+                            &at,
+                            format!("`expires_ms` is {ms}, not from 1 to 2^32 - 1"),
+                        ));
+                    }
+                    Some(ms)
+                }
+            },
             priority: de(m, "priority", &at)?,
         })
     } else {

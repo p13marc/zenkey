@@ -1238,6 +1238,7 @@ fn resource_view(r: &Resource) -> ResourceView {
             serving: o.serving,
             replies: o.replies,
             timeout_ms: o.timeout_ms,
+            expires_ms: o.expires_ms,
             priority: o.priority,
         },
     };

@@ -1,0 +1,18 @@
+# operations.md §10: an expiring operation, whose calls are void a minute
+# after they are made (core §5.1, O8), and one that does not expire.
+[interface]
+name = "orders"
+major = 1
+minor = 0
+
+[resources.halt]
+kind = "operation"
+request = { raw = "text/plain" }
+response = { raw = "text/plain" }
+expires_ms = 60000
+
+[resources.note]
+kind = "operation"
+request = { raw = "text/plain" }
+response = { raw = "text/plain" }
+idempotent = true

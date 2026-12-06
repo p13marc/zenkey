@@ -300,6 +300,7 @@ pub const CODES: &[(&str, &str)] = &[
         "E051",
         "a packed type whose layout tag is 0, the tag a record of any other kind carries",
     ),
+    ("E052", "an operation's `expires_ms` not from 1 to 2^32 − 1"),
     (
         "W101",
         "overlapping templates under one kind token carry different types",

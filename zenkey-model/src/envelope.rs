@@ -7,14 +7,15 @@
 //!
 //! ```text
 //! error, a reply error's payload   CH · run · seq · byte · message? · detail?
-//! byte                             code (bits 7–5) · cause (4–3) · detail (2) · message (1) · extension (0)
+//! byte                             code, low bits (bits 7–5) · cause (4–3) · detail (2) · message (1) · code, high bit (0)
 //! message                          a length byte, 0 to 255 · that many bytes of UTF-8
 //! detail                           every byte after the message, or after the byte without one
 //! ```
 //!
-//! The code is §5.2's ([`Code`], numbered in its table's order), the cause
-//! 0 for none or one of `unavailable`'s three ([`Cause`]), and the
-//! extension bit 0. [`ErrorByte::read`] reads the byte alone,
+//! The code is §5.2's ([`Code`], numbered in its table's order: bits 7–5,
+//! plus 8 when bit 0 is 1, so `expired`, the ninth, is `0x01`; core 0.122,
+//! #1212), and the cause 0 for none or one of `unavailable`'s three
+//! ([`Cause`]). [`ErrorByte::read`] reads the byte alone,
 //! [`crate::wire::read_reply_err`] a payload, [`ErrorForm::read`] a payload
 //! by its `Encoding` first, and [`ErrorForm::write`] writes one, its
 //! message [`cut`] to 255 bytes. Every owner answers in it since core 0.94
@@ -35,7 +36,7 @@ use thiserror::Error;
 use crate::wire::{self, Form, Header, Refusal, Stamp, Tag};
 
 /// The core error codes.
-pub const CODES: [&str; 8] = [
+pub const CODES: [&str; 9] = [
     "invalid_request",
     "not_found",
     "unavailable",
@@ -44,14 +45,16 @@ pub const CODES: [&str; 8] = [
     "busy",
     "internal",
     "app",
+    "expired",
 ];
 
 /// The causes `unavailable` carries (r3.3 D4).
 pub const CAUSES: [&str; 3] = ["build", "config", "capability"];
 
-/// A core error code (§5.2), numbered in its table's order: the number is
-/// the error form's bits 7–5 (§7.5), and three bits hold eight, so no
-/// code of the form is unknown.
+/// A core error code (§5.2), numbered in its table's order. The number's
+/// three low bits are the error form's bits 7–5 and its high bit the
+/// form's bit 0 (§7.5): four bits hold sixteen numbers, this version
+/// defines nine, and the parse refuses 9 to 15 ([`Refusal::Code`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Code {
     InvalidRequest,
@@ -62,11 +65,15 @@ pub enum Code {
     Busy,
     Internal,
     App,
+    /// The call's deadline had passed when it reached its owner, which
+    /// did not run it (core §5.1, O8): the owner's own refusal, before any
+    /// handler.
+    Expired,
 }
 
 impl Code {
     /// Every code, in §5.2's order.
-    pub const ALL: [Code; 8] = [
+    pub const ALL: [Code; 9] = [
         Code::InvalidRequest,
         Code::NotFound,
         Code::Unavailable,
@@ -75,18 +82,19 @@ impl Code {
         Code::Busy,
         Code::Internal,
         Code::App,
+        Code::Expired,
     ];
 
-    /// Its number, from 0 to 7.
+    /// Its number, from 0 to 8.
     #[must_use]
     pub const fn number(self) -> u8 {
         self as u8
     }
 
-    /// The code of a number, `None` above 7.
+    /// The code of a number, `None` above 8.
     #[must_use]
     pub const fn from_number(n: u8) -> Option<Code> {
-        if n < 8 {
+        if (n as usize) < Code::ALL.len() {
             Some(Code::ALL[n as usize])
         } else {
             None
@@ -150,11 +158,11 @@ impl std::fmt::Display for Cause {
     }
 }
 
-/// An error form's first byte after its stamp (core 0.92 §7.5), its bits
-/// numbered from 7: the code (7–5), the cause (4–3), whether a detail
-/// follows (2), whether a message follows (1), and the extension bit (0),
-/// which this version leaves 0. So `0xa0` is `busy`, `0x50` is
-/// `unavailable` for `config`, and `0xe4` is `app` with a detail.
+/// An error form's first byte after its stamp (core §7.5), its bits
+/// numbered from 7: the code's three low bits (7–5), the cause (4–3),
+/// whether a detail follows (2), whether a message follows (1), and the
+/// code's high bit (0). So `0xa0` is `busy`, `0x50` is `unavailable` for
+/// `config`, `0xe4` is `app` with a detail, and `0x01` is `expired`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ErrorByte {
     pub code: Code,
@@ -169,11 +177,12 @@ impl ErrorByte {
     ///
     /// # Errors
     ///
-    /// [`Refusal::Cause`], [`Refusal::Detail`] ([`ErrorByte::check`]) or
-    /// [`Refusal::Extension`], in that order.
+    /// [`Refusal::Code`], then [`Refusal::Cause`] or [`Refusal::Detail`]
+    /// ([`ErrorByte::check`]), in that order.
     pub fn read(byte: u8) -> Result<ErrorByte, Refusal> {
+        let number = (byte >> 5) | ((byte & 1) << 3);
         let b = ErrorByte {
-            code: Code::ALL[usize::from(byte >> 5)],
+            code: Code::from_number(number).ok_or(Refusal::Code(number))?,
             cause: match (byte >> 3) & 0b11 {
                 0 => None,
                 n => Some(Cause::ALL[usize::from(n - 1)]),
@@ -182,9 +191,6 @@ impl ErrorByte {
             message: byte & 0b10 != 0,
         };
         b.check()?;
-        if byte & 1 != 0 {
-            return Err(Refusal::Extension);
-        }
         Ok(b)
     }
 
@@ -208,17 +214,19 @@ impl ErrorByte {
         Ok(())
     }
 
-    /// The byte, its extension bit 0.
+    /// The byte: the code's low bits lead it, and its high bit ends it.
     #[must_use]
     pub const fn byte(self) -> u8 {
         let cause = match self.cause {
             Some(c) => c.number(),
             None => 0,
         };
-        (self.code.number() << 5)
+        let code = self.code.number();
+        ((code & 0b111) << 5)
             | (cause << 3)
             | ((self.detail as u8) << 2)
             | ((self.message as u8) << 1)
+            | (code >> 3)
     }
 }
 
@@ -470,8 +478,9 @@ mod tests {
             .collect()
     }
 
-    /// Core 0.92 §7.5's worked bytes: `0xa0` is `busy`, `0x50` is
-    /// `unavailable` for `config`, and `0xe4` is `app` with a detail.
+    /// Core §7.5's worked bytes: `0xa0` is `busy`, `0x50` is
+    /// `unavailable` for `config`, `0xe4` is `app` with a detail, `0x01`
+    /// is `expired` and `0x03` is `expired` with a message.
     #[test]
     fn the_error_bytes_worked_in_the_text() {
         let read = |b| ErrorByte::read(b).map(|e| (e.code, e.cause, e.detail, e.message));
@@ -481,11 +490,51 @@ mod tests {
             Ok((Code::Unavailable, Some(Cause::Config), false, false))
         );
         assert_eq!(read(0xe4), Ok((Code::App, None, true, false)));
+        assert_eq!(read(0x01), Ok((Code::Expired, None, false, false)));
+        assert_eq!(read(0x03), Ok((Code::Expired, None, false, true)));
         for code in Code::ALL {
             assert_eq!(Code::from_number(code.number()), Some(code));
             assert_eq!(Code::from_name(code.as_str()), Some(code));
         }
-        assert_eq!(Code::from_number(8), None);
+        assert_eq!(Code::from_number(9), None);
+    }
+
+    /// Core 0.122 §7.5: the code's high bit is the byte's bit 0. Every
+    /// byte of a code from 0 to 8 writes back, the first eight codes keep
+    /// the bytes a three-bit code gave them, and a code from 9 to 15 is
+    /// refused `code` before its cause or its detail is read.
+    #[test]
+    fn the_code_is_split_across_the_byte() {
+        for byte in 0..=u8::MAX {
+            let number = (byte >> 5) | ((byte & 1) << 3);
+            match ErrorByte::read(byte) {
+                Ok(b) => {
+                    assert_eq!(b.byte(), byte, "{byte:#04x} writes back");
+                    assert_eq!(b.code.number(), number);
+                }
+                Err(Refusal::Code(n)) => {
+                    assert!((9..=15).contains(&n), "{byte:#04x}");
+                    assert_eq!(n, number);
+                }
+                Err(r) => assert!(number <= 8, "{byte:#04x} {r}"),
+            }
+        }
+        for code in Code::ALL.into_iter().take(8) {
+            let b = ErrorByte {
+                code,
+                cause: (code == Code::Unavailable).then_some(Cause::Build),
+                detail: false,
+                message: false,
+            };
+            assert_eq!(b.byte() & 1, 0, "{code}");
+            assert_eq!(b.byte() >> 5, code.number(), "{code}");
+        }
+        // 0x59: code 2 + 8 = 10 with a cause; 0x25: code 9 with a detail.
+        assert_eq!(ErrorByte::read(0x59), Err(Refusal::Code(10)));
+        assert_eq!(ErrorByte::read(0x25), Err(Refusal::Code(9)));
+        // `expired` takes no cause and no detail.
+        assert_eq!(ErrorByte::read(0x09).unwrap_err().token(), "cause");
+        assert_eq!(ErrorByte::read(0x05).unwrap_err().token(), "detail");
     }
 
     /// A message is cut to whole characters within 255 bytes.

@@ -100,7 +100,7 @@ pub enum OperationAnswer {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EnvelopeView {
     /// `invalid_request`, `not_found`, `unavailable`, `forbidden`,
-    /// `fanout_forbidden`, `busy`, `internal` or `app`.
+    /// `fanout_forbidden`, `busy`, `internal`, `app` or `expired`.
     pub code: String,
     /// For a human, never parsed; empty when an error form carried none.
     pub message: String,

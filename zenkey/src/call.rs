@@ -44,6 +44,11 @@ use crate::error::{Error, Result};
 /// id for the request. It travels as the request's attachment, the JSON
 /// object `{"actor", "request_id"}`. Claimed, never authentication: any
 /// session can write any value here.
+///
+/// A call's deadline (O8) travels in the same attachment and is no part of
+/// the claim: a caller states one with `Client::with_expiry` or
+/// `Client::with_deadline`, and a handler reads it with
+/// [`CallInfo::not_after`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CallMetadata {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -84,6 +89,26 @@ impl CallMetadata {
             actor: text("actor")?,
             request_id: text("request_id")?,
         })
+    }
+
+    /// The claim as the attachment's writer takes it
+    /// ([`zenkey_model::deadline::write`]).
+    #[cfg_attr(not(feature = "zenoh"), allow(dead_code))]
+    pub(crate) fn claim(&self) -> zenkey_model::deadline::Claim {
+        zenkey_model::deadline::Claim {
+            actor: self.actor.clone(),
+            request_id: self.request_id.clone(),
+        }
+    }
+
+    /// The claim an owner read from an attachment
+    /// ([`zenkey_model::deadline::read`]).
+    #[cfg_attr(not(feature = "zenoh"), allow(dead_code))]
+    pub(crate) fn of_claim(claim: zenkey_model::deadline::Claim) -> Self {
+        Self {
+            actor: claim.actor,
+            request_id: claim.request_id,
+        }
     }
 }
 
@@ -180,6 +205,14 @@ impl OpError {
     #[cfg_attr(not(feature = "zenoh"), allow(dead_code))]
     pub(crate) fn fanout_forbidden(message: impl Into<String>) -> Self {
         Self::new("fanout_forbidden", message, None)
+    }
+
+    /// The runtime's alone (O8): a call past its deadline is refused before
+    /// any handler runs, so no handler sends it. A handler that finds a
+    /// call too late by its own rule answers `app`.
+    #[cfg_attr(not(feature = "zenoh"), allow(dead_code))]
+    pub(crate) fn expired(message: impl Into<String>) -> Self {
+        Self::new("expired", message, None)
     }
 
     /// `app` with no detail (§5.2, 0.7, F-65): the operation's own failure,
@@ -283,6 +316,7 @@ pub struct CallInfo {
     member: Arc<OnceLock<Bindings>>,
     bound: Bindings,
     metadata: Option<CallMetadata>,
+    not_after: Option<std::time::SystemTime>,
     fanout: bool,
     #[cfg(feature = "zenoh")]
     call: Option<crate::operation::Call>,
@@ -331,6 +365,7 @@ impl CallInfo {
             member: Arc::default(),
             bound: call.bound().clone(),
             metadata: call.metadata().cloned(),
+            not_after: call.not_after(),
             fanout: !call.is_concrete(),
             call: Some(call.clone()),
         }
@@ -395,6 +430,24 @@ impl CallInfo {
     #[must_use]
     pub fn metadata(&self) -> Option<&CallMetadata> {
         self.metadata.as_ref()
+    }
+
+    /// The call's deadline (O8), the instant after which it is void, where
+    /// its caller stated one. The runtime refused the call `expired` before
+    /// this handler ran if the deadline had passed by more than the clock
+    /// tolerance, so a handler reads it only to bound its own work: a
+    /// deadline bounds when a call starts, never how long it runs.
+    #[must_use]
+    pub fn not_after(&self) -> Option<std::time::SystemTime> {
+        self.not_after
+    }
+
+    /// This call with a deadline (O8): what a test drives a handler with,
+    /// without a bus.
+    #[must_use]
+    pub fn with_not_after(mut self, at: std::time::SystemTime) -> Self {
+        self.not_after = Some(at);
+        self
     }
 
     /// Whether the call named one concrete key; only a `fanout = "allowed"`
@@ -605,6 +658,18 @@ impl Refusal {
     #[must_use]
     pub fn mark(&self) -> Option<Stamp> {
         self.form.map(|m| m.stamp)
+    }
+
+    /// Whether the call was refused for its deadline (O8, `expired`): it
+    /// did not run, and no retry follows. With a [`Refusal::mark`] its
+    /// owner refused it: the call arrived too late, or, when this caller's
+    /// own clock has not reached the deadline, the two clocks disagree by
+    /// more than the tolerance or the two sides count from different
+    /// deployment epochs. Without one the caller's own clock had passed the
+    /// deadline, and the call was never sent.
+    #[must_use]
+    pub fn is_expired(&self) -> bool {
+        self.code == "expired"
     }
 
     /// The refusal relayed as an owner's error of `op` (a proxy, a gateway

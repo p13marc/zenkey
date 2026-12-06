@@ -51,14 +51,14 @@ The owner, consumer and caller sections each point to them.
 
 | Role | Rules |
 |---|---|
-| [Owner](#owner) | 92 |
+| [Owner](#owner) | 98 |
 | [Consumer](#consumer) | 37 |
-| [Caller](#caller) | 17 |
+| [Caller](#caller) | 23 |
 | [Deployment](#deployment) | 19 |
 | [Observer: the tool role, and a reader](#observer-the-tool-role-and-a-reader) | 93, 31 of them a reader's |
 | [Implementation: the static rules](#implementation-the-static-rules) | 87 |
-| Every rule, once | 312 |
-| [Rule ids](#rule-ids) | 86 |
+| Every rule, once | 324 |
+| [Rule ids](#rule-ids) | 88 |
 
 ## Owner
 
@@ -188,9 +188,15 @@ The owner, consumer and caller sections each point to them.
 | [O3](core.md#51-rules) | Every call that reaches an owner's queryable MUST get one or the other, never silence (below). | `[Sc: operations.md §3, §9]` `[F: errors/forms.json]` |
 | [O3](core.md#51-rules) | The active instance of a service MUST answer a call to an optional operation it does not expose with `unavailable` and its cause. | `[Sc: operations.md §3, §9]` `[F: errors/forms.json]` |
 | [O6](core.md#51-rules) | With a declared `summary`, each replier MUST end with exactly one summary reply, whose attachment is the ASCII bytes `summary`; value replies carry none. | `[Sc: operations.md §6]` `[F: contracts/e033-summary]` |
+| [O8](core.md#51-rules) | **Owner:** an owner MUST refuse with `expired`, before any handler runs, a call whose deadline has passed by more than the clock tolerance, unless it cannot trust its clock (below). | `[Sc: operations.md §10]` `[F: calls/deadlines.json]` |
 | [§5.1](core.md#51-rules) | **Beside replicas.** … An instance whose exposed resources of an interface are all replicated operations MUST NOT declare an `unavailable` queryable on an exclusive operation of it … | `[Sc: operations.md §3, §8]` |
 | [§5.1](core.md#51-rules) | Replicas SHOULD expose the same replicated operations, since one answers `unavailable` where another would have served. | `[Sc: operations.md §3, §8]` |
 | [§5.1](core.md#51-rules) | It [a server declared over the whole template] names the member each reply answers for, and replies on that member's key, which the call's key expression MUST select. | `[Sc: operations.md §2]` |
+| [§5.1](core.md#51-rules) | An owner MUST read both forms. | `[F: calls/attachments.json]` `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | **Owner:** an owner MUST refuse with `invalid_request` a call that states a deadline it cannot read ("Call metadata", above), and a call to an expiring operation that states none. | `[F: calls/deadlines.json]` `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | An owner whose clock is unknown, or held ahead by its clock guard (§4.3, "Ahead"), MUST NOT refuse a call with `expired`. | `[F: calls/deadlines.json]` `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | An owner SHOULD count the calls it refuses with `expired`. | `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | **Counting.** … An owner SHOULD count apart the calls that stated a deadline and ran while it could not trust its clock. | `[Sc: operations.md §10]` |
 | [§5.1](core.md#51-rules) | **Owner:** an owner MUST write each value reply in §7.5's value form, under the `Encoding` `zenoh/bytes`, with its as-of mark (below). | `[F: envelope/calls.json, vectors.json]` `[Sc: operations.md §1, §9]` |
 | [§5.1](core.md#51-rules) | **An answer sent again.** … The owner MUST then send that answer's bytes unchanged, its mark included. | `[Sc: profiles/config/scenarios.md §10]` |
 
@@ -384,7 +390,13 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 | [O4](core.md#51-rules) | **Caller:** MUST NOT retry an operation that is not declared `idempotent`, and retries one that is only after silence (below). | `[Sc: operations.md §4]` |
 | [O5](core.md#51-rules) | **Caller and tool:** MUST NOT treat an empty reply set as a verdict. | `[Sc: operations.md §5]` |
 | [O6](core.md#51-rules) | **Caller:** MUST use consolidation `None`, since `Latest` and `Auto` drop replies (spike S6, Appendix B). | `[Sc: operations.md §6]` `[F: contracts/e033-summary]` |
+| [O8](core.md#51-rules) | A caller MUST state one on each call to an operation that declares `expires_ms` (below). | `[Sc: operations.md §10]` `[F: calls/deadlines.json]` |
 | [§5.1](core.md#51-rules) | A caller MUST NOT depend on a refusal of what the schema refuses: a writer sends only what its schema declares (§9.8). | `[Sc: operations.md §3, §9]` |
+| [§5.1](core.md#51-rules) | A caller MUST write the JSON form on a call that carries an `actor` or a `request_id`. | `[F: calls/attachments.json]` `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | **Writing.** … A caller given no catalog (§8.6) MUST write the JSON form too: nothing would tell its owner which epoch a compact deadline counts from. | `[F: calls/attachments.json]` `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | **Writing.** … A caller given a catalog SHOULD write the compact form on a call that carries a deadline alone. | `[F: calls/attachments.json]` `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | A caller MUST NOT state one there later than `expires_ms` after it makes the call, rounded up to the whole second. | `[F: calls/deadlines.json]` `[Sc: operations.md §10]` |
+| [§5.1](core.md#51-rules) | A caller MUST NOT send a call, a retry included, once its deadline has passed by its own clock. | `[Sc: operations.md §10]` |
 | [§5.1](core.md#51-rules) | **Caller:** a caller MUST write its request as §7.5's request, `CH · record`, under the `Encoding` `zenoh/bytes`. | `[F: envelope/calls.json, vectors.json]` `[Sc: operations.md §9]` |
 
 ### [core §5.2 Errors](core.md#52-errors)
@@ -970,7 +982,7 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 ## Rule ids
 
 Each id the texts give a rule, in its text's order. R1–R7 are the binding
-rules, S1–S7 the state rules and O1–O7 the operation rules. D000–D012 are
+rules, S1–S7 the state rules and O1–O8 the operation rules. D000–D012 are
 the descriptor checker's codes, and the E and W codes the lints'. A row's
 MAY, and a row with no keyword, are listed here alone.
 
@@ -1009,7 +1021,8 @@ MAY, and a row with no keyword, are listed here alone.
 | [O4](core.md#51-rules) | caller | core §5.1 Rules | **Caller:** MUST NOT retry an operation that is not declared `idempotent`, and retries one … |
 | [O5](core.md#51-rules) | caller, observer | core §5.1 Rules | **Caller and tool:** MUST NOT treat an empty reply set as a verdict. Access-control … |
 | [O6](core.md#51-rules) | owner, caller | core §5.1 Rules | **Owner:** an operation declared `replies = "many"` gives zero or more value replies, then … |
-| [O7](core.md#51-rules) | caller | core §5.1 Rules | **Caller:** a request MAY carry an attachment, the JSON object `{"actor", "request_id"}` (strings), which … |
+| [O7](core.md#51-rules) | caller | core §5.1 Rules | **Caller:** a request MAY carry an attachment, its call metadata, in one of two … |
+| [O8](core.md#51-rules) | owner, caller | core §5.1 Rules | **Caller:** a call MAY state a deadline, the instant after which it is void. … |
 | [E000](core.md#92-the-lints) | implementation | core §9.2 The lints | not TOML 1.0 (1.1-only syntax and integers beyond 64 bits included), or outside the … |
 | [E001](core.md#92-the-lints) | implementation | core §9.2 The lints | the interface name is not one or more `.`-joined segments `[a-z][a-z0-9_]*`, or it ends … |
 | [E002](core.md#92-the-lints) | implementation | core §9.2 The lints | a `uses` entry is not `<name>.v<major>` … |
@@ -1055,6 +1068,7 @@ MAY, and a row with no keyword, are listed here alone.
 | [E049](core.md#92-the-lints) | implementation | core §9.2 The lints | a deadband naming no field of the record type, or a field that is … |
 | [E050](core.md#92-the-lints) | implementation | core §9.2 The lints | timing a frame resource cannot keep (`timing.v1` §2.3) … |
 | [E051](core.md#92-the-lints) | implementation | core §9.2 The lints | a packed type whose layout tag is 0 (§7.6), the tag a record of … |
+| [E052](core.md#92-the-lints) | implementation | core §9.2 The lints | an operation's `expires_ms` not from 1 to 2^32 − 1 (§5.1) |
 | [W101](core.md#92-the-lints) | implementation | core §9.2 The lints | two resolved resources under one token whose templates overlap, with different types (the payload … |
 | [W102](core.md#92-the-lints) | implementation | core §9.2 The lints | an operation's request type has a top-level field named like a template parameter |
 | [W103](core.md#92-the-lints) | implementation | core §9.2 The lints | `encoding` or `attachment_encoding` written on a resource where no JSON Schema type takes it … |
