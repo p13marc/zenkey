@@ -9,14 +9,17 @@ sitting.
 ## 0.26.0 (2026-12-06)
 
 Released with zenkey 0.26.0 at the `0.26.0` tag. Three changes, each with
-its section below.
+its section below: a late delivery across a face whose clocks agree
+(#1213), a call's deadline (#1212), and the release a policy names
+(#1208). For a script written against 0.25:
 - **One new flag:** `call --expires-ms`. No flag is spelled differently,
   and no exit code means something else.
-- **Words a script may match changed:** the lines `acl gen` and
-  `check face` print for a binding (#1208).
+- **Words it may match changed:** the lines `acl gen` and `check face`
+  print for a binding (#1208).
 - **JSON rows gain members and lose none.**
-- **Against a 0.25 owner** a deadline does nothing: that owner reads none,
-  and runs the call whenever it arrives.
+
+Against a 0.25 owner a deadline does nothing: that owner reads none, and
+runs the call whenever it arrives.
 
 ### Across a face whose clocks agree, a late delivery is shown as late (#1213)
 
