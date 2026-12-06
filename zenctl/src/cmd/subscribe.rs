@@ -196,6 +196,8 @@ pub async fn run(cli: crate::cli::WatchArgs) -> Result<()> {
         heartbeats,
         heartbeats_lost,
         heartbeats_diverged,
+        late: watch.late(),
+        read_untrusted: watch.read_untrusted(),
         elapsed_s: started.elapsed().as_secs_f64(),
         ended,
     };

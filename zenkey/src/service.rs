@@ -2557,7 +2557,10 @@ impl Service {
         // Core §8.6: the deployment's epoch, its catalog's, and the
         // catalog it reads an owner heartbeat's indices through.
         .with_deployment_epoch(self.deployment_epoch())
-        .with_catalogs(self.catalog.as_deref().into_iter().cloned()))
+        .with_catalogs(self.catalog.as_deref().into_iter().cloned())
+        // `freshness.v1` §2.5: a delivery's own time is read against this
+        // service's clock, by its trust.
+        .with_minter(Arc::clone(&self.minter)))
     }
 
     fn exposed(&self, iface: &IfaceId, resource: &str) -> Result<zenkey_model::contract::Resource> {

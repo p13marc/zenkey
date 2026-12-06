@@ -740,10 +740,11 @@ pub async fn watch_across(
     let covered = revision.iface().clone();
     let on_confirm = move |h: zenkey::consumer::HeartbeatRead| {
         use zenkey::consumer::HeartbeatSection;
-        let (confirmed, diverged, absent) = match h.section {
-            HeartbeatSection::Confirmed(keys) => (keys, false, false),
-            HeartbeatSection::Diverged => (Vec::new(), true, false),
-            HeartbeatSection::Absent => (Vec::new(), false, true),
+        let (confirmed, diverged, absent, late) = match h.section {
+            HeartbeatSection::Confirmed(keys) => (keys, false, false, false),
+            HeartbeatSection::Diverged => (Vec::new(), true, false, false),
+            HeartbeatSection::Absent => (Vec::new(), false, true, false),
+            HeartbeatSection::Late => (Vec::new(), false, false, true),
         };
         let (system, service) = (h.provider.system.as_str(), h.provider.service.as_str());
         let _ = ctx.try_send(crate::report::WatchConfirmation {
@@ -759,6 +760,7 @@ pub async fn watch_across(
             lost: h.lost,
             diverged,
             absent,
+            late,
         });
     };
     let sub = consumer
@@ -789,6 +791,7 @@ pub async fn watch_across(
                     .occurred
                     .zip(d.inband)
                     .map(|(t, s)| crate::model::occurrence::words(t, s, epoch.epoch.given()));
+                let late = d.late;
                 let mut sample = watch_sample(
                     &rev,
                     declared.as_ref(),
@@ -799,6 +802,10 @@ pub async fn watch_across(
                     rendered.map(|p| (p, None)),
                 );
                 sample.occurred = occurred;
+                // Across a face whose clocks agree, a value that arrived
+                // late is shown as late, never as current (freshness.v1
+                // §5).
+                sample.late = late;
                 if tx.try_send(sample).is_err() {
                     lag.fetch_add(1, Ordering::Relaxed);
                 }
@@ -868,6 +875,7 @@ fn watch_sample(
         occurred: None,
         timestamp: sample.timestamp().map(stamp),
         qos_mismatch: declared.and_then(|declared| qos_mismatch(declared, &observed)),
+        late: false,
         key,
         values,
         event,
@@ -977,6 +985,20 @@ impl Watch {
     /// not R6's rule, and counted apart from it (O6).
     pub fn unresolved(&self) -> u64 {
         self.sub.unresolved()
+    }
+
+    /// Samples and heartbeats that arrived late across a face whose policy
+    /// states `clocks_agree = true`, and confirmed nothing (`freshness.v1`
+    /// §2.5; `Subscription::deliveries_late`). Zero across any other face.
+    pub fn late(&self) -> u64 {
+        self.sub.deliveries_late()
+    }
+
+    /// Samples and heartbeats that carried a time while this reader could
+    /// not trust its own clock, each read as arrived
+    /// (`Subscription::deliveries_read_untrusted`).
+    pub fn read_untrusted(&self) -> u64 {
+        self.sub.deliveries_read_untrusted()
     }
 
     /// Samples dropped because the reader fell [`WATCH_BUFFER`] behind.

@@ -2042,6 +2042,7 @@ async fn s13_a_conditional_re_read_and_what_a_read_waits() {
         face: "rf".into(),
         reply_timeout_ms: 6000,
         arq: true,
+        clocks_agree: false,
         transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
     };
     tokio::time::sleep(Duration::from_millis(500)).await;

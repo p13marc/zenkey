@@ -1177,3 +1177,12 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   report's `ResourceBody::Operation::expires_ms`; `MockAnswer::refusal`
   refuses `expired`, the runtime's own code, as it does
   `fanout_forbidden`.
+
+- **A late delivery across a face** (#1213, `freshness.v1` 0.7 §2.5 and
+  §5): a watch across a face whose policy states `clocks_agree = true`
+  marks `WatchSample::late` and `WatchConfirmation::late` (each omitted
+  when false), and `Watch::late` and `Watch::read_untrusted` are the
+  subscription's counts, which `WatchSummary::late` and
+  `read_untrusted` carry, present at zero. The `alarms.v2` monitor's and
+  the judges' own views read heartbeats with no face's word
+  (`View::apply`), as before.

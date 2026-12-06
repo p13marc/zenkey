@@ -841,3 +841,30 @@ reads, every refusal; every accepted read writes back).
   `Refusal::Extension` is gone. `tests/conformance.rs` runs
   `spec/conformance/calls/` (`call_attachments`, `call_deadlines`); the
   fixtures were computed by two Python readings kept out of the repo.
+
+- **A late delivery across a face** (#1213; `link.v2` 0.33 §2.22,
+  `freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5). `link::Face`,
+  `FarSide` and `FacePlan` carry `clocks_agree` (a link.v2 face's
+  boolean, `false` when absent, `bad_value` when no boolean,
+  `unknown_field` under link.v1; the plan serializes it only when true);
+  `FarSide::refuses_late` is what a reader asks. `freshness::evidence`
+  reads one delivery's own time, the first of `Evidence::{NoWord,
+  NoHorizon, NoTime, ClockUntrusted, Late, InTime}` that answers: late
+  is `clock − time > ttl + tolerance` in whole milliseconds, the clock a
+  `deadline::Clock` as #1212's owner reads its own, and only `Late`
+  withholds the confirmation. `freshness::Across` is a reader at one
+  heartbeat's arrival (its clock, the deployment epoch, the delta):
+  `View::apply_across`, `apply_group_across` and
+  `Views::apply_owner_across` read a section `SectionRead::Late` after
+  `not_followed` and `other_class` and before the map bit, moving the
+  sequence and no count of divergences; `apply`, `apply_group` and
+  `apply_owner` are those with `None`. `View::put_late` takes a late
+  put's value and stamp and keeps the confirmation that stood before
+  it; with none the member is `Last::Late`, which `judge` reads as rule
+  4's stale (unobservable when incomplete, fresh at ttl 0), and
+  `View::last_confirmation` is where its age runs from.
+  `tests/profiles.rs` runs `late.json` (`freshness_late`), the `late`
+  lasts of `judgements.json`, and `apply.json`'s `across`, `clock`,
+  `put.late` and `check.last`; the new cases were written by one Python
+  reading and checked by a second, both kept out of the repo
+  (`/srv/dev/scratch/zenkey/py/1213/`), never blessed.

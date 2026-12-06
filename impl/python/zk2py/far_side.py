@@ -54,6 +54,9 @@ class FarSide:
     arq: bool
     #: the policy's [transport], every key, the defaults of absent ones
     transport: dict[str, Any]
+    #: link.v2 §2.22 (0.33, #1213): "the deployment's word on the clocks
+    #: across it"; False where the face states none.
+    clocks_agree: bool = False
 
     @property
     def reply_timeout_s(self) -> float:
@@ -69,6 +72,14 @@ class FarSide:
         """A GET's or a seed's timeout across the face: at least the face's
         reply timeout (core §8.1)."""
         return max(own, self.reply_timeout_s)
+
+    @property
+    def refuses_late(self) -> bool:
+        """link.v2 §2.22: "A consumer or a tool across such a face reads each
+        delivery's own time, and takes no late delivery as a confirmation";
+        "Without the word ... a reader across the face reads no delivery's
+        time" (``freshness.v1`` §2.5, :func:`zk2py.freshness.evidence`)."""
+        return self.clocks_agree
 
     @property
     def redeclares(self) -> bool:
@@ -106,7 +117,7 @@ def far_side(policy_text: str, face: str) -> FarSide:
         raise ValueError("a link.v1 policy states no reply timeout, arq or transport (link.v2 §2.1)")
     for f in policy.faces:
         if f.face.name == face:
-            return FarSide(face, f.reply_timeout_ms, f.arq, dict(policy.transport))
+            return FarSide(face, f.reply_timeout_ms, f.arq, dict(policy.transport), f.clocks_agree)
     raise ValueError(f"the face policy has no face {face!r}")
 
 

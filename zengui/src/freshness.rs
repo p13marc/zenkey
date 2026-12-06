@@ -67,6 +67,10 @@ pub enum Section {
     /// In a group of an owner heartbeat, a collection of the other class:
     /// the other class's key confirms it (freshness.v2 §2.5).
     OtherClass,
+    /// Its heartbeat arrived late across a face whose clocks agree:
+    /// nothing confirmed (freshness.v2 §2.5). This window's views read
+    /// with no face's word, so none of theirs is.
+    Late,
 }
 
 /// The latest heartbeat the view read.
@@ -638,6 +642,7 @@ fn sections_of(view: &View<Instant>, read: Vec<SectionRead>) -> Vec<(String, Sec
                     SectionRead::Absent => Section::Absent,
                     SectionRead::NotFollowed => Section::NotFollowed,
                     SectionRead::OtherClass => Section::OtherClass,
+                    SectionRead::Late => Section::Late,
                 },
             )
         })

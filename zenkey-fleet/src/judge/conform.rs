@@ -4489,6 +4489,7 @@ mod tests {
         let rev = revision();
         WatchSample {
             occurred: None,
+            late: false,
             provider: "lab/m".into(),
             key: key.into(),
             values: BTreeMap::new(),

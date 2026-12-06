@@ -3,7 +3,7 @@
 The rules of [`v2.md`](v2.md) that a fixture cannot check, in the form of
 the core's scenarios ([`../../scenarios/README.md`](../../scenarios/README.md)):
 a setup, steps, and expected observations. The reference runtime runs §1
-to §8 (`zenkey/tests/profile_freshness_v2.rs`, one test per section,
+to §9 (`zenkey/tests/profile_freshness_v2.rs`, one test per section,
 named after it). §2's step 6 has a test of its own,
 `s2_a_candidates_held_put_clears_its_bit`. So have §8's steps 3 and 4,
 `s8_an_owner_heartbeat_across_a_face`.
@@ -380,3 +380,42 @@ annotations = { "freshness.ttl_s" = 2 }
 - **Under `link.v1`** (step 4). The plan's stream deny of `freshness.v2`
   holds `zk2/*/*/freshness.v2/stream/heartbeats/**`. F hears no owner
   heartbeat on either key.
+
+## §9 A heartbeat a face held (§2.5, §2.9; link.v2 §2.22)
+
+**Setup.** R2 is a second router, connected to R1 through a link the
+runner can stall. A stalled link stops forwarding both ways and closes
+nothing, as a radio out of range does. The owner is R1's client. Two subscribers are
+R2's clients, each following `state/status` as the far side of a
+`link.v2` face ([`../link/v2.md`](../link/v2.md) §2.22). A's face states
+`clocks_agree = true`. B's states none. Both state `arq = true`, so
+neither declares a subscription again. Every session runs on one host,
+so the clocks agree. `status`'s ttl is 2 s, so a heartbeat is late for
+it from 2.5 s on.
+
+**Steps.**
+1. The owner puts `status` = `up`. A and B each read a heartbeat that
+   confirms it, and judge `status`.
+2. The link stalls for 6 s, less than the transport's lease. The owner
+   clears `status`'s bit 1.5 s into the stall, and vouches for it no
+   more.
+3. The link heals. A and B each read the heartbeats the link held, and
+   judge `status` once they have read one written after the bit was
+   cleared.
+4. The owner vouches for `status` again. A and B each read a heartbeat
+   that confirms it, and judge `status`.
+
+**Expected.**
+1. Both judge `status` fresh. Neither counts a late delivery: with the
+   word, a heartbeat in time confirms as it does without.
+3. Each held heartbeat written before the bit was cleared vouches for
+   `status`, and is more than 4 s old when it arrives.
+   - **A** reads each as `late` for `status`. None confirms it, and none
+     is a gap or a divergence. A counts at least one heartbeat refused
+     as late. It judges `status` **stale**: its last confirmation is
+     step 1's, more than 6 s old.
+   - **B** confirms `status` by each at its arrival. It judges `status`
+     **fresh**, though its owner withdrew its vouch more than 4 s before.
+     B counts none.
+4. Both judge `status` fresh, each by a heartbeat in time. A's count of
+   late heartbeats no longer rises.

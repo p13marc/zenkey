@@ -84,6 +84,49 @@ class Member:
     live: bool
     at: int
     confirmed: int | None = None
+    #: text 0.15 (#1213): where its age runs from at its last mutation: that
+    #: mutation's arrival, or for a put that arrived late "the confirmation
+    #: that stood before it" (None where none stood). ``...`` reads as ``at``.
+    since: Any = ...
+
+    def last_confirmation(self) -> int | None:
+        """The later of where its age runs from and its last heartbeat
+        confirmation; None for a value only late puts showed."""
+        since = self.at if self.since is ... else self.since
+        marks = [m for m in (since, self.confirmed) if m is not None]
+        return max(marks) if marks else None
+
+
+@dataclass(frozen=True)
+class Across:
+    """§2.5 "A late heartbeat" (0.15): a subscriber across a face whose
+    policy states ``clocks_agree = true`` (``link.v2`` §2.22), at one
+    heartbeat's arrival. ``clock`` is its clock then, ms since the Unix
+    epoch, or ``unknown`` or ``ahead`` for one it cannot trust; ``epoch`` the
+    deployment epoch its heartbeats' times count from, in seconds;
+    ``tolerance_ms`` the delta."""
+
+    clock: int | str
+    epoch: int = 0
+    tolerance_ms: int = 500
+
+    def time_ms(self, time: Any) -> int | None:
+        """"Its own time is the heartbeat's time, under the deployment epoch
+        (core §8.6). The unknown time and the ahead time are no instant: such
+        a heartbeat has none." """
+        if not isinstance(time, dict):
+            return None
+        return (self.epoch + time["s"]) * 1000 + time["ms"]
+
+    def late_for(self, time: Any, ttl_s: int) -> bool:
+        """"A heartbeat is late for a collection when its time is behind the
+        subscriber's clock (UTC) at its arrival by more than the collection's
+        ttl + δ"."""
+        return self.evidence(time, ttl_s) == "late"
+
+    def evidence(self, time: Any, ttl_s: int) -> str:
+        return freshness.evidence(True, "state", {"freshness.ttl_s": ttl_s}, self.time_ms(time), self.clock,
+                                  self.tolerance_ms)
 
 
 def _stamp(d: dict[str, Any] | None) -> zk2c.InBand | None:
@@ -147,19 +190,41 @@ class View:
 
     # -- what it heard -------------------------------------------------------------------
 
-    def mutate(self, key: str, stamp: zk2c.InBand | None, at: int, live: bool) -> bool:
+    def mutate(self, key: str, stamp: zk2c.InBand | None, at: int, live: bool, late: bool = False) -> bool:
         """A put (``live``) or delete it heard. "A put older than the one held
         within one run is not taken": nor a delete, nor the same stamp again
         (one mutation, kept once). Returns whether it was taken; a mutation
-        taken ends the member's heartbeat confirmation."""
+        taken ends the member's heartbeat confirmation.
+
+        ``late`` (text 0.15): a put that arrived late (v1 §2.5): "One that
+        arrives late gives the view its value and no confirmation." "The
+        member's age runs on from its last confirmation": the one that stood
+        before it, where a live value was held. "A delete that arrives late
+        is a delete"."""
         if self.collection_of(key) is None:
             return False
         held = self.members.get(key)
         if held is not None and held.stamp is not None and stamp is not None and held.stamp.same_run(stamp) \
                 and stamp.seq <= held.stamp.seq:
             return False
-        self.members[key] = Member(stamp, live, at)
+        since: Any = ...
+        if late and live:
+            since = held.last_confirmation() if held is not None and held.live else None
+        self.members[key] = Member(stamp, live, at, since=since)
         return True
+
+    def last_of(self, key: str) -> Any:
+        """``apply.json``'s ``last`` for one key (0.15): what v1 §2.5's
+        judgement takes as its last delivery. ``{put: at}``, where its age
+        runs from; ``{delete: at}``; ``late``, "a value that only late puts
+        showed"; None for a key not held."""
+        m = self.members.get(key)
+        if m is None:
+            return None
+        if not m.live:
+            return {"delete": m.at}
+        c = m.last_confirmation()
+        return "late" if c is None else {"put": c}
 
     def read(self, resource: str, asked: int, at: int, live: Iterable[tuple[str, zk2c.InBand | None]],
              deleted: Iterable[tuple[str, zk2c.InBand | None]] = (), replace: bool = True) -> None:
@@ -211,9 +276,18 @@ class View:
 
     # -- a heartbeat ---------------------------------------------------------------------
 
-    def heartbeat(self, tag: int, stamp: zk2c.InBand, body: bytes, at: int) -> dict[str, Any]:
+    def heartbeat(self, tag: int, stamp: zk2c.InBand, body: bytes, at: int,
+                  across: Across | None = None) -> dict[str, Any]:
         """§2.5's rule, one heartbeat at ``at``, in its steps, stopping at the
-        first that answers. Returns ``apply.json``'s ``expect``."""
+        first that answers. Returns ``apply.json``'s ``expect``.
+
+        ``across`` (text 0.15): the subscriber reads across a face whose
+        clocks agree. Step 4 then reads "a collection the heartbeat is late
+        for ...: nothing confirmed there (late)", after ``not_followed`` and
+        before the map bit. "It is still a read heartbeat. It moves the
+        sequence ... A late section moves no count of divergences in a row:
+        it neither adds one nor ends the row." With None, "The time takes no
+        part"."""
         if tag != self.layout.tag:
             return {"revision": True}
         try:
@@ -229,6 +303,9 @@ class View:
         for c in self.layout.collections:
             if c.resource not in self.follows:
                 sections[c.resource] = "not_followed"
+                continue
+            if across is not None and across.late_for(value["time"], c.ttl_s):
+                sections[c.resource] = "late"
                 continue
             sections[c.resource] = self.section(c, value["sections"].get(c.resource), at)
         return {"read": {"gap": gap, "sections": sections}}
@@ -267,10 +344,14 @@ class View:
         m = self.members.get(key)
         return None if m is None else m.confirmed
 
-    def check(self, keys: Iterable[str]) -> dict[str, Any]:
-        """``apply.json``'s ``check``."""
-        return {"reread_due": self.reread_due(), "gap": self.gap,
-                "confirmed": {k: self.confirmed(k) for k in keys}}
+    def check(self, keys: Iterable[str], last: Iterable[str] | None = None) -> dict[str, Any]:
+        """``apply.json``'s ``check``, with its ``last`` where the check
+        gives one (0.15)."""
+        out = {"reread_due": self.reread_due(), "gap": self.gap,
+               "confirmed": {k: self.confirmed(k) for k in keys}}
+        if last is not None:
+            out["last"] = {k: self.last_of(k) for k in last}
+        return out
 
 
 # -- text 0.9: the owner heartbeat, one put per owner and class (§2.4, §2.5) ---------
@@ -374,7 +455,8 @@ class Reader:
             return {"refused": e.token}
         return self._read(cls, put.stamp, put.body, at)
 
-    def owner_heartbeat(self, cls: str, tag: int, stamp: zk2c.InBand, body: bytes, at: int) -> dict[str, Any]:
+    def owner_heartbeat(self, cls: str, tag: int, stamp: zk2c.InBand, body: bytes, at: int,
+                        across: Across | None = None) -> dict[str, Any]:
         """An owner heartbeat as its envelope gave it: CH's tag, the stamp
         and the body's bytes.
         1. **Refused**: "Core §7.5 refuses the owner heartbeat, before any
@@ -390,9 +472,10 @@ class Reader:
             value = oh.read_body(body)
         except oh.Refused as e:
             return {"refused": e.token}
-        return self._read(cls, stamp, value, at)
+        return self._read(cls, stamp, value, at, across)
 
-    def _read(self, cls: str, stamp: zk2c.InBand, value: Any, at: int) -> dict[str, Any]:
+    def _read(self, cls: str, stamp: zk2c.InBand, value: Any, at: int,
+              across: Across | None = None) -> dict[str, Any]:
         if cls not in CLASSES:
             raise ValueError(f"{cls!r}: no owner heartbeat key")
         k = self.keys[cls]
@@ -408,10 +491,13 @@ class Reader:
             # covered collections with it."
             k.named = set()
         k.last, k.gap = stamp, gap
-        groups = [self._group(cls, g, at) for g in value.groups]
+        # 0.15: "An owner heartbeat's time is read so for each collection of
+        # the key's class in each group read."
+        late = (lambda ttl_s: across.late_for(value.time, ttl_s)) if across is not None else None
+        groups = [self._group(cls, g, at, late) for g in value.groups]
         return {"read": {"gap": gap, "groups": groups, "lost": self.lost(cls)}}
 
-    def _group(self, cls: str, g: Any, at: int) -> dict[str, Any]:
+    def _group(self, cls: str, g: Any, at: int, late: Any = None) -> dict[str, Any]:
         """One group, read alone: "stops at the first of these that
         answers"."""
         from . import catalog as cat
@@ -454,6 +540,9 @@ class Reader:
                 # "A followed collection of the other class is not read,
                 # whatever its map bit says."
                 read[c.resource] = "other_class"
+            elif late is not None and late(c.ttl_s):
+                # "One the owner heartbeat is late for is late, as there."
+                read[c.resource] = "late"
             else:
                 read[c.resource] = view.section(c, sections.get(c.resource), at)
         return {**out, "sections": read}
@@ -485,10 +574,11 @@ class Reader:
             return False
         return view.gap or (iface, resource) in self.lost(self.classes[iface][resource])
 
-    def heartbeat(self, iface: str, tag: int, stamp: zk2c.InBand, body: bytes, at: int) -> dict[str, Any]:
+    def heartbeat(self, iface: str, tag: int, stamp: zk2c.InBand, body: bytes, at: int,
+                  across: Across | None = None) -> dict[str, Any]:
         """An interface's own heartbeat, on its own key: its view's, as
         before."""
-        return self.views[iface].heartbeat(tag, stamp, body, at)
+        return self.views[iface].heartbeat(tag, stamp, body, at, across)
 
     def reread_due(self) -> list[tuple[str, str]]:
         """"The re-read follows two in a row, as above": (interface,
@@ -503,7 +593,8 @@ def apply_case(layout: heartbeat.Layout, case: dict[str, Any]) -> list[tuple[str
     out = []
     for i, step in enumerate(case["steps"]):
         if "put" in step:
-            v.mutate(step["put"]["key"], _stamp(step["put"]["stamp"]), step["at"], True)
+            v.mutate(step["put"]["key"], _stamp(step["put"]["stamp"]), step["at"], True,
+                     late=bool(step["put"].get("late")))
         elif "delete" in step:
             v.mutate(step["delete"]["key"], _stamp(step["delete"]["stamp"]), step["at"], False)
         elif "read" in step:
@@ -511,14 +602,26 @@ def apply_case(layout: heartbeat.Layout, case: dict[str, Any]) -> list[tuple[str
             v.read(r["collection"], r["asked"], step["at"], [(m["key"], _stamp(m["stamp"])) for m in r["live"]])
         elif "heartbeat" in step:
             h = step["heartbeat"]
-            got = v.heartbeat(h["tag"], _stamp(h["stamp"]), bytes.fromhex(h["body"]), step["at"])
+            got = v.heartbeat(h["tag"], _stamp(h["stamp"]), bytes.fromhex(h["body"]), step["at"],
+                              _across(case, h))
             out.append((f"step {i}: the heartbeat at {step['at']}", got, step["expect"]))
         elif "check" in step:
             want = step["check"]
-            out.append((f"step {i}: the check", v.check(want["confirmed"]), want))
+            out.append((f"step {i}: the check", v.check(want["confirmed"], want.get("last")), want))
         else:
             out.append((f"step {i}", sorted(step), "a step apply.json defines"))
     return out
+
+
+def _across(case: dict[str, Any], h: dict[str, Any]) -> Across | None:
+    """``apply.json`` (0.15): "A case with across is read by a subscriber
+    across a face whose policy states clocks_agree = true ...
+    across.tolerance_ms is the delta, and the deployment epoch is 0 ... Each
+    heartbeat and owner_heartbeat step gives clock". "In a case with no
+    across, a clock takes no part." """
+    if "across" not in case:
+        return None
+    return Across(h["clock"], 0, case["across"]["tolerance_ms"])
 
 
 def _fixture_group(g: dict[str, Any]) -> dict[str, Any]:
@@ -563,7 +666,7 @@ def apply_owner_case(contracts: dict[str, Any], case: dict[str, Any],
         if "put" in step or "delete" in step:
             m = step.get("put") or step["delete"]
             for v in r.views.values():
-                v.mutate(m["key"], _stamp(m["stamp"]), at, "put" in step)
+                v.mutate(m["key"], _stamp(m["stamp"]), at, "put" in step, late=bool(m.get("late")))
         elif "read" in step:
             rd = step["read"]
             r.views[contracts[rd["layout"]].interface].read(
@@ -571,13 +674,14 @@ def apply_owner_case(contracts: dict[str, Any], case: dict[str, Any],
         elif "heartbeat" in step:
             h = step["heartbeat"]
             got = r.heartbeat(contracts[h["layout"]].interface, h["tag"], _stamp(h["stamp"]),
-                              bytes.fromhex(h["body"]), at)
+                              bytes.fromhex(h["body"]), at, _across(case, h))
             if "read" in got and h["layout"] not in read_on:
                 read_on.append(h["layout"])
             out.append((f"step {i}: the heartbeat at {at}", got, step["expect"]))
         elif "owner_heartbeat" in step:
             h = step["owner_heartbeat"]
-            got = r.owner_heartbeat(h["class"], h["tag"], _stamp(h["stamp"]), bytes.fromhex(h["body"]), at)
+            got = r.owner_heartbeat(h["class"], h["tag"], _stamp(h["stamp"]), bytes.fromhex(h["body"]), at,
+                                    _across(case, h))
             if "read" in got:
                 if h["class"] not in read_on:
                     read_on.append(h["class"])
@@ -598,8 +702,11 @@ def apply_owner_case(contracts: dict[str, Any], case: dict[str, Any],
             gap = {k: (r.keys[k].gap if k in CLASSES else r.views[contracts[k].interface].gap) for k in read_on}
             confirmed = {k: next((v.confirmed(k) for v in r.views.values() if v.collection_of(k) is not None), None)
                          for k in want["confirmed"]}
-            out.append((f"step {i}: the check", {"reread_due": due, "gap": gap, "lost": lost, "confirmed": confirmed},
-                        want))
+            got_check = {"reread_due": due, "gap": gap, "lost": lost, "confirmed": confirmed}
+            if "last" in want:
+                got_check["last"] = {k: next((v.last_of(k) for v in r.views.values()
+                                              if v.collection_of(k) is not None), None) for k in want["last"]}
+            out.append((f"step {i}: the check", got_check, want))
         else:
             out.append((f"step {i}", sorted(step), "a step apply.json defines"))
     return out

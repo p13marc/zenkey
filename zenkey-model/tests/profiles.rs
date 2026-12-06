@@ -73,6 +73,7 @@ const KNOWN: &[(&str, &str)] = &[
     ("health", "codes.json"),
     ("freshness", "clock-trust.json"),
     ("freshness", "apply.json"),
+    ("freshness", "late.json"),
     ("health", "clock.json"),
     ("health", "v2/schema.json"),
     ("health", "v2/records.json"),
@@ -984,6 +985,9 @@ fn observation(o: &Value) -> Observation {
         "subscription" => Observation::Subscribed {
             last: match &o["last"] {
                 Value::Null => None,
+                // freshness.v1 0.7 §2.5: a value only late deliveries showed
+                // has no age.
+                l if l["kind"] == json!("late") => Some(Last::Late),
                 l => {
                     let age = secs(&l["age_s"]);
                     match l["kind"].as_str().expect("last.kind") {
@@ -1252,6 +1256,62 @@ fn health_codes() {
     if bless() {
         write_json(&path, &doc);
     }
+}
+
+/// A reader's clock as `freshness/conformance/late.json` and `apply.json`
+/// write it: milliseconds since the Unix epoch, or `unknown` or `ahead`.
+fn reader_clock(v: &Value) -> zenkey_model::deadline::Clock {
+    use zenkey_model::deadline::Clock;
+    match v {
+        Value::Number(n) => Clock::At(i128::from(n.as_i64().expect("a clock in ms"))),
+        Value::String(s) if s == "unknown" => Clock::Unknown,
+        Value::String(s) if s == "ahead" => Clock::Ahead,
+        other => panic!("clock {other}"),
+    }
+}
+
+/// `freshness/conformance/late.json` (`freshness.v1` 0.7 §2.5, "A late
+/// delivery"; `freshness.v2` 0.15 §2.5, "A late heartbeat"): whether the
+/// deployment gave its word, the resource, the delivery's own time, the
+/// reader's clock and the delta → what the time says of the delivery, and
+/// whether it confirms. Written by an independent reading of the text,
+/// checked by a second, never blessed.
+#[test]
+fn freshness_late() {
+    let doc = read_json(&profiles().join("freshness/conformance/late.json"));
+    let cases = doc["cases"].as_array().expect("cases");
+    let mut seen = std::collections::BTreeSet::new();
+    for case in cases {
+        let (kind, annotations) = resource(case);
+        let h = freshness::horizon(kind, &annotations);
+        let got = freshness::evidence(
+            case["word"].as_bool().expect("word"),
+            &h,
+            case["time_ms"].as_i64().map(i128::from),
+            reader_clock(&case["clock"]),
+            case["tolerance_ms"].as_u64().expect("tolerance_ms"),
+        );
+        assert_eq!(
+            case["expect"],
+            json!({"evidence": got.as_str(), "confirms": got.confirms()}),
+            "{}",
+            case["note"]
+        );
+        seen.insert(got.as_str());
+    }
+    assert_eq!(cases.len(), 26, "late.json's cases");
+    assert_eq!(
+        seen.into_iter().collect::<Vec<_>>(),
+        [
+            "clock_untrusted",
+            "in_time",
+            "late",
+            "no_horizon",
+            "no_time",
+            "no_word"
+        ],
+        "every reading has a case"
+    );
 }
 
 /// `freshness/conformance/clock-trust.json`: a reading's offsets of one
@@ -5425,7 +5485,7 @@ fn apply_stamp(v: &Value) -> Option<zenkey_model::wire::Stamp> {
 #[test]
 fn freshness_v2_apply() {
     use zenkey_model::freshness::{
-        Applied, Catalogs, GroupRead, OwnerApplied, SectionRead, View, Views,
+        Across, Applied, Catalogs, GroupRead, Last, OwnerApplied, SectionRead, View, Views,
     };
     use zenkey_model::heartbeat::Class;
     let layouts: BTreeMap<String, zenkey_model::heartbeat::Layout> = {
@@ -5490,6 +5550,44 @@ fn freshness_v2_apply() {
             })
             .collect()
     };
+    // A case's reader across a face whose policy states `clocks_agree =
+    // true` (0.15, §2.5 "A late heartbeat"), at one heartbeat's arrival: the
+    // step's clock, the deployment epoch 0, the case's delta. `None` for a
+    // case with no `across`, whose clocks take no part.
+    let across_at = |case: &Value, h: &Value| -> Option<Across> {
+        case.get("across").map(|a| Across {
+            clock: reader_clock(&h["clock"]),
+            epoch: 0,
+            tolerance_ms: a["tolerance_ms"].as_u64().expect("tolerance_ms"),
+        })
+    };
+    // A check's `last`: what §2.5's judgement takes as each key's last
+    // delivery, read long after every step.
+    let far = Mono::after(Duration::from_secs(1_000_000));
+    let last_json = |last: Option<Last>| -> Value {
+        let at = |age: Duration| (far.since_origin() - age).as_millis() as u64;
+        match last {
+            None => Value::Null,
+            Some(Last::Late) => json!("late"),
+            Some(Last::Put(age)) => json!({"put": at(age)}),
+            Some(Last::Delete(age)) => json!({"delete": at(age)}),
+        }
+    };
+    let late_put = |p: &Value| p.get("late").and_then(Value::as_bool).unwrap_or(false);
+    let (mut late_sections, mut late_puts) = (0, 0);
+    let count_late = |v: &Value| -> usize {
+        fn walk(v: &Value, n: &mut usize) {
+            match v {
+                Value::String(s) if s == "late" => *n += 1,
+                Value::Array(a) => a.iter().for_each(|x| walk(x, n)),
+                Value::Object(o) => o.values().for_each(|x| walk(x, n)),
+                _ => {}
+            }
+        }
+        let mut n = 0;
+        walk(v, &mut n);
+        n
+    };
     let (mut heartbeats, mut owner_heartbeats) = (0, 0);
     // The heartbeats and the owner heartbeats applied whose time is the
     // ahead time (`freshness.v2` 0.12 §2.5: the time takes no part).
@@ -5509,11 +5607,18 @@ fn freshness_v2_apply() {
         for (i, step) in case["steps"].as_array().expect("steps").iter().enumerate() {
             let what = format!("{note}, step {i}");
             if let Some(p) = step.get("put") {
-                view.put(
+                let (key, stamp, at) = (
                     p["key"].as_str().unwrap(),
                     apply_stamp(&p["stamp"]),
                     ms(&step["at"]),
                 );
+                if late_put(p) {
+                    assert!(case.get("across").is_some(), "{what}: late only across");
+                    view.put_late(key, stamp, at);
+                    late_puts += 1;
+                } else {
+                    view.put(key, stamp, at);
+                }
             } else if let Some(d) = step.get("delete") {
                 view.delete(
                     d["key"].as_str().unwrap(),
@@ -5535,8 +5640,13 @@ fn freshness_v2_apply() {
                 let tag = zenkey_model::wire::Tag::new(h["tag"].as_u64().unwrap() as u8).unwrap();
                 let stamp = apply_stamp(&h["stamp"]).expect("a heartbeat's stamp");
                 let body = hex(h["body"].as_str().unwrap());
-                let got = heartbeat(&layout, view.apply(tag, stamp, &body, ms(&step["at"])));
+                let across = across_at(case, h);
+                let got = heartbeat(
+                    &layout,
+                    view.apply_across(tag, stamp, &body, ms(&step["at"]), across.as_ref()),
+                );
                 assert_eq!(step["expect"], got, "{what}");
+                late_sections += count_late(&got);
                 heartbeats += 1;
                 ahead += usize::from(is_ahead(&view));
             } else if let Some(c) = step.get("check") {
@@ -5552,6 +5662,18 @@ fn freshness_v2_apply() {
                         .confirmed(k)
                         .map(|m| m.since_origin().as_millis() as u64);
                     assert_eq!(*at, json!(got), "{what}: {k}'s confirmation");
+                }
+                for (k, want) in c
+                    .get("last")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                {
+                    assert_eq!(
+                        *want,
+                        last_json(view.last(k, far)),
+                        "{what}: {k}'s last delivery"
+                    );
                 }
             } else {
                 panic!("{what}: an unknown step {step}");
@@ -5642,11 +5764,13 @@ fn freshness_v2_apply() {
                 let tag = zenkey_model::wire::Tag::new(h["tag"].as_u64().unwrap() as u8).unwrap();
                 let stamp = apply_stamp(&h["stamp"]).expect("a heartbeat's stamp");
                 let body = hex(h["body"].as_str().unwrap());
-                let applied = views.view_mut(&layout.iface).expect("a view").apply(
+                let across = across_at(case, h);
+                let applied = views.view_mut(&layout.iface).expect("a view").apply_across(
                     tag,
                     stamp,
                     &body,
                     ms(&step["at"]),
+                    across.as_ref(),
                 );
                 assert_eq!(step["expect"], heartbeat(layout, applied), "{what}");
                 heartbeats += 1;
@@ -5655,13 +5779,15 @@ fn freshness_v2_apply() {
                 let tag = zenkey_model::wire::Tag::new(h["tag"].as_u64().unwrap() as u8).unwrap();
                 let stamp = apply_stamp(&h["stamp"]).expect("an owner heartbeat's stamp");
                 let body = hex(h["body"].as_str().unwrap());
-                let got = match views.apply_owner(
+                let across = across_at(case, h);
+                let got = match views.apply_owner_across(
                     class,
                     tag,
                     stamp,
                     &body,
                     Catalogs { held: &held, named },
                     ms(&step["at"]),
+                    across.as_ref(),
                 ) {
                     OwnerApplied::Refused(r) => json!({"refused": r.token()}),
                     OwnerApplied::Older => json!({"older": true}),
@@ -5687,6 +5813,7 @@ fn freshness_v2_apply() {
                     }
                 };
                 assert_eq!(step["expect"], got, "{what}");
+                late_sections += count_late(&got);
                 owner_heartbeats += 1;
                 owner_ahead += usize::from(views.iter().any(is_ahead));
             } else if let Some(c) = step.get("check") {
@@ -5741,16 +5868,31 @@ fn freshness_v2_apply() {
     // earlier case's first heartbeat with its time alone changed to the
     // ahead time (0.12, #986 Q0): one heartbeat and one owner heartbeat,
     // each read as its source is.
-    assert_eq!(cases.len(), 39, "apply.json's cases");
+    // Since 0.15 (#1213), 16 more: each an earlier case read by a
+    // subscriber across a face whose clocks agree (15 of them), or with a
+    // clock that takes no part (1), 6 of them an owner heartbeat's.
+    assert_eq!(cases.len(), 55, "apply.json's cases");
     assert_eq!(
         cases.iter().filter(|c| c.get("catalog").is_some()).count(),
-        23,
+        29,
         "the owner heartbeat's cases"
     );
+    assert_eq!(
+        cases.iter().filter(|c| c.get("across").is_some()).count(),
+        15,
+        "the cases across a face whose clocks agree"
+    );
+    assert!(
+        late_sections >= 15 && late_puts == 2,
+        "{late_sections} {late_puts}"
+    );
     assert!(heartbeats > 0 && owner_heartbeats > 0);
+    // One of each since 0.12, and one more of each since 0.15: the same
+    // read across a face whose clocks agree, where the ahead time is no
+    // instant and so never late.
     assert_eq!(
         (ahead, owner_ahead),
-        (1, 1),
+        (2, 2),
         "the heartbeats applied whose time is ahead"
     );
 }

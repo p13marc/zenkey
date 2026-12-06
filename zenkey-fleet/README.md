@@ -142,6 +142,17 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   leaves it out. zenctl's words name it.
   - **Breaking:** a `FaceCheck` struct literal needs `binding_name`.
 
+- **A watch says what arrived late** (`freshness.v1` 0.7 §2.5,
+  [#1213](https://git.marcpardo.eu/marcpardo/zenkey/issues/1213)). Across a face whose policy states `clocks_agree =
+  true`, a sample or a heartbeat whose time is behind this reader's
+  clock by more than its horizon and the delta confirms nothing.
+  `report::WatchSample::late` and `report::WatchConfirmation::late` mark
+  it, each left out of the JSON when false. `Watch::late` and
+  `Watch::read_untrusted` are the counts, and `report::WatchSummary`
+  carries both, present at zero.
+  - **Breaking:** a `WatchSample` or `WatchConfirmation` struct literal
+    needs `late`, and a `WatchSummary` one `late` and `read_untrusted`.
+
 - **A call can state a deadline** (core 0.122, O8,
   [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)). `OperationCall::expiry` is the caller's own, beside what
   an operation's `expires_ms` has every call state.

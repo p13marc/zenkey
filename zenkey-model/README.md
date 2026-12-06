@@ -41,6 +41,32 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 
 ## Changes since 0.25
 
+- **A late delivery across a face** (`link.v2` 0.33 §2.22,
+  `freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5, [#1213](https://git.marcpardo.eu/marcpardo/zenkey/issues/1213)).
+  - `link`: a link.v2 face's `clocks_agree`, a boolean, `false` when
+    absent, on `Face`, `FarSide` and `FacePlan`. `FarSide::refuses_late`
+    says whether a reader across the face reads a delivery's time. A
+    plan's JSON holds the member only when it is true.
+  - `freshness::evidence(word, horizon, time_ms, clock, tolerance_ms)`
+    reads one delivery's own time: `Evidence::Late` when it is behind
+    the reader's clock by more than the horizon plus the tolerance, and
+    five readings that confirm at arrival (`NoWord`, `NoHorizon`,
+    `NoTime`, `ClockUntrusted`, `InTime`). The clock is a
+    `deadline::Clock`.
+  - `freshness::Across` is a reader across such a face at one
+    heartbeat's arrival. `View::apply_across`, `View::apply_group_across`
+    and `Views::apply_owner_across` take one, and read a collection the
+    heartbeat is late for as `SectionRead::Late`. `apply`, `apply_group`
+    and `apply_owner` read as before.
+  - `View::put_late` takes a late put's value and no confirmation, and
+    `View::last_confirmation` is where a member's age runs from.
+    `Last::Late` is a member only late deliveries showed: `judge` reads
+    it stale.
+  - **Breaking:** `freshness::Last` and `freshness::SectionRead` each
+    have a new variant, `Late`. A `Face`, `FarSide` or `FacePlan` struct
+    literal needs `clocks_agree`.
+  - **Wire:** no byte moved. A policy without the key plans as before.
+
 - **A call's deadline** (core 0.122 §5.1, O8, [#1212](https://git.marcpardo.eu/marcpardo/zenkey/issues/1212)). The new
   module `deadline` reads and writes a request's attachment in its two
   forms, states a caller's deadline and judges one for an owner:

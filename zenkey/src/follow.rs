@@ -745,6 +745,7 @@ fn merge_seed(
                         lifespan: premise,
                         frame: None,
                         occurred: None,
+                        late: false,
                     },
                     true,
                 );

@@ -910,6 +910,7 @@ async fn a_descriptor_slower_than_five_seconds_is_waited_for() {
         face: "rf".into(),
         reply_timeout_ms: u64::try_from(WAIT.as_millis()).unwrap(),
         arq: true,
+        clocks_agree: false,
         transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
     };
     let readers = [

@@ -3409,6 +3409,7 @@ mod tests {
             face: "rf".into(),
             reply_timeout_ms: 15_000,
             arq: false,
+            clocks_agree: false,
             transport: Binding::Zenoh1_10_1.defaults(),
         };
         let archive: zenkey_model::grammar::Addr = "ground/archive".parse().unwrap();

@@ -141,7 +141,8 @@ DEFAULTS = {
                      "interests_timeout_ms": 10_000},
 }
 FACE_KEYS = ("far", "attach", "region", "select", "class", "expose", "interval_s", "max_outage_s", "link_bps",
-             "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "opens")
+             "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "opens",
+             "clocks_agree")
 #: §2.1 (0.15): ``opens``'s two values, and its default.
 OPENS = ("far", "near")
 #: §2.1 (0.3): an entry of ``frames``'s own keys.
@@ -177,6 +178,10 @@ class FaceV2:
     #: §2.1, §2.5 (0.15, #1107): which end opens the face's links, ``"far"``
     #: where the face states none.
     opens: str = "far"
+    #: §2.1, §2.22 (0.33, #1213): "The deployment's word that the clocks
+    #: across the face agree within the delta"; "An absent clocks_agree is
+    #: false."
+    clocks_agree: bool = False
 
 
 @dataclass
@@ -381,6 +386,12 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     if "opens" in body and (type(opens) is not str or opens not in OPENS
                             or (opens == "near" and attach in ("client", "device"))):
         bad("opens")
+    # §2.1 (0.33): "clocks_agree. A value that is not a boolean is
+    # bad_value. It is read on any face, whatever its attach and its expose
+    # ... and no finding follows from it."
+    clocks_agree = body.get("clocks_agree", False)
+    if type(clocks_agree) is not bool:
+        bad("clocks_agree")
     protocols: list[str] | None = None
     if "select" not in body:
         bad("select", "missing_field")
@@ -466,7 +477,7 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     f = link.Face(name, far, attach, region, protocols or [], expose, interval if expose == "link" else None,
                   body["max_outage_s"], t["batch_bytes"], bps, t["lease_ms"])
     return FaceV2(f, loss, body["arq"], rt, frames, horizon, list(devices) if attach == "device" else None,
-                  events, opens), protocols
+                  events, opens, clocks_agree), protocols
 
 
 def _events(body: dict[str, Any], expose: Any, bad: Any) -> list[str] | None:
@@ -893,6 +904,11 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
     for f, rd in zip(policy.faces, readings):
         fp = link.plan_face(v1, f.face, implements, interfaces, rd)
         fp["reply_timeout_ms"] = f.reply_timeout_ms
+        if f.clocks_agree:
+            # §2.3 (0.33): "A face's clocks_agree: true where the policy
+            # states it true. It is absent otherwise, for a face that states
+            # false too."
+            fp["clocks_agree"] = True
         if f.devices:
             # §2.5 (0.7): "The plan warns of each template of a device's
             # interface that declares epoch (epoch_on_device)."

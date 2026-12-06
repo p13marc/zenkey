@@ -47,6 +47,13 @@ pub struct WatchSample {
     /// axes, the observed ones, and which (#612, FJ8b).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub qos_mismatch: Option<QosMismatch>,
+    /// It arrived late (`freshness.v1` §2.5): across a face whose policy
+    /// states `clocks_agree = true`, its own time was behind this reader's
+    /// clock by more than its resource's ttl plus the delta. Its value is
+    /// the member's, known to be old, and it confirmed nothing. Omitted
+    /// when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub late: bool,
     /// A put or a delete. Tagged `kind`.
     #[serde(flatten)]
     pub event: WatchEvent,
@@ -103,6 +110,12 @@ pub struct WatchConfirmation {
     /// Omitted when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub absent: bool,
+    /// Across a face whose policy states `clocks_agree = true`, its time
+    /// was behind this reader's clock by more than the collection's ttl
+    /// plus the delta: it arrived late, and confirmed nothing
+    /// (`freshness.v2` §2.5). Omitted when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub late: bool,
 }
 
 /// How a watch went, when it ends.
@@ -145,6 +158,15 @@ pub struct WatchSummary {
     /// Of them, those whose section diverged from the view: nothing
     /// confirmed. The reader's word, no finding about the owner (§5).
     pub heartbeats_diverged: u64,
+    /// Samples and heartbeats that arrived late across a face whose policy
+    /// states `clocks_agree = true`, and confirmed nothing
+    /// (`freshness.v1` §2.5, `freshness.v2` §2.5). Zero across any other
+    /// face, where no delivery's time is read.
+    pub late: u64,
+    /// Samples and heartbeats that carried a time while this reader could
+    /// not trust its own clock: each confirmed at its arrival, and any may
+    /// have been late (`freshness.v1` §2.5, "A clock it cannot trust").
+    pub read_untrusted: u64,
     /// How long the subscription was open, seconds.
     pub elapsed_s: f64,
     /// Why it ended.
@@ -183,6 +205,7 @@ mod tests {
             lost: false,
             diverged: false,
             absent: false,
+            late: false,
         };
         assert_eq!(
             serde_json::to_value(&c).unwrap(),
@@ -223,6 +246,7 @@ mod tests {
             occurred: None,
             timestamp: None,
             qos_mismatch: None,
+            late: false,
             event: WatchEvent::Put {
                 payload: Box::new(payload.clone()),
                 conformance: Conformance::NotChecked {
@@ -269,6 +293,8 @@ mod tests {
             heartbeats: 3,
             heartbeats_lost: 1,
             heartbeats_diverged: 0,
+            late: 2,
+            read_untrusted: 0,
             elapsed_s: 1.5,
             ended: WatchEnd::Window,
         };
@@ -291,6 +317,11 @@ mod tests {
             ),
             (json!(3), json!(1), json!(0)),
             "counts, present at zero (#990 V6)"
+        );
+        assert_eq!(
+            (v["late"].clone(), v["read_untrusted"].clone()),
+            (json!(2), json!(0)),
+            "counts, present at zero (#1213)"
         );
     }
 }

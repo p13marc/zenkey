@@ -8,6 +8,35 @@ sitting.
 
 ## Unreleased
 
+### Across a face whose clocks agree, a late delivery is shown as late (#1213)
+
+`link.v2` 0.33 lets a face policy state `clocks_agree = true`: the
+deployment's word that the clocks on both sides of the face agree within
+500 ms. A reader across such a face takes no late delivery as a
+confirmation (`freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5). Late is
+a time behind this host's clock by more than the resource's
+`freshness.ttl_s` plus 500 ms. A face that held traffic through an outage
+delivers such values when its link returns.
+
+| Before | Now | Notes |
+|---|---|---|
+| `acl gen` refused a policy with `clocks_agree` (`unknown_field`) | reads it on a link.v2 face; the face's section gains `clocks agree across the face (link.v2 §2.22): …` | the `face` row gains `clocks_agree: true`, absent where the face states none or `false` |
+| `watch … --face-policy P --face F`: a sample a face held read as any other | under its payload, `<late: its time is behind this reader's clock by more than its ttl and the delta, …>` | the `sample` row gains `late: true`, absent otherwise |
+| a held heartbeat read `confirmed by heartbeat: <key>` | `<late: … so it confirms nothing (freshness.v2 §2.5)>`, and no member confirmed | the `confirmation` row gains `late: true`, absent otherwise |
+| `watch`'s summary | adds `late` and `read_untrusted`, present at zero; the text form a line for each above zero | counts of samples and heartbeats together |
+
+- Nothing changes across a face that states no `clocks_agree`, or with no
+  `--face-policy`: a delivery's time is not read.
+- A sample with no Zenoh timestamp is never late. A `freshness.v2`
+  member's put carries none on a session without timestamping, so its
+  owner's heartbeats are what reads late.
+- State `clocks_agree` only where the clocks are kept that close. This
+  host's clock ahead by more than a horizon refuses deliveries that were
+  in time.
+- The raw observers (`echo`, `timeline`, `record`, `rate`, `field`,
+  `watchdog`, `snapshot`) judge no freshness and read no delivery's time,
+  across such a face as across any other.
+
 ### `call --expires-ms`: a call can expire (#1212)
 
 Core 0.122 gives a call a deadline (§5.1, O8). `zenctl call

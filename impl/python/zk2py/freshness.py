@@ -152,10 +152,59 @@ class Verdict:
 @dataclass(frozen=True)
 class Delivery:
     """A subscriber's last delivery of a member: ``put`` or ``delete``, and
-    its age on the subscriber's monotonic clock."""
+    its age on the subscriber's monotonic clock. Since text 0.7 (#1213) the
+    kind may be ``late``: "A member that only late deliveries showed has a
+    value and no confirmation" (§2.5). It has no age."""
 
     kind: str
-    age_ns: int
+    age_ns: int = 0
+
+
+#: §2.5 "A late delivery" (0.7): what a delivery's own time says of it,
+#: ``conformance/late.json``'s tokens, in the order they answer.
+EVIDENCE = ("no_word", "no_horizon", "no_time", "clock_untrusted", "late", "in_time")
+
+
+def evidence(word: bool, kind: str, annotations: dict[str, Any] | Horizon, time_ms: int | None,
+             clock: int | str | None, tolerance_ms: int) -> str:
+    """§2.5 "A late delivery" (text 0.7; ``freshness.v2`` 0.15 §2.5, "A late
+    heartbeat"), for one delivery, the first of these that answers:
+
+    - ``no_word``: "Without the word, a subscriber reads no delivery's time,
+      and every delivery confirms at its arrival." ``word`` is whether it
+      reads across a face whose policy states ``clocks_agree = true``
+      (``link.v2`` §2.22).
+    - ``no_horizon``: "At ttl 0 nothing is late either, nor for a resource
+      with no horizon."
+    - ``no_time``: "A delivery that carries neither has none" (``time_ms``
+      None: no timestamp, the unknown time, the ahead time).
+    - ``clock_untrusted``: "A subscriber whose own clock is unknown, or held
+      ahead by its clock guard, MUST NOT refuse a delivery as late." ``clock``
+      is its clock at the arrival in ms since the Unix epoch, or ``unknown``
+      or ``ahead`` (None reads as unknown). "It counts those that carried a
+      time".
+    - ``late``: "its own time is behind the subscriber's clock (UTC) at its
+      arrival by more than ttl + δ". The only reading that withholds the
+      confirmation.
+    - ``in_time``: every other, "one whose time is ahead of its clock, and
+      one behind by ttl + δ or less"."""
+    if not word:
+        return "no_word"
+    h = annotations if isinstance(annotations, Horizon) else horizon(kind, annotations)
+    if h.horizon != "within" or h.ttl_ns is None:
+        return "no_horizon"
+    if time_ms is None:
+        return "no_time"
+    if type(clock) is not int:
+        return "clock_untrusted"
+    # whole milliseconds: ttl is whole seconds, and the delta whole ms
+    return "late" if clock - time_ms > h.ttl_ns // 1_000_000 + tolerance_ms else "in_time"
+
+
+def confirms(evidence_token: str) -> bool:
+    """Whether a delivery read so confirms at its arrival: every reading but
+    ``late`` ("One-sided")."""
+    return evidence_token != "late"
 
 
 @dataclass(frozen=True)
@@ -241,10 +290,15 @@ def judge_subscription(h: Horizon, obs: Subscription) -> Verdict:
     assert ttl is not None
     if last is not None and last.kind == "delete":
         return Verdict(NOT_ASKED, "deleted", "the last delivery is a delete")
-    if last is not None and last.age_ns <= ttl:
+    # 0.7: a value only late deliveries showed "is judged as rule 4 judges a
+    # last delivery older than ttl": never rule 2's, whatever its age field.
+    late = last is not None and last.kind == "late"
+    if last is not None and not late and last.age_ns <= ttl:
         return Verdict(FRESH, "within_horizon", f"the last delivery is {last.age_ns / NS:.3f} s old")
     if not obs.complete:
         return Verdict(UNOBSERVABLE, "incomplete", "deliveries were lost, and one may have been a confirmation")
+    if late:
+        return Verdict(STALE, "beyond_horizon", "only late deliveries showed its value: no confirmation (§2.5)")
     if last is not None:
         return Verdict(STALE, "beyond_horizon", f"the last delivery is {last.age_ns / NS:.3f} s old")
     if obs.listened_ns > ttl:
