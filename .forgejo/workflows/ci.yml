@@ -145,7 +145,7 @@ jobs:
           cache-targets: false
       # nextest stays at 0.9.143: `.config/nextest.toml`'s test groups and
       # `priority` were measured on it (#1151).
-      - uses: https://github.com/taiki-e/install-action@v2.90.8
+      - uses: https://github.com/taiki-e/install-action@v2.90.16
         with:
           tool: cargo-nextest@0.9.143
       - run: cargo build --workspace --all-targets --locked
@@ -212,7 +212,7 @@ jobs:
       - uses: https://data.forgejo.org/actions/checkout@v7.0.1
       - uses: https://github.com/dtolnay/rust-toolchain@stable
       # the docker cargo-deny action cannot see deny.toml -> install directly
-      - uses: https://github.com/taiki-e/install-action@v2.90.8
+      - uses: https://github.com/taiki-e/install-action@v2.90.16
         with:
           tool: cargo-deny
       - run: cargo deny check
