@@ -381,6 +381,16 @@ pub struct BookSpec {
     /// (`alarms.v2` §2.11); `None`: the major the selector spells
     /// ([`AlarmScope::spelled`]).
     pub face_major: Option<Major>,
+    /// The face's word on the clocks (`link.v2` §2.22): the reader sits
+    /// across a face whose policy states `clocks_agree = true`. A
+    /// heartbeat whose time is behind the reader's clock by more than its
+    /// collection's ttl plus the delta then confirms nothing
+    /// (`freshness.v2` §2.5, "A late heartbeat"). Only
+    /// [`AlarmBook::heartbeat_across`] and
+    /// [`AlarmBook::owner_heartbeat_across`] read it, since they are told
+    /// the clock. `false`: a heartbeat confirms at its arrival, whatever
+    /// time it carries.
+    pub clocks_agree: bool,
 }
 
 impl BookSpec {
@@ -392,6 +402,7 @@ impl BookSpec {
             clocks_synced: false,
             face: None,
             face_major: None,
+            clocks_agree: false,
         }
     }
 
@@ -648,6 +659,9 @@ pub struct AlarmBook {
     /// Each owner's latest heartbeat read, when it arrived, and whether its
     /// alarms' section was in step with the view (§2.15, text 0.11).
     beats: BTreeMap<Addr, (Instant, bool)>,
+    /// How many heartbeats read across a face confirmed nothing of the
+    /// alarms because their time was late ([`BookSpec::clocks_agree`]).
+    late: u64,
     /// The GET in flight: each owner's members it answered with a value,
     /// with their in-band stamps, for the views' re-read.
     pending_live: BTreeMap<Addr, Vec<(String, Option<zenkey_model::wire::Stamp>)>>,
@@ -741,6 +755,7 @@ impl AlarmBook {
             views: BTreeMap::new(),
             catalogs: Vec::new(),
             beats: BTreeMap::new(),
+            late: 0,
             pending_live: BTreeMap::new(),
             v2: v2::Slots::across(spec.face.is_some()),
         }
@@ -1106,6 +1121,8 @@ impl AlarmBook {
     /// section whose digest is the view's confirms each alarm it vouches
     /// for at `at`, which [`AlarmBook::reading`] then ages from. `None` for
     /// a heartbeat of anything else.
+    ///
+    /// Its time takes no part: [`AlarmBook::heartbeat_across`] reads it.
     pub fn heartbeat(
         &mut self,
         key: &str,
@@ -1114,16 +1131,103 @@ impl AlarmBook {
         body: &[u8],
         at: Instant,
     ) -> Option<Applied> {
+        self.heartbeat_read(key, stamp, tag, body, at, None)
+    }
+
+    /// [`AlarmBook::heartbeat`] by a reader whose clock reads `clock` at
+    /// the heartbeat's arrival. Across a face that gave its word
+    /// ([`BookSpec::clocks_agree`]), a heartbeat whose time is late for
+    /// the alarms' collection confirms nothing of the view, is counted
+    /// ([`AlarmBook::heartbeats_late`]), and says nothing of a window
+    /// (`freshness.v2` §2.5, "A late heartbeat"). It still moves its key's
+    /// sequence. Without the word, `clock` is not read.
+    pub fn heartbeat_across(
+        &mut self,
+        key: &str,
+        stamp: zenkey_model::wire::Stamp,
+        tag: zenkey_model::wire::Tag,
+        body: &[u8],
+        at: Instant,
+        clock: zenkey_model::deadline::Clock,
+    ) -> Option<Applied> {
+        self.heartbeat_read(key, stamp, tag, body, at, Some(clock))
+    }
+
+    /// What a heartbeat of `owner`'s written under `run` has its time read
+    /// with: `Some` only on the face's word, by a reader that gave its
+    /// clock. The time counts from the epoch of the catalog the owner
+    /// names ([`AlarmBook::named_catalog`]). One this reader cannot read
+    /// through dates nothing, so the time is read as an untrusted clock
+    /// reads it: nothing is late.
+    fn across(
+        &self,
+        owner: &Addr,
+        run: zenkey_model::wire::Run,
+        clock: Option<zenkey_model::deadline::Clock>,
+    ) -> Option<zenkey_model::freshness::Across> {
+        let clock = clock.filter(|_| self.spec.clocks_agree)?;
+        let named = self.named_catalog(owner, run);
+        let (clock, epoch) = match zenkey_model::catalog::epoch_of(&self.catalogs, named) {
+            Ok(epoch) => (clock, epoch),
+            Err(_) => (
+                zenkey_model::deadline::Clock::Unknown,
+                zenkey_model::catalog::EPOCH_WITHOUT_CATALOG,
+            ),
+        };
+        Some(zenkey_model::freshness::Across {
+            clock,
+            epoch,
+            tolerance_ms: u64::try_from(zenkey_model::freshness::DEFAULT_DELTA.as_millis())
+                .unwrap_or(u64::MAX),
+        })
+    }
+
+    /// What one read heartbeat's sections say of a window (§2.15, text
+    /// 0.11): in step when the alarms' section confirmed and none was lost
+    /// before it. `None` when the section was late and so says nothing,
+    /// which is counted.
+    fn in_step(
+        &mut self,
+        gap: bool,
+        sections: &[zenkey_model::freshness::SectionRead],
+    ) -> Option<bool> {
+        use zenkey_model::freshness::SectionRead;
+        let confirmed = sections
+            .iter()
+            .any(|s| matches!(s, SectionRead::Confirmed(_)));
+        if !confirmed && sections.contains(&SectionRead::Late) {
+            self.late += 1;
+            return None;
+        }
+        Some(!gap && confirmed)
+    }
+
+    fn heartbeat_read(
+        &mut self,
+        key: &str,
+        stamp: zenkey_model::wire::Stamp,
+        tag: zenkey_model::wire::Tag,
+        body: &[u8],
+        at: Instant,
+        clock: Option<zenkey_model::deadline::Clock>,
+    ) -> Option<Applied> {
         let (owner, iface) = zenkey_model::heartbeat::covered(key)?;
         if !self.scope.selects_owner(&owner) {
             return None;
         }
+        let across = self.across(&owner, stamp.run, clock);
         if iface == v2::layout().iface {
             let views = self
                 .views
                 .entry(owner.clone())
                 .or_insert_with(|| alarms_views(&self.v2, &owner));
-            return Some(v2::view_of_mut(views).apply(tag, stamp, body, at));
+            return Some(v2::view_of_mut(views).apply_across(
+                tag,
+                stamp,
+                body,
+                at,
+                across.as_ref(),
+            ));
         }
         if iface != alarms_layout().iface {
             return None;
@@ -1133,15 +1237,14 @@ impl AlarmBook {
                 .entry(owner.clone())
                 .or_insert_with(|| alarms_views(&self.v2, &owner)),
         );
-        let applied = view.apply(tag, stamp, body, at);
+        let applied = view.apply_across(tag, stamp, body, at, across.as_ref());
         // §2.15 (text 0.11): a heartbeat read is in step when its alarms'
         // section confirmed, its digest and live count the view's; one of
-        // another revision, refused or older says nothing of the view.
-        if let Applied::Read { gap, sections } = &applied {
-            let in_step = !gap
-                && sections
-                    .iter()
-                    .any(|s| matches!(s, zenkey_model::freshness::SectionRead::Confirmed(_)));
+        // another revision, refused, older or late says nothing of the
+        // view.
+        if let Applied::Read { gap, sections } = &applied
+            && let Some(in_step) = self.in_step(*gap, sections)
+        {
             self.beats.insert(owner, (at, in_step));
         }
         Some(applied)
@@ -1161,6 +1264,9 @@ impl AlarmBook {
     /// the owner in hand, as across a face, it is the last one held, the
     /// deployment's word. A descriptor in hand that names none, or none
     /// stating the run, reads no group (`unknown_catalog`): never a guess.
+    ///
+    /// Its time takes no part: [`AlarmBook::owner_heartbeat_across`] reads
+    /// it.
     pub fn owner_heartbeat(
         &mut self,
         key: &str,
@@ -1169,16 +1275,45 @@ impl AlarmBook {
         body: &[u8],
         at: Instant,
     ) -> Option<OwnerApplied> {
+        self.owner_heartbeat_read(key, stamp, tag, body, at, None)
+    }
+
+    /// [`AlarmBook::owner_heartbeat`] by a reader whose clock reads
+    /// `clock` at its arrival: across a face that gave its word, a group
+    /// whose section is late confirms nothing, as
+    /// [`AlarmBook::heartbeat_across`] says of a heartbeat.
+    pub fn owner_heartbeat_across(
+        &mut self,
+        key: &str,
+        stamp: zenkey_model::wire::Stamp,
+        tag: zenkey_model::wire::Tag,
+        body: &[u8],
+        at: Instant,
+        clock: zenkey_model::deadline::Clock,
+    ) -> Option<OwnerApplied> {
+        self.owner_heartbeat_read(key, stamp, tag, body, at, Some(clock))
+    }
+
+    fn owner_heartbeat_read(
+        &mut self,
+        key: &str,
+        stamp: zenkey_model::wire::Stamp,
+        tag: zenkey_model::wire::Tag,
+        body: &[u8],
+        at: Instant,
+        clock: Option<zenkey_model::deadline::Clock>,
+    ) -> Option<OwnerApplied> {
         let (owner, class) = zenkey_model::heartbeat::owner_class(key)?;
         if class != alarms_class() || !self.scope.selects_owner(&owner) {
             return None;
         }
         let named = self.named_catalog(&owner, stamp.run);
+        let across = self.across(&owner, stamp.run, clock);
         let views = self
             .views
             .entry(owner.clone())
             .or_insert_with(|| alarms_views(&self.v2, &owner));
-        let applied = views.apply_owner(
+        let applied = views.apply_owner_across(
             class,
             tag,
             stamp,
@@ -1188,6 +1323,7 @@ impl AlarmBook {
                 named,
             },
             at,
+            across.as_ref(),
         );
         // §2.15 (text 0.11), as a heartbeat's: a group read for alarms.v1
         // is in step when its section confirmed and none was lost before
@@ -1198,11 +1334,8 @@ impl AlarmBook {
             for g in groups {
                 if let (Some(i), GroupRead::Read(sections)) = (&g.iface, &g.read)
                     && i == iface
+                    && let Some(in_step) = self.in_step(*gap, sections)
                 {
-                    let in_step = !gap
-                        && sections.iter().any(|s| {
-                            matches!(s, zenkey_model::freshness::SectionRead::Confirmed(_))
-                        });
                     self.beats.insert(owner.clone(), (at, in_step));
                 }
             }
@@ -1250,6 +1383,14 @@ impl AlarmBook {
             .values()
             .map(|vs| alarms_of(vs).heartbeats() + v2::view_of(vs).heartbeats())
             .sum()
+    }
+
+    /// How many heartbeats read across a face confirmed nothing of the
+    /// alarms because their time was late: behind the reader's clock by
+    /// more than the alarms' ttl plus the delta
+    /// ([`AlarmBook::heartbeat_across`]). 0 without the face's word.
+    pub fn heartbeats_late(&self) -> u64 {
+        self.late
     }
 
     /// A GET was asked at `asked_at`: its replies follow as samples
@@ -2312,6 +2453,132 @@ mod tests {
             named
                 .owner_heartbeat(&key, seq(0), zero, &body(), at)
                 .unwrap(),
+        );
+    }
+
+    /// Across a face that gave its word on the clocks (`link.v2` §2.22;
+    /// #1217), a heartbeat whose time is behind the reader's clock by more
+    /// than the alarms' ttl plus the delta confirms nothing: the alarm
+    /// still ages from its put, the heartbeat is counted, and the next
+    /// one, in time, confirms. Without the word, or with a clock the
+    /// reader cannot trust, the same heartbeat confirms at its arrival.
+    #[test]
+    fn across_a_face_whose_clocks_agree_a_late_heartbeat_confirms_nothing() {
+        use zenkey_model::deadline::Clock;
+        use zenkey_model::freshness::SectionRead;
+        use zenkey_model::heartbeat::{Digest, Heartbeat, Members, Section, Time};
+        use zenkey_model::wire::{Run, Seq, Stamp};
+        let layout = alarms_layout();
+        let ttl = layout.collections[0].ttl;
+        assert!(!ttl.is_zero(), "the alarms have a horizon");
+        let t0 = Instant::now();
+        let inband = Stamp {
+            run: Run::U32(0xdead_beef),
+            seq: Seq::new(4).unwrap(),
+        };
+        let holding = |word: bool| {
+            let mut spec = BookSpec::new(Duration::from_secs(1));
+            spec.clocks_synced = true;
+            spec.clocks_agree = word;
+            let mut b = AlarmBook::new(
+                AlarmScope::parse("zk2/lab/*/alarms.v1/state/alarms/*").unwrap(),
+                spec,
+            );
+            b.subscribed(t0);
+            b.presence_read(&presence(true, Some(ZID)), t0);
+            b.sample_enveloped(
+                put(t0, 10, doc("warning", "firing", 1), AlarmVia::Subscription),
+                Some(Ok(inband)),
+            )
+            .unwrap();
+            b
+        };
+        let now_s = wall()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let clock = Clock::At(i128::from(now_s) * 1000);
+        // Written `behind` seconds before the reader's clock reads `clock`.
+        let body = |behind: u64| {
+            Heartbeat {
+                time: Time::At {
+                    secs: u32::try_from(now_s - behind).unwrap(),
+                    ms: 0,
+                },
+                sections: vec![Some(Section {
+                    digest: Digest::of([(A, inband)]),
+                    members: Members::templated(1, [0]),
+                })],
+            }
+            .write(layout)
+            .unwrap()
+        };
+        let hb = |seq| Stamp {
+            run: Run::U16(1),
+            seq: Seq::new(seq).unwrap(),
+        };
+        let key = AlarmScope::of(&"lab/svc".parse().unwrap()).heartbeat_selector();
+        let at = t0 + Duration::from_secs(600);
+        let now = t0 + Duration::from_secs(1000);
+        let last = |b: &AlarmBook| {
+            b.reading(A, now, wall())
+                .unwrap()
+                .observations
+                .iter()
+                .find_map(|o| match o {
+                    Observation::Subscribed { last, .. } => Some(*last),
+                    _ => None,
+                })
+                .expect("a subscription's observation")
+        };
+        let section = |applied: Option<Applied>| match applied.expect("this book's") {
+            Applied::Read { sections, .. } => sections[0].clone(),
+            other => panic!("{other:?}"),
+        };
+        let late = ttl.as_secs() + 60;
+
+        // The word given: late confirms nothing.
+        let mut b = holding(true);
+        assert_eq!(
+            section(b.heartbeat_across(&key, hb(0), layout.tag, &body(late), at, clock)),
+            SectionRead::Late
+        );
+        assert_eq!(b.heartbeats_late(), 1);
+        assert_eq!(b.heartbeats_read(), 1, "still a read heartbeat");
+        assert_eq!(
+            last(&b),
+            Some(Last::Put(Duration::from_secs(1000))),
+            "aged from its put"
+        );
+        // The next one, written ten seconds before it arrived, confirms.
+        assert_eq!(
+            section(b.heartbeat_across(&key, hb(1), layout.tag, &body(10), at, clock)),
+            SectionRead::Confirmed(vec![A.into()])
+        );
+        assert_eq!(b.heartbeats_late(), 1);
+        assert_eq!(last(&b), Some(Last::Put(Duration::from_secs(400))));
+
+        // A reader whose clock is unknown reads none as late (v2 §2.5).
+        let mut b = holding(true);
+        assert_eq!(
+            section(b.heartbeat_across(&key, hb(0), layout.tag, &body(late), at, Clock::Unknown)),
+            SectionRead::Confirmed(vec![A.into()])
+        );
+        assert_eq!(b.heartbeats_late(), 0);
+
+        // No word: its time takes no part, with a clock or without.
+        let mut b = holding(false);
+        assert_eq!(
+            section(b.heartbeat_across(&key, hb(0), layout.tag, &body(late), at, clock)),
+            SectionRead::Confirmed(vec![A.into()])
+        );
+        assert_eq!(b.heartbeats_late(), 0);
+        assert_eq!(last(&b), Some(Last::Put(Duration::from_secs(400))));
+        let mut b = holding(true);
+        assert_eq!(
+            section(b.heartbeat(&key, hb(0), layout.tag, &body(late), at)),
+            SectionRead::Confirmed(vec![A.into()]),
+            "the entry point that is told no clock"
         );
     }
 

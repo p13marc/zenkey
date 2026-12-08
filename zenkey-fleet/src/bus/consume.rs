@@ -656,15 +656,23 @@ pub struct WatchReads<'a> {
     /// ([`zenkey::consumer::REREAD_TIMEOUT`],
     /// [`zenkey::consumer::OWNER_CATALOG_TIMEOUT`]).
     pub timeout: Option<Duration>,
+    /// The operator's word that this host's clock reads no time to trust
+    /// (a tool's `--clock-unknown`): across a face whose policy states
+    /// `clocks_agree = true`, no delivery is then read as late, and each
+    /// one that carries a time is counted
+    /// (`zenkey::consumer::Consumer::set_clock_unknown`; `freshness.v1`
+    /// §2.5). Without such a face it changes nothing.
+    pub clock_unknown: bool,
 }
 
 impl Default for WatchReads<'_> {
-    /// No face, and the runtime's own timeouts.
+    /// No face, the runtime's own timeouts, and a clock it trusts.
     fn default() -> Self {
         Self {
             far: None,
             across_face: false,
             timeout: None,
+            clock_unknown: false,
         }
     }
 }
@@ -729,6 +737,7 @@ pub async fn watch_across(
         Some(f) => consumer.across(f),
         None => consumer,
     };
+    consumer.set_clock_unknown(reads.clock_unknown);
     let selectors = consumer
         .selectors(&name)
         .map_err(|e| runtime("subscribe", address, e))?

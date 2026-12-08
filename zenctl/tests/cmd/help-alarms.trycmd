@@ -52,6 +52,12 @@ Options:
           - granted: The face grants this reader a GET of the alarms (link.v1 §2.9)
           - denied:  It does not: every question is unobservable across it
 
+      --face <NAME>
+          With --across-face and --face-policy, the face the owner sits across, by its name (`[face.<name>]`). Where that face states `clocks_agree = true` (`link.v2` §2.22), a heartbeat whose time is behind this host's clock by more than the alarms' ttl plus 500 ms confirms nothing, so an alarm it would have vouched for ages on from what confirmed it last (`freshness.v2` §2.5). A policy with one face needs no name. One with several, read with --across-face and no --face, is refused, exit 2
+
+      --clock-unknown
+          This host's clock reads no time to trust: no heartbeat is then read as late across the face, whatever the face's policy states
+
       --contracts <PATH>
           Contracts known offline, repeatable: an authoring file (`*.toml`), a directory of them, or a `.history` root. An alarms.v2 owner's table (`alarms.rules`) is read from the revisions its descriptor names, these first, one not held retrieved by fingerprint, never another revision's; with no descriptor of it in hand (an absent owner, across a face), from these, the deployment's word (alarms.v2 §4). Without a table, an alarm is shown by its numbers, unnamed
 

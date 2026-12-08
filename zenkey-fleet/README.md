@@ -133,6 +133,24 @@ Explorer *configuration* — named connection contexts, `~/.config`, the
 completion cache — is not here; it lives in `zenkey-explorer-config`, so a
 library consumer of this crate does not pay for `dirs` and `toml`.
 
+## Changes since 0.26
+
+- **The alarms' reader reads a heartbeat's time across a face that gave
+  its word** ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217);
+  `link.v2` §2.22, `freshness.v2` §2.5). `AlarmSpec::clocks_agree` is the
+  face's word and `AlarmSpec::clock_unknown` the operator's. With the
+  word, a heartbeat behind the host's clock by more than the alarms' ttl
+  plus 500 ms confirms nothing, establishes no window, and is counted
+  (`AlarmBook::heartbeats_late`). The session-free book takes the clock
+  through `AlarmBook::heartbeat_across` and `owner_heartbeat_across`;
+  `heartbeat` and `owner_heartbeat` read no time, as before.
+  - `WatchReads::clock_unknown` hands the operator's word to the
+    consumer behind `watch_resource_across`.
+  - **Breaking:** `AlarmSpec`, `AlarmBookSpec` and `WatchReads` struct
+    literals need the new fields.
+  - Not done: a put with no time across such a face is still a
+    confirmation to the alarms' reader.
+
 ## Changes since 0.25
 
 - **`FaceCheck` carries the name the policy spells**

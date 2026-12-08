@@ -141,6 +141,16 @@ pub struct AlarmSpec {
     /// Across a face, the deployment's word for the owner's major; `None`:
     /// the major the selector spells (`alarms.v2` §2.11).
     pub face_major: Option<zenkey_model::alarms::Major>,
+    /// The face's word on the clocks (`link.v2` §2.22,
+    /// `FarSide::refuses_late`): across a face whose policy states
+    /// `clocks_agree = true`, a heartbeat whose time is late confirms
+    /// nothing of the alarms (`freshness.v2` §2.5). Read against this
+    /// host's clock at each heartbeat's arrival.
+    pub clocks_agree: bool,
+    /// The operator's word that this host's clock reads no time to trust:
+    /// with [`AlarmSpec::clocks_agree`], no heartbeat is then refused as
+    /// late (`freshness.v2` §2.5, "A reader whose clock is unknown").
+    pub clock_unknown: bool,
 }
 
 impl AlarmSpec {
@@ -156,6 +166,8 @@ impl AlarmSpec {
             catalogs: crate::model::deployment::Catalogs::default(),
             contracts: crate::model::catalog::ContractSet::new(),
             face_major: None,
+            clocks_agree: false,
+            clock_unknown: false,
         }
     }
 
@@ -167,6 +179,7 @@ impl AlarmSpec {
             clocks_synced: self.clocks_synced,
             face: self.face,
             face_major: self.face_major,
+            clocks_agree: self.clocks_agree,
         }
     }
 
@@ -1166,10 +1179,13 @@ impl AlarmFeed {
             } => {
                 // Core §7.5: the layout is the key's to say, never the
                 // bytes'.
+                let clock = self.clock(wall);
                 if zenkey_model::heartbeat::owner_class(&key).is_some() {
-                    self.book.owner_heartbeat(&key, stamp, tag, &body, at);
+                    self.book
+                        .owner_heartbeat_across(&key, stamp, tag, &body, at, clock);
                 } else {
-                    self.book.heartbeat(&key, stamp, tag, &body, at);
+                    self.book
+                        .heartbeat_across(&key, stamp, tag, &body, at, clock);
                 }
             }
         }
@@ -1184,6 +1200,22 @@ impl AlarmFeed {
         out.extend(self.check_stall(now, wall));
         out.extend(self.book.sweep(now, wall));
         out
+    }
+
+    /// This host's clock at `wall`, as a heartbeat's time is read against
+    /// it across a face that gave its word
+    /// ([`AlarmSpec::clocks_agree`]): unknown on the operator's word
+    /// ([`AlarmSpec::clock_unknown`]), and for an instant before the Unix
+    /// epoch.
+    fn clock(&self, wall: SystemTime) -> zenkey_model::deadline::Clock {
+        use zenkey_model::deadline::Clock;
+        if self.spec.clock_unknown {
+            return Clock::Unknown;
+        }
+        wall.duration_since(SystemTime::UNIX_EPOCH)
+            .ok()
+            .and_then(|d| i128::try_from(d.as_millis()).ok())
+            .map_or(Clock::Unknown, Clock::At)
     }
 
     /// The deliveries the queue refused since last asked, as one loss:

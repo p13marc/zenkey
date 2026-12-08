@@ -513,6 +513,53 @@ pub fn far_side(policy: &std::path::Path, face: &str) -> Result<zenkey_model::li
         .map_err(|e| unaskable!("--face-policy {} --face {face}: {e}", policy.display()))
 }
 
+/// Whether the face a reader sits across gave its word on the clocks
+/// (`link.v2` §2.22; #1217): `clocks_agree` of `face` in `policy`, or of
+/// the policy's one face where none is named. No policy is no word.
+/// Refused, exit 2: what [`face_policy`] refuses, a face the policy does
+/// not name, and a policy of several faces with none named.
+pub fn clocks_agree(policy: Option<&std::path::Path>, face: Option<&str>) -> Result<bool> {
+    let Some(path) = policy else {
+        return Ok(false);
+    };
+    let policy = face_policy(path)?;
+    let named = match face {
+        Some(name) => policy.faces.get(name).ok_or_else(|| {
+            unaskable!(
+                "--face-policy {} --face {name}: the policy names no such face (it has {})",
+                path.display(),
+                policy
+                    .faces
+                    .keys()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })?,
+        None => {
+            let mut faces = policy.faces.values();
+            match (faces.next(), faces.next()) {
+                (Some(one), None) => one,
+                _ => {
+                    return Err(unaskable!(
+                        "--face-policy {}: the policy has {} faces: name the one the owner sits \
+                         across with --face ({})",
+                        path.display(),
+                        policy.faces.len(),
+                        policy
+                            .faces
+                            .keys()
+                            .map(String::as_str)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                }
+            }
+        }
+    };
+    Ok(named.clocks_agree)
+}
+
 /// `dep` read across the face `policy` names `face` of (#990 V8, as #988
 /// L4's verbs): its sessions run the face's `[transport]`, and its default
 /// timeout is the face's `reply_timeout_ms` (core §8.1). `dep` as it was
@@ -1342,6 +1389,51 @@ mod tests {
     /// meets that have one (`level`'s 5 s here, none for the rest); a face
     /// that lets nothing cross, a link.v1 policy and an unknown face are
     /// refused, exit 2.
+    /// #1217: the word on the clocks is the named face's, or the one
+    /// face's where none is named. No policy is no word. A policy of two
+    /// faces with none named, and a face it does not name, are refused.
+    #[test]
+    fn the_word_on_the_clocks_is_the_named_faces() {
+        let dir = tempfile::tempdir().unwrap();
+        let face = |name: &str, protocol: &str, word: &str| {
+            format!(
+                "[face.{name}]\nfar = \"ground\"\nattach = \"client\"\n\
+                 select = {{ link_protocols = [\"{protocol}\"] }}\nclass = \"constrained\"\n\
+                 expose = \"link\"\ninterval_s = 60\nmax_outage_s = 3600\nlink_bps = 2400\n\
+                 loss_ppm = 50000\narq = true\nclocks_agree = {word}\nreply_timeout_ms = 15000\n"
+            )
+        };
+        let head = "profile = \"link.v2\"\nsystem = \"v\"\nservices = [\"hop\"]\n\
+                    binding = \"zenoh-1.10.1\"\n\
+                    [transport]\nlease_ms = 240000\nkeep_alive = 4\n\
+                    wait_before_close_ms = 240000\nsequence = \"16bit\"\nbatch_bytes = 222\n";
+        let one = dir.path().join("one.toml");
+        std::fs::write(&one, format!("{head}{}", face("sat", "tcp", "true"))).unwrap();
+        let two = dir.path().join("two.toml");
+        std::fs::write(
+            &two,
+            format!(
+                "{head}{}{}",
+                face("sat", "tcp", "true"),
+                face("rf", "udp", "false")
+            ),
+        )
+        .unwrap();
+        assert!(!clocks_agree(None, None).unwrap(), "no policy, no word");
+        assert!(clocks_agree(Some(&one), None).unwrap(), "its one face");
+        assert!(clocks_agree(Some(&two), Some("sat")).unwrap());
+        assert!(!clocks_agree(Some(&two), Some("rf")).unwrap());
+        let unnamed = clocks_agree(Some(&two), None).unwrap_err().to_string();
+        assert!(
+            unnamed.contains("--face") && unnamed.contains("rf, sat"),
+            "{unnamed}"
+        );
+        let unknown = clocks_agree(Some(&two), Some("lora"))
+            .unwrap_err()
+            .to_string();
+        assert!(unknown.contains("no such face"), "{unknown}");
+    }
+
     #[test]
     fn across_a_face_the_policy_gives_the_far_side_its_plan_and_horizons() {
         let dir = tempfile::tempdir().unwrap();

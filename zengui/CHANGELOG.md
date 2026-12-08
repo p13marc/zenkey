@@ -4,6 +4,12 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
+## Unreleased
+
+| Before | Now | Notes |
+|---|---|---|
+| across a `--face-policy` face that states `clocks_agree = true`, the freshness views take every heartbeat as a confirmation, and the `late · confirms nothing` chip is never shown | a heartbeat behind this host's clock by more than a collection's ttl plus 500 ms reads `late` for it, and vouches for nothing | `link.v2` §2.22, `freshness.v2` §2.5, #1217. The clock is read at the sample's arrival. A put with no time is still taken as a confirmation |
+
 ## 0.26.0 (2026-12-06)
 
 Released with zenkey 0.26.0 at the `0.26.0` tag, on its libraries. One
