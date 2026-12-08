@@ -461,6 +461,60 @@ impl File {
     }
 }
 
+/// Where an owner starts a value from (#1182): every optional field
+/// absent, which is a value the type's layout writes whatever a field
+/// declares. A required field has no such value: 0 may lie outside an
+/// `int`'s range, and an enum's first value is not its default. So a type
+/// with a required field gets `new`, which takes each one, and a type
+/// with none gets `Default`.
+fn emit_start(s: &mut String, rust: &str, module: &str, fields: &[&Slot<'_>]) {
+    let required: Vec<&&Slot<'_>> = fields.iter().filter(|f| !f.optional).collect();
+    let body = |s: &mut String, indent: &str| {
+        let _ = writeln!(s, "{indent}Self {{");
+        for f in fields {
+            if f.optional {
+                let _ = writeln!(s, "{indent}    {}: ::std::option::Option::None,", f.ident);
+            } else {
+                let _ = writeln!(s, "{indent}    {},", f.ident);
+            }
+        }
+        let _ = writeln!(s, "{indent}}}");
+    };
+    if required.is_empty() {
+        let _ = writeln!(s, "impl ::std::default::Default for {rust} {{");
+        s.push_str("    /// Every field absent: each is optional.\n    fn default() -> Self {\n");
+        body(s, "        ");
+        s.push_str("    }\n}\n\n");
+        return;
+    }
+    let names = required
+        .iter()
+        .map(|f| format!("`{}`", f.f.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let _ = writeln!(s, "impl {rust} {{");
+    s.push_str(&doc(
+        "    ",
+        &format!(
+            "A value with its required {} as given, in the order the type declares them ({names}), \
+             and every optional field absent. A type whose fields are all optional has `Default` instead.",
+            if required.len() == 1 { "field" } else { "fields" }
+        ),
+    ));
+    s.push_str("    #[must_use]\n    #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]\n");
+    let _ = writeln!(
+        s,
+        "    pub fn new({}) -> Self {{",
+        required
+            .iter()
+            .map(|f| format!("{}: {}", f.ident, f.ty(module)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    body(s, "        ");
+    s.push_str("    }\n}\n\n");
+}
+
 #[allow(clippy::too_many_lines)]
 fn emit_type(s: &mut String, name: &str, module: &str, layout: &Layout, record: &Value) {
     let rust = type_ident(name);
@@ -523,6 +577,7 @@ fn emit_type(s: &mut String, name: &str, module: &str, layout: &Layout, record: 
         let _ = writeln!(s, "    pub {}: {},", f.ident, f.ty(module));
     }
     s.push_str("}\n\n");
+    emit_start(s, &rust, module, &fields);
 
     // Its module: the enums, the fixed-point declarations, the codec.
     s.push_str(&doc(
