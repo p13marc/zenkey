@@ -19,6 +19,13 @@ contracts it:
   typify's for JSON Schema; a struct with a straight-line codec for a
   packed type), and, as the contract has them, the `Handlers` and `Api`
   traits, `Server`, `Consumer`, `Client` and `Fleet`.
+  - **A packed type's struct starts from its required fields.** One with
+    a required field has `new`, which takes each in the declared order
+    and leaves every optional field absent. One whose fields are all
+    optional has `Default`. A field is optional when the type declares it
+    so, or when it sits behind an extension marker. Neither writes a
+    value the owner did not give: 0 may lie outside a field's range, and
+    an enum's first value is not its default.
 
 ## Starting
 
