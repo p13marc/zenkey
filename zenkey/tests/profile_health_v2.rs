@@ -50,7 +50,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use common::{Beats, T, addr, client, config, eventually, imp, router, router_with};
+use common::{
+    Beats, T, addr, client, config, eventually, eventually_some, imp, router, router_with,
+};
 use zenkey::consumer::{Consumer, Subscription};
 use zenkey::health::{self, Health, Level, Major, Read, v2};
 use zenkey::model::collection::Confirmation;
@@ -464,7 +466,9 @@ fn verdict(j: Judged) -> (Verdict, Reason, Option<Level>) {
 /// owner present, so the read waits for its instance token to reach the
 /// tool: a start returns before its declarations reach R1.
 async fn descriptor_of(tool: &zenoh::Session, address: &str) -> Descriptor {
-    let instance = || async {
+    // The token the wait found is the one read by: a second liveliness
+    // read under load can come back without it.
+    let instance = eventually_some("the owner's instance token", || async {
         presence::tokens(tool, &format!("zk2/{address}/@zk/**"), T)
             .await
             .unwrap()
@@ -473,12 +477,8 @@ async fn descriptor_of(tool: &zenoh::Session, address: &str) -> Descriptor {
                 ZkKey::Instance { instance, .. } => Some(instance),
                 _ => None,
             })
-    };
-    eventually("the owner's instance token", || async {
-        instance().await.is_some()
     })
     .await;
-    let instance = instance().await.expect("an instance token");
     described(tool, address, &instance).await
 }
 
