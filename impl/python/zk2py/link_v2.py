@@ -92,19 +92,25 @@ BINDINGS = {
     "zenoh-1.10.2": list(link.LINK_PROTOCOL_ORDER),
     "zm-1.10.2-r1": ["tcp", "udp", "tls", "quic", "serial", "unixpipe", "unixsock-stream", "unixsock-dgram",
                      "vsock", "ws"],
+    # link.v2 0.34 (#1219): "the nine of `zenoh-1.10.2`, in its order".
+    "zm-1.10.2-r3": list(link.LINK_PROTOCOL_ORDER),
 }
-#: §2.4 (link.v2 0.31): ``zm-1.10.2-r<n>``, ``n`` a decimal from 1 with no
-#: leading zero, a later release of the fork, names ``zm-1.10.2-r1``'s binding.
+#: §2.4 (link.v2 0.31, 0.34): ``zm-1.10.2-r<n>``, ``n`` a decimal from 1 with
+#: no leading zero, names a release of the fork. One the text does not list
+#: "reads as the last release at or before it that this text lists".
 FORK_RELEASE = "zm-1.10.2-r"
+#: The releases §2.4 lists, in order.
+FORK_LISTED = (1, 3)
 
 
 def binding_of(name: Any) -> Any:
-    """The binding a policy's ``binding`` names: the name itself, or a later
-    release of the fork as ``zm-1.10.2-r1`` (§2.4); anything else as given."""
+    """The binding a policy's ``binding`` names: the name itself, or a
+    release of the fork the text does not list as the last one it lists at
+    or before it (§2.4); anything else as given."""
     if type(name) is str and name not in BINDINGS and name.startswith(FORK_RELEASE):
         n = name[len(FORK_RELEASE):]
         if n.isascii() and n.isdigit() and not n.startswith("0"):
-            return FORK_RELEASE + "1"
+            return FORK_RELEASE + str(max(r for r in FORK_LISTED if r <= int(n)))
     return name
 
 
@@ -137,6 +143,10 @@ DEFAULTS = {
                      "batch_bytes": 65535, "open_timeout_ms": 10_000, "accept_timeout_ms": 10_000,
                      "interests_timeout_ms": 10_000},
     "zm-1.10.2-r1": {"lease_ms": 10_000, "keep_alive": 4, "wait_before_close_ms": 10_000_000, "sequence": "32bit",
+                     "batch_bytes": 65535, "open_timeout_ms": 10_000, "accept_timeout_ms": 10_000,
+                     "interests_timeout_ms": 10_000},
+    # link.v2 0.34 (#1219): r3's column is `zenoh-1.10.2`'s, its 5 s included.
+    "zm-1.10.2-r3": {"lease_ms": 10_000, "keep_alive": 4, "wait_before_close_ms": 5_000_000, "sequence": "32bit",
                      "batch_bytes": 65535, "open_timeout_ms": 10_000, "accept_timeout_ms": 10_000,
                      "interests_timeout_ms": 10_000},
 }

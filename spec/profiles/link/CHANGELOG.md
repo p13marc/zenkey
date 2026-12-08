@@ -7,6 +7,66 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.34 — 2026-12-08: §2.4, §2.19: `zm-1.10.2-r3` is a binding of its own, and a release the text does not list reads as the last one it lists (#1219)
+
+0.31 read every release of the fork as `zm-1.10.2-r1`, and said a
+release that changes a link protocol or a default is listed before a
+policy may name it. zenoh-modem cut `zm-1.10.2-r3` without its
+`unixsock-dgram` link and without its own `wait_before_close` default,
+and named it in its policies. The text read it as `r1`: a face of an
+`r3` router could select a link protocol the router refuses, and a
+configuration that omits `wait_before_close` was read at 10 s where the
+router runs 5 s.
+
+**What changed.**
+- **§2.4** lists `zm-1.10.2-r3`: the nine link protocols of
+  `zenoh-1.10.2`, in its order. `unixsock-dgram` under it is
+  `unknown_protocol`.
+- **§2.4, a release the text does not list.** It reads as the last
+  release at or before it that the text lists. `zm-1.10.2-r2` reads as
+  `zm-1.10.2-r1`, as before. `zm-1.10.2-r4` and each later one reads as
+  `zm-1.10.2-r3`, where 0.31 read it as `r1`.
+- **§2.19's table** gains `zm-1.10.2-r3`'s column, which is
+  `zenoh-1.10.2`'s: a `wait_before_close` of 5 s.
+- **§2.1's row** for `binding` names the four, and the family.
+
+**What did not.**
+- **A policy naming `zenoh-1.10.1`, `zenoh-1.10.2`, `zm-1.10.2-r1` or
+  `zm-1.10.2-r2`** reads as it did, and its plan is byte-equal.
+- **A plan still names the release its policy names.** A tool that
+  shows the binding it read shows `zm-1.10.2-r3` for an `r4` policy.
+- **A tool reads a fork router's file as data**, whichever release:
+  the fork's loader is not the tool's.
+
+**What it breaks.** A policy naming `zm-1.10.2-r3` or later that selects
+`unixsock-dgram` was read with no finding and is now refused,
+`unknown_protocol`. Its router refused the block already. One that omits
+`wait_before_close` from its router's configuration is checked against
+5 s, no longer 10 s.
+
+**Why the last listed, and not a refusal or a warning.**
+- **A refusal** would stop a deployment from naming a release until a
+  tool that lists it is out, for a release that changes nothing a plan
+  reads. Most do: `r2` changed how a socket is woken.
+- **A warning** would fire on every such release, and say nothing the
+  author can act on.
+- **The last listed** is right for a release that changes nothing, and
+  wrong only between the day a release changes a plan's reading and the
+  day a text lists it. `r3` was read wrong for two days, as `r1`. Reading
+  it as the latest listed keeps that window, and puts the nearest
+  release in it.
+
+**Evidence.**
+- `v2/lints.json` holds 88 cases, 3 of them new: case 22 under
+  `zm-1.10.2-r3`, `unknown_protocol`; the same face on
+  `unixsock-stream`, no finding; and case 22 under `zm-1.10.2-r4`,
+  `unknown_protocol`.
+- `v2/transport.json` holds 37 cases, 1 new: case 3's configuration
+  under `zm-1.10.2-r3`, which draws case 32's three findings.
+- `v2/plan.json` holds 64 cases, 1 new: case 0's router on
+  `zm-1.10.2-r3`. Its plan is case 51's but for its `binding`.
+- Each new case was written by zk2py and checked by the reference.
+
 ## link.v2 0.33 — 2026-12-06: §2.1, §2.22: a face's `clocks_agree`, the deployment's word that a late delivery across it confirms nothing (#1213)
 
 A face holds traffic through an outage as long as `max_outage_s`. What
