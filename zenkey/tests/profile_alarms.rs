@@ -1075,9 +1075,15 @@ async fn stops_confirming(
         after.iter().all(|b| vouched(b).is_empty()),
         "each with A's bit clear"
     );
-    let tokens = presence::tokens(&rs, &format!("zk2/{SVC}/@zk/instance/*"), T)
-        .await
-        .unwrap();
+    // Read until it is seen: under load one liveliness read comes back
+    // without a token that is held (#1028).
+    let tokens = eventually_some("its instance token held", || async {
+        let tokens = presence::tokens(&rs, &format!("zk2/{SVC}/@zk/instance/*"), T)
+            .await
+            .unwrap();
+        (!tokens.is_empty()).then_some(tokens)
+    })
+    .await;
     assert_eq!(tokens.len(), 1, "its instance token held");
     let answer = get(&g).await;
     let c = reply(&answer, A_KEY).expect("its GETs still answer A");
