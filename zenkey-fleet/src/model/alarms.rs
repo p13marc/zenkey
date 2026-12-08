@@ -1182,6 +1182,22 @@ impl AlarmBook {
         })
     }
 
+    /// Whether one read heartbeat's sections were late and confirmed
+    /// nothing (`freshness.v2` §2.5), which is counted: an alarms.v1
+    /// heartbeat's, an alarms.v2 one's, or an owner heartbeat's group for
+    /// either.
+    fn read_late(&mut self, sections: &[zenkey_model::freshness::SectionRead]) -> bool {
+        use zenkey_model::freshness::SectionRead;
+        let late = sections.contains(&SectionRead::Late)
+            && !sections
+                .iter()
+                .any(|s| matches!(s, SectionRead::Confirmed(_)));
+        if late {
+            self.late += 1;
+        }
+        late
+    }
+
     /// What one read heartbeat's sections say of a window (§2.15, text
     /// 0.11): in step when the alarms' section confirmed and none was lost
     /// before it. `None` when the section was late and so says nothing,
@@ -1192,14 +1208,14 @@ impl AlarmBook {
         sections: &[zenkey_model::freshness::SectionRead],
     ) -> Option<bool> {
         use zenkey_model::freshness::SectionRead;
-        let confirmed = sections
-            .iter()
-            .any(|s| matches!(s, SectionRead::Confirmed(_)));
-        if !confirmed && sections.contains(&SectionRead::Late) {
-            self.late += 1;
+        if self.read_late(sections) {
             return None;
         }
-        Some(!gap && confirmed)
+        Some(
+            !gap && sections
+                .iter()
+                .any(|s| matches!(s, SectionRead::Confirmed(_))),
+        )
     }
 
     fn heartbeat_read(
@@ -1221,13 +1237,12 @@ impl AlarmBook {
                 .views
                 .entry(owner.clone())
                 .or_insert_with(|| alarms_views(&self.v2, &owner));
-            return Some(v2::view_of_mut(views).apply_across(
-                tag,
-                stamp,
-                body,
-                at,
-                across.as_ref(),
-            ));
+            let applied =
+                v2::view_of_mut(views).apply_across(tag, stamp, body, at, across.as_ref());
+            if let Applied::Read { sections, .. } = &applied {
+                self.read_late(sections);
+            }
+            return Some(applied);
         }
         if iface != alarms_layout().iface {
             return None;
@@ -1331,12 +1346,17 @@ impl AlarmBook {
         // nothing of the view.
         if let OwnerApplied::Read { gap, groups } = &applied {
             let iface = &alarms_layout().iface;
+            let iface_v2 = &v2::layout().iface;
             for g in groups {
-                if let (Some(i), GroupRead::Read(sections)) = (&g.iface, &g.read)
-                    && i == iface
-                    && let Some(in_step) = self.in_step(*gap, sections)
-                {
-                    self.beats.insert(owner.clone(), (at, in_step));
+                let (Some(i), GroupRead::Read(sections)) = (&g.iface, &g.read) else {
+                    continue;
+                };
+                if i == iface {
+                    if let Some(in_step) = self.in_step(*gap, sections) {
+                        self.beats.insert(owner.clone(), (at, in_step));
+                    }
+                } else if i == iface_v2 {
+                    self.read_late(sections);
                 }
             }
         }
@@ -2580,6 +2600,43 @@ mod tests {
             SectionRead::Confirmed(vec![A.into()]),
             "the entry point that is told no clock"
         );
+
+        // An alarms.v2 heartbeat is read and counted alike.
+        let v2l = v2::layout();
+        let key2 = AlarmScope::of(&"lab/svc".parse().unwrap()).heartbeat_v2_selector();
+        let body2 = |behind: u64| {
+            Heartbeat {
+                time: Time::At {
+                    secs: u32::try_from(now_s - behind).unwrap(),
+                    ms: 0,
+                },
+                sections: v2l
+                    .collections
+                    .iter()
+                    .map(|_| {
+                        Some(Section {
+                            digest: Digest::of([]),
+                            members: Members::templated(0, []),
+                        })
+                    })
+                    .collect(),
+            }
+            .write(v2l)
+            .unwrap()
+        };
+        let mut b = holding(true);
+        let read = b.heartbeat_across(&key2, hb(0), v2l.tag, &body2(late), at, clock);
+        assert!(
+            matches!(&read, Some(Applied::Read { sections, .. }) if sections.contains(&SectionRead::Late)),
+            "{read:?}"
+        );
+        assert_eq!(b.heartbeats_late(), 1);
+        let read = b.heartbeat_across(&key2, hb(1), v2l.tag, &body2(10), at, clock);
+        assert!(
+            matches!(&read, Some(Applied::Read { sections, .. }) if !sections.contains(&SectionRead::Late)),
+            "{read:?}"
+        );
+        assert_eq!(b.heartbeats_late(), 1);
     }
 
     /// A hand-written heartbeat covering alarms.v1 (#978's F2): its

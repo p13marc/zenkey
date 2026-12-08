@@ -27,7 +27,8 @@ heartbeat as a confirmation at its arrival. It now reads the face's word.
 | Before | Now | Notes |
 |---|---|---|
 | `alarms --across-face G --face-policy F`: a heartbeat held through an outage confirms each alarm it vouches for | where the face states `clocks_agree = true`, one behind this host's clock by more than the alarms' ttl plus 500 ms confirms nothing | the alarm ages on from what confirmed it last, and a window is not established by it |
-| — | `alarms --face NAME` | the face of `--face-policy` the owner sits across. A policy with one face needs no name |
+| — | a note, `N heartbeat(s) arrived late across the face and confirmed nothing`, and `heartbeats_late` in the JSON report | an alarms.v1 owner's and an alarms.v2 owner's alike. Absent when none was late |
+| — | `alarms --face NAME` | the face of `--face-policy` the owner sits across, so it needs `--across-face` and `--face-policy`. A policy with one face needs no name |
 | `alarms --across-face G --face-policy F`, `F` of several faces | refused, exit 2, until `--face` names one | the word is a face's, and nothing says which |
 | — | `alarms --clock-unknown`, `watch --clock-unknown` | this host's clock reads no time to trust: nothing is read as late. `watch` counts each delivery that carried a time, as its closing line already said |
 | a raw observer's `--face-policy` help says nothing of a delivery's time | it says the observer reads none | `watchdog`, `rate`, `field`, `echo`, `timeline`, `record` and `snapshot` show a held delivery as it arrived |

@@ -1382,13 +1382,6 @@ mod tests {
         }
     }
 
-    /// With `--face-policy` and `--face` (#988 L4, #990 V1): the far side
-    /// is the policy's face, the scope what its plan lets cross (`quiet`,
-    /// `host`, stays off it, and a selector given under it alone is
-    /// refused), a selector's horizon the shortest of the resources it
-    /// meets that have one (`level`'s 5 s here, none for the rest); a face
-    /// that lets nothing cross, a link.v1 policy and an unknown face are
-    /// refused, exit 2.
     /// #1217: the word on the clocks is the named face's, or the one
     /// face's where none is named. No policy is no word. A policy of two
     /// faces with none named, and a face it does not name, are refused.
@@ -1434,6 +1427,13 @@ mod tests {
         assert!(unknown.contains("no such face"), "{unknown}");
     }
 
+    /// With `--face-policy` and `--face` (#988 L4, #990 V1): the far side
+    /// is the policy's face, the scope what its plan lets cross (`quiet`,
+    /// `host`, stays off it, and a selector given under it alone is
+    /// refused), a selector's horizon the shortest of the resources it
+    /// meets that have one (`level`'s 5 s here, none for the rest); a face
+    /// that lets nothing cross, a link.v1 policy and an unknown face are
+    /// refused, exit 2.
     #[test]
     fn across_a_face_the_policy_gives_the_far_side_its_plan_and_horizons() {
         let dir = tempfile::tempdir().unwrap();

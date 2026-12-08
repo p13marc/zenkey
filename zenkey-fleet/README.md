@@ -141,13 +141,15 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   face's word and `AlarmSpec::clock_unknown` the operator's. With the
   word, a heartbeat behind the host's clock by more than the alarms' ttl
   plus 500 ms confirms nothing, establishes no window, and is counted
-  (`AlarmBook::heartbeats_late`). The session-free book takes the clock
+  (`AlarmBook::heartbeats_late`, `report::AlarmsReport::heartbeats_late`,
+  left out of the JSON at zero), an alarms.v1 owner's and an alarms.v2
+  owner's alike. The session-free book takes the clock
   through `AlarmBook::heartbeat_across` and `owner_heartbeat_across`;
   `heartbeat` and `owner_heartbeat` read no time, as before.
   - `WatchReads::clock_unknown` hands the operator's word to the
     consumer behind `watch_resource_across`.
-  - **Breaking:** `AlarmSpec`, `AlarmBookSpec` and `WatchReads` struct
-    literals need the new fields.
+  - **Breaking:** `AlarmSpec`, `AlarmBookSpec`, `WatchReads` and
+    `AlarmsReport` struct literals need the new fields.
   - Not done: a put with no time across such a face is still a
     confirmation to the alarms' reader.
 

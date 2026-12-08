@@ -2901,7 +2901,8 @@ pub(crate) struct WatchArgs {
     /// This host's clock reads no time to trust. Across a face whose
     /// policy states `clocks_agree = true`, a delivery older than its
     /// horizon is otherwise shown late and confirms nothing (`link.v2`
-    /// §2.22, `freshness.v1` §2.5). With this, none is read as late: each
+    /// §2.22; `freshness.v1` §2.5 and `freshness.v2` §2.5). With this, none
+    /// is read as late: each
     /// is read as it arrived, and each one that carries a time is counted
     /// in the closing line. Without such a face it changes nothing.
     #[arg(long = "clock-unknown")]
@@ -4020,7 +4021,7 @@ pub(crate) struct AlarmsArgs {
     /// from what confirmed it last (`freshness.v2` §2.5). A policy with
     /// one face needs no name. One with several, read with --across-face
     /// and no --face, is refused, exit 2.
-    #[arg(long = "face", value_name = "NAME", requires = "face_policy")]
+    #[arg(long = "face", value_name = "NAME", requires_all = ["face_policy", "across_face"])]
     pub(crate) face: Option<String>,
     /// This host's clock reads no time to trust: no heartbeat is then
     /// read as late across the face, whatever the face's policy states.

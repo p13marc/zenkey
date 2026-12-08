@@ -661,7 +661,8 @@ pub struct WatchReads<'a> {
     /// `clocks_agree = true`, no delivery is then read as late, and each
     /// one that carries a time is counted
     /// (`zenkey::consumer::Consumer::set_clock_unknown`; `freshness.v1`
-    /// §2.5). Without such a face it changes nothing.
+    /// §2.5 and `freshness.v2` §2.5). Without such a face it changes
+    /// nothing.
     pub clock_unknown: bool,
 }
 

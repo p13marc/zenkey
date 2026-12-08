@@ -386,6 +386,17 @@ impl Render for AlarmsReport {
                 self.lost
             )));
         }
+        if self.heartbeats_late > 0 {
+            notes.push(
+                Note::caveat(format!(
+                    "{} heartbeat(s) arrived late across the face and confirmed nothing: each \
+                     was written more than the alarms' ttl plus 500 ms before this host's clock \
+                     read it",
+                    self.heartbeats_late
+                ))
+                .cite("link.v2 §2.22"),
+            );
+        }
         if self
             .alarms
             .iter()

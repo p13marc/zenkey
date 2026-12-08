@@ -350,7 +350,7 @@ Options:
           The face of --face-policy, by its name (`[face.<name>]`)
 
       --clock-unknown
-          This host's clock reads no time to trust. Across a face whose policy states `clocks_agree = true`, a delivery older than its horizon is otherwise shown late and confirms nothing (`link.v2` §2.22, `freshness.v1` §2.5). With this, none is read as late: each is read as it arrived, and each one that carries a time is counted in the closing line. Without such a face it changes nothing
+          This host's clock reads no time to trust. Across a face whose policy states `clocks_agree = true`, a delivery older than its horizon is otherwise shown late and confirms nothing (`link.v2` §2.22; `freshness.v1` §2.5 and `freshness.v2` §2.5). With this, none is read as late: each is read as it arrived, and each one that carries a time is counted in the closing line. Without such a face it changes nothing
 
       --contracts <PATH>
           Contracts known offline, repeatable: an authoring file (`*.toml`), a directory of them, or a `.history` root.
