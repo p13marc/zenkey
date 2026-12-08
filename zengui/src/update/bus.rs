@@ -128,8 +128,27 @@ pub(crate) fn apply_tick(
                 .identity
                 .get(&sample.key)
                 .and_then(|r| r.resolved.as_ref());
+            // Across a face that gave its word on the clocks (link.v2
+            // §2.22; #1217), a heartbeat's time is read against this
+            // host's clock at the sample's arrival.
+            let clock = dep
+                .settings
+                .across
+                .as_ref()
+                .and_then(|a| a.far())
+                .filter(|far| far.refuses_late())
+                .map(|_| {
+                    std::time::SystemTime::now()
+                        .checked_sub(sample.received.elapsed())
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .and_then(|d| i128::try_from(d.as_millis()).ok())
+                        .map_or(
+                            zenkey_model::deadline::Clock::Unknown,
+                            zenkey_model::deadline::Clock::At,
+                        )
+                });
             obs.freshness
-                .observe(sample, resolved, &dep.lens(), sample.received);
+                .observe(sample, resolved, &dep.lens(), sample.received, clock);
         }
         work.echo.echo.push(sample);
         // A replayed row that recorded no wire axes (a version-1/2 `.zrec`,

@@ -39,7 +39,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Instant;
 
 use zenkey_fleet::SampleView;
-use zenkey_model::freshness::{Applied, GroupRead, SectionRead, Sequence, View};
+use zenkey_model::freshness::{Across, Applied, GroupRead, SectionRead, Sequence, View};
 use zenkey_model::heartbeat::Class;
 use zenkey_model::wire::Stamp;
 
@@ -233,6 +233,34 @@ pub struct Book {
     refused: u64,
 }
 
+/// What a heartbeat of `addr`'s has its time read with, by a window whose
+/// clock reads `clock` across a face that gave its word (`link.v2` §2.22).
+/// The time counts from the epoch of the catalog the owner names, read
+/// through what `lens` holds (core §8.6). One the window cannot read
+/// through dates nothing, so the time is read as an untrusted clock reads
+/// it: nothing is late.
+fn across(
+    lens: &zenkey_fleet::Lens<'_>,
+    addr: &zenkey_model::grammar::Addr,
+    clock: Option<zenkey_model::deadline::Clock>,
+) -> Option<Across> {
+    let clock = clock?;
+    let through = lens.owner_catalogs(addr);
+    let (clock, epoch) = match zenkey_model::catalog::epoch_of(through.held, through.named) {
+        Ok(epoch) => (clock, epoch),
+        Err(_) => (
+            zenkey_model::deadline::Clock::Unknown,
+            zenkey_model::catalog::EPOCH_WITHOUT_CATALOG,
+        ),
+    };
+    Some(Across {
+        clock,
+        epoch,
+        tolerance_ms: u64::try_from(zenkey_model::freshness::DEFAULT_DELTA.as_millis())
+            .unwrap_or(u64::MAX),
+    })
+}
+
 impl Book {
     /// One live sample, `resolved` its key's resolution through `lens`
     /// where one stands: a member's put or delete into its owner's view
@@ -241,20 +269,30 @@ impl Book {
     /// applied to the view of the interface it covers (made through the
     /// revision `lens` reads it with, when the owner has none). Anything
     /// else is no business of the book's.
+    ///
+    /// `clock` is this window's clock at the sample's arrival, given only
+    /// across a face whose policy states `clocks_agree = true` (`link.v2`
+    /// §2.22): a heartbeat's time is then read against it, and one late
+    /// for a collection confirms nothing of it (`freshness.v2` §2.5, "A
+    /// late heartbeat"; #1217). `None`: a heartbeat confirms at its
+    /// arrival, whatever time it carries.
     pub fn observe(
         &mut self,
         sample: &SampleView,
         resolved: Option<&zenkey_fleet::Resolved>,
         lens: &zenkey_fleet::Lens<'_>,
         at: Instant,
+        clock: Option<zenkey_model::deadline::Clock>,
     ) {
         // Core §7.5: the key says which layout a put carries.
         if let Some((addr, class)) = zenkey_model::heartbeat::owner_class(&sample.key) {
-            self.owner_heartbeat(&addr, class, sample, lens, at);
+            let across = across(lens, &addr, clock);
+            self.owner_heartbeat(&addr, class, sample, lens, at, across.as_ref());
             return;
         }
         if let Some((addr, iface)) = zenkey_model::heartbeat::covered(&sample.key) {
-            self.heartbeat(format!("{addr}/{iface}"), sample, lens, at);
+            let across = across(lens, &addr, clock);
+            self.heartbeat(format!("{addr}/{iface}"), sample, lens, at, across.as_ref());
             return;
         }
         let Some(key) = zenkey_model::heartbeat::base_relative(&sample.key) else {
@@ -314,6 +352,7 @@ impl Book {
         sample: &SampleView,
         lens: &zenkey_fleet::Lens<'_>,
         at: Instant,
+        across: Option<&Across>,
     ) {
         if !self.owners.get(&name).is_some_and(|o| o.view.is_some()) {
             let bytes = sample.payload.to_bytes();
@@ -356,7 +395,7 @@ impl Book {
             }
         }
         if let Some(owner) = self.owners.get_mut(&name) {
-            owner.heartbeat(sample, at);
+            owner.heartbeat(sample, at, across);
         }
     }
 
@@ -370,6 +409,7 @@ impl Book {
         sample: &SampleView,
         lens: &zenkey_fleet::Lens<'_>,
         at: Instant,
+        across: Option<&Across>,
     ) {
         let name = format!("{addr}/{class}");
         if !self.classes.contains_key(&name) && self.classes.len() >= MAX_OWNERS {
@@ -422,7 +462,7 @@ impl Book {
                         self.make_view(&owner, rev.contract());
                     }
                     match self.owners.get_mut(&owner).filter(|o| o.view.is_some()) {
-                        Some(o) => o.group(class, entry, g, hb.time, stamp, read.gap, at),
+                        Some(o) => o.group(class, entry, g, hb.time, stamp, read.gap, at, across),
                         None => Err("not_held".to_owned()),
                     }
                 }
@@ -553,11 +593,12 @@ impl Owner {
         stamp: Stamp,
         gap: bool,
         at: Instant,
+        across: Option<&Across>,
     ) -> Result<Vec<(String, Section)>, String> {
         let Some(view) = self.view.as_mut() else {
             return Err("not_held".to_owned());
         };
-        let read = match view.apply_group(class, entry, group, time, at) {
+        let read = match view.apply_group_across(class, entry, group, time, at, across) {
             GroupRead::Read(sections) => sections,
             GroupRead::NotFollowed => return Ok(Vec::new()),
             GroupRead::Revision => {
@@ -593,7 +634,7 @@ impl Owner {
         Ok(sections)
     }
 
-    fn heartbeat(&mut self, sample: &SampleView, at: Instant) {
+    fn heartbeat(&mut self, sample: &SampleView, at: Instant, across: Option<&Across>) {
         let bytes = sample.payload.to_bytes();
         let (Some(view), zenkey_fleet::model::inband::Payload::Heartbeat { body, stamp, tag }) = (
             self.view.as_mut(),
@@ -602,7 +643,7 @@ impl Owner {
             self.unread += 1;
             return;
         };
-        match view.apply(tag, stamp, body, at) {
+        match view.apply_across(tag, stamp, body, at, across) {
             Applied::Read { gap, sections } => {
                 self.heartbeats += 1;
                 if gap {
@@ -728,7 +769,7 @@ mod tests {
         let layout = Layout::of(set.iter().next().expect("modem.v3").contract());
         let mut book = Book::default();
         let at = Instant::now();
-        book.observe(&view(OPER, oper_put(5)), None, &lens, at);
+        book.observe(&view(OPER, oper_put(5)), None, &lens, at, None);
         assert!(book.of_key(OPER).is_none(), "held, no view yet");
         let held = Digest::of([(OPER, stamp(3, 5))]);
         for seq in [1, 2] {
@@ -737,6 +778,7 @@ mod tests {
                 None,
                 &lens,
                 at,
+                None,
             );
         }
         let owner = book.of_key(BEAT).expect("made at its first heartbeat");
@@ -752,6 +794,73 @@ mod tests {
                 .any(|(r, s)| r == "state/oper" && *s == Section::Vouched(1)),
             "{last:?}"
         );
+    }
+
+    /// #1217: across a face that gave its word on the clocks, the window
+    /// is told its clock, and a heartbeat whose time is behind it by more
+    /// than the collection's ttl plus the delta reads `late`: it vouches
+    /// for nothing. The same heartbeat with no clock given, and one
+    /// written just before it arrived, read vouched.
+    #[test]
+    fn across_a_face_whose_clocks_agree_a_late_heartbeat_reads_late() {
+        use zenkey_model::deadline::Clock;
+        let set = modem();
+        let lens = zenkey_fleet::Lens::new("", None, &set).offline(&set);
+        let layout = Layout::of(set.iter().next().expect("modem.v3").contract());
+        let ttl = layout
+            .collections
+            .iter()
+            .find(|c| c.resource() == "state/oper")
+            .expect("state/oper")
+            .ttl;
+        assert!(!ttl.is_zero(), "state/oper has a horizon");
+        const NOW_S: u32 = 1_800_000_000;
+        let clock = Clock::At(i128::from(NOW_S) * 1000);
+        let held = Digest::of([(OPER, stamp(3, 5))]);
+        // A heartbeat written `behind` seconds before the window's clock.
+        let beat = |seq: u32, behind: u64| {
+            let sections = layout
+                .collections
+                .iter()
+                .map(|c| {
+                    (c.resource() == "state/oper").then_some(Body {
+                        digest: held,
+                        members: Members::One { vouched: true },
+                    })
+                })
+                .collect();
+            Heartbeat {
+                time: Time::At {
+                    secs: NOW_S - u32::try_from(behind).unwrap(),
+                    ms: 0,
+                },
+                sections,
+            }
+            .envelope(&layout, stamp(9, seq))
+            .unwrap()
+        };
+        let oper = |book: &Book| {
+            let last = book.of_key(BEAT).expect("its owner").last.clone();
+            last.expect("read")
+                .sections
+                .into_iter()
+                .find(|(r, _)| r == "state/oper")
+                .expect("its section")
+                .1
+        };
+        let late = ttl.as_secs() + 60;
+        let at = Instant::now();
+        let mut book = Book::default();
+        book.observe(&view(OPER, oper_put(5)), None, &lens, at, Some(clock));
+        book.observe(&view(BEAT, beat(1, late)), None, &lens, at, Some(clock));
+        assert_eq!(oper(&book), Section::Late);
+        book.observe(&view(BEAT, beat(2, 1)), None, &lens, at, Some(clock));
+        assert_eq!(oper(&book), Section::Vouched(1));
+
+        let mut book = Book::default();
+        book.observe(&view(OPER, oper_put(5)), None, &lens, at, None);
+        book.observe(&view(BEAT, beat(1, late)), None, &lens, at, None);
+        assert_eq!(oper(&book), Section::Vouched(1), "no word, no clock read");
     }
 
     /// #1113: a heartbeat no revision in hand reads is counted not read,
@@ -772,6 +881,7 @@ mod tests {
             None,
             &blind,
             at,
+            None,
         );
         let owner = book.of_key(BEAT).expect("counted, not dropped");
         assert_eq!((owner.heartbeats, owner.unread), (0, 1));
@@ -782,6 +892,7 @@ mod tests {
             None,
             &lens,
             at,
+            None,
         );
         let owner = book.of_key(BEAT).expect("its view");
         assert_eq!((owner.heartbeats, owner.unread), (1, 1));
@@ -807,9 +918,9 @@ mod tests {
         ));
         let mut book = Book::default();
         let at = Instant::now();
-        book.observe(&view(oper, oper_put(5)), None, &lens, at);
+        book.observe(&view(oper, oper_put(5)), None, &lens, at, None);
         assert_eq!(book.held.len(), 1, "held while unresolved");
-        book.observe(&view(oper, oper_put(6)), Some(resolved), &lens, at);
+        book.observe(&view(oper, oper_put(6)), Some(resolved), &lens, at, None);
         assert_eq!(book.held.len(), 0, "gone once its revision says no view");
         assert!(book.of_key(oper).is_none());
     }
@@ -824,14 +935,14 @@ mod tests {
         let mut book = Book::default();
         let at = Instant::now();
         for i in 0..MAX_HELD {
-            book.observe(&view(&key(i), oper_put(1)), None, &lens, at);
+            book.observe(&view(&key(i), oper_put(1)), None, &lens, at, None);
         }
         assert_eq!((book.held.len(), book.forgotten()), (MAX_HELD, 0));
         // The first heard again, a later seq: now the last in order.
-        book.observe(&view(&key(0), oper_put(2)), None, &lens, at);
+        book.observe(&view(&key(0), oper_put(2)), None, &lens, at, None);
         assert_eq!((book.held.len(), book.forgotten()), (MAX_HELD, 0));
         // One more: the earliest, now the second heard, goes.
-        book.observe(&view(&key(MAX_HELD), oper_put(1)), None, &lens, at);
+        book.observe(&view(&key(MAX_HELD), oper_put(1)), None, &lens, at, None);
         assert_eq!((book.held.len(), book.forgotten()), (MAX_HELD, 1));
         assert!(book.held.get(&key(0)).is_some(), "heard again, kept");
         assert!(book.held.get(&key(1)).is_none(), "the earliest, forgotten");
@@ -854,11 +965,11 @@ mod tests {
             let k = key(i);
             if i == MAX_OWNERS {
                 // Held first, as before its key resolved.
-                book.observe(&view(&k, oper_put(1)), None, &lens, at);
+                book.observe(&view(&k, oper_put(1)), None, &lens, at, None);
                 assert_eq!(book.held.len(), 1);
             }
             let r = lens.resolve(&k);
-            book.observe(&view(&k, oper_put(2)), r.resolved.as_ref(), &lens, at);
+            book.observe(&view(&k, oper_put(2)), r.resolved.as_ref(), &lens, at, None);
         }
         assert_eq!(book.refused(), 1);
         assert!(book.of_key(&key(MAX_OWNERS - 1)).is_some());
@@ -890,7 +1001,13 @@ mod tests {
         }
         .write();
         let at = Instant::now();
-        book.observe(&view(oper, put), resolution.resolved.as_ref(), &lens, at);
+        book.observe(
+            &view(oper, put),
+            resolution.resolved.as_ref(),
+            &lens,
+            at,
+            None,
+        );
 
         let heartbeat = |seq: u32, digest: Digest| {
             let sections = layout
@@ -918,7 +1035,7 @@ mod tests {
         };
         let key = "zk2/site-a/rf0/freshness.v2/stream/heartbeat/modem.v3";
         let held = Digest::of([(oper, stamp(5))]);
-        book.observe(&view(key, heartbeat(1, held)), None, &lens, at);
+        book.observe(&view(key, heartbeat(1, held)), None, &lens, at, None);
         let owner = book.of_key(key).expect("its owner's view");
         let last = owner.last.as_ref().expect("read");
         assert!(!last.lost);
@@ -935,7 +1052,7 @@ mod tests {
         );
 
         let missed = Digest::of([(oper, stamp(6))]);
-        book.observe(&view(key, heartbeat(3, missed)), None, &lens, at);
+        book.observe(&view(key, heartbeat(3, missed)), None, &lens, at, None);
         let owner = book.of_key(oper).expect("a member's key finds its owner");
         let last = owner.last.as_ref().expect("read");
         assert!(last.lost, "seq 1 then 3: one lost");
@@ -1052,6 +1169,7 @@ mod tests {
                 None,
                 &lens,
                 at,
+                None,
             );
         }
         let held = |i: usize| Digest::of([(status_key(TRIO[i]).as_str(), stamp(3, i as u32 + 1))]);
@@ -1061,7 +1179,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let put = |book: &mut Book, groups: Vec<Group>, seq: u32| {
-            book.observe(&view(&host, owner_put(groups, seq)), None, &lens, at);
+            book.observe(&view(&host, owner_put(groups, seq)), None, &lens, at, None);
         };
         let counts = |book: &Book, i: usize| {
             let o = book.of_key(&status_key(TRIO[i])).expect("its view");
@@ -1172,7 +1290,7 @@ mod tests {
         assert_eq!(book.of_class(&host).unwrap().read, 4);
         let mut refused = owner_put(all([held(0), held(1), held(2)]), 5);
         refused[0] |= 0x05;
-        book.observe(&view(&host, refused), None, &lens, at);
+        book.observe(&view(&host, refused), None, &lens, at, None);
         let key = book.of_class(&host).unwrap();
         assert_eq!((key.read, key.unread), (4, 1));
     }
@@ -1191,7 +1309,13 @@ mod tests {
         ];
         let lens = zenkey_fleet::Lens::new("", None, &set).offline(&set);
         let mut book = Book::default();
-        book.observe(&view(&host, owner_put(groups.clone(), 0)), None, &lens, at);
+        book.observe(
+            &view(&host, owner_put(groups.clone(), 0)),
+            None,
+            &lens,
+            at,
+            None,
+        );
         let (_, _, seen) = book.of_class(&host).unwrap().last.clone().unwrap();
         assert!(
             seen.iter()
@@ -1211,7 +1335,7 @@ mod tests {
             .offline(&alpha)
             .catalogs(&catalogs);
         let mut book = Book::default();
-        book.observe(&view(&host, owner_put(groups, 0)), None, &lens, at);
+        book.observe(&view(&host, owner_put(groups, 0)), None, &lens, at, None);
         let (_, _, seen) = book.of_class(&host).unwrap().last.clone().unwrap();
         assert!(seen[0].read.is_ok(), "{:?}", seen[0]);
         assert_eq!(

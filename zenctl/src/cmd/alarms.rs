@@ -46,6 +46,8 @@ pub async fn run(cli: AlarmsArgs) -> Result<()> {
         face_policy,
         binding,
         across_face,
+        face,
+        clock_unknown,
         contracts,
         catalog,
         ns,
@@ -78,6 +80,11 @@ pub async fn run(cli: AlarmsArgs) -> Result<()> {
         wait_before_close,
     ));
     spec.face = across_face.map(|f| f == FaceGrant::Granted);
+    // The face's word on the clocks (link.v2 §2.22; #1217): read only
+    // where the owner is said to sit across the face.
+    spec.clocks_agree = across_face.is_some()
+        && ASKING.ask(zk2::clocks_agree(face_policy.as_deref(), face.as_deref()));
+    spec.clock_unknown = clock_unknown;
     spec.catalogs = catalogs;
     spec.contracts = contracts;
     let session = ASKING.ask(dep.session().await);

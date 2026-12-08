@@ -191,6 +191,7 @@ pub fn judge(obs: &AlarmObservation, at_least: Severity) -> AlarmsReport {
                 owners: Vec::new(),
                 alarms: Vec::new(),
                 lost: 0,
+                heartbeats_late: 0,
                 unobservable: Some(why),
             };
         }
@@ -320,6 +321,7 @@ pub fn judge(obs: &AlarmObservation, at_least: Severity) -> AlarmsReport {
         owners,
         alarms,
         lost: book.lost(),
+        heartbeats_late: book.heartbeats_late(),
         unobservable,
     }
 }

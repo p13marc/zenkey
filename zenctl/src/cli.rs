@@ -213,7 +213,10 @@ pub(crate) struct AcrossFaceArgs {
     /// key, and which repairs a lost key expression too; a selector with no horizon (an
     /// event's) is declared again and repaired beside them (core §8.5,
     /// observer §7.5). A `link.v1` policy states none of that and is
-    /// refused, exit 2.
+    /// refused, exit 2. A raw observer reads no delivery's own time: where
+    /// the face states `clocks_agree = true`, what it held through an
+    /// outage is shown as it arrived, however old (`watch` and `alarms`
+    /// read the time, `link.v2` §2.22).
     #[arg(long = "face-policy", value_name = "FILE", requires_all = ["across_face", "face"])]
     pub(crate) face_policy: Option<PathBuf>,
     /// The face of --face-policy, by its name (`[face.<name>]`).
@@ -2895,6 +2898,15 @@ pub(crate) struct WatchArgs {
     pub(crate) count: Option<u64>,
     #[command(flatten)]
     pub(crate) face: OwnerFaceArgs,
+    /// This host's clock reads no time to trust. Across a face whose
+    /// policy states `clocks_agree = true`, a delivery older than its
+    /// horizon is otherwise shown late and confirms nothing (`link.v2`
+    /// §2.22; `freshness.v1` §2.5 and `freshness.v2` §2.5). With this, none
+    /// is read as late: each
+    /// is read as it arrived, and each one that carries a time is counted
+    /// in the closing line. Without such a face it changes nothing.
+    #[arg(long = "clock-unknown")]
+    pub(crate) clock_unknown: bool,
     #[command(flatten)]
     pub(crate) contracts: ContractArgs,
     #[command(flatten)]
@@ -4001,6 +4013,20 @@ pub(crate) struct AlarmsArgs {
     /// "nothing fires" (alarms.v1 §2.11, alarms.v2 §2.11).
     #[arg(long, value_enum, value_name = "GRANT")]
     pub(crate) across_face: Option<FaceGrant>,
+    /// With --across-face and --face-policy, the face the owner sits
+    /// across, by its name (`[face.<name>]`). Where that face states
+    /// `clocks_agree = true` (`link.v2` §2.22), a heartbeat whose time is
+    /// behind this host's clock by more than the alarms' ttl plus 500 ms
+    /// confirms nothing, so an alarm it would have vouched for ages on
+    /// from what confirmed it last (`freshness.v2` §2.5). A policy with
+    /// one face needs no name. One with several, read with --across-face
+    /// and no --face, is refused, exit 2.
+    #[arg(long = "face", value_name = "NAME", requires_all = ["face_policy", "across_face"])]
+    pub(crate) face: Option<String>,
+    /// This host's clock reads no time to trust: no heartbeat is then
+    /// read as late across the face, whatever the face's policy states.
+    #[arg(long = "clock-unknown")]
+    pub(crate) clock_unknown: bool,
     /// Contracts known offline, repeatable: an authoring file (`*.toml`), a
     /// directory of them, or a `.history` root. An alarms.v2 owner's table
     /// (`alarms.rules`) is read from the revisions its descriptor names,

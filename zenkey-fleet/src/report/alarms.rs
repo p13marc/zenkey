@@ -405,6 +405,11 @@ pub struct AlarmsReport {
     /// it.
     #[serde(default, skip_serializing_if = "super::asked::u64_is_zero")]
     pub lost: u64,
+    /// Heartbeats read across a face whose clocks agree that confirmed
+    /// nothing of the alarms, their time being late (`link.v2` §2.22,
+    /// `freshness.v2` §2.5; #1217): what the face held through an outage.
+    #[serde(default, skip_serializing_if = "super::asked::u64_is_zero")]
+    pub heartbeats_late: u64,
     /// Set when something in scope could not be read — a presence read or a
     /// GET that could not be made, or an archive whose last-known could know
     /// an absent owner — with why. The run is then no verdict unless an
@@ -597,6 +602,7 @@ mod tests {
             owners: vec![],
             alarms: vec![],
             lost: 0,
+            heartbeats_late: 0,
             unobservable: None,
         }
     }
@@ -610,6 +616,7 @@ mod tests {
         let mut r = report(scope(AlarmAnswerToken::Yes, "any_firing"));
         r.window_s = Some(31.0);
         r.lost = 2;
+        r.heartbeats_late = 3;
         r.owners = vec![AlarmOwnerRow {
             address: "lab/svc".into(),
             known_by: vec![KnownBy::Presence, KnownBy::Archive],
@@ -658,6 +665,7 @@ mod tests {
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v["clock"], "deployment_word");
         assert_eq!(v["lost"], 2);
+        assert_eq!(v["heartbeats_late"], 3);
         assert_eq!(
             v["any_firing"],
             json!({"at_least": "warning", "answer": "yes", "reason": "any_firing", "says": "s",
@@ -699,7 +707,13 @@ mod tests {
         };
         let v = serde_json::to_value(&empty).unwrap();
         assert_eq!(v["face"], json!({"reachable": false}));
-        for absent in ["presence", "window_s", "lost", "unobservable"] {
+        for absent in [
+            "presence",
+            "window_s",
+            "lost",
+            "heartbeats_late",
+            "unobservable",
+        ] {
             assert!(v.get(absent).is_none(), "{absent}: {v}");
         }
     }

@@ -87,6 +87,7 @@ pub async fn run(cli: crate::cli::WatchArgs) -> Result<()> {
         far: dep.far(),
         across_face: cli.face.across_face,
         timeout: Some(dep.timeout()),
+        clock_unknown: cli.clock_unknown,
     };
     let mut watch = zenkey_fleet::watch_resource_across(
         &session, &revision, &target, r, &values, epoch, reads, &catalogs,
