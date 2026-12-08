@@ -46,6 +46,22 @@ Nothing changes for a policy that states none.
 | `call_fans_out` (warning) | a named operation allows fan-out: a call on a wider key than the deny's is not refused, and that operation runs it |
 | a line of the face's section in `acl gen`'s table | `calls refused when they arrive across the face, whatever is granted (link.v2 §2.9): <keys>` |
 
+### A face that holds traffic past a horizon is told to state `clocks_agree`
+
+`link.v2` 0.36 §2.22 (#1218). `acl gen` and `check face` print one more
+warning for a link.v2 face: `clocks_unstated`, at `clocks_agree`. A face
+draws it when its policy states no `clocks_agree`, and its `max_outage_s`
+is above the shortest horizon of what crosses it. Across such a face a
+delivery held through an outage confirms its member on arrival, however
+old, unless the policy gives its word on the clocks.
+
+| Before | Now | Do this |
+|---|---|---|
+| a link.v2 face with a long `max_outage_s` and no `clocks_agree` plans with no word of it | the plan warns `clocks_unstated` | state `clocks_agree = true` where both ends keep UTC, or `clocks_agree = false` where they do not |
+
+Either word ends the warning. No plan moves otherwise, no policy is
+refused, and a link.v1 policy draws nothing.
+
 ## 0.26.0 (2026-12-06)
 
 Released with zenkey 0.26.0 at the `0.26.0` tag. Three changes, each with

@@ -687,6 +687,7 @@ routing: { interests: { timeout: 10000 } },  // ms
 // the far end stamps none, in either mode (core §8.2, link.v2 §2.18).
 timestamping: { enabled: { router: false, peer: false } },
 radio: no_arq at arq: the medium repairs no lost frame, and zenoh repairs no lost declaration: a lost subscriber or queryable stays lost while the transport stays up (link.v2 §2.1) (link.v2 §2.1, §2.10, §2.16)
+face radio: clocks_unstated clocks_agree: the face may hold a delivery for longer than something that crosses it stays fresh, and its policy states no clocks_agree: a reader across it takes a held delivery as a confirmation at its arrival, however old. State clocks_agree = true where both ends keep UTC, or false (link.v2 §2.22)
 face radio: not_packed radio.v1/@stream/frames: a crossing resource whose type is not packed: its contract does not list link.v2, so it crosses as link.v1 says, at its unpacked size (link.v2 §2.17)
 face radio: not_packed radio.v1/events/fault: a crossing resource whose type is not packed: its contract does not list link.v2, so it crosses as link.v1 says, at its unpacked size (link.v2 §2.17)
 face radio: not_packed radio.v1/state/oper: a crossing resource whose type is not packed: its contract does not list link.v2, so it crosses as link.v1 says, at its unpacked size (link.v2 §2.17)

@@ -196,6 +196,10 @@ class FaceV2:
     #: across the face: None where the face states none, ``"all"``, or the
     #: entries ``<iface>/<path>``.
     refuse_calls: Any = None
+    #: §2.22 (0.36, #1218): whether the face states ``clocks_agree`` at all,
+    #: ``true`` or ``false``: "A face that states it false has said its
+    #: word, and draws none."
+    clocks_stated: bool = False
 
 
 @dataclass
@@ -499,7 +503,7 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     f = link.Face(name, far, attach, region, protocols or [], expose, interval if expose == "link" else None,
                   body["max_outage_s"], t["batch_bytes"], bps, t["lease_ms"])
     return FaceV2(f, loss, body["arq"], rt, frames, horizon, list(devices) if attach == "device" else None,
-                  events, opens, clocks_agree, refuse_calls), protocols
+                  events, opens, clocks_agree, refuse_calls, "clocks_agree" in body), protocols
 
 
 def _refuse_calls_ok(v: Any) -> bool:
@@ -758,6 +762,10 @@ class FaceReading:
                     warn("horizon_under_face", r.name)                                 # §2.12
         cadences = [c for r in self.crossed.values() if r.frame is not None
                     for c in [self.cadence_ms(r)] if c is not None]
+        # §2.22 (0.36, #1218): "the shortest horizon of what crosses it: a
+        # crossing resource's, a crossing heartbeat's, or the owner
+        # heartbeat's"
+        horizons = [h.ttl_s for r in self.crossed.values() for h in [r.horizon()] if h.horizon == "within"]
         for i, crosses in sorted(beats.items()):
             if not crosses:
                 continue
@@ -768,6 +776,7 @@ class FaceReading:
                 warn("horizon_under_face", HEARTBEAT_AT + i)                           # §2.12
             # §2.16: "each crossing heartbeat's period, half its horizon"
             cadences.append(h * 500)
+            horizons.append(h)
         if any(beats.values()):
             # 0.19 §2.9 "A crossing heartbeat, wherever one is weighed":
             # "Where the link key crosses, the plan reads it as a heartbeat
@@ -782,6 +791,7 @@ class FaceReading:
                     if h is not None:
                         under = under or (self.f.horizon_s is not None and h < self.f.horizon_s)
                         cadences.append(h * 500)
+                        horizons.append(h)
                 # §2.16: "The plan warns of a face the link key crosses when
                 # a listed service's longest owner heartbeat is above
                 # batch_bytes".
@@ -793,6 +803,11 @@ class FaceReading:
                 warn("horizon_under_face", OWNER_HEARTBEAT_AT)                         # §2.9, §2.12
             if over:
                 warn("block_over_batch", OWNER_HEARTBEAT_AT)                           # §2.16
+        # §2.22 (0.36, #1218): "The plan warns of a face that states no
+        # clocks_agree, and whose max_outage_s is above the shortest horizon
+        # of what crosses it (clocks_unstated)."
+        if not self.f.clocks_stated and horizons and face.max_outage_s > min(horizons):
+            warn("clocks_unstated", "clocks_agree")
         # §2.16 (0.17): "The plan warns of a face whose shortest crossing
         # cadence is the keep-alive interval or above it: cadence ×
         # keep_alive ≥ lease_ms, in milliseconds". 0.3 to 0.16 read >.

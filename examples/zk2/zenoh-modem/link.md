@@ -13,11 +13,11 @@
 >
 > | Face policy | Node, service | bit/s | Lease / keep-alives, `wait_before_close` | Timeouts | Batch | What crosses, at each frame's `every_s` | `horizon_s` | The plan's warnings |
 > |---|---|---:|---|---|---:|---|---:|---|
-> | [`zenohd-rf0`](faces/zenohd-rf0.face.toml) | `h-3fa9c2d41b7e`, `rf0` | 2,400 | 240 s / 4, 240 s | 10 s | 222 | `frames/fast`, 60 s | 120 | `frame_over_batch`, `frame_unlisted`, `keep_alive_not_suppressed`, `not_packed` |
-> | [`zenohd-lora0-sf7`](faces/zenohd-lora0-sf7.face.toml) | `h-c2a95e41d7f0`, `lora0` | 5,469 | 120 s / 4, 120 s | 10 s | 224 | `frames/fast`, 60 s | 120 | `frame_over_batch`, `frame_unlisted`, `keep_alive_not_suppressed` |
-> | [`zenohd-lora0-sf9`](faces/zenohd-lora0-sf9.face.toml) | `lora0` | 1,758 | 480 s / 4, 480 s | 10 s | 117 | `frames/fast`, 120 s; `keyframe_s` 900 | 120 | `frame_unlisted`, `frame_over_batch`, `keep_alive_not_suppressed` |
-> | [`zenohd-lora0-sf12`](faces/zenohd-lora0-sf12.face.toml) | `lora0` | 293 | 3,600 s / 4, 3,600 s | 40 s, interests 40 s | 224 | `frames/slow`, 900 s; `keyframe_s` 3,600 | 1,800 | `frame_over_batch`, `frame_unlisted`, `keep_alive_not_suppressed` |
-> | [`zenohd-sat0`](faces/zenohd-sat0.face.toml) | `h-71c0e2a9d4b3`, `sat0` | 2,400 | 3,600 s / 2, 3,600 s | 1,000 s | 271 | `frames/paid`, 1,800 s | 3,600 | `frame_unlisted`, `keep_alive_not_suppressed` |
+> | [`zenohd-rf0`](faces/zenohd-rf0.face.toml) | `h-3fa9c2d41b7e`, `rf0` | 2,400 | 240 s / 4, 240 s | 10 s | 222 | `frames/fast`, 60 s | 120 | `clocks_unstated`, `frame_over_batch`, `frame_unlisted`, `keep_alive_not_suppressed`, `not_packed` |
+> | [`zenohd-lora0-sf7`](faces/zenohd-lora0-sf7.face.toml) | `h-c2a95e41d7f0`, `lora0` | 5,469 | 120 s / 4, 120 s | 10 s | 224 | `frames/fast`, 60 s | 120 | `clocks_unstated`, `frame_over_batch`, `frame_unlisted`, `keep_alive_not_suppressed` |
+> | [`zenohd-lora0-sf9`](faces/zenohd-lora0-sf9.face.toml) | `lora0` | 1,758 | 480 s / 4, 480 s | 10 s | 117 | `frames/fast`, 120 s; `keyframe_s` 900 | 120 | `clocks_unstated`, `frame_unlisted`, `frame_over_batch`, `keep_alive_not_suppressed` |
+> | [`zenohd-lora0-sf12`](faces/zenohd-lora0-sf12.face.toml) | `lora0` | 293 | 3,600 s / 4, 3,600 s | 40 s, interests 40 s | 224 | `frames/slow`, 900 s; `keyframe_s` 3,600 | 1,800 | `clocks_unstated`, `frame_over_batch`, `frame_unlisted`, `keep_alive_not_suppressed` |
+> | [`zenohd-sat0`](faces/zenohd-sat0.face.toml) | `h-71c0e2a9d4b3`, `sat0` | 2,400 | 3,600 s / 2, 3,600 s | 1,000 s | 271 | `frames/paid`, 1,800 s | 3,600 | `clocks_unstated`, `frame_unlisted`, `keep_alive_not_suppressed` |
 >
 > The three LoRa policies are alternatives for `lora0`'s one router, one per spreading factor. Every
 > face runs `16bit` sequence numbers. RF and LoRa lose 5 % and repair nothing, so their linter also
@@ -49,6 +49,9 @@
 >   leaves those frames unpublished (`config:device.frames.<name>`).
 > - **The cadences** are the owner's configuration (#991's per-medium table), and each plan states
 >   them as the deployment's word to the ground. The owner puts each listed frame at its `every_s`.
+> - **The clocks** (`link.v2` 0.36 §2.22). Every plan warns `clocks_unstated`: these policies
+>   state no `clocks_agree`, and each face may hold a frame for longer than it stays fresh. A
+>   deployment says its word on each face, `true` or `false`, and the warning is gone.
 > - **Keep-alives** (`link.v2` 0.17 §2.16). An end sends a keep-alive one interval after the
 >   later of the last batch it sent and its last keep-alive. Every plan warns
 >   `keep_alive_not_suppressed`: each face's cadence is its keep-alive interval, or above it.

@@ -842,6 +842,15 @@ reads, every refusal; every accepted read writes back).
   `spec/conformance/calls/` (`call_attachments`, `call_deadlines`); the
   fixtures were computed by two Python readings kept out of the repo.
 
+- **`clocks_unstated`** (`link.v2` 0.36 §2.22; #1218). `plan_face` warns
+  at `clocks_agree` when a v2 face states no `clocks_agree`
+  (`Face::clocks_stated`, false for v1 and for a hand-built face) and its
+  `max_outage_s` is above the shortest horizon among its crossing
+  resources, its crossing heartbeats and the `link` owner heartbeat. The
+  shortest, not the largest #1218 named: one member below the outage is
+  enough for a false confirmation. Either word silences it. 34 of
+  `v2/plan.json`'s earlier cases drew it, 70–73 pin the bound, and
+  `zenkey-fleet`'s `link_says` holds its sentence.
 - **A face refuses calls** (`link.v2` 0.35 §2.9; for zenoh-modem#247).
   `link::Face::refuse_calls` (`RefuseCalls::{None, All, Named}`, parsed by
   `parse_refuse_calls`: `"all"` or a non-empty array of `<iface>/<path>`,

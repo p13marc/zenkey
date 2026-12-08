@@ -7,6 +7,52 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.36 — 2026-12-08: §2.1, §2.3, §2.22: the plan warns of a face that holds traffic past a horizon and states no `clocks_agree` (`clocks_unstated`, #1218)
+
+0.33 gave a face `clocks_agree`, and said no finding follows from it.
+So a face with a long `max_outage_s` could leave the member out, and
+nothing told its author that a delivery held through an outage then
+confirms its member on arrival, however old (#1213). zenoh-modem's
+faces hold traffic for an hour.
+
+#1218 offered three answers: no lint, a hint, or a required member.
+This takes the second, as a warning.
+
+**What changed.**
+- **§2.22, §2.3:** a plan warning, `clocks_unstated`, at
+  `clocks_agree`: the face states no `clocks_agree`, and its
+  `max_outage_s` is above the shortest horizon of what crosses it.
+- **§2.1:** stating the member, `true` or `false`, draws no finding. An
+  absent one still reads `false`.
+- **§2.22** no longer says "No finding and no warning follows from it".
+
+**What did not.**
+- **No plan moves but for the warning.** A face that leaves the member
+  out plans as one that states `false`.
+- **No policy is refused.** The member is not required.
+- **A link.v1 policy** has no such key, and draws no such warning.
+
+**Why the shortest horizon, where #1218 said the largest.** A held
+delivery confirms the member it belongs to. One member whose horizon
+is below the outage is enough for a reader to show an old value as
+fresh. The largest horizon would wait until every member could be.
+
+**Why a warning, and not a requirement.** A policy cannot check that
+two clocks agree, and a face over a link with no common time is right
+to say `false`. Requiring the member would refuse every such policy
+written before it. The warning costs an author one line, and makes
+leaving it out a statement.
+
+**What it costs.** Nearly every face over a slow medium draws it until
+its policy says a word: 34 of `v2/plan.json`'s 70 cases did. That is
+the point of it, and it is one line a face.
+
+**Evidence.** `v2/plan.json` holds 74 cases, 4 new: case 0 with its
+`max_outage_s` at its shortest crossing horizon, 4 s, which draws
+none; one second above, which draws it; and that face with
+`clocks_agree` stated `false` and `true`, which draw none. 34 earlier
+cases gain the one warning, and nothing else of their plans moves.
+
 ## link.v2 0.35 — 2026-12-08: §2.1, §2.3, §2.9: a face may refuse the calls that arrive across it (`refuse_calls`)
 
 A call crossed a face by the far principal's grant alone (`link.v1`

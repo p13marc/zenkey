@@ -1256,6 +1256,10 @@ pub enum Code {
     /// An operation a face's `refuse_calls` names that allows fan-out: a
     /// call on a wider key than the deny's reaches it (v2 §2.9; core O2).
     CallFansOut,
+    /// A face that states no `clocks_agree`, whose `max_outage_s` is above
+    /// the shortest horizon of what crosses it: a delivery it held through
+    /// an outage confirms its member on arrival (v2 §2.22).
+    ClocksUnstated,
     /// An exposed frame resource of a listed interface that a face's
     /// `frames` leaves out, and that crosses no face of the policy (v2
     /// §2.7).
@@ -1352,6 +1356,7 @@ impl Code {
             Self::EventUnknown => "event_unknown",
             Self::CallUnknown => "call_unknown",
             Self::CallFansOut => "call_fans_out",
+            Self::ClocksUnstated => "clocks_unstated",
             Self::FrameUnlisted => "frame_unlisted",
             Self::KeyframeUnreachable => "keyframe_unreachable",
             Self::HorizonUnderFace => "horizon_under_face",
@@ -1396,6 +1401,7 @@ impl Code {
             | Self::TimedDownsampled
             | Self::EpochOnDevice
             | Self::CallFansOut
+            | Self::ClocksUnstated
             | Self::NearOpensUnauthenticated => Severity::Warning,
             _ => Severity::Error,
         }
@@ -1572,6 +1578,12 @@ pub struct Face {
     /// confirmation (`freshness.v1` §2.5). `false` in a `link.v1` policy,
     /// and where it states none.
     pub clocks_agree: bool,
+    /// Whether the policy states `clocks_agree` at all, `true` or `false`
+    /// (v2 §2.22): a face that states none, and holds traffic longer than
+    /// something crossing it stays fresh, is warned of
+    /// (`clocks_unstated`). `false` in a `link.v1` policy, which has no
+    /// such key and draws no such warning.
+    pub clocks_stated: bool,
     /// link.v2's `refuse_calls` (v2 §2.1, §2.9): the calls the near router
     /// refuses when they arrive across the face. [`RefuseCalls::None`] in
     /// a `link.v1` policy, and where it states none.
@@ -2518,11 +2530,6 @@ fn parse_frames(
     ok.then_some(frames)
 }
 
-/// A face's `events` (v2 §2.1, §2.7): an array of entries
-/// `<iface>/<template>`, an interface id and a template, none repeated,
-/// possibly empty; each kept as the event resource's name (§0,
-/// `<iface>/events/<template>`). `None` when it is not one: `events` is
-/// one value, reported once.
 /// A face's `refuse_calls` (v2 §2.1): `"all"`, or a non-empty array of
 /// entries `<iface>/<path>`, none repeated, the path one or more chunks,
 /// each a plain chunk (core §1.2) or `*`. `None` for any other value.
@@ -2544,6 +2551,11 @@ fn parse_refuse_calls(v: &toml::Value) -> Option<RefuseCalls> {
     (!entries.is_empty()).then_some(RefuseCalls::Named(entries))
 }
 
+/// A face's `events` (v2 §2.1, §2.7): an array of entries
+/// `<iface>/<template>`, an interface id and a template, none repeated,
+/// possibly empty; each kept as the event resource's name (§0,
+/// `<iface>/events/<template>`). `None` when it is not one: `events` is
+/// one value, reported once.
 fn parse_events(face: &str, v: &toml::Value, out: &mut Vec<Finding>) -> Option<BTreeSet<String>> {
     let read = || {
         let mut names = BTreeSet::new();
@@ -2871,6 +2883,7 @@ fn parse_face(
             horizon_s,
             opens: opens?,
             clocks_agree: clocks_agree?,
+            clocks_stated: v2 && t.contains_key("clocks_agree"),
             refuse_calls: refuse_calls?,
         });
     }
@@ -2919,6 +2932,7 @@ fn parse_face(
         horizon_s: None,
         opens: Opens::Far,
         clocks_agree: false,
+        clocks_stated: false,
         refuse_calls: RefuseCalls::None,
     })
 }
@@ -4309,10 +4323,15 @@ fn plan_face(
     }
     // What else link.v2 weighs of each crossing resource (v2 §2.3, §2.16).
     if v2 {
+        // The horizons of what crosses, in seconds (v2 §2.22): each
+        // crossing resource's, each crossing heartbeat's, and the owner
+        // heartbeat's.
+        let mut horizons: Vec<u64> = Vec::new();
         for iface in listed {
             for r in resources_of(iface).iter().filter(|r| crosses(iface, r)) {
                 facts.crossing.insert(res_name(iface, r));
                 facts.ifaces.insert((*iface).to_owned());
+                horizons.extend(horizon(r).ttl().map(|t| t.as_secs()));
                 if !r.packed {
                     findings.push(Finding::new(
                         Code::NotPacked,
@@ -4340,6 +4359,7 @@ fn plan_face(
                 continue;
             };
             cadences.push(ttl.as_secs() * 500);
+            horizons.push(ttl.as_secs());
             if face.horizon_s.is_some_and(|h| ttl.as_secs() < h) {
                 findings.push(Finding::new(
                     Code::HorizonUnderFace,
@@ -4365,6 +4385,7 @@ fn plan_face(
                     && let Some(ttl) = owner_heartbeat_horizon(view, &heartbeat_crosses, ifaces)
                 {
                     cadences.push(ttl.as_secs() * 500);
+                    horizons.push(ttl.as_secs());
                     under |= face.horizon_s.is_some_and(|h| ttl.as_secs() < h);
                 }
                 // Its put is `drop`, and fragments the same: any listed
@@ -4383,6 +4404,22 @@ fn plan_face(
             if over {
                 findings.push(Finding::new(Code::BlockOverBatch, Some(name), owner_at()));
             }
+        }
+        // A face that may hold a delivery longer than something crossing
+        // it stays fresh, and says no word on the clocks across it (v2
+        // §2.22): on arrival the delivery confirms its member, however
+        // old. `clocks_agree = false` is a word too, and silences it.
+        if !face.clocks_stated
+            && horizons
+                .iter()
+                .min()
+                .is_some_and(|h| face.max_outage_s > *h)
+        {
+            findings.push(Finding::new(
+                Code::ClocksUnstated,
+                Some(name),
+                "clocks_agree",
+            ));
         }
         // Data more often than the keep-alive interval spares the uplink
         // its keep-alives; at the interval itself each keep-alive races
@@ -5749,6 +5786,7 @@ mod tests {
             horizon_s: None,
             opens: Opens::Far,
             clocks_agree: false,
+            clocks_stated: false,
             refuse_calls: RefuseCalls::None,
         }
     }
