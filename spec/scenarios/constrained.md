@@ -144,27 +144,28 @@ runtime has declared the key's prefix toward the router.
    the proxy. The owner puts an event every 200 ms too. The far router
    has declared both keys' prefixes, with a first subscription to each.
    Two readers, its clients, each subscribe to both. The second starts
-   0.5 s after the first. For 1.5 s the proxy drops every batch the far
+   1 s after the first. For 1.5 s the proxy drops every batch the far
    router sends: its `DeclareSubscriber`s. The transport stays up.
 
 **Expected.**
 1. Nothing is delivered for two horizons, 2 s. The subscription is then
-   declared again, once, and the stream is delivered from then on.
+   declared again, once, with its repair subscription beside it, and the
+   stream is delivered from then on. No second repair follows.
 2. The same for the tool's watch.
 3. Nothing is delivered for three horizons: the subscription is never
    declared again, and stays silent.
-4. Nothing is delivered for three horizons. The subscription is declared
-   again on the scope the router never learned, and stays silent (core
-   Appendix B). At four horizons its repair subscription crosses,
-   `…/stream/level$*`. It rides a key expression of its own, `…/stream`.
-   The stream is delivered from then on.
-5. Nothing is delivered for three and a half horizons. Each subscription
-   is declared again at two, the event's beside the stream's. Nothing
-   crosses: the far router holds the other reader's. At four horizons the
-   first reader's repairs cross, `…/stream/level$*` and
+4. Nothing is delivered for two horizons. The subscription is then
+   declared again on the scope the router never learned, which mends
+   nothing (core Appendix B). Its repair subscription, declared beside
+   it, crosses: `…/stream/level$*`. It rides a key expression of its
+   own, `…/stream`. The stream is delivered from then on.
+5. Nothing is delivered for two horizons. The first reader then declares
+   each subscription again, the event's beside the stream's. That
+   crosses nothing: the far router holds the other reader's. Its
+   repairs, declared beside them, cross: `…/stream/level$*` and
    `…/events/trip$*/*`. Both readers then hear the stream and the event,
-   each sample once. The second reader hears before its own four
-   horizons, and declares no repair.
+   each sample once. The second reader hears before its own two
+   horizons, and declares nothing again and no repair.
 
 *The reference: `zenkey/tests/constrained.rs` (§8, §9 steps 1, 3, 4 and
 5) and `zenkey-fleet/tests/redeclare.rs` (steps 2 and 5, a tool's

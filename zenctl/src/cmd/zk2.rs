@@ -434,7 +434,7 @@ impl Reads {
 /// and makes its `reply_timeout_ms` the default `--timeout` (core §8.1),
 /// and [`FaceScope::watch`] declares a selector again after two horizons of
 /// silence where the face's medium repairs no lost frame, and repairs it
-/// each later two (core §8.5, observer §7.5), each selector's horizon read
+/// beside that and each later two (core §8.5, observer §7.5), each selector's horizon read
 /// from the contracts in hand; one with none follows the others.
 #[derive(Debug, Clone)]
 pub struct FaceScope {
@@ -662,7 +662,7 @@ impl FaceScope {
 
     /// Watches `selector` on `monitor`: where the face's medium repairs no
     /// lost frame, declared again after two horizons of silence and
-    /// repaired each later two, or with no horizon beside the others
+    /// repaired beside that and each later two, or with no horizon beside the others
     /// (core §8.5, observer §7.5); declared once otherwise.
     pub async fn watch(
         &self,
@@ -786,8 +786,8 @@ impl FaceScope {
                 f.reply_timeout_ms,
                 if f.redeclares() {
                     ", and each selector with a horizon declared again after two horizons of \
-                     silence and repaired each later two, one with none beside them, its medium \
-                     repairing no lost frame (core §8.5)"
+                     silence and repaired beside that and each later two, one with none beside \
+                     them, its medium repairing no lost frame (core §8.5)"
                 } else {
                     ""
                 }

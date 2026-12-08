@@ -3,6 +3,57 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.123 — 2026-12-08: §8.5: a reader across a face declares its repair beside the declaration again, at two horizons of silence, where it waited two more (#1189)
+
+0.121 gave a reader across a face whose medium repairs no lost frame
+two steps. At two horizons of silence it declared its subscription
+again. At two more it declared a repair subscription. The second step is
+the one that crosses beside another reader's subscription, and the one
+that mends a lost key expression.
+
+**What the soak showed** (`rc-023-soak-face-3`, #1188). After a link
+reopened, one declaration SDU was lost. A stream was then silent for 840
+s at both readers, until the next reopen declared everything anew. With
+zenoh-modem's RF horizon of 300 s, the repair would have fallen due
+1,200 s after the last sample: 20 minutes of a key.
+
+**What changed, in §8.5.**
+- **A repair subscription is declared beside the declaration again**, at
+  the same two horizons of silence. A reader cannot tell whether
+  declaring again changed anything: nothing answers a declaration across
+  a face. So waiting two more horizons bought no knowledge, only delay.
+- **A sample heard ends the run**, as before. The next silence is met by
+  declaring again with the next repair not yet held beside it.
+- **Each further two horizons** declare one more repair, up to three, as
+  before. Past three, the subscription is declared again, alone.
+- **The cost is stated.** A run's first two horizons of silence cost two
+  declarations, and each further two cost one. Three silent runs spend a
+  subscription's three repairs, where it took three runs of four
+  horizons before.
+
+**Deliberately not changed.**
+- **Two horizons before the first step.** One horizon of silence is what
+  a late sample looks like.
+- **Three repairs a subscription.** Each is held for the subscription's
+  life, and each costs a key expression across the face.
+- **The repair's key expression**, and `repair/keys.json`. No fixture
+  moves.
+- **A face whose medium repairs lost frames** (`arq = true`) declares
+  nothing again.
+
+**What it costs a deployment.** One more declaration, of about 70 bytes
+with its key expression, the first time a subscription is silent for two
+horizons, and at most three in its life. An owner that restarts and is
+silent for two horizons now spends a repair of each of its readers
+across the face. The alternative costs a reader two horizons of every
+key whose declaration was lost.
+
+**Evidence.** `scenarios/constrained.md` §9: step 1 expects the repair
+beside the declaration again, and steps 4 and 5 expect the stream at two
+horizons, where they expected it at four. In step 5 the second reader
+starts 1 s after the first, where it started 0.5 s after, and declares
+nothing. The reference: `zenkey/src/redeclare.rs`.
+
 ## 0.122 — 2026-12-06: a call's deadline (O8): an operation may declare `expires_ms`, a caller may state `not_after`, and an owner refuses a call past its deadline with `expired`, the ninth code, before any handler runs (#1212)
 
 Zenoh cannot recall a query. Across a face that holds traffic through

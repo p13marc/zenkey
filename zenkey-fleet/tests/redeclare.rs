@@ -1,9 +1,9 @@
 //! `spec/scenarios/constrained.md` §9 steps 2 and 5 (core §8.5, observer
 //! §7.5; #988 L4, #1185): a tool's watch across a face whose medium
 //! repairs no lost frame is declared again after two horizons of silence,
-//! and heals; behind a far router another watch of the key shares, it is
-//! repaired two horizons later, and heals with the event watched beside
-//! it.
+//! with its repair beside it (core 0.123, #1189), and heals; behind a far
+//! router another watch of the key shares, the repair is what crosses,
+//! and it heals with the event watched beside it.
 //!
 //! The far client dials the router through a relay that drops the next
 //! batch it sends toward the router but a keep-alive, and forwards
@@ -201,12 +201,16 @@ async fn s9_a_watch_across_a_face_is_declared_again_after_two_silent_horizons() 
         first >= Duration::from_secs(2),
         "nothing for two horizons: the first sample at {first:?}"
     );
-    assert_eq!(monitor.redeclared(), 1);
+    assert_eq!(
+        (monitor.redeclared(), monitor.repaired()),
+        (1, 1),
+        "declared again, its repair beside it"
+    );
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(
-        monitor.redeclared(),
-        1,
-        "a watch that hears is never re-declared"
+        (monitor.redeclared(), monitor.repaired()),
+        (1, 1),
+        "a watch that hears is never re-declared, and gains no repair"
     );
     assert_eq!(monitor.watched().await.len(), 1);
     stop.store(true, Ordering::SeqCst);
@@ -218,13 +222,14 @@ async fn s9_a_watch_across_a_face_is_declared_again_after_two_silent_horizons() 
 /// monitors, each watching a stream across the face and an event beside
 /// it, behind one far router, which attaches through the relay. The relay
 /// drops every batch the far router sends for 1.5 s while they watch, the
-/// second 0.5 s after the first. Each watch is declared again at two
-/// horizons, the event's beside the stream's, and nothing crosses: the
-/// far router holds the other monitor's. At four horizons the first
-/// monitor's repairs cross, and both monitors hear the stream and the
-/// event.
+/// second 1 s after the first. At two horizons the first monitor declares
+/// each watch again, the event's beside the stream's, which crosses
+/// nothing: the far router holds the other monitor's. Its repairs,
+/// declared beside them (core 0.123, #1189), cross, and both monitors
+/// hear the stream and the event. The second, hearing before its own two
+/// horizons, declares nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn s9_two_watches_behind_one_far_router_are_repaired_after_four_silent_horizons() {
+async fn s9_two_watches_behind_one_far_router_are_repaired_after_two_silent_horizons() {
     let (_near, ep) = router(None).await;
     let owner = client(&ep).await;
     let key = "zk2/v/beacon/beacon.v1/stream/level";
@@ -263,7 +268,7 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_four_silent_hor
     let mut monitors = Vec::new();
     for i in 0..2 {
         if i == 1 {
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            tokio::time::sleep(Duration::from_millis(1000)).await;
         }
         let far = zenkey_fleet::bus::session::open(std::slice::from_ref(&ep_b), &[], false)
             .await
@@ -277,7 +282,7 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_four_silent_hor
         monitor.watch_across(trip, None).await.unwrap();
         monitors.push((far, monitor, events));
     }
-    tokio::time::sleep(Duration::from_millis(3500)).await;
+    tokio::time::sleep(Duration::from_millis(1800).saturating_sub(t.elapsed())).await;
     assert!(
         relay.lost.load(Ordering::SeqCst) >= 1,
         "the far router's declarations were lost"
@@ -289,13 +294,8 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_four_silent_hor
                 heard += 1;
             }
         }
-        assert_eq!(heard, 0, "nothing for three horizons and a half");
-        assert_eq!(
-            monitor.redeclared(),
-            2,
-            "the stream's and the event's, once each"
-        );
-        assert_eq!(monitor.repaired(), 0);
+        assert_eq!(heard, 0, "nothing before two horizons");
+        assert_eq!((monitor.redeclared(), monitor.repaired()), (0, 0));
     }
     for (i, (_, monitor, events)) in monitors.iter_mut().enumerate() {
         let deadline = tokio::time::Instant::now() + util::SETTLE;
@@ -321,17 +321,19 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_four_silent_hor
         }
         let (level, event) = (level.unwrap(), event.unwrap());
         assert!(
-            level >= Duration::from_secs(4),
-            "four horizons first: {level:?}"
+            level >= Duration::from_secs(2),
+            "two horizons first: {level:?}"
         );
         assert!(
-            event >= Duration::from_secs(4),
-            "four horizons first: {event:?}"
+            event >= Duration::from_secs(2),
+            "two horizons first: {event:?}"
         );
-        let repairs = if i == 0 { 2 } else { 0 };
+        // The stream's and the event's, once each, at the first monitor:
+        // the second heard before its own two horizons.
+        let each = if i == 0 { 2 } else { 0 };
         assert_eq!(
-            monitor.repaired(),
-            repairs,
+            (monitor.redeclared(), monitor.repaired()),
+            (each, each),
             "the first monitor's repairs serve both"
         );
     }
