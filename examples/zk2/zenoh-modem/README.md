@@ -15,7 +15,7 @@
 >
 > | | `faces/` here | zenoh-modem's `configs/faces/` |
 > |---|---|---|
-> | `binding` | `zm-1.10.2-r1` | `zm-1.10.2-r3`: `r2`'s fix of a lane that could stall for `wait_before_close` after a reopen (zenoh-modem#210), less the `unixsock-dgram` link, which `r3` drops |
+> | `binding` | `zm-1.10.2-r1` | `zm-1.10.2-r3`: `r2`'s fix of a lane that could stall for `wait_before_close` after a reopen (zenoh-modem#210), less the `unixsock-dgram` link, which `r3` drops. `link.v2` 0.34 reads `r3` as a binding of its own, with stock zenoh's link protocols and its 5 s `wait_before_close` (#1219) |
 > | `catalog` | `8982cc41` | `30e281c4`: `modem.v4`, with the `arq` layer's four readings; its endpoint state has an optional `contact`, when and where the bearer last heard from the endpoint, and a lane's transport reads "`unix-stream` or `tcp`" |
 > | `batch_bytes` | RF 222; LoRa 224 at SF7 and SF12, 117 at SF9 | RF 216; LoRa 218 at every spreading factor: the `arq` layer's six-byte header on every frame, and SF9 under the fragment layer as SF12 is |
 > | RF and LoRa `arq` | `false`, so their plans warn `no_arq` | `true`: the driver repeats a lost frame between two zenoh-modems where the radio cannot, and a frame it gives up on ends the link (zenoh-modem#211) |

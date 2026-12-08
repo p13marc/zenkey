@@ -6,6 +6,26 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## Unreleased
+
+### `zm-1.10.2-r3` is a binding of its own (#1219)
+
+`link.v2` 0.34 §2.4. The fork's third release dropped its `unixsock-dgram`
+link and its own `wait_before_close` default, and 0.26 read it as
+`zm-1.10.2-r1`, which has both. A face policy's `binding` and every
+`--binding` flag now read it as itself: stock zenoh's nine link protocols
+and its 5 s `wait_before_close`. A release of the fork that no version
+lists reads as the last one listed at or before it: `r2` as `r1`, as
+before, and `r4` and later as `r3`, no longer as `r1`.
+
+| Before | Now | Notes |
+|---|---|---|
+| `binding = "zm-1.10.2-r3"` with a face on `unixsock-dgram`: no finding | `unknown_protocol` at `select.link_protocols` | the router refused the block already |
+| `check face` under `zm-1.10.2-r3`, the router's file stating no `wait_before_close`: read at 10 s | read at 5 s | `transport_differs` and `wait_under_lease` follow where the policy says more |
+| `--binding zm-1.10.2-r3` (`timing`, `watchdog`, `record --on`): `wait_before_close` 10 s, a stall bound of 7.5 s | 5 s, the stall bound stock zenoh's | zengui's `--binding` and zenwatch's `binding` alike |
+| a plan or a report names the binding `zm-1.10.2-r1` for an `r3` policy | `zm-1.10.2-r3` | `acl gen`'s table says `zm-1.10.2-r4 (read as zm-1.10.2-r3)` for a later one |
+| a refused name's message ends "or zm-1.10.2-r<n> for a later release of the fork" | lists `zm-1.10.2-r3` too, and ends "or zm-1.10.2-r<n> for another release of the fork" | |
+
 ## 0.26.0 (2026-12-06)
 
 Released with zenkey 0.26.0 at the `0.26.0` tag. Three changes, each with

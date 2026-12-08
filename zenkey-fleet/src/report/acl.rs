@@ -653,8 +653,9 @@ pub struct AclRefusal {
 /// How a router's configuration file was read (#1044). Under stock zenoh's
 /// binding, through zenoh 1.10.1's own loader, so what is judged is what
 /// `zenohd` would parse. Under another binding (`link.v2` §2.4), as data,
-/// by the keys the check reads: stock zenoh's loader refuses the fork's
-/// link protocols, and the fork's loader is not this crate's.
+/// by the keys the check reads: stock zenoh's loader refuses the link
+/// protocol the fork's first releases added, and the fork's loader is not
+/// this crate's, whichever release it is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConfigRead {
@@ -674,7 +675,7 @@ impl ConfigRead {
     pub fn of(binding: Binding) -> ConfigRead {
         match binding {
             Binding::Zenoh1_10_1 | Binding::Zenoh1_10_2 => ConfigRead::Zenoh,
-            Binding::Zm1_10_2R1 => ConfigRead::Data,
+            Binding::Zm1_10_2R1 | Binding::Zm1_10_2R3 => ConfigRead::Data,
         }
     }
 
@@ -1791,13 +1792,15 @@ history   = true
     }
 
     /// Each stock binding's file is read through zenoh's own loader, the
-    /// fork's as data, since stock zenoh refuses its link protocols
-    /// (`link.v2` §2.4, §2.19; #1044, #1165).
+    /// fork's as data, since stock zenoh refuses the link protocol its
+    /// first releases added, and its loader is not this crate's
+    /// (`link.v2` §2.4, §2.19; #1044, #1165, #1219).
     #[test]
     fn a_stock_bindings_file_is_read_through_zenohs_loader() {
         for b in Binding::ALL {
             let read = ConfigRead::of(b);
-            assert_eq!(read.is_zenoh(), b != Binding::Zm1_10_2R1, "{b}");
+            let fork = matches!(b, Binding::Zm1_10_2R1 | Binding::Zm1_10_2R3);
+            assert_eq!(read.is_zenoh(), !fork, "{b}");
         }
         assert_eq!(ConfigRead::of(Binding::Zenoh1_10_2), ConfigRead::Zenoh);
     }
