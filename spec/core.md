@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.123** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.124** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -3479,16 +3479,21 @@ codes.
 | `bool` | none | 1 |
 | `counter` | `width` | `width` |
 | `time` | `ms`: a boolean | 32, or 42 with `ms` |
+| `text` | `max_bytes`: an integer | ⌈log₂(`max_bytes` + 1)⌉ + 8 × `max_bytes` |
 
 - **Bounds.** A range is never empty, and neither is an enum or a
   record (E039). A width is from 1 to 64 bits, and an enum's `width`
   holds its codes (E041). A name is never repeated: a field's in its
   record, a value in its enum, a reserved code in its list (E042).
   `[F: contracts/e039-packed-empty, e041-packed-width, e042-packed-duplicate]`
+- **A `text`'s bound.** Its `max_bytes` is from 1 to 255 (E041). So its
+  width is from 9 to 2,048 bits, the one width past 64.
+  `[F: contracts/e041-packed-width, ok-packed-text]`
 - **A decimal string** is `-?(0|[1-9][0-9]*)(\.[0-9]+)?`, read as the
   exact decimal it writes. A `resolution` is above 0, and divides
   `maximum` − `minimum` (E040). `[F: contracts/e040-packed-fixed]`
-- **An integer** in the file, an `int`'s bound or a `width`, is a JSON
+- **An integer** in the file, an `int`'s bound, a `width` or a
+  `max_bytes`, is a JSON
   number written with no fraction and no exponent. So `5.0` there is
   E038, as a float is in §9.1's TOML. `[F: contracts/e038-packed-shape]`
 - **Its shortest form** has no zero at the end of a fraction, no point
@@ -3537,9 +3542,35 @@ width.
   epoch. Writer and reader each hold it as an input: the epoch of the
   catalog in force (§8.6). Where none is, E is 0, the Unix epoch, and a
   `time` field's 32 bits are Unix seconds, to 2106.
+- **`text`:** a text is a string of Unicode scalar values. It is written
+  as a length, then `max_bytes` bytes. The length is n, the number of
+  bytes of the text's UTF-8 (RFC 3629), in ⌈log₂(`max_bytes` + 1)⌉ bits.
+  The bytes are those n bytes in order, each most significant bit first,
+  then zero bits up to `max_bytes` bytes. Those bits, read as one
+  unsigned integer, are the field's code. `[F: packed/vectors.json]`
+- **A text's value** is its scalar values, as given. Nothing normalises
+  it, so U+00E9 and U+0065 U+0301 are two texts. U+0000 is a character
+  like another: the length says where a text ends, not a zero byte. The
+  empty text has n = 0, and is another value than an absent field.
+  `[F: packed/vectors.json]`
+- **What a bound costs.** A `text` field is as wide as its bound in every
+  record that carries it, whatever the text's length. A name of 32 bytes
+  doubles a record of 30. So a contract bounds a text tightly, and one
+  written for a constrained face weighs it. A digit string is better an
+  `int`, and a closed set of names an `enum`.
+- **Why the width is fixed.** A text as long as its bytes would make the
+  record's length follow its values. The length check, the tag and the
+  one encoding of each value (below) all rest on a length that follows
+  from the layout.
 - **Unused codes.** A code that is no value and no declared reserved code
   is unused. So is a millisecond code from 1000 to 1023. An enum with an
   escape has none.
+- **A `text`'s unused codes** are those whose length is above
+  `max_bytes`, those with a bit set after the n-th byte, and those whose
+  n bytes are not well-formed UTF-8 (RFC 3629). An overlong form, a
+  surrogate, a value past U+10FFFF and a sequence cut short are all
+  ill-formed. So a text has one code, and two records of one value hold
+  the same bytes. `[F: packed/vectors.json]`
 
 **The layout.** Fields are written in `fields` order, most significant
 bit first, with no padding between them.
@@ -3574,7 +3605,8 @@ field's form is an object with `type`, `width` and `optional`, and:
   string in its shortest form, and `reserved`;
 - for `enum`, `escape`, and `values`, the number of values, when there is
   no escape;
-- for `time`, `ms`.
+- for `time`, `ms`;
+- for `text`, `max_bytes`.
 
 `reserved` is a list of the declared names, in the order above. Names and
 descriptions are left out, so a field renamed keeps its tag. The tag is
@@ -3602,7 +3634,8 @@ tag in CH's tag bits (§7.5). `[F: packed/vectors.json]`
 **Writing.** An implementation that writes a record MUST write the bits
 above for its value, then the pad. `[F: packed/vectors.json]` An
 implementation MUST NOT write a record for a value that has no code: a value outside its range, a name that is not declared,
-or an instant outside the epoch's 2^32 seconds. `[F: packed/vectors.json]`
+an instant outside the epoch's 2^32 seconds, or a text longer than its
+`max_bytes`. `[F: packed/vectors.json]` It never shortens a text to fit.
 An implementation MUST NOT write a record for an object that holds a
 member its type does not have, or lacks a field that is not optional.
 `[F: packed/vectors.json]`
@@ -3624,6 +3657,10 @@ this order:
   which it ignores. That rest MUST hold at least one bit (`length`). The
   `extension`, `length` and `pad` checks after the fields are then not
   made.
+  `[F: packed/vectors.json]`
+- **A field is read whole.** The record holds a field's last bit before
+  the field's code is judged. So a record that ends inside a `text` is
+  refused for its length, whatever the bits it holds say.
   `[F: packed/vectors.json]`
 
 **What the checks catch.** A reader that holds another revision of a
@@ -3651,7 +3688,8 @@ member for each field present:
 - `enum`: the value's name, or `null` for the escape;
 - `bool`: `true` or `false`;
 - `counter`: an integer;
-- `time`: an integer, milliseconds since the Unix epoch.
+- `time`: an integer, milliseconds since the Unix epoch;
+- `text`: a string.
 
 An absent optional field has no member, and neither has a field after a
 marker read as 0. `[F: packed/vectors.json]`
@@ -3672,6 +3710,9 @@ marker read as 0. `[F: packed/vectors.json]`
   of range, not of the wrong type. A JSON reader with no big integers
   holds integer text past 64 bits as such a double, so the two cannot be
   told apart.
+- **A `text` value** is a JSON string. So a number, a boolean and `null`
+  are values of the wrong type, and a text is never read from one. A
+  string that holds a surrogate with no pair is no text.
 
 `[F: packed/vectors.json]`
 
@@ -3680,7 +3721,8 @@ marker read as 0. `[F: packed/vectors.json]`
 A **frame** puts several records of one packed type (§7.6) under one
 envelope (§7.5), with one time for all of them. A **frame resource** is a
 plain `stream` whose contract declares a `frame` table (§9.1). Its type is
-a packed type with no extension marker, and that type's fields are the
+a packed type with no extension marker and no `text` field, and that
+type's fields are the
 frame's **fields**. A record holds every field, or only the fields that
 changed. A frame travels only as a put's payload, on its resource's key.
 
@@ -3709,9 +3751,11 @@ changed. A frame travels only as a put's payload, on its resource's key.
   `counter` field takes one.
 - **No parameter.** A frame resource's template has none, and its type's
   fields are concrete.
+- **No text.** A frame's fields are sampled measurements, each one code
+  of at most 64 bits. A `text` (§7.6) is neither.
 
 §9.2's E046 to E050 lint the declaration.
-`[F: contracts/e046-frame-place, e047-frame-type, e048-frame-value, e049-frame-deadband, e050-frame-timing, ok-frame]`
+`[F: contracts/e046-frame-place, e047-frame-type, e047-frame-text, e048-frame-value, e049-frame-deadband, e050-frame-timing, ok-frame]`
 
 **The body.** A frame's body follows its seq. It is a run of bit fields,
 most significant bit first, with no padding between them, as §7.6's
@@ -4707,13 +4751,13 @@ not. An implementation MUST report, for each fixture, exactly the codes
 | E038 | a packed file outside §7.6's shape: its top level, a type or a field missing a member it needs, holding one it does not take, or holding a value of the wrong type or spelling, a name's included | once per object: the file, a type or a field |
 | E039 | an empty packed declaration: a range whose `minimum` is above its `maximum`, an enum with no value, or a record with no field (§7.6) | per field or record |
 | E040 | a fixed-point field whose `minimum`, `maximum` or `resolution` is not a decimal string, or whose `resolution` is not above 0 or does not divide `maximum` − `minimum` (§7.6) | per field |
-| E041 | a packed field whose width is not from 1 to 64 bits, or an enum whose `width` holds fewer codes than it needs (§7.6) | per field |
+| E041 | a packed field whose width is not from 1 to 64 bits, a `text` aside; an enum whose `width` holds fewer codes than it needs; or a `text` whose `max_bytes` is not from 1 to 255 (§7.6) | per field |
 | E042 | a name repeated in a packed file: a field's in its record, a value in its enum, or a reserved code in its list | per repeat, after the first |
 | E043 | a packed field whose `type` names no field type of §7.6 | per field |
 | E044 | a packed type with no CH to carry its tag: an explicit stream's type, or an attachment (§7.1) | per reference |
 | E045 | an extension marker misplaced: a field after a marker that is not optional, or a marker right after another (§7.6) | per field or marker |
 | E046 | `frame` on a resource that is not a plain stream, or whose template has a parameter (§7.7) | per occurrence |
-| E047 | a frame resource's type that is not packed, or a packed type with an extension marker (§7.7) | per resource |
+| E047 | a frame resource's type that is not packed, or a packed type with an extension marker or a `text` field (§7.7) | per resource |
 | E048 | a `frame` value outside §7.7's table: `records` not from 1 to 256; `step_ms` not from 1 to 2^32 − 1, given with `records` 1, or absent with `records` above 1; `jitter_ms` without `step_ms`, or above `step_ms` / 2; `keyframe_every` not from 1 to 65,536; a deadband's `delta` not a decimal string above 0, or its `max_records` not from 1 to 65,536 | per key; per deadband member |
 | E049 | a deadband naming no field of the record type, or a field that is not an `int`, `fixed` or `counter` (§7.7) | per deadband entry |
 | E050 | timing a frame resource cannot keep (`timing.v1` §2.3): a `timing.deadline_ms` below its span; a deadband beside a `timing.deadline_ms`, unless its `max_records` × the frame's interval is at most the deadline, an unstated interval never; a `timing.lifespan_ms` | per condition: the deadline once, each deadband once, the lifespan once |
@@ -4755,7 +4799,7 @@ because of these rules:
    - A field gets at most one of E039, E040 and E041, the first met in
      this order: a decimal string that does not read (E040), an empty
      range (E039), a `resolution` not above 0 or not dividing (E040), and
-     the width (E041).
+     the width, or a `text`'s `max_bytes` (E041).
    - E042 and E045 read the fields of a record that have neither E038 nor
      E043. A repeat inside one field's `values` or `reserved` is E042 too,
      on a field without E038.
@@ -4770,16 +4814,19 @@ because of these rules:
    `[F: contracts/e038-packed-shape, e042-packed-duplicate, e045-packed-extension, e051-packed-tag, e051-packed-place]`
 8. **On a frame resource,** E046 alone where `frame` cannot be.
    - E047 and E049 read the record type, so they wait for one that
-     resolves (E023, E024). E047's marker half and E049 also wait for a
+     resolves (E023, E024). E047's marker and text halves and E049 also
+     wait for a
      packed declaration with no finding (E038 to E043, E045). An
      attachment's E044 does not stop them.
+   - E047 is given once for a resource, whichever of its halves the
+     type meets.
    - E050 waits for the values it reads: none of them E048's. It reads
      the `timing.*` values as `timing.v1` §2.2 reads a declaration. Where
      one of them does not read, the declaration is invalid. E050 then
      reads none of its values, as `timing.v1` judges none.
    - W108 waits for E048's none too. It reads the horizon as
      `freshness.v1` §2.1 reads one, and an unstated interval gives none.
-   `[F: contracts/e023-frame-unresolved, e047-frame-type, e049-frame-deadband, e050-frame-timing, w108-frame-horizon]`
+   `[F: contracts/e023-frame-unresolved, e047-frame-type, e047-frame-text, e049-frame-deadband, e050-frame-timing, w108-frame-horizon]`
 
 **Order.** Resources are taken in the bytewise order of their template
 text: a sorted table's order, not the file's, since TOML gives a table's
@@ -5482,6 +5529,8 @@ field by field. Names and descriptions are not the wire.
     goes;
   - a bound moved, `minimum` or `maximum`, compared as values
     (`bound_changed`), so `"2.00"` and `"2"` are one bound;
+  - a `text`'s `max_bytes` changed, either way (`bound_changed`): its
+    width moves, and every field after it;
   - a `resolution` changed (`resolution_changed`);
   - a width changed (`width_changed`): a counter's `width`, an enum's
     width, or `ms` toggled;
@@ -5501,7 +5550,7 @@ field by field. Names and descriptions are not the wire.
 
 `[F: compat/payload/packed/append-behind-marker, remove-behind-marker,
 append-closed, marker-added, type-changed, optional-toggled, bound-moved,
-bound-respelled, resolution-changed, width-widened, reserved-added,
+bound-respelled, text-bound-moved, resolution-changed, width-widened, reserved-added,
 enum-reordered, enum-closed-added, enum-escape-widened, field-renamed,
 enum-value-renamed, enum-escape-removed, enum-escape-added,
 description-only, compat/transitive/packed-group-reused]`

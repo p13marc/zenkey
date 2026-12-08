@@ -8,7 +8,8 @@
 //!
 //! Every type of the vectors is generated but `Wide64`: its bounds lie past
 //! the canonical domain, so no contract lists it (E028), and no generated
-//! code meets it.
+//! code meets it. Seven of them hold a `text` field (core 0.124, #1236),
+//! a `String` in the generated type.
 
 use std::path::Path;
 
@@ -56,6 +57,13 @@ macro_rules! by_type {
             "SensorRenamed" => $f::<SensorRenamed>($($arg),*),
             "SensorWide" => $f::<SensorWide>($($arg),*),
             "SensorCollide" => $f::<SensorCollide>($($arg),*),
+            "Name" => $f::<Name>($($arg),*),
+            "Apn" => $f::<Apn>($($arg),*),
+            "Note" => $f::<Note>($($arg),*),
+            "One" => $f::<One>($($arg),*),
+            "Seven" => $f::<Seven>($($arg),*),
+            "Full" => $f::<Full>($($arg),*),
+            "NameRenamed" => $f::<NameRenamed>($($arg),*),
             other => panic!("no generated type {other}"),
         }
     };
@@ -208,6 +216,40 @@ fn the_codec_carries_a_generated_type() {
     };
     let rec = m.encode(None).unwrap();
     assert_eq!(Mode::decode(Mode::TAG, &rec.bytes, None).unwrap(), m);
+}
+
+/// A `text` field is a `String` (core 0.124, #1236): the generated type
+/// carries it past 64 bits and on no byte boundary, an optional one is an
+/// `Option<String>` whose `Some("")` is another value than `None`, and a
+/// text over its bound is `encode`'s to refuse, never shortened.
+#[test]
+fn a_text_field_is_a_string() {
+    use zenkey::packed::WriteRefusal;
+    let n = Name::new("abc".to_owned());
+    let rec = n.encode(None).unwrap();
+    assert_eq!(hex(&rec.bytes), "361626300000000000");
+    assert_eq!((Name::MIN_BITS, Name::MAX_BITS), (68, 68));
+    assert_eq!(Name::decode(Name::TAG, &rec.bytes, None).unwrap(), n);
+    assert_eq!(
+        Name::new("abcdefghi".to_owned()).encode(None),
+        Err(WriteRefusal::Range)
+    );
+    // A text between two fields, starting at bit 3.
+    let a = Apn::new(3, "internet".to_owned(), true);
+    let rec = a.encode(None).unwrap();
+    assert_eq!((rec.bits, rec.pad()), (169, 7));
+    assert_eq!(Apn::decode(Apn::TAG, &rec.bytes, None).unwrap(), a);
+    // Absent and empty are two values, of two lengths.
+    let absent = Note::new(1);
+    assert_eq!(absent.note, None);
+    let empty = Note {
+        note: Some(String::new()),
+        ..Note::new(1)
+    };
+    let (short, long) = (absent.encode(None).unwrap(), empty.encode(None).unwrap());
+    assert_eq!((short.bits, long.bits), (10, 45));
+    assert_eq!(Note::decode(Note::TAG, &short.bytes, None).unwrap(), absent);
+    assert_eq!(Note::decode(Note::TAG, &long.bytes, None).unwrap(), empty);
 }
 
 /// Where an owner starts a value from (#1182). A type with a required

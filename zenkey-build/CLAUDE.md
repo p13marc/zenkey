@@ -27,7 +27,8 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
 - **Packed types** (#979 B2, core §7.6, `src/packed.rs`): every type of
   each listed packed file is a struct under `__packed::<stem>` (an `int`
   `i64`, a `fixed` an exact `Decimal`, an `enum` a generated enum,
-  `Coded<T>` with reserved codes, `Open<E>` with an escape, `Option` when
+  `Coded<T>` with reserved codes, `Open<E>` with an escape, a `text` a
+  `String` since core 0.124 (#1236), `Option` when
   optional or behind a marker), and a module per type holding its enums,
   its fixed-point statics and its `zenkey::packed::PackedRecord` impl:
   straight-line code, a statement per field in the layout's order, over
@@ -39,7 +40,13 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   build fails on like any other (`tests/packed_tag.rs`); `Grow` moved to
   a maximum of 100 for it. A type config.v2 derives is set aside (core
   §7.6, F-619): `derive.json` case 2's contract, its `Record` at 0,
-  generates.
+  generates. A `text` field has no `u64` code: `Slot::write` emits
+  `w.text(v, max_bytes)?` where a scalar is `let c = …; w.push(c, width)`,
+  `Slot::read` `r.text(max_bytes)?`, and `Slot::code` never meets one;
+  the JSON side is `zenkey::packed::json_text`. `tests/packed_text.rs`
+  reads those statements in `packed.v1`'s generated types, with no
+  runtime; `codegen-test/tests/packed.rs` runs the vectors' seven text
+  types through them.
 - **Frame resources** (#981 K3, core §7.7): a frame resource's field on
   the generated `Server` is a `zenkey::typed::FrameWriter<Packed<T>>`
   (`emit::is_frame`), each record a value of its packed type, and the

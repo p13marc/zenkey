@@ -1,7 +1,9 @@
 # core §7.6, §9.2 E041: a counter of width 0 and of 65, an int of one value
 # (0 bits), a fixed point needing 67 bits, an enum whose `width` holds fewer
-# codes than it needs, and a closed enum of one value. An int of one value
-# and a reserved code is 1 bit, and a counter of 64 is fine.
+# codes than it needs, a closed enum of one value, and a text whose
+# `max_bytes` is 0 and one whose is 256. An int of one value and a reserved
+# code is 1 bit, and a counter of 64 is fine. So is a text of 1 byte, and
+# one of 255, though it is 2,048 bits wide.
 [interface]
 name = "seed"
 major = 1

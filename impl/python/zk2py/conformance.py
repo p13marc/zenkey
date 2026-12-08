@@ -4494,8 +4494,160 @@ def family_readings(root: Path) -> list[Result]:
         + _round123_readings(root) + _round124_readings(root) + _round125_readings(root) \
         + _round126_readings(root) + _round127_readings(root) + _round127b_readings(root) \
         + _round127c_readings(root) \
-        + _round128_readings(root) + _round128b_readings(root)
+        + _round128_readings(root) + _round128b_readings(root) + _text_field_readings(root)
     return out + [_check(note, got, want) for note, got, want in computed]
+
+
+def _text_field_readings(root: Path) -> list[tuple[str, Any, Any]]:
+    """Core 0.124 (#1236): §7.6's seventh field type, ``text``, a bounded
+    text of fixed width. The sentences zk2py's codec, lints and
+    compatibility rule quote, read where they are stated; what
+    ``packed/vectors.json`` gained, and that no earlier type's tag moved;
+    and what no fixture can hold, a string with a lone surrogate, through
+    :mod:`zk2py.packed`. No session is opened."""
+    import re
+
+    from . import compat, jcs, packed
+
+    spec = root.parent
+    flat = lambda rel: " ".join((spec / rel).read_text(encoding="utf-8").split())  # noqa: E731
+
+    def missing(text: str, *sentences: str) -> list[str]:
+        return [x for x in sentences if " ".join(x.split()) not in text]
+
+    core, rules = flat("core.md"), flat("RULES.md")
+    at = re.search(r"\*\*Version (\d+\.\d+)\*\*", core)
+    log = (spec / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
+    out: list[tuple[str, Any, Any]] = []
+    out.append(("core 0.124 or later, with its entry: §7.6's `text`, a bounded text of fixed width; no rule added, "
+                "the index's 324 as before, its §7.6 MUST NOT naming a text longer than its `max_bytes`",
+                [at is not None and _at_least(at.group(1), "0.124"),
+                 any(line.startswith("## 0.124 ") and "`text`" in line and "#1236" in line for line in log),
+                 int(once.group(1)) if once else None]
+                + missing(rules, "An implementation MUST NOT write a record for a value that has no code: a value "
+                                 "outside its range, a name that is not declared, an instant outside the epoch's "
+                                 "2^32 seconds, or a text longer than its `max_bytes`."),
+                [True, True, 324]))
+    out.append(("core 0.124 §7.6: the declaration and its bound, the bits, the value, the unused codes, the layout "
+                "form, the writer that never shortens, a field read whole, and the JSON reading",
+                missing(core, "| `text` | `max_bytes`: an integer | ⌈log₂(`max_bytes` + 1)⌉ + 8 × `max_bytes` |",
+                        "- **A `text`'s bound.** Its `max_bytes` is from 1 to 255 (E041). So its width is from 9 "
+                        "to 2,048 bits, the one width past 64.",
+                        "- **An integer** in the file, an `int`'s bound, a `width` or a `max_bytes`, is a JSON "
+                        "number written with no fraction and no exponent.",
+                        "- **`text`:** a text is a string of Unicode scalar values. It is written as a length, "
+                        "then `max_bytes` bytes. The length is n, the number of bytes of the text's UTF-8 (RFC "
+                        "3629), in ⌈log₂(`max_bytes` + 1)⌉ bits. The bytes are those n bytes in order, each most "
+                        "significant bit first, then zero bits up to `max_bytes` bytes. Those bits, read as one "
+                        "unsigned integer, are the field's code.",
+                        "Nothing normalises it, so U+00E9 and U+0065 U+0301 are two texts. U+0000 is a character "
+                        "like another: the length says where a text ends, not a zero byte. The empty text has n = "
+                        "0, and is another value than an absent field.",
+                        "- **A `text`'s unused codes** are those whose length is above `max_bytes`, those with a "
+                        "bit set after the n-th byte, and those whose n bytes are not well-formed UTF-8 (RFC "
+                        "3629). An overlong form, a surrogate, a value past U+10FFFF and a sequence cut short are "
+                        "all ill-formed. So a text has one code, and two records of one value hold the same "
+                        "bytes.",
+                        "- for `time`, `ms`; - for `text`, `max_bytes`.",
+                        "It never shortens a text to fit.",
+                        "- **A field is read whole.** The record holds a field's last bit before the field's code "
+                        "is judged. So a record that ends inside a `text` is refused for its length, whatever the "
+                        "bits it holds say.",
+                        "- `text`: a string.",
+                        "- **A `text` value** is a JSON string. So a number, a boolean and `null` are values of "
+                        "the wrong type, and a text is never read from one. A string that holds a surrogate with "
+                        "no pair is no text."), []))
+    out.append(("core 0.124 §7.7, §9.2 and §9.8: no text in a frame's type, E041 and E047 as they read, E047 once "
+                "for a resource, and a changed `max_bytes` breaking",
+                missing(core, "Its type is a packed type with no extension marker and no `text` field, and that "
+                              "type's fields are the frame's **fields**.",
+                        "- **No text.** A frame's fields are sampled measurements, each one code of at most 64 "
+                        "bits. A `text` (§7.6) is neither.",
+                        "| E041 | a packed field whose width is not from 1 to 64 bits, a `text` aside; an enum "
+                        "whose `width` holds fewer codes than it needs; or a `text` whose `max_bytes` is not from "
+                        "1 to 255 (§7.6) | per field |",
+                        "| E047 | a frame resource's type that is not packed, or a packed type with an extension "
+                        "marker or a `text` field (§7.7) | per resource |",
+                        "the width, or a `text`'s `max_bytes` (E041).",
+                        "- E047 is given once for a resource, whichever of its halves the type meets.",
+                        "- a `text`'s `max_bytes` changed, either way (`bound_changed`): its width moves, and "
+                        "every field after it;"), []))
+
+    # -- what the vectors gained, and what did not move ------------------------------------
+    data = _load_json(root / "packed" / "vectors.json")
+    types = packed.lint(data["schema"]).types
+    earlier = ["Sensor", "Status", "Reserved", "Counters", "Ties", "Clock", "Mode", "Link", "LinkV2", "Grow",
+               "Chain", "Wide64", "SensorRenamed", "SensorWide", "SensorCollide"]
+    texts = ["Name", "Apn", "Note", "One", "Seven", "Full", "NameRenamed"]
+    refused = lambda cases: sum(1 for c in cases if "refused" in c["expect"])  # noqa: E731
+    mine = lambda cases: [c for c in cases if c["type"] in texts]  # noqa: E731
+    out.append(("core 0.124's entry: vectors.json holds 22 types, 100 writes and 97 reads, 7, 35 and 53 of them a "
+                "text type's, 11 of those writes and 29 of those reads refused; the 15 earlier types keep their "
+                "tags, and the seven are at 9, 4, 11, 10, 13, 14 and 9, none at 0",
+                [len(data["layouts"]), len(data["writes"]), len(data["reads"]), [c["type"] for c in data["layouts"]],
+                 len(mine(data["writes"])), len(mine(data["reads"])), refused(mine(data["writes"])),
+                 refused(mine(data["reads"])), [types[n].tag for n in earlier], [types[n].tag for n in texts]],
+                [22, 100, 97, earlier + texts, 35, 53, 11, 29,
+                 [4, 8, 8, 1, 11, 10, 9, 14, 14, 11, 10, 6, 4, 6, 4], [9, 4, 11, 10, 13, 14, 9]]))
+
+    # -- through zk2py, where no fixture reaches --------------------------------------------
+    def rec(*fields: Any) -> packed.Record:
+        return packed.record({"types": {"T": {"fields": list(fields)}}}, "T")
+
+    def write(r: packed.Record, value: Any) -> Any:
+        try:
+            return r.write_bits(value)
+        except packed.Refused as e:
+            return {"refused": e.token}
+
+    def read(r: packed.Record, bits: str) -> Any:
+        whole = bits + "0" * (-len(bits) % 8)
+        try:
+            return r.read(r.tag, int(whole, 2).to_bytes(len(whole) // 8, "big"))
+        except packed.Refused as e:
+            return {"refused": e.token}
+
+    text = lambda n, **more: {"name": "v", "type": "text", "max_bytes": n, **more}  # noqa: E731
+    out.append(("a text's width is its bound's: 9 bits at 1, 59 at 7, 68 at 8 and 2,048 at 255; its layout form "
+                "holds `type`, `width`, `optional` and `max_bytes`",
+                [[packed.field_of(text(n)).width for n in (1, 7, 8, 255)], packed.field_of(text(8)).form(),
+                 packed.field_of(text(8, optional=True)).form()],
+                [[9, 59, 68, 2048], {"type": "text", "width": 68, "optional": False, "max_bytes": 8},
+                 {"type": "text", "width": 68, "optional": True, "max_bytes": 8}]))
+    # No fixture holds it: "\\ud800" is JSON text that some JSON readers
+    # refuse to load. zk2py's reader holds it, and its writer refuses it.
+    two = rec(text(2))
+    lone, pair = jcs.loads('{"v": "\\ud800"}'), jcs.loads('{"v": "\\ud83d\\ude00"}')
+    out.append(("\"A string that holds a surrogate with no pair is no text\": zk2py's writer refuses JSON's "
+                "\"\\ud800\" with value; a pair, \"\\ud83d\\ude00\", is U+1F600, 4 bytes, range over a bound "
+                "of 2 and written in one of 4",
+                [write(two, lone), write(two, pair), write(rec(text(4)), pair)],
+                [{"refused": "value"}, {"refused": "range"}, "100" + "11110000100111111001100010000000"]))
+    out.append(("a text's length is checked before its code: a bound of 2 is 18 bits, so 2 bytes under a length "
+                "code of 3 are refused length, and 3 bytes under it code",
+                [read(two, "11" + "0" * 14), read(two, "11" + "0" * 16), read(two, "00" + "0" * 16)],
+                [{"refused": "length"}, {"refused": "code"}, {"v": ""}]))
+    def lint(*fields: Any) -> list[str]:
+        return sorted(c for c, _ in packed.lint({"types": {"T": {"fields": list(fields)}}}).findings)
+
+    out.append(("E038 for a text's shape (no `max_bytes`, `5.0`, a string, a member it does not take), E041 for a "
+                "bound of 0, 256 and -1, and none for 1 and 255",
+                [lint({"name": "v", "type": "text"}), lint(text(5.0)), lint(text("8")), lint(text(8, width=68)),
+                 lint(text(8, reserved=[])), lint(text(0)), lint(text(256)), lint(text(-1)), lint(text(1)),
+                 lint(text(255))],
+                [["E038"], ["E038"], ["E038"], ["E038"], ["E038"], ["E041"], ["E041"], ["E041"], [], []]))
+    a, b = packed.field_of(text(8)), packed.field_of(text(12))
+    rule = lambda v: [v.cls, re.findall(r"(?:breaking|review) (\w+):", " ".join(v.reasons))]  # noqa: E731
+    out.append(("§9.8: a text's `max_bytes` moved is breaking by `bound_changed`, either way; the same bound is "
+                "compatible, and a text against an int is `type_changed`",
+                [rule(compat.packed_compare([a], [b])), rule(compat.packed_compare([b], [a])),
+                 rule(compat.packed_compare([a], [a])),
+                 rule(compat.packed_compare([a], [packed.field_of({"name": "v", "type": "int", "minimum": 0,
+                                                                   "maximum": 5})]))],
+                [["breaking", ["bound_changed"]], ["breaking", ["bound_changed"]], ["compatible", []],
+                 ["breaking", ["type_changed"]]]))
+    return out
 
 
 def _round118_readings(root: Path) -> list[tuple[str, Any, Any]]:
@@ -5906,7 +6058,8 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
                 "E044, a reference's finding; zk2py read E051 beside it, as the reference does (packed_tag_live), and "
                 "cascade 8's \"(E038 to E045)\" so too; E044 is per reference, and reads only the types a resource "
                 "names; 0.118 says so in cascade 7's new item, cascade 8's \"(E038 to E043, E045)\" and §9.4, and "
-                "contracts/e051-packed-place draws two E044, one E047 and two E051 in zk2py as its expect.json says",
+                "contracts/e051-packed-place draws two E044, one E047 and two E051 in zk2py as its expect.json says; "
+                "since core 0.124 cascade 8 names E047's \"marker and text halves\" (#1236)",
                 [e044, "| E044 | a packed type with no CH to carry its tag: an explicit stream's type, or an "
                        "attachment (§7.1) | per reference |" in core,
                  load_contract(root / "contracts" / "e051-packed-place.toml").codes,
@@ -5914,8 +6067,8 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
                 + missing(core, "- E044 is no finding of the declaration. It reads where a resource places the type "
                                 "(§7.1), and leaves its layout form whole. So a type at the tag 0 that an explicit "
                                 "stream names draws both E044 and E051.",
-                          "E047's marker half and E049 also wait for a packed declaration with no finding (E038 to "
-                          "E043, E045). An attachment's E044 does not stop them.",
+                          "E047's marker and text halves and E049 also wait for a packed declaration with no "
+                          "finding (E038 to E043, E045). An attachment's E044 does not stop them.",
                           "- **Its declarations** are linted E038 to E043 and E045, and its placement E044 (§7.1).")
                 + [x for x in ("none of E038 to E045", "(E038 to E045)", "linted E038 to E045") if x in core],
                 [["E044", "E044"], True, ["E044", "E044", "E047", "E051", "E051"],
@@ -5927,8 +6080,11 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
     stated = [(r["file"].split("/")[-1], r["at"]) for r in s["stated"] if r["tag"] == 0]
     out.append(("core 0.117's survey, recomputed over spec/, examples/zk2/ (its .history) and "
                 "zenkey/tests/contracts/: 287 declarations with no finding of their own in 97 files, the entry's "
-                "count, and 308 since config.v2 0.7's derive.json added six group types and five contracts of "
-                "three types each (#1235); at the tag 0, the two cases' types and frame/layouts.json's Tick, as the "
+                "count, 308 since config.v2 0.7's derive.json added six group types and five contracts of "
+                "three types each (#1235), and 326 in 100 since core 0.124's `text` types (#1236: seven in "
+                "packed/vectors.json and in the runtime's copy of it, two in contracts/schemas/packed/text.json, "
+                "and one in each revision of compat/payload/packed/text-bound-moved; none of them at the tag 0); "
+                "at the tag 0, the two cases' types and frame/layouts.json's Tick, as the "
                 "entry says; and derive.json case 2's derived Record (F-619), which the entry names since the mend "
                 "after round 126, and since config.v2 0.7 three derived Set types of one two-valued enum, which "
                 "E051 does not read either",
@@ -5936,7 +6092,7 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
                 + missing(log, "287 declarations in 97 files, each published bundle's included.",
                           "- **`frame/layouts.json`'s `Tick`** has it.",
                           "`config.v2`'s `derive.json` case 2 derives one at 0, and its contract loads."),
-                [308, 97, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
+                [326, 100, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
                            ("tag.json", "Unnamed", False), ("tag.json", "Zero", False)],
                  [("derive.json", "/cases[2]/expect/derived/Record"),
                   ("derive.json", "/cases[30]/expect/derived/SetMode"),
@@ -14490,10 +14646,12 @@ def _round94_readings(root: Path) -> list[tuple[str, Any, Any]]:
          "reading, core 0.76's text)",
          [write(level, {"v": 86}), write(level, {"v": "out_of_range"})],
          [{"refused": "range"}, "1111111"]),
-        ("F-424: §7.6's MUST NOT as it reads; a fixed-point value's range is its codes': -40.05 is code 0, 10.25 "
+        ("F-424: §7.6's MUST NOT as it reads (since core 0.124 it names a text longer than its `max_bytes` too, "
+         "#1236); a fixed-point value's range is its codes': -40.05 is code 0, 10.25 "
          "code 20, 9.75 refused where 9.5 is the maximum",
          [missing(core, "An implementation MUST NOT write a record for a value that has no code: a value outside "
-                        "its range, a name that is not declared, or an instant outside the epoch's 2^32 seconds."),
+                        "its range, a name that is not declared, an instant outside the epoch's 2^32 seconds, or a "
+                        "text longer than its `max_bytes`."),
           write(temp, {"v": "-40.05"}), write(half, {"v": "10.25"}), write(odd, {"v": "9.75"})],
          [[], "00000000000", "10100", {"refused": "range"}]),
         ("F-425: a writer's string reads as a JSON number's text: 5e-1 is 0.5, and +0.5, .5, 1., 05 and 43,5 are "

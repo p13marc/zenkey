@@ -51,6 +51,23 @@
           "type": "int",
           "minimum": 0,
           "maximum": 5.0
+        },
+        {
+          "name": "h",
+          "type": "text",
+          "max_bytes": 8,
+          "reserved": [
+            "not_available"
+          ]
+        },
+        {
+          "name": "i",
+          "type": "text"
+        },
+        {
+          "name": "j",
+          "type": "text",
+          "max_bytes": 5.0
         }
       ]
     },

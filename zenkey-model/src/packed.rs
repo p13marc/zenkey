@@ -3,8 +3,9 @@
 //!
 //! - **The schema file** ([`PackedDoc::read`]) is strict JSON: `types`, each
 //!   a record of `fields`, every field `int`, `fixed`, `enum`, `bool`,
-//!   `counter` or `time`, optionally optional, and `"..."` the extension
-//!   marker. Its lints are E038 to E045 (core §9.2), in cascade 7's order.
+//!   `counter`, `time` or `text`, optionally optional, and `"..."` the
+//!   extension marker. Its lints are E038 to E045 (core §9.2), in cascade
+//!   7's order.
 //! - **The layout** ([`Layout`]) is each item's width, the record's
 //!   shortest and longest length, its layout form (the root's wire, without
 //!   names) and the tag, the low four bits of the form's sha256.
@@ -16,6 +17,14 @@
 //! Fixed point is computed in exact decimal arithmetic over big integers,
 //! never in binary floating point: a JSON number is read by its shortest
 //! decimal text, as JSON writes it.
+//!
+//! **A `text` field** (core 0.124, #1236) is the one field wider than 64
+//! bits: a length, then `max_bytes` bytes holding the text's UTF-8 and zero
+//! bits after it. It never becomes a `u64` code. The codec hands it the
+//! reader or the writer ([`Field::put`], [`Field::take`], [`Field::skim`],
+//! over [`BitWriter::text`] and [`BitReader::text`]), and the scalar path
+//! ([`Field::code`], [`Field::value`], [`Field::check_code`]) refuses one:
+//! a frame's fields are scalars (core §7.7, E047).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -29,8 +38,12 @@ use sha2::{Digest, Sha256};
 /// The extension marker, as `fields` writes it.
 pub const MARKER: &str = "...";
 
-/// The six field types of core §7.6, by their `type` spelling.
-pub const FIELD_TYPES: &[&str] = &["int", "fixed", "enum", "bool", "counter", "time"];
+/// The seven field types of core §7.6, by their `type` spelling.
+pub const FIELD_TYPES: &[&str] = &["int", "fixed", "enum", "bool", "counter", "time", "text"];
+
+/// The most bytes a `text` field's `max_bytes` declares (core §7.6): its
+/// length then takes at most one byte.
+pub const TEXT_MAX_BYTES: u32 = 255;
 
 /// The reserved codes, in the order they take the top codes of a width.
 pub const RESERVED: &[&str] = &["not_available", "error", "out_of_range"];
@@ -349,6 +362,10 @@ pub enum FieldKind {
     Time {
         ms: bool,
     },
+    /// A text of at most `max_bytes` bytes of UTF-8, 1 to 255.
+    Text {
+        max_bytes: u32,
+    },
 }
 
 impl FieldKind {
@@ -361,8 +378,23 @@ impl FieldKind {
             Self::Bool => "bool",
             Self::Counter => "counter",
             Self::Time { .. } => "time",
+            Self::Text { .. } => "text",
         }
     }
+}
+
+/// The bits of a `text` field's length: `⌈log₂(max_bytes + 1)⌉`, the fewest
+/// that hold every length from 0 to `max_bytes` (core §7.6).
+#[must_use]
+pub const fn text_length_bits(max_bytes: u32) -> u32 {
+    u32::BITS - max_bytes.leading_zeros()
+}
+
+/// A `text` field's width: its length, then `max_bytes` bytes (core §7.6).
+/// 9 bits at 1 and 2,048 at 255.
+#[must_use]
+pub const fn text_width(max_bytes: u32) -> u32 {
+    text_length_bits(max_bytes) + 8 * max_bytes
 }
 
 /// One field of a layout.
@@ -370,7 +402,7 @@ impl FieldKind {
 pub struct Field {
     pub name: String,
     pub kind: FieldKind,
-    /// From 1 to 64.
+    /// From 1 to 64, or a `text`'s 9 to 2,048 ([`text_width`]).
     pub width: u32,
     pub optional: bool,
 }
@@ -421,6 +453,7 @@ fn members(ty: &str) -> (&'static [&'static str], &'static [&'static str]) {
         "enum" => (&["values", "escape", "width"], &["values"]),
         "counter" => (&["width"], &["width"]),
         "time" => (&["ms"], &[]),
+        "text" => (&["max_bytes"], &["max_bytes"]),
         _ => (&[], &[]),
     }
 }
@@ -475,6 +508,7 @@ fn field_shape(m: &Map<String, Value>, ty: &str) -> Option<String> {
         "enum" if !is_bool("escape") => Some("`escape` is not a boolean"),
         "enum" | "counter" if !is_int("width") => Some("`width` is not an integer"),
         "time" if !is_bool("ms") => Some("`ms` is not a boolean"),
+        "text" if !is_int("max_bytes") => Some("`max_bytes` is not an integer"),
         _ => None,
     };
     problem.map(str::to_owned)
@@ -603,6 +637,19 @@ fn field_of(m: &Map<String, Value>, ty: &str) -> Result<Field, (&'static str, St
         "time" => {
             let ms = m.get("ms").and_then(Value::as_bool).unwrap_or(false);
             (FieldKind::Time { ms }, if ms { 42 } else { 32 })
+        }
+        "text" => {
+            let n = m["max_bytes"].as_i64().unwrap_or(0);
+            let max_bytes = u32::try_from(n)
+                .ok()
+                .filter(|n| (1..=TEXT_MAX_BYTES).contains(n))
+                .ok_or_else(|| {
+                    (
+                        "E041",
+                        format!("a text's `max_bytes` {n} is not 1 to {TEXT_MAX_BYTES}"),
+                    )
+                })?;
+            (FieldKind::Text { max_bytes }, text_width(max_bytes))
         }
         _ => unreachable!("checked by E043"),
     };
@@ -865,6 +912,9 @@ impl Field {
             FieldKind::Time { ms } => {
                 f.insert("ms".into(), (*ms).into());
             }
+            FieldKind::Text { max_bytes } => {
+                f.insert("max_bytes".into(), (*max_bytes).into());
+            }
             FieldKind::Bool | FieldKind::Counter => {}
         }
         Value::Object(f)
@@ -920,7 +970,8 @@ pub enum WriteRefusal {
     /// A value of the wrong JSON type, a name not declared, or a decimal
     /// that does not read.
     Value,
-    /// A value that has no code.
+    /// A value that has no code: a number outside its range, or a text
+    /// longer than its `max_bytes`.
     Range,
 }
 
@@ -963,7 +1014,9 @@ pub enum ReadRefusal {
     /// The record ends before a bit its layout needs, or holds a byte after
     /// its pad.
     Length,
-    /// A field's code is unused.
+    /// A field's code is unused: for a `text`, a length above its
+    /// `max_bytes`, a bit set after its last byte, or bytes that are not
+    /// well-formed UTF-8.
     Code,
     /// A marker read as 1 is followed by no present field.
     Extension,
@@ -1054,8 +1107,10 @@ impl BitWriter {
     }
 
     /// Writes the low `width` bits of `v`, the most significant first: a
-    /// code in its width (so a counter's count modulo 2^`width`).
+    /// code in its width (so a counter's count modulo 2^`width`). A width
+    /// is at most 64: a `text` field is [`BitWriter::text`]'s.
     pub fn push(&mut self, v: u64, width: u32) {
+        debug_assert!(width <= 64, "a code is at most 64 bits, not {width}");
         for i in (0..width).rev() {
             if self.len.is_multiple_of(8) {
                 self.bytes.push(0);
@@ -1071,6 +1126,29 @@ impl BitWriter {
     /// Writes one bit: a presence bit, or an extension marker.
     pub fn bit(&mut self, set: bool) {
         self.push(u64::from(set), 1);
+    }
+
+    /// Writes a `text` field of `max_bytes` (core §7.6): the length of
+    /// `s` in bytes, in [`text_length_bits`], then its UTF-8 bytes in order,
+    /// then zero bits up to `max_bytes` bytes. Nothing is written for a
+    /// text longer than `max_bytes`, which is never shortened.
+    ///
+    /// # Errors
+    /// [`WriteRefusal::Range`].
+    pub fn text(&mut self, s: &str, max_bytes: u32) -> Result<(), WriteRefusal> {
+        let bytes = s.as_bytes();
+        let n = u32::try_from(bytes.len())
+            .ok()
+            .filter(|n| *n <= max_bytes)
+            .ok_or(WriteRefusal::Range)?;
+        self.push(u64::from(n), text_length_bits(max_bytes));
+        for b in bytes {
+            self.push(u64::from(*b), 8);
+        }
+        for _ in n..max_bytes {
+            self.push(0, 8);
+        }
+        Ok(())
     }
 
     /// The record: its bits, then the zero pad up to a whole byte.
@@ -1107,6 +1185,7 @@ impl<'a> BitReader<'a> {
     /// # Errors
     /// [`ReadRefusal::Length`].
     pub fn take(&mut self, width: u32) -> Result<u64, ReadRefusal> {
+        debug_assert!(width <= 64, "a code is at most 64 bits, not {width}");
         if self.pos + u64::from(width) > self.total() {
             return Err(ReadRefusal::Length);
         }
@@ -1125,6 +1204,35 @@ impl<'a> BitReader<'a> {
     /// [`ReadRefusal::Length`].
     pub fn bit(&mut self) -> Result<bool, ReadRefusal> {
         self.take(1).map(|b| b == 1)
+    }
+
+    /// The next `text` field of `max_bytes` (core §7.6): `length` when the
+    /// record ends before the field's last bit, whatever its bits say, then
+    /// `code` for a length above `max_bytes`, a bit set after the text's
+    /// last byte, or bytes that are not well-formed UTF-8 (RFC 3629). The
+    /// field's bits are read past either way.
+    ///
+    /// # Errors
+    /// [`ReadRefusal::Length`], then [`ReadRefusal::Code`].
+    pub fn text(&mut self, max_bytes: u32) -> Result<String, ReadRefusal> {
+        if self.pos + u64::from(text_width(max_bytes)) > self.total() {
+            return Err(ReadRefusal::Length);
+        }
+        let n = self.take(text_length_bits(max_bytes))?;
+        let mut bytes = Vec::with_capacity(max_bytes as usize);
+        for _ in 0..max_bytes {
+            // Eight bits: a byte.
+            bytes.push(u8::try_from(self.take(8)?).unwrap_or(u8::MAX));
+        }
+        let n = usize::try_from(n)
+            .ok()
+            .filter(|n| *n <= bytes.len())
+            .ok_or(ReadRefusal::Code)?;
+        if bytes[n..].iter().any(|b| *b != 0) {
+            return Err(ReadRefusal::Code);
+        }
+        bytes.truncate(n);
+        String::from_utf8(bytes).map_err(|_| ReadRefusal::Code)
     }
 
     /// After a marker read as 1 that ends the reader's layout: the rest is
@@ -1507,11 +1615,10 @@ impl Layout {
                     None if f.optional => bits.bit(false),
                     None => return Err(WriteRefusal::Missing),
                     Some(v) => {
-                        let code = f.code(v, epoch)?;
                         if f.optional {
                             bits.bit(true);
                         }
-                        bits.push(code, f.width);
+                        f.put(&mut bits, v, epoch)?;
                     }
                 },
             }
@@ -1527,8 +1634,8 @@ impl Layout {
     /// The reader's refusal: [`ReadRefusal`].
     pub fn read(&self, tag: u8, bytes: &[u8], epoch: Option<i64>) -> Result<Value, ReadRefusal> {
         let mut out = Map::new();
-        self.walk(tag, bytes, |f, code| {
-            out.insert(f.name.clone(), f.value(code, epoch)?);
+        self.walk(tag, bytes, |f, r| {
+            out.insert(f.name.clone(), f.take(r, epoch)?);
             Ok(())
         })?;
         Ok(Value::Object(out))
@@ -1540,16 +1647,17 @@ impl Layout {
     /// # Errors
     /// The reader's refusal, never [`ReadRefusal::Epoch`].
     pub fn check(&self, tag: u8, bytes: &[u8]) -> Result<(), ReadRefusal> {
-        self.walk(tag, bytes, |f, code| f.check_code(code))
+        self.walk(tag, bytes, Field::skim)
     }
 
-    /// Core §7.6's reading, in its order, each present field's code handed
-    /// to `each` where it is read.
+    /// Core §7.6's reading, in its order, the reader handed to `each` at
+    /// each present field, which reads the field's bits: `length` where the
+    /// record ends before its last one, then its `code`.
     fn walk(
         &self,
         tag: u8,
         bytes: &[u8],
-        mut each: impl FnMut(&Field, u64) -> Result<(), ReadRefusal>,
+        mut each: impl FnMut(&Field, &mut BitReader<'_>) -> Result<(), ReadRefusal>,
     ) -> Result<(), ReadRefusal> {
         if tag != self.tag() {
             return Err(ReadRefusal::Tag);
@@ -1575,8 +1683,7 @@ impl Layout {
                     if f.optional && !r.bit()? {
                         continue;
                     }
-                    let code = r.take(f.width)?;
-                    each(f, code)?;
+                    each(f, &mut r)?;
                     present_after = true;
                 }
             }
@@ -1589,9 +1696,56 @@ impl Layout {
 }
 
 impl Field {
+    /// Writes `v`, the field's JSON value as §7.6's reading spells it, in
+    /// the field's width: a `text` its length and bytes, any other field
+    /// its [`Field::code`]. The presence bit of an optional field is the
+    /// caller's.
+    ///
+    /// # Errors
+    /// The writer's refusal: [`WriteRefusal`]. A `text` field refuses
+    /// anything but a JSON string (`value`), and a text longer than its
+    /// `max_bytes` (`range`).
+    pub fn put(
+        &self,
+        w: &mut BitWriter,
+        v: &Value,
+        epoch: Option<i64>,
+    ) -> Result<(), WriteRefusal> {
+        if let FieldKind::Text { max_bytes } = self.kind {
+            return w.text(v.as_str().ok_or(WriteRefusal::Value)?, max_bytes);
+        }
+        w.push(self.code(v, epoch)?, self.width);
+        Ok(())
+    }
+
+    /// Reads the field's bits and gives the JSON value §7.6's reading
+    /// spells: a `text` a string, any other field its [`Field::value`].
+    ///
+    /// # Errors
+    /// [`ReadRefusal::Length`] when the record ends before the field's last
+    /// bit, then [`Field::value`]'s.
+    pub fn take(&self, r: &mut BitReader<'_>, epoch: Option<i64>) -> Result<Value, ReadRefusal> {
+        if let FieldKind::Text { max_bytes } = self.kind {
+            return r.text(max_bytes).map(Value::String);
+        }
+        self.value(r.take(self.width)?, epoch)
+    }
+
+    /// [`Field::take`]'s checks, with no value made and no epoch needed.
+    ///
+    /// # Errors
+    /// [`ReadRefusal::Length`], then [`ReadRefusal::Code`].
+    pub fn skim(&self, r: &mut BitReader<'_>) -> Result<(), ReadRefusal> {
+        if let FieldKind::Text { max_bytes } = self.kind {
+            return r.text(max_bytes).map(drop);
+        }
+        self.check_code(r.take(self.width)?)
+    }
+
     /// The code a writer gives `v`, the field's JSON value as §7.6's
     /// reading spells it, with the deployment epoch a `time` field needs: a
-    /// frame's fields are written one by one (core §7.7).
+    /// frame's fields are written one by one (core §7.7). A `text` field
+    /// has no such code, and is [`Field::put`]'s: `value` here.
     ///
     /// # Errors
     /// The writer's refusal: [`WriteRefusal`].
@@ -1641,6 +1795,7 @@ impl Field {
                 u64::try_from(c).map_err(|_| WriteRefusal::Range)
             }
             FieldKind::Time { ms } => time_code(json_integer(v)?, epoch, *ms),
+            FieldKind::Text { .. } => Err(WriteRefusal::Value),
         }
     }
 
@@ -1660,11 +1815,11 @@ impl Field {
     }
 
     /// The JSON value a reader reads from `code`, as §7.6's reading spells
-    /// it.
+    /// it. A `text` field is read by [`Field::take`], never from a `u64`.
     ///
     /// # Errors
-    /// [`ReadRefusal::Code`] for an unused code, [`ReadRefusal::Epoch`] for
-    /// a `time` field and no epoch.
+    /// [`ReadRefusal::Code`] for an unused code and for a `text` field,
+    /// [`ReadRefusal::Epoch`] for a `time` field and no epoch.
     pub fn value(&self, code: u64, epoch: Option<i64>) -> Result<Value, ReadRefusal> {
         if let Some(r) = self.reserved_name(code) {
             return Ok(Value::from(r));
@@ -1696,11 +1851,12 @@ impl Field {
                     .map(Value::from)
                     .map_err(|_| ReadRefusal::Epoch)
             }
+            FieldKind::Text { .. } => Err(ReadRefusal::Code),
         }
     }
 
     /// Whether `code` is one this field reads: [`Field::value`]'s `code`
-    /// check alone.
+    /// check alone. Never for a `text` field, which [`Field::skim`] reads.
     ///
     /// # Errors
     /// [`ReadRefusal::Code`].
@@ -1716,6 +1872,7 @@ impl Field {
             FieldKind::Enum { values, escape } => *escape || code < values.len() as u64,
             FieldKind::Bool | FieldKind::Counter => true,
             FieldKind::Time { ms } => !*ms || code & 0x3ff < 1000,
+            FieldKind::Text { .. } => false,
         };
         if used { Ok(()) } else { Err(ReadRefusal::Code) }
     }
@@ -1872,6 +2029,134 @@ mod tests {
                 "E039", "E040", "E040", "E041", "E041", "E042", "E042", "E045", "E045"
             ]
         );
+    }
+
+    /// Core 0.124's `text` field: a length, then its bound's bytes. The
+    /// record is as wide as the bound whatever the text, a text over the
+    /// bound is refused and never shortened, and a record that ends inside
+    /// the field is `length` before any of its bits is judged.
+    #[test]
+    fn a_text_is_its_length_then_its_bounds_bytes() {
+        assert_eq!(
+            [1, 7, 8, 255].map(text_length_bits),
+            [1, 3, 4, 8],
+            "the length's bits"
+        );
+        assert_eq!([1, 7, 8, 255].map(text_width), [9, 59, 68, 2048]);
+        let doc = json!({"types": {"Name": {"fields": [
+            {"name": "name", "type": "text", "max_bytes": 8}
+        ]}}});
+        let p = PackedDoc::read(&doc);
+        assert!(p.findings.is_empty(), "{:?}", p.findings);
+        let l = p.types["Name"].clone().unwrap();
+        assert_eq!((l.min_bits(), l.max_bits()), (68, 68));
+        assert_eq!(
+            l.form(),
+            &json!([{"type": "text", "width": 68, "optional": false, "max_bytes": 8}])
+        );
+        // 0011, then a, b, c, then five zero bytes and a pad of 4.
+        let abc = l.write(&json!({"name": "abc"}), None).unwrap();
+        assert_eq!(abc.bytes, [0x36, 0x16, 0x26, 0x30, 0, 0, 0, 0, 0]);
+        assert_eq!((abc.bits, abc.pad()), (68, 4));
+        assert_eq!(
+            l.read(l.tag(), &abc.bytes, None).unwrap(),
+            json!({"name": "abc"})
+        );
+        assert_eq!(l.check(l.tag(), &abc.bytes), Ok(()));
+        let empty = l.write(&json!({"name": ""}), None).unwrap();
+        assert_eq!(empty.bytes, [0; 9], "the empty text is as wide");
+        // The bound counts bytes: two characters of 4 bytes fill it.
+        let wide = l
+            .write(&json!({"name": "\u{1f600}\u{1f600}"}), None)
+            .unwrap();
+        assert_eq!(wide.bytes[0], 0x8f);
+        for (value, refusal) in [
+            (json!({"name": "abcdefghi"}), WriteRefusal::Range),
+            (
+                json!({"name": "\u{65e5}\u{672c}\u{8a9e}"}),
+                WriteRefusal::Range,
+            ),
+            (json!({"name": 5}), WriteRefusal::Value),
+            (json!({"name": null}), WriteRefusal::Value),
+        ] {
+            assert_eq!(l.write(&value, None), Err(refusal), "{value}");
+        }
+        // The reader: length first, then the three unused codes.
+        for (bytes, refusal) in [
+            // 8 bytes of the 9, under a length code of 15.
+            (&[0xf0, 0, 0, 0, 0, 0, 0, 0][..], ReadRefusal::Length),
+            // A length of 9 over a bound of 8.
+            (&[0x90, 0, 0, 0, 0, 0, 0, 0, 0][..], ReadRefusal::Code),
+            // A length of 3, and the field's last bit set.
+            (
+                &[0x36, 0x16, 0x26, 0x30, 0, 0, 0, 0, 0x10][..],
+                ReadRefusal::Code,
+            ),
+            // A length of 2 over C0 80, an overlong U+0000.
+            (&[0x2c, 0x08, 0, 0, 0, 0, 0, 0, 0][..], ReadRefusal::Code),
+            // A text, then a pad bit.
+            (
+                &[0x36, 0x16, 0x26, 0x30, 0, 0, 0, 0, 0x01][..],
+                ReadRefusal::Pad,
+            ),
+        ] {
+            assert_eq!(l.read(l.tag(), bytes, None), Err(refusal), "{bytes:02x?}");
+            assert_eq!(l.check(l.tag(), bytes), Err(refusal), "{bytes:02x?}");
+        }
+    }
+
+    /// A text never becomes a `u64` code: the scalar path, which a frame's
+    /// fields take (core §7.7), refuses one, even where its width would
+    /// fit 64 bits.
+    #[test]
+    fn the_scalar_path_refuses_a_text() {
+        let doc = json!({"types": {"Seven": {"fields": [
+            {"name": "s", "type": "text", "max_bytes": 7, "optional": true}
+        ]}}});
+        let l = PackedDoc::read(&doc).types["Seven"].clone().unwrap();
+        let f = l.fields().next().unwrap();
+        assert_eq!(f.width, 59);
+        assert_eq!(f.code(&json!("abc"), None), Err(WriteRefusal::Value));
+        assert_eq!(f.value(0, None), Err(ReadRefusal::Code));
+        assert_eq!(f.check_code(0), Err(ReadRefusal::Code));
+        assert_eq!(f.reserved_name(u64::MAX), None);
+        // The codec's own path writes and reads it: absent, and present.
+        let absent = l.write(&json!({}), None).unwrap();
+        assert_eq!((absent.bytes.as_slice(), absent.bits), (&[0u8][..], 1));
+        let present = l.write(&json!({"s": ""}), None).unwrap();
+        assert_eq!(present.bits, 60);
+        assert_eq!(
+            l.read(l.tag(), &present.bytes, None).unwrap(),
+            json!({"s": ""})
+        );
+        assert_eq!(l.read(l.tag(), &absent.bytes, None).unwrap(), json!({}));
+    }
+
+    #[test]
+    fn a_texts_declaration_is_linted() {
+        let one = |field: Value| codes(&json!({"types": {"A": {"fields": [field]}}}));
+        assert_eq!(one(json!({"name": "a", "type": "text"})), ["E038"]);
+        assert_eq!(
+            one(json!({"name": "a", "type": "text", "max_bytes": 5.0})),
+            ["E038"]
+        );
+        assert_eq!(
+            one(json!({"name": "a", "type": "text", "max_bytes": 8, "reserved": []})),
+            ["E038"]
+        );
+        for n in [0, 256, -1] {
+            assert_eq!(
+                one(json!({"name": "a", "type": "text", "max_bytes": n})),
+                ["E041"],
+                "{n}"
+            );
+        }
+        for n in [1, 255] {
+            assert!(
+                one(json!({"name": "a", "type": "text", "max_bytes": n})).is_empty(),
+                "{n}"
+            );
+        }
     }
 
     #[test]

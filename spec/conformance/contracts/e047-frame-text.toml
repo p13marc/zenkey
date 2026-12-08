@@ -1,0 +1,27 @@
+# core §7.7, §9.2 E047, cascade 8: a frame resource's packed type holds no
+# `text` field. Station holds two: E047. Tagged holds one and an extension
+# marker: E047 once for the resource, whichever halves its type meets. A
+# deadband that names a text field is E049 beside it, since a text takes
+# none. Three E047 and one E049.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+
+[schemas]
+packed = ["schemas/packed/text.json"]
+
+[resources."frames/station"]
+kind  = "stream"
+type  = "packed:Station"
+frame = { records = 1 }
+
+[resources."frames/tagged"]
+kind  = "stream"
+type  = "packed:Tagged"
+frame = { records = 1 }
+
+[resources."frames/held"]
+kind  = "stream"
+type  = "packed:Station"
+frame = { deadband = { callsign = { delta = "1", max_records = 5 } } }

@@ -272,8 +272,8 @@ impl Synth {
     /// A packed record at `tick` (core §7.6): every field a value of its
     /// declaration, deterministic per (seed, field, tick), an optional one
     /// present on even ticks, a counter climbing, a time `measured_ms` (else
-    /// a second per tick from 2023-11-14), under the reference's
-    /// deployment epoch. Written by the model's codec, and the value is
+    /// a second per tick from 2023-11-14), a text ASCII within its bound,
+    /// under the reference's deployment epoch. Written by the model's codec, and the value is
     /// what it reads back.
     fn packed(
         &self,
@@ -321,6 +321,22 @@ impl Synth {
                 FieldKind::Time { .. } => Value::from(
                     measured_ms.unwrap_or(base + i64::try_from(tick).unwrap_or(0) * 1000),
                 ),
+                // A text of 0 to `max_bytes` lowercase letters and digits,
+                // both from the noise: ASCII, so a character is a byte and
+                // the text is within its bound.
+                FieldKind::Text { max_bytes } => {
+                    const ALPHABET: &[u8; 36] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+                    let n = h % (u64::from(*max_bytes) + 1);
+                    let mut x = h;
+                    Value::String(
+                        (0..n)
+                            .map(|_| {
+                                x = splitmix(x);
+                                char::from(ALPHABET[usize::try_from(x % 36).unwrap_or(0)])
+                            })
+                            .collect(),
+                    )
+                }
             };
             m.insert(f.name.clone(), v);
         }

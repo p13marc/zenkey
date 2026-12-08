@@ -481,6 +481,11 @@
    "type": "packed:Status",
    "warnings": []
   },
+  "payload/packed/text-bound-moved": {
+   "class": "breaking",
+   "type": "packed:Status",
+   "warnings": []
+  },
   "payload/packed/type-changed": {
    "class": "breaking",
    "type": "packed:Status",

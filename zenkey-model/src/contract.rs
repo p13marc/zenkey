@@ -1157,6 +1157,11 @@ fn resolve_frame(
         )),
         Some(t) => {
             if let Some(layout) = cx.schemas.packed_layout(t).cloned() {
+                // Once per resource, whichever halves it meets: the marker
+                // is named first.
+                let text = layout
+                    .fields()
+                    .find(|f| matches!(f.kind, crate::packed::FieldKind::Text { .. }));
                 if layout
                     .items
                     .iter()
@@ -1167,6 +1172,16 @@ fn resolve_frame(
                         at,
                         "a frame resource's packed type has an extension marker: a delta \
                          record's bitmap has one width for every reader",
+                    ));
+                } else if let Some(f) = text {
+                    cx.report.push(Diagnostic::error(
+                        "E047",
+                        at,
+                        format!(
+                            "a frame resource's packed type has a text field, {:?}: a frame's \
+                             fields are sampled measurements",
+                            f.name
+                        ),
                     ));
                 }
                 for name in spec.deadband.keys() {

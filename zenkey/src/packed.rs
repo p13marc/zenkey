@@ -5,12 +5,15 @@
 //! A generated type is a struct with a field per field of its record: an
 //! `int` an `i64`, a `fixed` an exact [`Decimal`], an `enum` a generated
 //! Rust enum ([`Open`] around it with an escape), a `bool`, a `counter` a
-//! `u64`, a `time` an `i64` of milliseconds since the Unix epoch, a field
+//! `u64`, a `time` an `i64` of milliseconds since the Unix epoch, a `text`
+//! a `String` (core 0.124: at most its `max_bytes` of UTF-8, which
+//! [`PackedRecord::encode`] refuses past and never shortens), a field
 //! that declares reserved codes a [`Coded`], and an optional one, or one
 //! after an extension marker, an `Option`. Its [`PackedRecord`] impl is
 //! straight-line code, one statement per field in the layout's order,
 //! built on this module's helpers, which are `zenkey_model::packed`'s: the
-//! bits ([`BitWriter`], [`BitReader`]), exact fixed point ([`Fixed`]), a
+//! bits ([`BitWriter`], [`BitReader`], and their `text` for a text's
+//! length and bytes), exact fixed point ([`Fixed`]), a
 //! time's code ([`time_code`]) and the refusals' tokens. It agrees with the
 //! model's interpreted codec bit for bit, `spec/conformance/packed/vectors.json`
 //! deciding (`zenkey-build/fixtures/codegen-test/tests/packed.rs`).
@@ -43,8 +46,9 @@ pub trait PackedRecord: Sized + Send + Sync + 'static {
     /// core §7.6).
     ///
     /// # Errors
-    /// The writer's refusal: a value with no code (`range`), a reserved
-    /// code the field does not declare (`value`).
+    /// The writer's refusal: a value with no code, a text longer than its
+    /// `max_bytes` among them (`range`), a reserved code the field does not
+    /// declare (`value`).
     fn encode(&self, epoch: Option<i64>) -> Result<Record, WriteRefusal>;
 
     /// Reads a record under the tag its envelope's CH carried, refusing it
@@ -190,6 +194,15 @@ pub fn json_u64(v: &Json) -> Result<u64, WriteRefusal> {
 /// [`WriteRefusal::Value`].
 pub fn json_bool(v: &Json) -> Result<bool, WriteRefusal> {
     v.as_bool().ok_or(WriteRefusal::Value)
+}
+
+/// A `text` value from JSON: a string (`value` otherwise). Its length is
+/// [`PackedRecord::encode`]'s to judge.
+///
+/// # Errors
+/// [`WriteRefusal::Value`].
+pub fn json_text(v: &Json) -> Result<String, WriteRefusal> {
+    v.as_str().map(str::to_owned).ok_or(WriteRefusal::Value)
 }
 
 /// A field with reserved codes from JSON: a reserved code's name, else

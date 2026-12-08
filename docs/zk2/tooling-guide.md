@@ -214,7 +214,8 @@ beside the wire's number, never in its place.
     one shows its half resolution too;
   - a `counter` is its count modulo 2^`width`, a declared loss, so it
     shows its width. A fall in its value may be a wrap;
-  - `int`, `enum`, `bool` and `time` read back exactly, and show none.
+  - `int`, `enum`, `bool`, `time` and `text` read back exactly, and show
+    none.
     Neither does a reserved code, which is a name.
 - **The spelling** adds two members to a report, and replaces none.
   - **`dated`** sits beside a time:

@@ -2,10 +2,12 @@
 # (an unknown member); a type whose name is not a type name, which defines
 # no type, and nothing in whose record is linted (its field's `type`
 # names no field type, E043 elsewhere); a record with an unknown member;
-# and in `Fine`, eight items: no `name`, a member `int` does not take, a
+# and in `Fine`, eleven items: no `name`, a member `int` does not take, a
 # name that is not a field name, a fixed bound given as a number, an
 # unknown reserved name, an item that is neither a field nor the marker,
-# `optional` not a boolean, and an int bound written `5.0`, a float.
+# `optional` not a boolean, an int bound written `5.0`, a float, a `text`
+# holding `reserved`, which it does not take, a `text` with no
+# `max_bytes`, and a `max_bytes` written `5.0`.
 [interface]
 name = "seed"
 major = 1

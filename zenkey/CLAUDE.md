@@ -238,7 +238,9 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   (#979 B2, core §7.6): `packed` (session-free) is what a generated packed
   type is written against (`PackedRecord`, `Coded<T>` for reserved codes,
   `Open<E>` for an escape, the model's `BitWriter`/`BitReader`/`Fixed`/
-  `time_code` helpers), and `codec::Packed<T>` carries one, its `time`
+  `time_code` helpers; since core 0.124, #1236, a `text` field is a
+  `String`, written and read by the model's `BitWriter::text` and
+  `BitReader::text`, from JSON by `json_text`), and `codec::Packed<T>` carries one, its `time`
   fields under the deployment epoch its writer or reader holds
   (`Codec::encode_in`/`decode_record_in`; `encode`/`decode` read under 0)
   (`Codec::decode_record` by the envelope's tag, `Codec::tag`, a typed

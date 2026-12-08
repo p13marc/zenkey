@@ -1,0 +1,49 @@
+{
+  "description": "core §7.6: types that hold a text field. Station is a unit's call sign beside a channel and an optional note, and Tagged a type that can grow. Neither is a frame's type.",
+  "types": {
+    "Station": {
+      "fields": [
+        {
+          "name": "callsign",
+          "type": "text",
+          "max_bytes": 10
+        },
+        {
+          "name": "channel",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 63
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "max_bytes": 32,
+          "optional": true
+        }
+      ]
+    },
+    "Tagged": {
+      "fields": [
+        {
+          "name": "level",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "max_bytes": 8
+        },
+        "...",
+        {
+          "name": "trend",
+          "type": "int",
+          "minimum": -10,
+          "maximum": 10,
+          "optional": true
+        }
+      ]
+    }
+  }
+}

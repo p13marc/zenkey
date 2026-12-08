@@ -3,6 +3,68 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.124 — 2026-12-08: §7.6: `text`, a seventh packed field type: a bounded text of fixed width (#1236)
+
+A packed type had six field types, and none was a text. So a contract
+could put no name, no address and no identifier with letters in a packed
+record. `config.v2`, whose parameters are packed fields, had no text
+parameter for that reason alone.
+
+**What changed.**
+- **§7.6, a field type `text`.** It declares `max_bytes`, from 1 to 255.
+  It is written as a length in ⌈log₂(`max_bytes` + 1)⌉ bits, then
+  `max_bytes` bytes: the text's UTF-8, then zero bits. So its width is
+  its bound's, from 9 bits to 2,048, whatever the text.
+- **Its value** is a string of Unicode scalar values, not normalised. The
+  empty text is a value, and another one than an absent optional field.
+- **Its unused codes** are a length above the bound, a bit set after the
+  text, and ill-formed UTF-8. A reader refuses each with `code`. It
+  checks `length` first: a record that ends inside a text is refused for
+  its length.
+- **A writer** refuses a text longer than its bound (`range`), and never
+  shortens one. It refuses any JSON value but a string (`value`).
+- **The layout form** of a `text` field holds `max_bytes`.
+- **§7.7.** A frame's type holds no `text` field (E047).
+- **§9.2.** E041 reads `max_bytes`. E047 reads a frame's type that holds
+  a text field, once per resource. E038 reads a text's shape as it reads
+  any field's. No code is new.
+- **§9.8.** A changed `max_bytes` is breaking (`bound_changed`).
+
+**Why the width is fixed.** A text as long as its bytes would make a
+record's length follow its values. The length check, the tag and the one
+encoding of each value all rest on a length that follows from the layout.
+The price is paid only by a contract that declares a text: the field is
+as wide as its bound in every record. The text says so, and tells an
+author to bound it tightly.
+
+**Why 255.** The length then takes at most one byte. A bound of 64 would
+not hold an access point name, which is up to 100 bytes.
+
+**Deliberately not changed.**
+- **No tag moves.** A layout form with no `text` field is what it was. So
+  every published type keeps its tag, and its records.
+- **No rule is added.** §7.6's MUST NOT on a value with no code now names
+  a text over its bound. RULES.md still lists 324 rules.
+- **No alphabet narrower than UTF-8.** A digit string is an `int`, and a
+  closed set of names an `enum`. An alphabet would add a table, a refusal
+  and compatibility rules of its own.
+- **No list and no nesting.**
+- **No reserved code.** A text that may be missing is an optional field.
+- **Frames.** A frame's fields stay one code of at most 64 bits each. So
+  a deadband and a `telemetry.v2` series never meet a text.
+- **`config.v2`** takes `int` and `bool` parameters, as before. A text
+  parameter is an amendment of that profile.
+
+**Evidence.** `packed/vectors.json` gains 7 types, 35 writes and 53
+reads, written by an independent reading of the text and never blessed.
+They hold a text past 64 bits, one on no byte boundary, an optional one,
+bounds of 1, 7 and 255, characters of 2, 3 and 4 bytes, every refusal,
+and `length` before `code`. `contracts/e038-packed-shape` gains three
+fields and `e041-packed-width` four. `contracts/e047-frame-text` and
+`ok-packed-text` are new, as is
+`compat/payload/packed/text-bound-moved`. The reference:
+`zenkey-model/src/packed.rs`.
+
 ## 0.123 — 2026-12-08: §8.5: a reader across a face declares its repair beside the declaration again, at two horizons of silence, where it waited two more (#1189)
 
 0.121 gave a reader across a face whose medium repairs no lost frame

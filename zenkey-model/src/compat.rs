@@ -1012,6 +1012,8 @@ fn compare_packed_fields(
                 format!("the width {} became {}", x.width, y.width),
             );
         }
+        // A text's bound is its width: every record that carries it moves.
+        (K::Text { max_bytes: a }, K::Text { max_bytes: b }) if a != b => bound(v),
         _ => {}
     }
 }
@@ -2023,5 +2025,33 @@ mod tests {
                 .any(|(r, d)| *r == "enum_changed" && d.contains("added or removed")),
             "{said:?}"
         );
+    }
+
+    /// A packed text's `max_bytes` moved is `bound_changed`, either way
+    /// (core 0.124 §9.8, #1236): the fixture pins the class, this the rule.
+    #[test]
+    fn a_packed_texts_bound_moved_is_bound_changed() {
+        let dir = std::env::temp_dir().join(format!("zk2-compat-text-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rev = |max_bytes: u32| {
+            let doc = json!({"types": {"T": {"fields": [
+                {"name": "bars", "type": "int", "minimum": 0, "maximum": 5},
+                {"name": "label", "type": "text", "max_bytes": max_bytes}
+            ]}}});
+            std::fs::write(dir.join("t.json"), doc.to_string()).unwrap();
+            let src = "[interface]\nname = \"m\"\nmajor = 1\nminor = 0\n[schemas]\npacked = [\"t.json\"]\n\
+                       [resources.s]\nkind = \"state\"\ntype = \"packed:T\"\n";
+            let l = load_str(src, &dir, None);
+            Revision::of(&l.contract.unwrap_or_else(|| panic!("{}", l.report)))
+        };
+        let (short, long) = (rev(8), rev(12));
+        std::fs::remove_dir_all(&dir).unwrap();
+        for (old, new) in [(&short, &long), (&long, &short)] {
+            let v = compare(old, new);
+            assert_eq!(v.class().as_str(), "breaking");
+            let rules: Vec<&str> = v.findings.iter().map(|f| f.rule).collect();
+            assert_eq!(rules, ["bound_changed"]);
+        }
+        assert_eq!(compare(&short, &short).class().as_str(), "compatible");
     }
 }
