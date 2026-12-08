@@ -2286,7 +2286,8 @@ async fn a_round_trip_in_flight_is_taken_up_not_asked_again() {
 /// subscriber without history and a transport events listener, and records
 /// each callback's instant; a task the subscriber's callback spawns reads
 /// whether the session still holds a link. The first cut tells nothing (a
-/// subscriber without history was told of no token, core §8.1, 0.41); the
+/// subscriber without history was told of no token, core §8.1, 0.41: the
+/// test waits for the router to hold all three before it subscribes); the
 /// reopen tells every token (0.44); each later cut tells the three
 /// withdrawals. [`F268_CUTS`] cuts, each one's order asserted.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2301,6 +2302,14 @@ async fn f268_a_close_tells_its_withdrawals_before_its_transport_event() {
     for k in &keys {
         _tokens.push(holder.liveliness().declare_token(k.as_str()).await.unwrap());
     }
+    // The router holds the three tokens before the watch subscribes: one
+    // that reached it after the subscriber would be told live, and the
+    // first cut would then withdraw it (#1028).
+    let probe = client(&ep).await;
+    eventually("the router holds the three tokens", || async {
+        raw_read(&probe, "zk2/lab/*/@zk/alive/**").await.1.len() == keys.len()
+    })
+    .await;
     let link = common::link_to(&ep).await;
     let watch = common::retrying_client(link.endpoint()).await;
     // (instant, put, key) heard; (instant, opened) per transport event;
