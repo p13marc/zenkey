@@ -615,6 +615,11 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   and `OperationReport::request_epoch_assumed` says an assumed one;
   `render`'s `own_encoding` reads a form's record, request and detail on
   its own resource's `encoding`, never another sharing its type (F-478).
+  Since config.v2 0.7 (#1235) a v2 owner's view may hold `Kind::Enum` and
+  `Kind::Fixed` parameters, their values a `Value::Text` (the name, the
+  decimal): `as_kind` sends either as a string, and `set_of` refuses a
+  fixed-point value off its grid in words, sending nothing, where the
+  owner would round it.
   `config.v2` (#985 G3) rides `config.v1`'s four layers: `bus::config`
   finds a v2 owner by its descriptor's `profiles` (`model::config::
   listing_v2`, `named_revisions`, `find_v2`/`resolve`; across a face the

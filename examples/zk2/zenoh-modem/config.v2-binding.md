@@ -67,7 +67,7 @@ uses    = ["config.v2", "freshness.v2", "link.v2"]
 
 [schemas]
 packed     = ["schemas/sx1262_config.json"]
-jsonschema = ["../../../../spec/profiles/config/config.v2.json"]   # the change event
+jsonschema = ["schemas/config.v2.json"]   # the change event: the standard schema's first revision, copied
 
 [resources.config.annotations]
 "freshness.ttl_s" = 300

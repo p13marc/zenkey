@@ -41,7 +41,7 @@ use crate::authoring::{Fanout, Kind, Replies, Serving};
 use crate::contract::{self, Body as ContractBody, Contract, Rate};
 use crate::envelope::{Cause, Code as ErrorCode, ErrorForm};
 use crate::grammar::{IfaceId, KindToken};
-use crate::packed::{self, FieldKind, Item, Layout};
+use crate::packed::{self, Decimal, FieldKind, Item, Layout};
 use crate::schema::{Artifact, ArtifactData, SchemaKind, TypeId};
 use crate::wire::{self, Envelope, Request, Run, Seq, Stamp, Tag};
 
@@ -76,9 +76,15 @@ pub const RESERVED_NAMES: [&str; 8] = [
 pub const TOKEN_MAX: u64 = (1 << 48) - 1;
 /// The largest token count within one run (§2.6).
 pub const COUNTER_MAX: u32 = 65_535;
-/// The standard schema's first revision, by artifact id (§3).
-pub const STANDARD_SCHEMA: &str =
-    "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1";
+/// The standard schema's revisions, by artifact id, in order (§3). The
+/// first's values hold a boolean or an integer; the second's a string too,
+/// which an `enum` or a `fixed` parameter's value is.
+pub const STANDARD_SCHEMAS: [&str; 2] = [
+    "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1",
+    "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0",
+];
+/// The standard schema's last revision, `config.v2.json` as it stands (§3).
+pub const STANDARD_SCHEMA: &str = STANDARD_SCHEMAS[1];
 /// The change event's type in the standard schema (§2.17).
 pub const EVENT_TYPE: &str = "ConfigChangeEvent";
 /// The change event's rate and retention (§3).
@@ -181,12 +187,73 @@ pub struct Invalid {
     pub reason: Reason,
 }
 
-/// A parameter's kind at this version (§2.2): config.v1's `integer` with
-/// its bounds, or `bool`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// A parameter's kind (§2.2): config.v1's `integer` with its bounds,
+/// `bool`, an `enum` of names, or a `fixed` decimal on its grid.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParamKind {
-    Int { minimum: i64, maximum: i64 },
+    Int {
+        minimum: i64,
+        maximum: i64,
+    },
     Bool,
+    /// Its names, in the order of their codes. No escape (§2.2).
+    Enum {
+        values: Vec<String>,
+    },
+    /// Its bounds and its resolution. No reserved code (§2.2).
+    Fixed {
+        minimum: Decimal,
+        maximum: Decimal,
+        resolution: Decimal,
+    },
+}
+
+impl ParamKind {
+    /// The kind's name, its field's type.
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Int { .. } => "int",
+            Self::Bool => "bool",
+            Self::Enum { .. } => "enum",
+            Self::Fixed { .. } => "fixed",
+        }
+    }
+
+    /// Whether a value of the kind is spelt as a string (§2.2), which the
+    /// standard schema's first revision does not hold (§3).
+    #[must_use]
+    pub fn spelt_as_string(&self) -> bool {
+        matches!(self, Self::Enum { .. } | Self::Fixed { .. })
+    }
+
+    /// config.v1's kind for it, with the parameter's unit: what
+    /// [`super::Owner`] checks and compares its values by.
+    #[must_use]
+    pub fn v1(&self, unit: Option<&str>) -> V1Kind {
+        let unit = unit.map(str::to_owned);
+        match self {
+            Self::Int { minimum, maximum } => V1Kind::Integer {
+                min: Some(*minimum),
+                max: Some(*maximum),
+                unit,
+            },
+            Self::Bool => V1Kind::Bool,
+            Self::Enum { values } => V1Kind::Enum {
+                values: values.clone(),
+            },
+            Self::Fixed {
+                minimum,
+                maximum,
+                resolution,
+            } => V1Kind::Fixed {
+                min: minimum.clone(),
+                max: maximum.clone(),
+                resolution: resolution.clone(),
+                unit,
+            },
+        }
+    }
 }
 
 /// One parameter: a field of its group's type.
@@ -207,21 +274,42 @@ pub struct Parameter {
 impl Parameter {
     /// Its field in a derived type, optional or not.
     fn field(&self, name: String, optional: bool) -> FieldDecl {
-        match self.kind {
-            ParamKind::Int { minimum, maximum } => FieldDecl::int(name, minimum, maximum, optional),
+        match &self.kind {
+            ParamKind::Int { minimum, maximum } => {
+                FieldDecl::int(name, *minimum, *maximum, optional)
+            }
             ParamKind::Bool => FieldDecl::boolean(name, optional),
+            ParamKind::Enum { values } => FieldDecl {
+                values: Some(values.clone()),
+                ..FieldDecl::new(name, "enum", optional)
+            },
+            // §3, "The parameter's field": its decimals in their shortest form.
+            ParamKind::Fixed {
+                minimum,
+                maximum,
+                resolution,
+            } => FieldDecl {
+                minimum: Some(json!(minimum)),
+                maximum: Some(json!(maximum)),
+                resolution: Some(resolution.to_string()),
+                ..FieldDecl::new(name, "fixed", optional)
+            },
         }
     }
 
-    /// Reads a JSON value as this parameter's: `true` or `false` for a
-    /// `bool`, an integer within the bounds for an `int`.
+    /// Reads a JSON value as this parameter's (§2.2, "What a writer
+    /// takes"): `true` or `false` for a `bool`, an integer within the
+    /// bounds for an `int`, one of its names for an `enum`, and for a
+    /// `fixed` a number or its text, rounded to its code. The value
+    /// returned is spelt as core §7.6's JSON reading spells that code.
     fn value_of(&self, v: &Json) -> Option<Value> {
-        match self.kind {
+        match &self.kind {
             ParamKind::Bool => v.as_bool().map(Value::Bool),
             ParamKind::Int { minimum, maximum } => v
                 .as_i64()
-                .filter(|i| (minimum..=maximum).contains(i))
+                .filter(|i| (*minimum..=*maximum).contains(i))
                 .map(Value::Integer),
+            ParamKind::Enum { .. } | ParamKind::Fixed { .. } => self.kind.v1(None).check(v).ok(),
         }
     }
 }
@@ -316,9 +404,10 @@ fn resolve<'a>(reference: &'a str, files: &[(&'a str, &'a Json)]) -> Option<Reso
 }
 
 /// A group type's parameters, or `None` when the type is not one a group
-/// may name (§2.2): it must read as a packed type, and hold int and bool
-/// fields alone, at most 16, none optional, none with `reserved`, each
-/// named in a group name's form and none of [`RESERVED_NAMES`].
+/// may name (§2.2): it must read as a packed type, and hold int, bool,
+/// enum and fixed fields alone, at most 16, none optional, none with
+/// `reserved`, no enum with an escape or a `width` member, each named in
+/// a group name's form and none of [`RESERVED_NAMES`].
 fn group_type(r: &Resolved<'_>) -> Option<Vec<Parameter>> {
     let fields = r.decl.get("fields")?.as_array()?;
     if fields.len() > MAX_PARAMETERS {
@@ -329,7 +418,12 @@ fn group_type(r: &Resolved<'_>) -> Option<Vec<Parameter>> {
         let name = f.get("name")?.as_str()?;
         if f.get("optional").and_then(Json::as_bool) == Some(true)
             || f.contains_key("reserved")
-            || !matches!(f.get("type").and_then(Json::as_str), Some("int" | "bool"))
+            || f.get("escape").and_then(Json::as_bool) == Some(true)
+            || f.contains_key("width")
+            || !matches!(
+                f.get("type").and_then(Json::as_str),
+                Some("int" | "bool" | "enum" | "fixed")
+            )
             || !is_name(name)
             || RESERVED_NAMES.contains(&name)
         {
@@ -345,11 +439,30 @@ fn group_type(r: &Resolved<'_>) -> Option<Vec<Parameter>> {
             let Item::Field(f) = it else {
                 return None;
             };
-            let kind = match f.kind {
+            let kind = match &f.kind {
                 FieldKind::Int {
                     minimum, maximum, ..
-                } => ParamKind::Int { minimum, maximum },
+                } => ParamKind::Int {
+                    minimum: *minimum,
+                    maximum: *maximum,
+                },
                 FieldKind::Bool => ParamKind::Bool,
+                FieldKind::Enum {
+                    values,
+                    escape: false,
+                } => ParamKind::Enum {
+                    values: values.clone(),
+                },
+                FieldKind::Fixed {
+                    minimum,
+                    maximum,
+                    resolution,
+                    ..
+                } => ParamKind::Fixed {
+                    minimum: minimum.clone(),
+                    maximum: maximum.clone(),
+                    resolution: resolution.clone(),
+                },
                 _ => return None,
             };
             Some(Parameter {
@@ -458,9 +571,10 @@ impl Groups {
                     (None, _) => false,
                     (Some(_), None) => true,
                     (Some(u), Some(ps)) => u.iter().all(|(k, v)| {
-                        ps.iter()
-                            .any(|p| p.name == *k && matches!(p.kind, ParamKind::Int { .. }))
-                            && v.as_str().is_some_and(|s| !s.is_empty())
+                        ps.iter().any(|p| {
+                            p.name == *k
+                                && matches!(p.kind, ParamKind::Int { .. } | ParamKind::Fixed { .. })
+                        }) && v.as_str().is_some_and(|s| !s.is_empty())
                     }),
                 };
                 if ok {
@@ -557,14 +671,7 @@ impl Groups {
                         .iter()
                         .map(|p| ParamDecl {
                             name: p.name.clone(),
-                            kind: match p.kind {
-                                ParamKind::Int { minimum, maximum } => V1Kind::Integer {
-                                    min: Some(minimum),
-                                    max: Some(maximum),
-                                    unit: p.unit.clone(),
-                                },
-                                ParamKind::Bool => V1Kind::Bool,
-                            },
+                            kind: p.kind.v1(p.unit.as_deref()),
                             description: p.description.clone().unwrap_or_default(),
                             sensitive: p.sensitive,
                         })
@@ -590,19 +697,26 @@ impl Groups {
                         "type": g.type_name,
                         "settable": g.settable(),
                         "parameters": g.parameters.iter().map(|p| {
-                            let (kind, minimum, maximum) = match p.kind {
-                                ParamKind::Int { minimum, maximum } => ("int", json!(minimum), json!(maximum)),
-                                ParamKind::Bool => ("bool", Json::Null, Json::Null),
+                            let (minimum, maximum) = match &p.kind {
+                                ParamKind::Int { minimum, maximum } => (json!(minimum), json!(maximum)),
+                                ParamKind::Fixed { minimum, maximum, .. } => (json!(minimum), json!(maximum)),
+                                ParamKind::Bool | ParamKind::Enum { .. } => (Json::Null, Json::Null),
                             };
-                            json!({
+                            let mut out = json!({
                                 "name": p.name,
-                                "kind": kind,
+                                "kind": p.kind.as_str(),
                                 "minimum": minimum,
                                 "maximum": maximum,
                                 "width": p.width,
                                 "unit": p.unit,
                                 "sensitive": p.sensitive,
-                            })
+                            });
+                            match &p.kind {
+                                ParamKind::Fixed { resolution, .. } => out["resolution"] = json!(resolution),
+                                ParamKind::Enum { values } => out["values"] = json!(values),
+                                ParamKind::Int { .. } | ParamKind::Bool => {}
+                            }
+                            out
                         }).collect::<Vec<_>>(),
                     }),
                 })
@@ -620,12 +734,15 @@ struct FieldDecl {
     name: String,
     #[serde(rename = "type")]
     ty: &'static str,
+    /// An int's bound, an integer; a fixed's, its decimal string.
     #[serde(skip_serializing_if = "Option::is_none")]
-    minimum: Option<i64>,
+    minimum: Option<Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    maximum: Option<i64>,
+    maximum: Option<Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    values: Option<Vec<&'static str>>,
+    resolution: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    values: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     escape: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -641,6 +758,7 @@ impl FieldDecl {
             ty,
             minimum: None,
             maximum: None,
+            resolution: None,
             values: None,
             escape: None,
             width: None,
@@ -650,8 +768,8 @@ impl FieldDecl {
 
     fn int(name: impl Into<String>, minimum: i64, maximum: i64, optional: bool) -> Self {
         Self {
-            minimum: Some(minimum),
-            maximum: Some(maximum),
+            minimum: Some(json!(minimum)),
+            maximum: Some(json!(maximum)),
             ..Self::new(name.into(), "int", optional)
         }
     }
@@ -671,7 +789,7 @@ impl FieldDecl {
         optional: bool,
     ) -> Self {
         Self {
-            values: Some(values.to_vec()),
+            values: Some(values.iter().map(|v| (*v).to_owned()).collect()),
             escape: escape.then_some(true),
             ..Self::new(name.into(), "enum", optional)
         }
@@ -3037,12 +3155,19 @@ pub fn lint(r: &Resources) -> Vec<Finding> {
     match r.resource(CHANGE) {
         None => out.push(find(CHANGE, Lint::ResourceMissing)),
         Some(c) => {
+            // §2.2: an enum's or a fixed's value is a string, which the
+            // standard schema's first revision does not hold (§3).
+            let strings = iface
+                .groups
+                .iter()
+                .any(|g| g.parameters.iter().any(|p| p.kind.spelt_as_string()));
+            let revisions = &STANDARD_SCHEMAS[usize::from(strings)..];
             let shaped = c.kind == Kind::Event
                 && !c.optional
                 && c.params.is_empty()
                 && matches!(&c.body, ResBody::Data { type_: TypeRef::JsonSchema { name, schema }, rate, retention_s }
                     if name == EVENT_TYPE
-                        && schema == STANDARD_SCHEMA
+                        && revisions.contains(&schema.as_str())
                         && *rate == Some(EVENT_RATE)
                         && *retention_s == Some(EVENT_RETENTION_S));
             if !shaped {

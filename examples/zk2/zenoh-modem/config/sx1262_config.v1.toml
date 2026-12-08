@@ -26,6 +26,10 @@
 #
 # schemas/sx1262_config.json holds the three group types, then the five types
 # `zk2 config derive` writes from them: Record, SetDuty, SetRadio, Control and Error.
+#
+# schemas/config.v2.json is a copy of the standard schema's first revision (config.v2 §3): no
+# parameter here is an `enum` or a `fixed`, so the contract stays on it, and its fingerprint
+# does not move when the profile's file gains a revision.
 
 [interface]
 name    = "sx1262_config"
@@ -36,7 +40,7 @@ uses    = ["config.v2", "freshness.v2", "link.v2"]
 
 [schemas]
 packed     = ["schemas/sx1262_config.json"]
-jsonschema = ["../../../../spec/profiles/config/config.v2.json"]
+jsonschema = ["schemas/config.v2.json"]
 
 # No operation is idempotent, and none fans out (config.v2 §3).
 [defaults.operation]

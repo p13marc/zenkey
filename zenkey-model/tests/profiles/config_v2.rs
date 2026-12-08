@@ -229,7 +229,31 @@ fn config_v2_derive() {
         "contract_groups"
     );
     let id = doc["standard_schema"]["id"].as_str().expect("id");
-    assert_eq!(id, v2::STANDARD_SCHEMA);
+    assert_eq!(id, v2::STANDARD_SCHEMA, "the file is the last revision");
+    assert_eq!(
+        doc["standard_schema"]["revisions"],
+        json!(v2::STANDARD_SCHEMAS),
+        "the standard schema's revisions, in order"
+    );
+    // The file's id is the sha256 of its JCS bytes: the contract's lock
+    // computed it, below. The first revision's is the copy an adopter
+    // that declares no enum and no fixed parameter still lists.
+    let artifact = |p: PathBuf| zenkey_model::schema::Artifact {
+        kind: zenkey_model::schema::SchemaKind::JsonSchema,
+        name: "config.v2".to_owned(),
+        data: zenkey_model::schema::ArtifactData::Json(read_json(&p)),
+    };
+    assert_eq!(
+        artifact(profiles().join("config/config.v2.json")).id(),
+        v2::STANDARD_SCHEMAS[1],
+        "the file's id"
+    );
+    assert_eq!(
+        artifact(profiles().join("../../examples/zk2/zenoh-modem/config/schemas/config.v2.json"))
+            .id(),
+        v2::STANDARD_SCHEMAS[0],
+        "the first revision's copy"
+    );
     let event = c
         .resource(zenkey_model::grammar::KindToken::Events, v2::CHANGE)
         .expect("events/change");
@@ -567,9 +591,15 @@ fn interface_of_groups(groups: &Value) -> Interface {
         let mut fields = Vec::new();
         for p in g["parameters"].as_array().expect("parameters") {
             let mut f = json!({"name": p["name"], "type": p["kind"]});
-            if p["kind"] == "int" {
+            if p["kind"] == "int" || p["kind"] == "fixed" {
                 f["minimum"] = p["minimum"].clone();
                 f["maximum"] = p["maximum"].clone();
+            }
+            if p["kind"] == "fixed" {
+                f["resolution"] = p["resolution"].clone();
+            }
+            if p["kind"] == "enum" {
+                f["values"] = p["values"].clone();
             }
             fields.push(f);
             if let Some(u) = p["unit"].as_str() {
@@ -593,8 +623,8 @@ fn interface_of_groups(groups: &Value) -> Interface {
     }
     let doc = json!({ "types": types });
     let i = Interface::read(&Value::Array(annotation), &[("growth", &doc)])
-        .expect("a growth revision's groups");
-    assert_eq!(&i.groups.to_json(), groups, "a growth revision read back");
+        .expect("a declaration's groups");
+    assert_eq!(&i.groups.to_json(), groups, "a declaration read back");
     i
 }
 
@@ -611,9 +641,18 @@ fn read_json_state(i: &Interface, tag: u8, bytes: &[u8], epoch: i64) -> Value {
 #[test]
 fn config_v2_records() {
     let doc = read_json(&dir().join("v2/records.json"));
-    let i = rfcfg_interface();
+    records_section(&rfcfg_interface(), &doc);
+    // Text 0.7: a declaration of the four kinds.
+    let kinds = &doc["kinds"];
+    records_section(&interface_of_groups(&kinds["groups"]), kinds);
+    growth_section(&doc["growth"]);
+}
+
+/// A section's `layout`, `writes` and `reads` under the interface `i`.
+fn records_section(i: &Interface, doc: &Value) {
     assert_eq!(doc["layout"], layout_json(i.derived.record()), "layout");
     let tag = Tag::new(i.derived.record().tag()).expect("a tag");
+    assert!(!doc["writes"].as_array().expect("writes").is_empty());
     for w in doc["writes"].as_array().expect("writes") {
         let note = w["note"].as_str().expect("note");
         let epoch = w["epoch"].as_i64().expect("epoch");
@@ -638,14 +677,17 @@ fn config_v2_records() {
     for r in doc["reads"].as_array().expect("reads") {
         let note = r["note"].as_str().expect("note");
         let got = read_json_state(
-            &i,
+            i,
             u8::try_from(r["tag"].as_u64().expect("tag")).expect("a tag"),
             &unhex(r["hex"].as_str().expect("hex")),
             r["epoch"].as_i64().expect("epoch"),
         );
         assert_eq!(r["expect"], got, "{note}");
     }
-    let g = &doc["growth"];
+}
+
+/// `growth`: two revisions read by each other.
+fn growth_section(g: &Value) {
     let revisions: BTreeMap<&str, Interface> = g["groups"]
         .as_object()
         .expect("groups")
@@ -708,13 +750,22 @@ fn control_op(op: &str) -> ControlOp {
 #[test]
 fn config_v2_validation() {
     let doc = read_json(&dir().join("v2/validation.json"));
-    let i = rfcfg_interface();
-    let stamp = stamp_of(&doc["stamp"]);
+    validation_section(&rfcfg_interface(), &doc, &doc);
+    // Text 0.7: a declaration of the four kinds.
+    let kinds = &doc["kinds"];
+    validation_section(&interface_of_groups(&kinds["groups"]), &doc, kinds);
+}
+
+/// A section's `cases` and `desired` under the interface `i`, with the
+/// file's `stamp` and `error_tag`.
+fn validation_section(i: &Interface, file: &Value, doc: &Value) {
+    let stamp = stamp_of(&file["stamp"]);
     assert_eq!(
-        doc["error_tag"],
+        file["error_tag"],
         json!(i.derived.error().tag()),
         "Error's tag"
     );
+    assert!(!doc["cases"].as_array().expect("cases").is_empty());
     for case in doc["cases"].as_array().expect("cases") {
         let note = case["note"].as_str().expect("note");
         let payload = unhex(case["hex"].as_str().expect("hex"));
@@ -746,10 +797,10 @@ fn config_v2_validation() {
             }
         }
         let result = if op == "set" {
-            v2::validate_set(&i, &facts, case["group"].as_str().expect("group"), &payload)
+            v2::validate_set(i, &facts, case["group"].as_str().expect("group"), &payload)
                 .expect("a settable group")
         } else {
-            v2::validate_control(&i, control_op(op), &facts, &payload)
+            v2::validate_control(i, control_op(op), &facts, &payload)
         };
         let got = match super::under_encoding(case, result) {
             Ok(()) => json!({"accepted": true}),
@@ -770,7 +821,7 @@ fn config_v2_validation() {
             serde_json::from_value(case["document"].clone()).expect("a document");
         let writable: BTreeSet<String> =
             serde_json::from_value(case["writable"].clone()).expect("writable");
-        let got = match v2::check_desired(&i, &writable, &d) {
+        let got = match v2::check_desired(i, &writable, &d) {
             Ok(()) => json!({"accepted": true}),
             Err(r) => json!({"refused": {
                 "code": r.code.map(v2::DesiredCode::as_str),
@@ -889,6 +940,10 @@ impl Mint for Runs {
 }
 
 fn owner_of(setup: &Value, runs: &mut Runs) -> (v2::Owner, Output) {
+    owner_under(rfcfg_interface(), setup, runs)
+}
+
+fn owner_under(iface: Interface, setup: &Value, runs: &mut Runs) -> (v2::Owner, Output) {
     let startup: Layer<(config::Value, config::Source)> =
         serde_json::from_value::<Layer<serde_json::Map<String, Value>>>(setup["startup"].clone())
             .expect("startup")
@@ -906,7 +961,7 @@ fn owner_of(setup: &Value, runs: &mut Runs) -> (v2::Owner, Output) {
             })
             .collect();
     v2::Owner::start(
-        rfcfg_interface(),
+        iface,
         Start {
             service: setup["service"].as_str().expect("service").into(),
             startup,
@@ -1070,6 +1125,35 @@ fn run_step(owner: &mut v2::Owner, step: &Value, runs: &mut Runs) -> Wrote {
             *owner = next;
             wrote.take(out);
         }
+        // §2.18: a desired document bound to the owner, as a runtime
+        // converges one: what `converge` asks next, each `set` the owner's
+        // own, with no caller and so no reply, then the report.
+        "desire" => {
+            let d: DesiredConfig =
+                serde_json::from_value(step["document"].clone()).expect("a document");
+            loop {
+                match owner.converge(&d) {
+                    v2::Converge::Wait => panic!("a desire step with a change pending"),
+                    v2::Converge::Refused(r) | v2::Converge::Converged(r) => {
+                        wrote.take(owner.report_desired(Some(r), runs));
+                        break;
+                    }
+                    v2::Converge::Set { group, request } => {
+                        let payload = owner
+                            .interface()
+                            .encode_set(&group, &request)
+                            .expect("a converging set is written");
+                        let s = owner.set(now, &group, &payload, &Call::default(), runs);
+                        drive(owner, now, s, &mut device, runs, &mut wrote);
+                        let reply = wrote.out.reply.take().expect("the set's answer");
+                        assert!(
+                            matches!(reply.answer, Answer::Value { .. }),
+                            "a converging set the fixtures show is applied"
+                        );
+                    }
+                }
+            }
+        }
         other => panic!("do {other:?}"),
     }
     wrote
@@ -1088,10 +1172,19 @@ fn start_json(out: Output) -> Value {
 #[test]
 fn config_v2_lifecycle() {
     let doc = read_json(&dir().join("v2/lifecycle.json"));
+    lifecycle_section(&rfcfg_interface(), &doc);
+    // Text 0.7: a declaration of the four kinds.
+    let kinds = &doc["kinds"];
+    lifecycle_section(&interface_of_groups(&kinds["groups"]), kinds);
+}
+
+/// A section's `cases`, each on one owner of the interface `i`.
+fn lifecycle_section(i: &Interface, doc: &Value) {
+    assert!(!doc["cases"].as_array().expect("cases").is_empty());
     for case in doc["cases"].as_array().expect("cases") {
         let note = case["note"].as_str().expect("note");
         let mut runs = Runs::of(&case["setup"]);
-        let (mut owner, start) = owner_of(&case["setup"], &mut runs);
+        let (mut owner, start) = owner_under(i.clone(), &case["setup"], &mut runs);
         assert_eq!(case["start"], start_json(start), "{note}: the start");
         for (k, step) in case["steps"].as_array().expect("steps").iter().enumerate() {
             let got = run_step(&mut owner, step, &mut runs).json();

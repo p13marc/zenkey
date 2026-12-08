@@ -73,9 +73,18 @@ fn document_words<T>(name: &str, d: &ConfigDocument<T>) -> String {
 
 /// A value as written, with its unit.
 fn value_text(p: &Parameter, v: &Value) -> String {
+    // A fixed-point value is a decimal and an enum's a name, not text in
+    // quotes (config.v2 §2.2). An owner that sent another variant for one
+    // is shown as it wrote it, with the unit all the same.
+    let plain = match v {
+        Value::Text(t) if matches!(p.kind, Kind::Fixed { .. } | Kind::Enum { .. }) => t.clone(),
+        other => other.to_string(),
+    };
     match &p.kind {
-        Kind::Integer { unit: Some(u), .. } => format!("{v} {u}"),
-        _ => v.to_string(),
+        Kind::Integer { unit: Some(u), .. } | Kind::Fixed { unit: Some(u), .. } => {
+            format!("{plain} {u}")
+        }
+        _ => plain,
     }
 }
 

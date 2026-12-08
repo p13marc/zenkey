@@ -946,7 +946,17 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   contract. A parameter's `description` is no part of the wire (§9.8
   compatible) but moves the fingerprint, since the packed file's id
   hashes it (§2.2). Core Appendix D lists no `config` vocabulary, so W105
-  reads none.
+  reads none. Since text 0.7 (#1235) a parameter is an `int`, a `bool`,
+  an `enum` or a `fixed` field, its value spelt as core §7.6's JSON
+  reading spells it (an enum's name, a fixed-point decimal string in its
+  shortest form), and values are compared by their codes. `config.v2.json`
+  is the standard schema's second revision, whose `ParamValue` also holds
+  a string: v2.md §3 lists both ids, a contract with an `enum` or a
+  `fixed` parameter must list the second, and an edit to the file is a
+  third revision, never a silent change. `records.json`,
+  `validation.json` and `lifecycle.json` each hold a `kinds` section on a
+  declaration of the four kinds (`derive.json`'s last case), beside the
+  test contract's cases.
 - **`health.v2`** (#986 Q1, text 0.2, `experimental`, written against
   core 0.113) sits beside `health.v1` in `spec/profiles/health/`:
   `v2.md`, `scenarios-v2.md` (9 sections; the reference runs §1–§5 and §9

@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.2, §3: a contract's `config.groups` and the types it names -> the declared groups and the derived types, or the reasons the declaration is invalid; and a contract's resources -> the lint's findings. Written by an independent reading of the text (Python, standard library), checked, never blessed. `schema` is a packed document (core §7.6) whose types the cases' groups name, as `packed:<Name>` or `packed:schema#<Name>`, its stem being `schema`. A case gives `groups`, the annotation's value as TOML reads it into JSON -> `expect`: {declaration: \"declared\", groups, derived, layouts} or {declaration: \"invalid\", reasons}. `groups` lists each group as declared: name, class, its type's name, settable (hot or reach), and its parameters in its type's field order, each with name, kind (int or bool), minimum and maximum (null for a bool), width (core §7.6), unit (null where `units` gives none) and sensitive; a marker item `...` is kept where it stands. `derived` maps each derived type's name to its `fields` as `zk2 config derive` writes them, in derivation order: Record, Set<T> for each hot or reach group in the groups' order, T being its type's name, Control, Error. A field lists name, type and its type's members; `optional` appears only when true, and no field carries a description. `layouts` gives each derived type's tag, the sha256 of its layout form's JCS bytes (core §7.6), and min_bits and max_bits, the shortest and the longest record before the pad. `reasons` are {entry, reason}: entry null for the annotation whole, `groups_value` (not an array, no group, more than 16 groups, or a marker first, last or after a marker; nothing else is then checked); else each item by its index in the array, markers counted, its reasons in this order, each check made alone and one that needs a wrong value skipped: group_value (the item is neither a table nor the string `...`, which skips the rest, or a table holding a member other than name, class, type, units and sensitive), group_name (missing, not a string, not [a-z][a-z0-9]*(_[a-z0-9]+)*, or an earlier group's), group_class (not hot, reach or contract), group_type (missing; not a packed reference that names one listed type; a type with a marker, an optional field, a field that is not int or bool, a `reserved` member, more than 16 fields, a field name not of the group name's form, or one of confirm_s, token, expected_revision, idempotency_key, dry_run, writable, pending, last; or an earlier group's type), group_units (not a table; or, with a valid type, a key naming no int field of it, or a value that is not a non-empty string), group_sensitive (not an array; or, with a valid type, an item that is not a field's name, or a name twice). `contracts` gives a contract's resources resolved (core §9.3: kind, optional, params the template's parameters, annotations merged; a state's or an event's type, an operation's request, response and error, fanout, idempotent, serving and replies; an event's rate and retention), its `uses` and the packed document they name. Each case is `contracts_base`, the test contract resolved, with the case's `uses` in place of its own where given, each of the case's `resources` replacing the resource of its template or, null, removing it, and `contracts_packed`, the test contract's rfcfg.json, with the case's `types` replacing or adding the types they name; or a case gives `contract`, a path under `conformance/` read whole -> `expect.findings`, [{at, reason}] in this order: groups_missing (no resource `config` with `config.groups`; nothing else is checked), groups_invalid (the declaration is invalid; nothing else is checked), then for config, set/<g> for each hot or reach group in order, confirm, cancel, extend, persist and change: resource_missing; else resource_shape (a template parameter; config not a non-optional state of a packed type; an operation not of kind operation, optional other than persist's true, fanout not forbidden, idempotent not false, serving not exclusive, replies not one, or a request, response or error that is not one packed type; change not a non-optional event of the standard schema's ConfigChangeEvent, `standard_schema` below, with rate burst(600/h) and retention 7d); else config_derivation (a type whose fields are not its derivation's: the same items in the same order, a marker for a marker, each field with the same name, type, width, optional and type members, descriptions and the types' own names aside); for config alone, then freshness (no freshness.ttl_s above 0 on it, or uses lacking freshness.v2); then each other resource whose template is `set` or begins `set/`, in byte order: set_not_settable; then each resource other than config holding `config.groups`, in byte order: groups_place. `standard_schema` names config.v2.json and its artifact id (the sha256 of its JCS bytes), and `contract_groups` the declared groups of the test contract.",
+  "description": "config.v2 §2.2, §3: a contract's `config.groups` and the types it names -> the declared groups and the derived types, or the reasons the declaration is invalid; and a contract's resources -> the lint's findings. Written by an independent reading of the text (Python, standard library), checked, never blessed. `schema` is a packed document (core §7.6) whose types the cases' groups name, as `packed:<Name>` or `packed:schema#<Name>`, its stem being `schema`. A case gives `groups`, the annotation's value as TOML reads it into JSON -> `expect`: {declaration: \"declared\", groups, derived, layouts} or {declaration: \"invalid\", reasons}. `groups` lists each group as declared: name, class, its type's name, settable (hot or reach), and its parameters in its type's field order, each with name, kind (int, bool, enum or fixed), minimum and maximum (integers for an int, decimal strings in their shortest form for a fixed, null for a bool and an enum), resolution (a fixed alone, in its shortest form), values (an enum alone, its names in order), width (core §7.6), unit (null where `units` gives none) and sensitive; a marker item `...` is kept where it stands. `derived` maps each derived type's name to its `fields` as `zk2 config derive` writes them, in derivation order: Record, Set<T> for each hot or reach group in the groups' order, T being its type's name, Control, Error. A field lists name, type and its type's members, a fixed-point field's decimals in their shortest form; `optional` appears only when true, and no field carries a description. `layouts` gives each derived type's tag, the sha256 of its layout form's JCS bytes (core §7.6), and min_bits and max_bits, the shortest and the longest record before the pad. `reasons` are {entry, reason}: entry null for the annotation whole, `groups_value` (not an array, no group, more than 16 groups, or a marker first, last or after a marker; nothing else is then checked); else each item by its index in the array, markers counted, its reasons in this order, each check made alone and one that needs a wrong value skipped: group_value (the item is neither a table nor the string `...`, which skips the rest, or a table holding a member other than name, class, type, units and sensitive), group_name (missing, not a string, not [a-z][a-z0-9]*(_[a-z0-9]+)*, or an earlier group's), group_class (not hot, reach or contract), group_type (missing; not a packed reference that names one listed type; a type with a marker, an optional field, a field that is not int, bool, enum or fixed, an enum whose `escape` is true or that holds a `width` member, a `reserved` member, more than 16 fields, a field name not of the group name's form, or one of confirm_s, token, expected_revision, idempotency_key, dry_run, writable, pending, last; or an earlier group's type), group_units (not a table; or, with a valid type, a key naming no int or fixed field of it, or a value that is not a non-empty string), group_sensitive (not an array; or, with a valid type, an item that is not a field's name, or a name twice). `contracts` gives a contract's resources resolved (core §9.3: kind, optional, params the template's parameters, annotations merged; a state's or an event's type, an operation's request, response and error, fanout, idempotent, serving and replies; an event's rate and retention), its `uses` and the packed document they name. Each case is `contracts_base`, the test contract resolved, with the case's `uses` in place of its own where given, each of the case's `resources` replacing the resource of its template or, null, removing it, and `contracts_packed`, the test contract's rfcfg.json, with the case's `types` replacing or adding the types they name; or a case gives `contract`, a path under `conformance/` read whole -> `expect.findings`, [{at, reason}] in this order: groups_missing (no resource `config` with `config.groups`; nothing else is checked), groups_invalid (the declaration is invalid; nothing else is checked), then for config, set/<g> for each hot or reach group in order, confirm, cancel, extend, persist and change: resource_missing; else resource_shape (a template parameter; config not a non-optional state of a packed type; an operation not of kind operation, optional other than persist's true, fanout not forbidden, idempotent not false, serving not exclusive, replies not one, or a request, response or error that is not one packed type; change not a non-optional event of ConfigChangeEvent from a revision of the standard schema, `standard_schema` below, with rate burst(600/h) and retention 7d, or from its first revision where a group holds an enum or a fixed parameter); else config_derivation (a type whose fields are not its derivation's: the same items in the same order, a marker for a marker, each field with the same name, type, width, optional and type members, a decimal compared as a value, descriptions and the types' own names aside); for config alone, then freshness (no freshness.ttl_s above 0 on it, or uses lacking freshness.v2); then each other resource whose template is `set` or begins `set/`, in byte order: set_not_settable; then each resource other than config holding `config.groups`, in byte order: groups_place. `standard_schema` names config.v2.json, its artifact id (the sha256 of its JCS bytes) and `revisions`, each revision's id in order, the file's last, and `contract_groups` the declared groups of the test contract.",
   "schema": {
     "description": "config.v2's declarations: the test contract's group types, and types each case's group shows a rule with",
     "types": {
@@ -338,12 +338,117 @@
             "maximum": 20
           }
         ]
+      },
+      "Tx": {
+        "description": "What the transmitter sends with",
+        "fields": [
+          {
+            "name": "power_dbm",
+            "type": "fixed",
+            "minimum": "-9",
+            "maximum": "22.0",
+            "resolution": "0.50",
+            "description": "The output power"
+          },
+          {
+            "name": "mode",
+            "type": "enum",
+            "values": [
+              "lora",
+              "fsk",
+              "ook"
+            ],
+            "description": "The modulation"
+          },
+          {
+            "name": "sf",
+            "type": "int",
+            "minimum": 7,
+            "maximum": 12,
+            "description": "The LoRa spreading factor"
+          },
+          {
+            "name": "boost",
+            "type": "bool",
+            "description": "Whether the receiver's boosted gain is on"
+          }
+        ]
+      },
+      "Band": {
+        "description": "Where the radio transmits",
+        "fields": [
+          {
+            "name": "centre_mhz",
+            "type": "fixed",
+            "minimum": "863",
+            "maximum": "870",
+            "resolution": "0.025",
+            "description": "The channel's centre"
+          }
+        ]
+      },
+      "Escaped": {
+        "fields": [
+          {
+            "name": "mode",
+            "type": "enum",
+            "values": [
+              "a",
+              "b"
+            ],
+            "escape": true
+          }
+        ]
+      },
+      "Unescaped": {
+        "fields": [
+          {
+            "name": "mode",
+            "type": "enum",
+            "values": [
+              "a",
+              "b"
+            ],
+            "escape": false
+          }
+        ]
+      },
+      "Widened": {
+        "fields": [
+          {
+            "name": "mode",
+            "type": "enum",
+            "values": [
+              "a",
+              "b"
+            ],
+            "width": 4
+          }
+        ]
+      },
+      "FixedRes": {
+        "fields": [
+          {
+            "name": "gain",
+            "type": "fixed",
+            "minimum": "0",
+            "maximum": "10",
+            "resolution": "0.5",
+            "reserved": [
+              "not_available"
+            ]
+          }
+        ]
       }
     }
   },
   "standard_schema": {
     "file": "config.v2.json",
-    "id": "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
+    "id": "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0",
+    "revisions": [
+      "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1",
+      "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
+    ]
   },
   "contract_groups": [
     {
@@ -4378,7 +4483,7 @@
       }
     },
     {
-      "note": "a fixed field: int and bool alone at 0.1",
+      "note": "a fixed-point parameter: its bounds and its resolution declared, 21 values in 5 bits, and its field in the Record and in SetFixed (§2.2, §3)",
       "groups": [
         {
           "name": "gain",
@@ -4387,17 +4492,267 @@
         }
       ],
       "expect": {
-        "declaration": "invalid",
-        "reasons": [
+        "declaration": "declared",
+        "groups": [
           {
-            "entry": 0,
-            "reason": "group_type"
+            "name": "gain",
+            "class": "hot",
+            "type": "Fixed",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "gain",
+                "kind": "fixed",
+                "minimum": "0",
+                "maximum": "10",
+                "resolution": "0.5",
+                "width": 5,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
           }
-        ]
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "gain__writable",
+                "type": "bool"
+              },
+              {
+                "name": "gain__pending",
+                "type": "bool"
+              },
+              {
+                "name": "gain__last",
+                "type": "bool"
+              },
+              {
+                "name": "gain__gain__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "gain__gain__differs",
+                "type": "bool"
+              },
+              {
+                "name": "gain__gain",
+                "type": "fixed",
+                "minimum": "0",
+                "maximum": "10",
+                "resolution": "0.5",
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetFixed": {
+            "fields": [
+              {
+                "name": "gain",
+                "type": "fixed",
+                "minimum": "0",
+                "maximum": "10",
+                "resolution": "0.5",
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 7,
+            "sha256": "53cc8de48d16a8e0ed8afe9e034430976b89b5d7484537c550caaabfeba968a7",
+            "min_bits": 97,
+            "max_bits": 310
+          },
+          "SetFixed": {
+            "tag": 9,
+            "sha256": "451eeb5c50469852c780cc566442384c55fd44e78d398674a7015d7d7ca13be9",
+            "min_bits": 6,
+            "max_bits": 139
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
       }
     },
     {
-      "note": "an enum field",
+      "note": "an enum parameter: its values declared, in order, and its field in the Record and in SetMode (§2.2, §3)",
       "groups": [
         {
           "name": "mode",
@@ -4406,13 +4761,268 @@
         }
       ],
       "expect": {
-        "declaration": "invalid",
-        "reasons": [
+        "declaration": "declared",
+        "groups": [
           {
-            "entry": 0,
-            "reason": "group_type"
+            "name": "mode",
+            "class": "hot",
+            "type": "Mode",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "mode",
+                "kind": "enum",
+                "minimum": null,
+                "maximum": null,
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "width": 1,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
           }
-        ]
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "mode__writable",
+                "type": "bool"
+              },
+              {
+                "name": "mode__pending",
+                "type": "bool"
+              },
+              {
+                "name": "mode__last",
+                "type": "bool"
+              },
+              {
+                "name": "mode__mode__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "mode__mode__differs",
+                "type": "bool"
+              },
+              {
+                "name": "mode__mode",
+                "type": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetMode": {
+            "fields": [
+              {
+                "name": "mode",
+                "type": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 7,
+            "sha256": "484ef5569a4f082644cdbebdbd8ddb1f4b592d63d47eb9ab22f6617040756e67",
+            "min_bits": 97,
+            "max_bits": 306
+          },
+          "SetMode": {
+            "tag": 0,
+            "sha256": "567014f99ea4fbf5f9c58e015f038b96ed1ae80b066375305af78dc6a26272b0",
+            "min_bits": 6,
+            "max_bits": 135
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
       }
     },
     {
@@ -4754,7 +5364,7 @@
         {
           "name": "Duty",
           "class": "warm",
-          "type": "packed:Fixed",
+          "type": "packed:Opt",
           "units": 3,
           "sensitive": 3,
           "doc": "x"
@@ -4821,6 +5431,1399 @@
             "reason": "group_name"
           }
         ]
+      }
+    },
+    {
+      "note": "an enum with an escape: a parameter's value is always one of its names (§2.2)",
+      "groups": [
+        {
+          "name": "mode",
+          "class": "hot",
+          "type": "packed:Escaped"
+        }
+      ],
+      "expect": {
+        "declaration": "invalid",
+        "reasons": [
+          {
+            "entry": 0,
+            "reason": "group_type"
+          }
+        ]
+      }
+    },
+    {
+      "note": "an enum whose escape is false declares none: read as one with no such member",
+      "groups": [
+        {
+          "name": "mode",
+          "class": "hot",
+          "type": "packed:Unescaped"
+        }
+      ],
+      "expect": {
+        "declaration": "declared",
+        "groups": [
+          {
+            "name": "mode",
+            "class": "hot",
+            "type": "Unescaped",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "mode",
+                "kind": "enum",
+                "minimum": null,
+                "maximum": null,
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "width": 1,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
+          }
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "mode__writable",
+                "type": "bool"
+              },
+              {
+                "name": "mode__pending",
+                "type": "bool"
+              },
+              {
+                "name": "mode__last",
+                "type": "bool"
+              },
+              {
+                "name": "mode__mode__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "mode__mode__differs",
+                "type": "bool"
+              },
+              {
+                "name": "mode__mode",
+                "type": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetUnescaped": {
+            "fields": [
+              {
+                "name": "mode",
+                "type": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 7,
+            "sha256": "484ef5569a4f082644cdbebdbd8ddb1f4b592d63d47eb9ab22f6617040756e67",
+            "min_bits": 97,
+            "max_bits": 306
+          },
+          "SetUnescaped": {
+            "tag": 0,
+            "sha256": "567014f99ea4fbf5f9c58e015f038b96ed1ae80b066375305af78dc6a26272b0",
+            "min_bits": 6,
+            "max_bits": 135
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
+      }
+    },
+    {
+      "note": "an enum with a width, here wider than its two names need",
+      "groups": [
+        {
+          "name": "mode",
+          "class": "hot",
+          "type": "packed:Widened"
+        }
+      ],
+      "expect": {
+        "declaration": "invalid",
+        "reasons": [
+          {
+            "entry": 0,
+            "reason": "group_type"
+          }
+        ]
+      }
+    },
+    {
+      "note": "a fixed-point field with a reserved code",
+      "groups": [
+        {
+          "name": "gain",
+          "class": "hot",
+          "type": "packed:FixedRes"
+        }
+      ],
+      "expect": {
+        "declaration": "invalid",
+        "reasons": [
+          {
+            "entry": 0,
+            "reason": "group_type"
+          }
+        ]
+      }
+    },
+    {
+      "note": "a unit for a fixed-point parameter",
+      "groups": [
+        {
+          "name": "gain",
+          "class": "hot",
+          "type": "packed:Fixed",
+          "units": {
+            "gain": "dB"
+          }
+        }
+      ],
+      "expect": {
+        "declaration": "declared",
+        "groups": [
+          {
+            "name": "gain",
+            "class": "hot",
+            "type": "Fixed",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "gain",
+                "kind": "fixed",
+                "minimum": "0",
+                "maximum": "10",
+                "resolution": "0.5",
+                "width": 5,
+                "unit": "dB",
+                "sensitive": false
+              }
+            ]
+          }
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "gain__writable",
+                "type": "bool"
+              },
+              {
+                "name": "gain__pending",
+                "type": "bool"
+              },
+              {
+                "name": "gain__last",
+                "type": "bool"
+              },
+              {
+                "name": "gain__gain__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "gain__gain__differs",
+                "type": "bool"
+              },
+              {
+                "name": "gain__gain",
+                "type": "fixed",
+                "minimum": "0",
+                "maximum": "10",
+                "resolution": "0.5",
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetFixed": {
+            "fields": [
+              {
+                "name": "gain",
+                "type": "fixed",
+                "minimum": "0",
+                "maximum": "10",
+                "resolution": "0.5",
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 7,
+            "sha256": "53cc8de48d16a8e0ed8afe9e034430976b89b5d7484537c550caaabfeba968a7",
+            "min_bits": 97,
+            "max_bits": 310
+          },
+          "SetFixed": {
+            "tag": 9,
+            "sha256": "451eeb5c50469852c780cc566442384c55fd44e78d398674a7015d7d7ca13be9",
+            "min_bits": 6,
+            "max_bits": 139
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
+      }
+    },
+    {
+      "note": "a unit for an enum",
+      "groups": [
+        {
+          "name": "mode",
+          "class": "hot",
+          "type": "packed:Mode",
+          "units": {
+            "mode": "x"
+          }
+        }
+      ],
+      "expect": {
+        "declaration": "invalid",
+        "reasons": [
+          {
+            "entry": 0,
+            "reason": "group_units"
+          }
+        ]
+      }
+    },
+    {
+      "note": "a sensitive enum: its source alone in the Record, its value still settable in SetMode (§2.15)",
+      "groups": [
+        {
+          "name": "mode",
+          "class": "hot",
+          "type": "packed:Mode",
+          "sensitive": [
+            "mode"
+          ]
+        }
+      ],
+      "expect": {
+        "declaration": "declared",
+        "groups": [
+          {
+            "name": "mode",
+            "class": "hot",
+            "type": "Mode",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "mode",
+                "kind": "enum",
+                "minimum": null,
+                "maximum": null,
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "width": 1,
+                "unit": null,
+                "sensitive": true
+              }
+            ]
+          }
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "mode__writable",
+                "type": "bool"
+              },
+              {
+                "name": "mode__pending",
+                "type": "bool"
+              },
+              {
+                "name": "mode__last",
+                "type": "bool"
+              },
+              {
+                "name": "mode__mode__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetMode": {
+            "fields": [
+              {
+                "name": "mode",
+                "type": "enum",
+                "values": [
+                  "a",
+                  "b"
+                ],
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 5,
+            "sha256": "3bac90b89cdcf5ca84f776a8197d11a028ed16c8b30a067352ecfcbee5a53da5",
+            "min_bits": 95,
+            "max_bits": 303
+          },
+          "SetMode": {
+            "tag": 0,
+            "sha256": "567014f99ea4fbf5f9c58e015f038b96ed1ae80b066375305af78dc6a26272b0",
+            "min_bits": 6,
+            "max_bits": 135
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
+      }
+    },
+    {
+      "note": "the four kinds in one hot group, and a reach group of a fixed-point parameter: a declared 22.0 and 0.50 are written 22 and 0.5, their shortest form, in the groups and in the derived fields (§3)",
+      "groups": [
+        {
+          "name": "tx",
+          "class": "hot",
+          "type": "packed:Tx",
+          "units": {
+            "power_dbm": "dBm"
+          }
+        },
+        {
+          "name": "band",
+          "class": "reach",
+          "type": "packed:Band",
+          "units": {
+            "centre_mhz": "MHz"
+          }
+        }
+      ],
+      "expect": {
+        "declaration": "declared",
+        "groups": [
+          {
+            "name": "tx",
+            "class": "hot",
+            "type": "Tx",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "power_dbm",
+                "kind": "fixed",
+                "minimum": "-9",
+                "maximum": "22",
+                "resolution": "0.5",
+                "width": 6,
+                "unit": "dBm",
+                "sensitive": false
+              },
+              {
+                "name": "mode",
+                "kind": "enum",
+                "minimum": null,
+                "maximum": null,
+                "values": [
+                  "lora",
+                  "fsk",
+                  "ook"
+                ],
+                "width": 2,
+                "unit": null,
+                "sensitive": false
+              },
+              {
+                "name": "sf",
+                "kind": "int",
+                "minimum": 7,
+                "maximum": 12,
+                "width": 3,
+                "unit": null,
+                "sensitive": false
+              },
+              {
+                "name": "boost",
+                "kind": "bool",
+                "minimum": null,
+                "maximum": null,
+                "width": 1,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
+          },
+          {
+            "name": "band",
+            "class": "reach",
+            "type": "Band",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "centre_mhz",
+                "kind": "fixed",
+                "minimum": "863",
+                "maximum": "870",
+                "resolution": "0.025",
+                "width": 9,
+                "unit": "MHz",
+                "sensitive": false
+              }
+            ]
+          }
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "tx__writable",
+                "type": "bool"
+              },
+              {
+                "name": "tx__pending",
+                "type": "bool"
+              },
+              {
+                "name": "tx__last",
+                "type": "bool"
+              },
+              {
+                "name": "tx__power_dbm__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "tx__power_dbm__differs",
+                "type": "bool"
+              },
+              {
+                "name": "tx__power_dbm",
+                "type": "fixed",
+                "minimum": "-9",
+                "maximum": "22",
+                "resolution": "0.5",
+                "optional": true
+              },
+              {
+                "name": "tx__mode__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "tx__mode__differs",
+                "type": "bool"
+              },
+              {
+                "name": "tx__mode",
+                "type": "enum",
+                "values": [
+                  "lora",
+                  "fsk",
+                  "ook"
+                ],
+                "optional": true
+              },
+              {
+                "name": "tx__sf__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "tx__sf__differs",
+                "type": "bool"
+              },
+              {
+                "name": "tx__sf",
+                "type": "int",
+                "minimum": 7,
+                "maximum": 12,
+                "optional": true
+              },
+              {
+                "name": "tx__boost__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "tx__boost__differs",
+                "type": "bool"
+              },
+              {
+                "name": "tx__boost",
+                "type": "bool",
+                "optional": true
+              },
+              {
+                "name": "band__writable",
+                "type": "bool"
+              },
+              {
+                "name": "band__pending",
+                "type": "bool"
+              },
+              {
+                "name": "band__last",
+                "type": "bool"
+              },
+              {
+                "name": "band__centre_mhz__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "band__centre_mhz__differs",
+                "type": "bool"
+              },
+              {
+                "name": "band__centre_mhz",
+                "type": "fixed",
+                "minimum": "863",
+                "maximum": "870",
+                "resolution": "0.025",
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetTx": {
+            "fields": [
+              {
+                "name": "power_dbm",
+                "type": "fixed",
+                "minimum": "-9",
+                "maximum": "22",
+                "resolution": "0.5",
+                "optional": true
+              },
+              {
+                "name": "mode",
+                "type": "enum",
+                "values": [
+                  "lora",
+                  "fsk",
+                  "ook"
+                ],
+                "optional": true
+              },
+              {
+                "name": "sf",
+                "type": "int",
+                "minimum": 7,
+                "maximum": 12,
+                "optional": true
+              },
+              {
+                "name": "boost",
+                "type": "bool",
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "SetBand": {
+            "fields": [
+              {
+                "name": "centre_mhz",
+                "type": "fixed",
+                "minimum": "863",
+                "maximum": "870",
+                "resolution": "0.025",
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 13,
+            "sha256": "c286b204310694ef7bdc3c8b396bdfcac4bec9f0d99255246911bf0f1062e26d",
+            "min_bits": 112,
+            "max_bits": 349
+          },
+          "SetTx": {
+            "tag": 3,
+            "sha256": "28e66a199c00783a036d77866382041c549607f7b8f9b47ab523220ec5d19a53",
+            "min_bits": 9,
+            "max_bits": 149
+          },
+          "SetBand": {
+            "tag": 15,
+            "sha256": "b1e65ae604192f6d1252c4296e96532aeb776e977b5046a7cfe57aa6c5047f0f",
+            "min_bits": 6,
+            "max_bits": 143
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
       }
     }
   ],
@@ -5009,7 +7012,7 @@
         "type": {
           "kind": "jsonschema",
           "name": "ConfigChangeEvent",
-          "schema": "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
+          "schema": "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
         },
         "rate": "burst(600/h)",
         "retention": "7d"
@@ -7608,6 +9611,3215 @@
             "reason": "groups_place"
           }
         ]
+      }
+    },
+    {
+      "note": "the standard schema's first revision, and no enum or fixed-point parameter: no finding, since both revisions are the profile's (§3)",
+      "resources": {
+        "change": {
+          "kind": "event",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "type": {
+            "kind": "jsonschema",
+            "name": "ConfigChangeEvent",
+            "schema": "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
+          },
+          "rate": "burst(600/h)",
+          "retention": "7d"
+        }
+      },
+      "expect": {
+        "findings": []
+      }
+    },
+    {
+      "note": "a seventh group with an enum and a fixed-point parameter, the second revision: no finding",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "tx",
+                "class": "hot",
+                "type": "packed:Tx",
+                "units": {
+                  "power_dbm": "dBm"
+                }
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/tx": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetTx",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        }
+      },
+      "types": {
+        "Tx": {
+          "description": "What the transmitter sends with",
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22.0",
+              "resolution": "0.50",
+              "description": "The output power"
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "description": "The modulation"
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "description": "The LoRa spreading factor"
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "description": "Whether the receiver's boosted gain is on"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__writable",
+              "type": "bool"
+            },
+            {
+              "name": "tx__pending",
+              "type": "bool"
+            },
+            {
+              "name": "tx__last",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__power_dbm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "tx__mode__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__mode__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__boost__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__boost__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__boost",
+              "type": "bool",
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetTx": {
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": []
+      }
+    },
+    {
+      "note": "the same on the first revision, whose values hold no string: resource_shape on change (§2.2)",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "tx",
+                "class": "hot",
+                "type": "packed:Tx",
+                "units": {
+                  "power_dbm": "dBm"
+                }
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/tx": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetTx",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        },
+        "change": {
+          "kind": "event",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "type": {
+            "kind": "jsonschema",
+            "name": "ConfigChangeEvent",
+            "schema": "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
+          },
+          "rate": "burst(600/h)",
+          "retention": "7d"
+        }
+      },
+      "types": {
+        "Tx": {
+          "description": "What the transmitter sends with",
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22.0",
+              "resolution": "0.50",
+              "description": "The output power"
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "description": "The modulation"
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "description": "The LoRa spreading factor"
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "description": "Whether the receiver's boosted gain is on"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__writable",
+              "type": "bool"
+            },
+            {
+              "name": "tx__pending",
+              "type": "bool"
+            },
+            {
+              "name": "tx__last",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__power_dbm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "tx__mode__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__mode__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__boost__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__boost__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__boost",
+              "type": "bool",
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetTx": {
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": [
+          {
+            "at": "change",
+            "reason": "resource_shape"
+          }
+        ]
+      }
+    },
+    {
+      "note": "SetTx's enum with two values exchanged: config_derivation on set/tx alone",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "tx",
+                "class": "hot",
+                "type": "packed:Tx",
+                "units": {
+                  "power_dbm": "dBm"
+                }
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/tx": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetTx",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        }
+      },
+      "types": {
+        "Tx": {
+          "description": "What the transmitter sends with",
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22.0",
+              "resolution": "0.50",
+              "description": "The output power"
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "description": "The modulation"
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "description": "The LoRa spreading factor"
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "description": "Whether the receiver's boosted gain is on"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__writable",
+              "type": "bool"
+            },
+            {
+              "name": "tx__pending",
+              "type": "bool"
+            },
+            {
+              "name": "tx__last",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__power_dbm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "tx__mode__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__mode__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__boost__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__boost__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__boost",
+              "type": "bool",
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetTx": {
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "fsk",
+                "lora",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": [
+          {
+            "at": "set/tx",
+            "reason": "config_derivation"
+          }
+        ]
+      }
+    },
+    {
+      "note": "SetTx's resolution halved",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "tx",
+                "class": "hot",
+                "type": "packed:Tx",
+                "units": {
+                  "power_dbm": "dBm"
+                }
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/tx": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetTx",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        }
+      },
+      "types": {
+        "Tx": {
+          "description": "What the transmitter sends with",
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22.0",
+              "resolution": "0.50",
+              "description": "The output power"
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "description": "The modulation"
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "description": "The LoRa spreading factor"
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "description": "Whether the receiver's boosted gain is on"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__writable",
+              "type": "bool"
+            },
+            {
+              "name": "tx__pending",
+              "type": "bool"
+            },
+            {
+              "name": "tx__last",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__power_dbm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "tx__mode__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__mode__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__boost__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__boost__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__boost",
+              "type": "bool",
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetTx": {
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.25",
+              "optional": true
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": [
+          {
+            "at": "set/tx",
+            "reason": "config_derivation"
+          }
+        ]
+      }
+    },
+    {
+      "note": "SetTx's bounds spelt 22.0 and 0.50, where the derivation writes 22 and 0.5: no finding, since a decimal is compared as a value (core §9.8)",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "tx",
+                "class": "hot",
+                "type": "packed:Tx",
+                "units": {
+                  "power_dbm": "dBm"
+                }
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/tx": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetTx",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        }
+      },
+      "types": {
+        "Tx": {
+          "description": "What the transmitter sends with",
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22.0",
+              "resolution": "0.50",
+              "description": "The output power"
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "description": "The modulation"
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "description": "The LoRa spreading factor"
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "description": "Whether the receiver's boosted gain is on"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__writable",
+              "type": "bool"
+            },
+            {
+              "name": "tx__pending",
+              "type": "bool"
+            },
+            {
+              "name": "tx__last",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__power_dbm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22",
+              "resolution": "0.5",
+              "optional": true
+            },
+            {
+              "name": "tx__mode__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__mode__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__sf__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "tx__boost__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "tx__boost__differs",
+              "type": "bool"
+            },
+            {
+              "name": "tx__boost",
+              "type": "bool",
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetTx": {
+          "fields": [
+            {
+              "name": "power_dbm",
+              "type": "fixed",
+              "minimum": "-9",
+              "maximum": "22.0",
+              "resolution": "0.50",
+              "optional": true
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "values": [
+                "lora",
+                "fsk",
+                "ook"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sf",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "boost",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": []
       }
     }
   ]

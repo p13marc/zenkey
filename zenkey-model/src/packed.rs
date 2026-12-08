@@ -252,6 +252,14 @@ impl std::fmt::Display for Decimal {
     }
 }
 
+impl serde::Serialize for Decimal {
+    /// Its shortest form, a string: how a declaration and core §7.6's
+    /// JSON reading spell a decimal.
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
 impl std::str::FromStr for Decimal {
     type Err = WriteRefusal;
 
@@ -1221,6 +1229,19 @@ pub fn int_value(code: u64, minimum: i64, maximum: i64) -> Result<i128, ReadRefu
         return Err(ReadRefusal::Code);
     }
     Ok(i128::from(minimum) + i128::from(code))
+}
+
+/// How many values a `fixed` field holds, `(maximum − minimum) /
+/// resolution + 1` (core §7.6): `None` when `minimum` is above `maximum`,
+/// or `resolution` is not above 0 or does not divide their difference,
+/// which E039 and E040 refuse in a declaration.
+#[must_use]
+pub fn fixed_values(minimum: &Decimal, maximum: &Decimal, resolution: &Decimal) -> Option<u128> {
+    if minimum > maximum || !resolution.is_positive() {
+        return None;
+    }
+    let steps = maximum.sub(minimum).div_exact(resolution)?;
+    (steps + BigInt::one()).to_u128()
 }
 
 /// A `fixed` field's code for `x`: round((x − `minimum`) / `resolution`),

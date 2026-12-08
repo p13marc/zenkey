@@ -1156,8 +1156,9 @@ def _config_v2_derive(path: Path) -> list[Result]:
     out: list[Result] = []
     docs = c2.Docs([("schema", d["schema"])])
     std = c2.standard_schema_id()
-    out.append(_check("v2 derive: the standard schema's id is config.v2.json's JCS bytes' (§3)",
-                      [d["standard_schema"]["file"], std], ["config.v2.json", d["standard_schema"]["id"]]))
+    out.append(_check("v2 derive: the standard schema's id is config.v2.json's JCS bytes', its last revision's "
+                      "(§3)", [d["standard_schema"]["file"], std, c2.standard_schema_ids()],
+                      ["config.v2.json", d["standard_schema"]["id"], d["standard_schema"]["revisions"]]))
     k = load_contract(path.parent.parent / "contracts" / "rfcfg.v1.toml", check_file_name=True)
     res, _, kd = c2.resolved(k)
     groups = c2.read_groups(res["config"]["annotations"]["config.groups"], kd).expect().get("groups")
@@ -1201,20 +1202,7 @@ def _config_v2_records(path: Path) -> list[Result]:
     from . import packed, zk2c
 
     d = _load_json(path)
-    L = _config_v2_layout(path, d)
-    lo, hi = L.record.bit_bounds()
-    out = [_check("v2 records: the Record's tag, layout hash and bit bounds",
-                  {"tag": L.record.tag, "sha256": L.record.layout_sha256(), "min_bits": lo, "max_bits": hi},
-                  d["layout"])]
-    for i, w in enumerate(d["writes"]):
-        f = c2.state_fields(L, w["state"])
-        raw = L.record.write(f, w["epoch"])
-        st = w["stamp"]
-        s = zk2c.InBand(st["run_width"], st["run"], st["seq"])
-        got = {"fields": f, "bits": L.record.write_bits(f, w["epoch"]), "hex": raw.hex(), "bytes": len(raw),
-               "mutation": zk2c.mutation(s, raw, L.record.tag).hex(), "value": c2.value_form(L, s, raw).hex()}
-        back = c2.read_record(L, L.record.tag, raw, w["epoch"])
-        out.append(_check(f"v2 records, write #{i}: {w['note']}", [got, back], [w["expect"], w["state"]]))
+    out: list[Result] = []
 
     def read(layout: Any, tag: int, hexed: str, epoch: int = 0) -> dict[str, Any]:
         try:
@@ -1222,9 +1210,27 @@ def _config_v2_records(path: Path) -> list[Result]:
         except (packed.Refused, c2.RecordRefused) as e:
             return {"refused": e.token}
 
-    for i, r in enumerate(d["reads"]):
-        out.append(_check(f"v2 records, read #{i}: {r['note']}", read(L, r["tag"], r["hex"], r["epoch"]),
-                          r["expect"]))
+    def section(L: Any, sec: dict[str, Any], name: str) -> None:
+        lo, hi = L.record.bit_bounds()
+        out.append(_check(f"v2 records{name}: the Record's tag, layout hash and bit bounds",
+                          {"tag": L.record.tag, "sha256": L.record.layout_sha256(), "min_bits": lo, "max_bits": hi},
+                          sec["layout"]))
+        for i, w in enumerate(sec["writes"]):
+            f = c2.state_fields(L, w["state"])
+            raw = L.record.write(f, w["epoch"])
+            st = w["stamp"]
+            s = zk2c.InBand(st["run_width"], st["run"], st["seq"])
+            got = {"fields": f, "bits": L.record.write_bits(f, w["epoch"]), "hex": raw.hex(), "bytes": len(raw),
+                   "mutation": zk2c.mutation(s, raw, L.record.tag).hex(), "value": c2.value_form(L, s, raw).hex()}
+            back = c2.read_record(L, L.record.tag, raw, w["epoch"])
+            out.append(_check(f"v2 records{name}, write #{i}: {w['note']}", [got, back], [w["expect"], w["state"]]))
+        for i, r in enumerate(sec["reads"]):
+            out.append(_check(f"v2 records{name}, read #{i}: {r['note']}", read(L, r["tag"], r["hex"], r["epoch"]),
+                              r["expect"]))
+
+    section(_config_v2_layout(path, d), d, "")
+    # Text 0.7: a declaration of the four kinds, as derive.json declares it.
+    section(c2.Layout.of(c2.Declaration.of_declared(d["kinds"]["groups"])), d["kinds"], ", kinds")
     g = d["growth"]
     revs = {rev: c2.Layout.of(c2.Declaration.of_declared(items)) for rev, items in g["groups"].items()}
     out.append(_check("v2 records, growth: the Record's tag is the earlier revision's (core §7.6, §3 \"Growth\")",
@@ -1251,25 +1257,31 @@ def _config_v2_validation(path: Path) -> list[Result]:
     from . import zk2c
 
     d = _load_json(path)
-    L = _config_v2_layout(path, d)
     st = d["stamp"]
     s = zk2c.InBand(st["run_width"], st["run"], st["seq"])
-    out = [_check("v2 validation: Error's tag", L.error.tag, d["error_tag"])]
-    for i, c in enumerate(d["cases"]):
-        req, r = c2.check_request(L, c["op"], c.get("group"), bytes.fromhex(c["hex"]), c2.Facts.of(c["state"]),
-                                  c.get("encoding"))
-        got: list[Any] = [{"accepted": True} if r is None else
-                          {"refused": r.expect(), "reply_err": c2.error_form(L, s, r).hex()}]
-        want: list[Any] = [c["expect"]]
-        if c["fields"] is not None:
-            rec = L.set_type(c["group"]) if c["op"] == "set" else L.control
-            got += [req, zk2c.request(rec.write(c["fields"]), rec.tag).hex()]
-            want += [c["fields"], c["hex"]]
-        out.append(_check(f"v2 validation #{i} {c['op']}: {c['note']}", got, want))
-    for i, c in enumerate(d["desired"]):
-        r = c2.check_desired(L, c["document"], tuple(c["writable"]))
-        out.append(_check(f"v2 validation, desired #{i}: {c['note']}",
-                          {"accepted": True} if r is None else {"refused": r}, c["expect"]))
+    out: list[Result] = []
+
+    def section(L: Any, sec: dict[str, Any], name: str) -> None:
+        out.append(_check(f"v2 validation{name}: Error's tag", L.error.tag, d["error_tag"]))
+        for i, c in enumerate(sec["cases"]):
+            req, r = c2.check_request(L, c["op"], c.get("group"), bytes.fromhex(c["hex"]), c2.Facts.of(c["state"]),
+                                      c.get("encoding"))
+            got: list[Any] = [{"accepted": True} if r is None else
+                              {"refused": r.expect(), "reply_err": c2.error_form(L, s, r).hex()}]
+            want: list[Any] = [c["expect"]]
+            if c["fields"] is not None:
+                rec = L.set_type(c["group"]) if c["op"] == "set" else L.control
+                got += [req, zk2c.request(rec.write(c["fields"]), rec.tag).hex()]
+                want += [c["fields"], c["hex"]]
+            out.append(_check(f"v2 validation{name} #{i} {c['op']}: {c['note']}", got, want))
+        for i, c in enumerate(sec["desired"]):
+            r = c2.check_desired(L, c["document"], tuple(c["writable"]))
+            out.append(_check(f"v2 validation{name}, desired #{i}: {c['note']}",
+                              {"accepted": True} if r is None else {"refused": r}, c["expect"]))
+
+    section(_config_v2_layout(path, d), d, "")
+    # Text 0.7: a declaration of the four kinds, as derive.json declares it.
+    section(c2.Layout.of(c2.Declaration.of_declared(d["kinds"]["groups"])), d["kinds"], ", kinds")
     return out
 
 
@@ -1296,16 +1308,19 @@ def _config_v2_lifecycle(path: Path) -> list[Result]:
     from . import config_v2 as c2
 
     d = _load_json(path)
-    L = _config_v2_layout(path, d)
     out: list[Result] = []
-    for i, c in enumerate(d["cases"]):
-        core, results = c2.core_of_setup(L, c["setup"])
-        got, want = [c2.step_expect(L, core.start_step)], [c["start"]]
-        for s in c["steps"]:
-            g = c2.step_expect(L, c2.run_step(core, results, s))
-            got.append(g)
-            want.append(s["expect"])
-        out.append(_check(f"v2 lifecycle #{i}: {c['note']}", got, want))
+    # Text 0.7: `kinds`, a declaration of the four kinds, as derive.json declares it.
+    for name, L, cases in (("", _config_v2_layout(path, d), d["cases"]),
+                           (", kinds", c2.Layout.of(c2.Declaration.of_declared(d["kinds"]["groups"])),
+                            d["kinds"]["cases"])):
+        for i, c in enumerate(cases):
+            core, results = c2.core_of_setup(L, c["setup"])
+            got, want = [c2.step_expect(L, core.start_step)], [c["start"]]
+            for s in c["steps"]:
+                g = c2.step_expect(L, c2.run_step(core, results, s))
+                got.append(g)
+                want.append(s["expect"])
+            out.append(_check(f"v2 lifecycle{name} #{i}: {c['note']}", got, want))
     return out
 
 
@@ -5912,15 +5927,21 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
     stated = [(r["file"].split("/")[-1], r["at"]) for r in s["stated"] if r["tag"] == 0]
     out.append(("core 0.117's survey, recomputed over spec/, examples/zk2/ (its .history) and "
                 "zenkey/tests/contracts/: 287 declarations with no finding of their own in 97 files, the entry's "
-                "count; at the tag 0, the two cases' types and frame/layouts.json's Tick, as the entry says; and "
-                "derive.json case 2's derived Record (F-619), which the entry names since the mend after round 126",
+                "count, and 308 since config.v2 0.7's derive.json added six group types and five contracts of "
+                "three types each (#1235); at the tag 0, the two cases' types and frame/layouts.json's Tick, as the "
+                "entry says; and derive.json case 2's derived Record (F-619), which the entry names since the mend "
+                "after round 126, and since config.v2 0.7 three derived Set types of one two-valued enum, which "
+                "E051 does not read either",
                 [len(clean), len({r["file"] for r in clean}), zero, stated]
                 + missing(log, "287 declarations in 97 files, each published bundle's included.",
                           "- **`frame/layouts.json`'s `Tick`** has it.",
                           "`config.v2`'s `derive.json` case 2 derives one at 0, and its contract loads."),
-                [287, 97, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
+                [308, 97, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
                            ("tag.json", "Unnamed", False), ("tag.json", "Zero", False)],
-                 [("derive.json", "/cases[2]/expect/derived/Record")]]))
+                 [("derive.json", "/cases[2]/expect/derived/Record"),
+                  ("derive.json", "/cases[30]/expect/derived/SetMode"),
+                  ("derive.json", "/cases[50]/expect/derived/SetUnescaped"),
+                  ("derive.json", "/cases[55]/expect/derived/SetMode")]]))
     der = _load_json(spec / "profiles" / "config" / "conformance" / "v2" / "derive.json")
     decl = c2.read_groups(der["cases"][2]["groups"], c2.Docs([("schema", der["schema"])]))
     v2c = flat("profiles/config/v2.md")
@@ -13332,15 +13353,15 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
     val, win = _load_json(fx / "validation.json"), _load_json(fx / "window.json")
     life, red = _load_json(fx / "lifecycle.json"), _load_json(fx / "redaction.json")
     out: list[tuple[str, Any, Any]] = []
-    out.append(("config.v2 0.1's entry: derive.json 49 declarations and 33 contracts, records.json 16 writes, 28 "
-                "reads and 4 across two revisions, validation.json 65 requests and 18 documents (67 since 0.4's "
-                "two, round 105), window.json 15, lifecycle.json 17 sequences of 61 steps, redaction.json 7 and a "
-                "pair",
+    out.append(("config.v2 0.1's entry: derive.json 49 declarations and 33 contracts (57 and 39 since 0.7's eight "
+                "and six, #1235), records.json 16 writes, 28 reads and 4 across two revisions, validation.json 65 "
+                "requests and 18 documents (67 since 0.4's two, round 105), window.json 15, lifecycle.json 17 "
+                "sequences of 61 steps, redaction.json 7 and a pair",
                 [len(der["cases"]), len(der["contracts"]), len(rec["writes"]), len(rec["reads"]),
                  len(rec["growth"]["records"]), len(val["cases"]), len(val["desired"]), len(win["cases"]),
                  len(life["cases"]), sum(len(c["steps"]) for c in life["cases"]), len(red["cases"]),
                  len(red["same_bytes"])],
-                [49, 33, 16, 28, 4, 67, 18, 15, 17, 61, 7, 2]))
+                [57, 39, 16, 28, 4, 67, 18, 15, 17, 61, 7, 2]))
     # zenoh-modem's SX1262, §3's sizes and the binding's §15, through zk2py's
     # own codec and owner.
     k = load_contract(c2.SX1262, check_file_name=True)
@@ -13412,9 +13433,10 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
     every = cases["every check of one entry, each alone, in order"]
     bad = cases["a bad type skips the checks that read it: group_units and group_sensitive need its fields"]
     out.append(("F-484 answered (config.v2 0.2): §2.2's items 3 and 4 check a member's own form whatever the type, "
-                "its keys, items and values beside a valid type, as derive.json does",
+                "its keys, items and values beside a valid type, as derive.json does (0.7, #1235: a unit's key "
+                "names an int or a fixed field)",
                 missing(v2, "3. `group_units`: the member is not a table; or, beside a valid type, a key names no "
-                            "`int` field of it, or a value is not a non-empty string;",
+                            "`int` or `fixed` field of it, or a value is not a non-empty string;",
                         "4. `group_sensitive`: the member is not an array; or, beside a valid type, an item names no "
                         "field of it, or names one twice.",
                         "So `units = 3` is reported beside an invalid type, and `units = {pin = \"\"}` is not.")
@@ -13467,6 +13489,76 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 missing(log, "and its fixtures and scenarios are as they were",
                         "**Recorded: `scenarios-v2.md`'s intro (F-491).**")
                 + missing(scen, "They are `zenctl`'s `config_v2_scenario_13_…` and `config_v2_scenario_14_…`."), []))
+    # config.v2 0.7 (#1235): enum and fixed-point parameters.
+    kr, kv, kl = rec["kinds"], val["kinds"], life["kinds"]
+    K = c2.Layout.of(c2.Declaration.of_declared(kr["groups"]))
+    power, mode = (K.decl.group("tx").param(n) for n in ("power_dbm", "mode"))
+
+    def reads(prm: Any, v: Any) -> Any:
+        return prm.read(v) if prm.holds(v) else None
+
+    out.append(("config.v2 0.7's entry (#1235): the kinds sections, records.json 5 writes and 7 reads, "
+                "validation.json 7 requests and 19 documents, lifecycle.json 3 sequences of 11 steps, each on one "
+                "declaration, derive.json's last case; the standard schema's two revisions, the file the second",
+                [len(kr["writes"]), len(kr["reads"]), len(kv["cases"]), len(kv["desired"]), len(kl["cases"]),
+                 sum(len(c["steps"]) for c in kl["cases"]), kr["groups"] == kv["groups"] == kl["groups"]
+                 == der["cases"][-1]["expect"]["groups"], der["standard_schema"]["revisions"]
+                 == c2.standard_schema_ids(), c2.standard_schema_ids()[0] == c2.STANDARD_SCHEMA_FIRST]
+                + missing(v2, "| 1 | `sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1` | a "
+                              "boolean or an integer |",
+                          f"| 2 | `{c2.standard_schema_id()}` | a boolean, an integer or a string |",
+                          "A contract whose declaration holds an `enum` or a `fixed` parameter lists the second "
+                          "(§2.2). Any other contract may stay on the first: no fingerprint moves.")
+                + missing(log, "## config.v2 0.7"),
+                [5, 7, 7, 19, 3, 11, True, True, True]))
+    out.append(("config.v2 0.7 §2.2 as zk2py reads it: a value is spelt as core §7.6's JSON reading spells its "
+                "field; a fixed-point value is rounded to its code, a tie to the even one, so 14.26 on a grid of "
+                "0.5 is \"14.5\", and \"14.50\", 14.5 and \"1.45e1\" are one value; -9.25 is the minimum and "
+                "-9.26 no value; an enum's value is one of its names, and null, a number and another case are no "
+                "value; a parameter's field is written with its decimals in their shortest form (§3)",
+                [[reads(power, v) for v in ("14.26", "14.50", 14.5, "1.45e1", 14, "-9.25", "-9.26", "22.25", 22.26,
+                                            "+14.5", "error", True, None)],
+                 [reads(mode, v) for v in ("fsk", "LoRa", 1, None)], power.field(True)]
+                + missing(v2, "- **A parameter** is a field of one of four types (core §7.6):",
+                          "**A value's spelling.** A parameter's value is spelt as core §7.6's JSON reading spells "
+                          "its field: - a `bool` is `true` or `false`; - an `int` is an integer; - an `enum` value "
+                          "is its name; - a `fixed` value is its decimal string in its shortest form.",
+                          "- **A fixed-point value** is a string or a number. It is rounded to its code, a tie to "
+                          "the even one. So `14.26` on a grid of `0.5` is `14.5`.",
+                          "- **No value.** A value the field does not take is no value of the parameter. Nor is "
+                          "one with no code.",
+                          "- **Equal values.** Two values are equal when their codes are. An owner holds, compares "
+                          "and reports the value its code reads back. So `\"14.50\"` and `14.5` are one value, "
+                          "spelt `\"14.5\"`.",
+                          "An enum declares no escape, and holds no `width` member.",
+                          "- **Converging** compares codes. An owner MUST take a document's value as the running "
+                          "one when their codes are equal. It MUST set the value the code reads back.",
+                          "A fixed-point field's `minimum`, `maximum` and `resolution` are written in their "
+                          "shortest form (core §7.6). The lint compares a decimal as a value. So `22.0` and `22` "
+                          "are one bound (core §9.8)."),
+                [["14.5", "14.5", "14.5", "14.5", "14", "-9", None, "22", None, None, None, None, None],
+                 ["fsk", None, None, None],
+                 {"name": "power_dbm", "type": "fixed", "minimum": "-9", "maximum": "22", "resolution": "0.5",
+                  "optional": True}]))
+    # A read-back is held as the value its code reads back: the failed undo's is lifecycle.json's
+    # third kinds sequence; a re-mint's refused return has no step there, so it is read here.
+    core, _ = c2.core_of_setup(K, kl["cases"][0]["setup"])
+    held = core.running[("tx", "power_dbm")]
+    same = core.returned({"tx": {"power_dbm": "14.5", "mode": "lora"}},
+                         {"failed": "no", "readback": {"tx": {"power_dbm": "14.50", "mode": "fsk"}}})
+    now_p, now_m = core.running[("tx", "power_dbm")], core.running[("tx", "mode")]
+    moved = core.returned({"tx": {"power_dbm": "14.5"}}, {"failed": "no", "readback": {"tx": {"power_dbm": 9.74}}})
+    out.append(("config.v2 0.7 §2.11 \"A read-back\" as zk2py reads it: a device that would not return to its "
+                "startup values (v1 §2.12) and reads back \"14.50\" holds the 14.5 it held, its source kept, and "
+                "that parameter moves nothing; a name read back that is not the one held is runtime, one revision; "
+                "a read-back off the grid, 9.74, is held as 9.5",
+                [[held.value, held.source], [now_p.value, now_p.source], [now_m.value, now_m.source],
+                 len(same.puts), core.revision, core.running[("tx", "power_dbm")].value, len(moved.puts)]
+                + missing(v2, "**A read-back** is a value like any other (§2.2). An owner MUST hold the value its "
+                              "code reads back. So a device that answers `\"14.50\"` after a failed undo gave the "
+                              "`14.5` held before, and the parameter keeps its source.")
+                + missing(log, "**Added: §2.11, \"A read-back\".**"),
+                [["14.5", "file"], ["14.5", "file"], ["fsk", "runtime"], 1, 2, "9.5", 1]))
     return out
 
 

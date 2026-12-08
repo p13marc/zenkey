@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.3, §2.5 to §2.14, §2.17: sequences of calls, device results and clock instants on one owner of the test contract `contracts/rfcfg.v1.toml` -> what it puts, replies and publishes, on config.v2's wire. Written by an independent reading of the text (Python, standard library), checked, never blessed. config.v1's lifecycle.json holds every rule this file does not restate; these cases hold what config.v2 adds: the record put before the reply, the reply's as-of mark, tokens, times and the forms. setup: service; epoch, E in seconds; runs, the runs the owner takes in order, each {width, run}: its first at the start, the next whenever it takes a new run (the seq or the token counter spent, or a restart); counters, the token counter each run starts at, in the same order; seq_start, the first run's first seq where it is not 0; startup ({group: {parameter: {value, source}}}: the startup file's or the default values), overlay (the persisted layer, {group: {parameter: value}}), floor_s, apply_after_ms (the device states apply_at as the instant the set was received plus this), persist (whether the owner has a persisted layer), writable (the allowlist). `start` is the start: the owner puts its record before its tokens. Each step has t, milliseconds since the Unix epoch on the owner's clock, and do: set (group, fields, the Set<T> request's JSON reading, and hex, the query's payload; call, the O7 metadata {actor, request_id}, or absent), confirm, cancel, extend or persist (fields, a Control's, and hex), due (every act owed at t: the undo when the deadline has come, else each reach apply whose apply_at has come, earliest first), or restart (a new instance, taking the next run; the persisted layer survives it). device lists the device's results for the acts the step makes, in order: \"ok\", {\"refused\": words} for an apply, or {\"failed\": words, \"readback\": {group: {parameter: value}}} for an undo; a missing result is \"ok\". expect.acts lists the device acts, apply or undo. expect.puts lists the record's puts, in order, each {run, seq, record (config.v2's reading, as records.json writes a state), hex (the put's payload: CH form 0, the stamp, the record)}. expect.reply is null for due and restart, else {value: {run, seq, record, hex}} (form 2) or {error: {run, seq, code, cause, app, message, hex}} (form 3, Error's tag, the detail an Error record when app is set). The run and seq are the as-of mark: the run the owner writes under, and the last seq it minted under it, 0 for none. A replayed first answer (§2.14) is the first answer's bytes, its mark included. A message is sent with device_refused alone, the device's words, and never for a change that carries a sensitive value. expect.events lists the change events, each {run, seq, event}: config.v2.json's ConfigChangeEvent, its edits in the contract's order of groups, then of parameters. The owner mints no seq between a put and its reply, and publishes a change's event after its reply, or after its put when no call is answered.",
+  "description": "config.v2 §2.3, §2.5 to §2.14, §2.17: sequences of calls, device results and clock instants on one owner of the test contract `contracts/rfcfg.v1.toml` -> what it puts, replies and publishes, on config.v2's wire. Written by an independent reading of the text (Python, standard library), checked, never blessed. config.v1's lifecycle.json holds every rule this file does not restate; these cases hold what config.v2 adds: the record put before the reply, the reply's as-of mark, tokens, times and the forms. setup: service; epoch, E in seconds; runs, the runs the owner takes in order, each {width, run}: its first at the start, the next whenever it takes a new run (the seq or the token counter spent, or a restart); counters, the token counter each run starts at, in the same order; seq_start, the first run's first seq where it is not 0; startup ({group: {parameter: {value, source}}}: the startup file's or the default values), overlay (the persisted layer, {group: {parameter: value}}), floor_s, apply_after_ms (the device states apply_at as the instant the set was received plus this), persist (whether the owner has a persisted layer), writable (the allowlist). `start` is the start: the owner puts its record before its tokens. Each step has t, milliseconds since the Unix epoch on the owner's clock, and do: set (group, fields, the Set<T> request's JSON reading, and hex, the query's payload; call, the O7 metadata {actor, request_id}, or absent), confirm, cancel, extend or persist (fields, a Control's, and hex), due (every act owed at t: the undo when the deadline has come, else each reach apply whose apply_at has come, earliest first), or restart (a new instance, taking the next run; the persisted layer survives it). device lists the device's results for the acts the step makes, in order: \"ok\", {\"refused\": words} for an apply, or {\"failed\": words, \"readback\": {group: {parameter: value}}} for an undo; a missing result is \"ok\". expect.acts lists the device acts, apply or undo. expect.puts lists the record's puts, in order, each {run, seq, record (config.v2's reading, as records.json writes a state), hex (the put's payload: CH form 0, the stamp, the record)}. expect.reply is null for due and restart, else {value: {run, seq, record, hex}} (form 2) or {error: {run, seq, code, cause, app, message, hex}} (form 3, Error's tag, the detail an Error record when app is set). The run and seq are the as-of mark: the run the owner writes under, and the last seq it minted under it, 0 for none. A replayed first answer (§2.14) is the first answer's bytes, its mark included. A message is sent with device_refused alone, the device's words, and never for a change that carries a sensitive value. expect.events lists the change events, each {run, seq, event}: config.v2.json's ConfigChangeEvent, its edits in the contract's order of groups, then of parameters. The owner mints no seq between a put and its reply, and publishes a change's event after its reply, or after its put when no call is answered. `kinds`: `groups`, a declaration of the four kinds as derive.json declares it (its last case), and `cases` as above, on an owner of that declaration. A step's do is also desire: document, a DesiredConfig bound to the owner (§2.18), refused whole or converged by one set without a window per group whose values differ, by their codes, each the owner's own, with no call metadata, then the report's put; its expect.reply is null. A value is spelt as core §7.6's JSON reading spells its field, in a record, a request's fields and an event's edits. A device's read-back is held as the value its code reads back (§2.2, \"Equal values\").",
   "contract": "contracts/rfcfg.v1.toml",
   "cases": [
     {
@@ -11576,5 +11576,1758 @@
         }
       ]
     }
-  ]
+  ],
+  "kinds": {
+    "groups": [
+      {
+        "name": "tx",
+        "class": "hot",
+        "type": "Tx",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "power_dbm",
+            "kind": "fixed",
+            "minimum": "-9",
+            "maximum": "22",
+            "resolution": "0.5",
+            "width": 6,
+            "unit": "dBm",
+            "sensitive": false
+          },
+          {
+            "name": "mode",
+            "kind": "enum",
+            "minimum": null,
+            "maximum": null,
+            "values": [
+              "lora",
+              "fsk",
+              "ook"
+            ],
+            "width": 2,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "sf",
+            "kind": "int",
+            "minimum": 7,
+            "maximum": 12,
+            "width": 3,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "boost",
+            "kind": "bool",
+            "minimum": null,
+            "maximum": null,
+            "width": 1,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      },
+      {
+        "name": "band",
+        "class": "reach",
+        "type": "Band",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "centre_mhz",
+            "kind": "fixed",
+            "minimum": "863",
+            "maximum": "870",
+            "resolution": "0.025",
+            "width": 9,
+            "unit": "MHz",
+            "sensitive": false
+          }
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "note": "an enum and a fixed-point value set: the record, the reply and the event's edits spell each as core §7.6's JSON reading does, the edits in the contract's order of parameters; then a reach change of a fixed-point value, confirmed (§2.2, §2.9, §2.17)",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "tx": {
+              "power_dbm": {
+                "value": "14.5",
+                "source": "file"
+              },
+              "mode": {
+                "value": "lora",
+                "source": "default"
+              },
+              "sf": {
+                "value": 9,
+                "source": "file"
+              },
+              "boost": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "band": {
+              "centre_mhz": {
+                "value": "868.1",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "start": {
+          "acts": [],
+          "puts": [
+            {
+              "run": 4660,
+              "seq": 0,
+              "record": {
+                "instance": 4660,
+                "revision": 0,
+                "floor_s": 10,
+                "would_be": false,
+                "pending": null,
+                "last": null,
+                "desired": null,
+                "groups": {
+                  "tx": {
+                    "writable": true,
+                    "params": {
+                      "power_dbm": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "14.5"
+                      },
+                      "mode": {
+                        "source": "default",
+                        "differs": false,
+                        "value": "lora"
+                      },
+                      "sf": {
+                        "source": "file",
+                        "differs": false,
+                        "value": 9
+                      },
+                      "boost": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "band": {
+                    "writable": true,
+                    "params": {
+                      "centre_mhz": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "868.1"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "0d12340000000000123400000000000900256f895514ab30"
+            }
+          ],
+          "reply": null,
+          "events": []
+        },
+        "steps": [
+          {
+            "t": 0,
+            "do": "set",
+            "group": "tx",
+            "fields": {
+              "power_dbm": "20",
+              "mode": "fsk",
+              "dry_run": false
+            },
+            "hex": "43f54000",
+            "call": {
+              "actor": "ops",
+              "request_id": "r1"
+            },
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000010000123400000001000908000091a500082ffafb5514ab30"
+                }
+              ],
+              "reply": {
+                "value": {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "4d12340000010000123400000001000908000091a500082ffafb5514ab30"
+                }
+              },
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 2,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 1,
+                    "token": 305438721,
+                    "outcome": "applied",
+                    "edits": [
+                      {
+                        "group": "tx",
+                        "parameter": "power_dbm",
+                        "old": "14.5",
+                        "new": "20"
+                      },
+                      {
+                        "group": "tx",
+                        "parameter": "mode",
+                        "old": "lora",
+                        "new": "fsk"
+                      }
+                    ],
+                    "actor": "ops",
+                    "request_id": "r1"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "t": 1000,
+            "do": "set",
+            "group": "band",
+            "fields": {
+              "centre_mhz": "869.525",
+              "confirm_s": 30,
+              "dry_run": false
+            },
+            "hex": "4fc16003a0",
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 3,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438722,
+                      "groups": [
+                        "band"
+                      ],
+                      "apply_at": 2000,
+                      "deadline": 31000,
+                      "applied": false
+                    },
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d1234000003000012340000000100094000048d2800a000000050000001f8000091a500082ffafb5516ab30"
+                }
+              ],
+              "reply": {
+                "value": {
+                  "run": 4660,
+                  "seq": 3,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438722,
+                      "groups": [
+                        "band"
+                      ],
+                      "apply_at": 2000,
+                      "deadline": 31000,
+                      "applied": false
+                    },
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "4d1234000003000012340000000100094000048d2800a000000050000001f8000091a500082ffafb5516ab30"
+                }
+              },
+              "events": []
+            }
+          },
+          {
+            "t": 2000,
+            "do": "due",
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 4,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438722,
+                      "groups": [
+                        "band"
+                      ],
+                      "apply_at": null,
+                      "deadline": 31000,
+                      "applied": true
+                    },
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "869.525"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d1234000004000012340000000200094000048d280090000001f8000091a500082ffafb5516fc14"
+                }
+              ],
+              "reply": null,
+              "events": []
+            }
+          },
+          {
+            "t": 3000,
+            "do": "confirm",
+            "fields": {
+              "token": 305438722
+            },
+            "hex": "4800001234a00200",
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 5,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "band"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "869.525"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000050000123400000002000908000091a5001027fafb5515fc14"
+                }
+              ],
+              "reply": {
+                "value": {
+                  "run": 4660,
+                  "seq": 5,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "band"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "869.525"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "4d12340000050000123400000002000908000091a5001027fafb5515fc14"
+                }
+              },
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 6,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 2,
+                    "token": 305438722,
+                    "outcome": "confirmed",
+                    "edits": [
+                      {
+                        "group": "band",
+                        "parameter": "centre_mhz",
+                        "old": "868.1",
+                        "new": "869.525"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "note": "desired documents: an off-grid value, 9.74, is set as the value its code reads back, 9.5, in one change, and the report is converged; the same value spelt as a number, and another that rounds to it, converge with no set, their codes being the running value's; a name the enum does not declare refuses the document whole; a tie below the minimum is the minimum (§2.2, §2.18)",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "tx": {
+              "power_dbm": {
+                "value": "14.5",
+                "source": "file"
+              },
+              "mode": {
+                "value": "lora",
+                "source": "default"
+              },
+              "sf": {
+                "value": 9,
+                "source": "file"
+              },
+              "boost": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "band": {
+              "centre_mhz": {
+                "value": "868.1",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "start": {
+          "acts": [],
+          "puts": [
+            {
+              "run": 4660,
+              "seq": 0,
+              "record": {
+                "instance": 4660,
+                "revision": 0,
+                "floor_s": 10,
+                "would_be": false,
+                "pending": null,
+                "last": null,
+                "desired": null,
+                "groups": {
+                  "tx": {
+                    "writable": true,
+                    "params": {
+                      "power_dbm": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "14.5"
+                      },
+                      "mode": {
+                        "source": "default",
+                        "differs": false,
+                        "value": "lora"
+                      },
+                      "sf": {
+                        "source": "file",
+                        "differs": false,
+                        "value": 9
+                      },
+                      "boost": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "band": {
+                    "writable": true,
+                    "params": {
+                      "centre_mhz": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "868.1"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "0d12340000000000123400000000000900256f895514ab30"
+            }
+          ],
+          "reply": null,
+          "events": []
+        },
+        "steps": [
+          {
+            "t": 0,
+            "do": "desire",
+            "document": {
+              "revision": 1,
+              "values": {
+                "tx": {
+                  "power_dbm": "9.74"
+                }
+              }
+            },
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "9.5"
+                          },
+                          "mode": {
+                            "source": "default",
+                            "differs": false,
+                            "value": "lora"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000010000123400000001000908000091a500082fe5895514ab30"
+                },
+                {
+                  "run": 4660,
+                  "seq": 3,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "converged",
+                      "observed_revision": 1,
+                      "refusal": null
+                    },
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "9.5"
+                          },
+                          "mode": {
+                            "source": "default",
+                            "differs": false,
+                            "value": "lora"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000030000123400000001000908000091a5000c800000008bf96255452acc00"
+                }
+              ],
+              "reply": null,
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 2,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 1,
+                    "token": 305438721,
+                    "outcome": "applied",
+                    "edits": [
+                      {
+                        "group": "tx",
+                        "parameter": "power_dbm",
+                        "old": "14.5",
+                        "new": "9.5"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "t": 1000,
+            "do": "desire",
+            "document": {
+              "revision": 2,
+              "values": {
+                "tx": {
+                  "power_dbm": 9.5,
+                  "mode": "lora"
+                }
+              }
+            },
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 4,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "converged",
+                      "observed_revision": 2,
+                      "refusal": null
+                    },
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "9.5"
+                          },
+                          "mode": {
+                            "source": "default",
+                            "differs": false,
+                            "value": "lora"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000040000123400000001000908000091a5000c800000010bf96255452acc00"
+                }
+              ],
+              "reply": null,
+              "events": []
+            }
+          },
+          {
+            "t": 2000,
+            "do": "desire",
+            "document": {
+              "revision": 3,
+              "values": {
+                "tx": {
+                  "power_dbm": "9.26"
+                }
+              }
+            },
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 5,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "converged",
+                      "observed_revision": 3,
+                      "refusal": null
+                    },
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "9.5"
+                          },
+                          "mode": {
+                            "source": "default",
+                            "differs": false,
+                            "value": "lora"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000050000123400000001000908000091a5000c800000018bf96255452acc00"
+                }
+              ],
+              "reply": null,
+              "events": []
+            }
+          },
+          {
+            "t": 3000,
+            "do": "desire",
+            "document": {
+              "revision": 4,
+              "values": {
+                "tx": {
+                  "mode": "gfsk"
+                }
+              }
+            },
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 6,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "refused",
+                      "observed_revision": 4,
+                      "refusal": {
+                        "code": "invalid_request",
+                        "group": "tx",
+                        "parameter": "mode"
+                      }
+                    },
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "9.5"
+                          },
+                          "mode": {
+                            "source": "default",
+                            "differs": false,
+                            "value": "lora"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000060000123400000001000908000091a5000d800000025211bf96255452acc0"
+                }
+              ],
+              "reply": null,
+              "events": []
+            }
+          },
+          {
+            "t": 4000,
+            "do": "desire",
+            "document": {
+              "revision": 5,
+              "values": {
+                "tx": {
+                  "power_dbm": "-9.25",
+                  "boost": true
+                }
+              }
+            },
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 7,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "refused",
+                      "observed_revision": 4,
+                      "refusal": {
+                        "code": "invalid_request",
+                        "group": "tx",
+                        "parameter": "mode"
+                      }
+                    },
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "-9"
+                          },
+                          "mode": {
+                            "source": "default",
+                            "differs": false,
+                            "value": "lora"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000070000123400000002000908000091a50015800000025211bf022557f2acc0"
+                },
+                {
+                  "run": 4660,
+                  "seq": 9,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "tx"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "converged",
+                      "observed_revision": 5,
+                      "refusal": null
+                    },
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "-9"
+                          },
+                          "mode": {
+                            "source": "default",
+                            "differs": false,
+                            "value": "lora"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000090000123400000002000908000091a50014800000028bf022557f2acc00"
+                }
+              ],
+              "reply": null,
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 8,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 2,
+                    "token": 305438722,
+                    "outcome": "applied",
+                    "edits": [
+                      {
+                        "group": "tx",
+                        "parameter": "power_dbm",
+                        "old": "9.5",
+                        "new": "-9"
+                      },
+                      {
+                        "group": "tx",
+                        "parameter": "boost",
+                        "old": false,
+                        "new": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "note": "a failed undo's read-back is held as the value its code reads back: the device answers 14.50, the 14.5 held before the change, which keeps its source and does not differ; a name that is not the one held before is runtime (§2.2, config.v1 §2.11)",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "tx": {
+              "power_dbm": {
+                "value": "14.5",
+                "source": "file"
+              },
+              "mode": {
+                "value": "lora",
+                "source": "default"
+              },
+              "sf": {
+                "value": 9,
+                "source": "file"
+              },
+              "boost": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "band": {
+              "centre_mhz": {
+                "value": "868.1",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "start": {
+          "acts": [],
+          "puts": [
+            {
+              "run": 4660,
+              "seq": 0,
+              "record": {
+                "instance": 4660,
+                "revision": 0,
+                "floor_s": 10,
+                "would_be": false,
+                "pending": null,
+                "last": null,
+                "desired": null,
+                "groups": {
+                  "tx": {
+                    "writable": true,
+                    "params": {
+                      "power_dbm": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "14.5"
+                      },
+                      "mode": {
+                        "source": "default",
+                        "differs": false,
+                        "value": "lora"
+                      },
+                      "sf": {
+                        "source": "file",
+                        "differs": false,
+                        "value": 9
+                      },
+                      "boost": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "band": {
+                    "writable": true,
+                    "params": {
+                      "centre_mhz": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "868.1"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "0d12340000000000123400000000000900256f895514ab30"
+            }
+          ],
+          "reply": null,
+          "events": []
+        },
+        "steps": [
+          {
+            "t": 0,
+            "do": "set",
+            "group": "tx",
+            "fields": {
+              "power_dbm": "20",
+              "mode": "fsk",
+              "confirm_s": 10,
+              "dry_run": false
+            },
+            "hex": "43f548004800",
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ],
+                      "apply_at": null,
+                      "deadline": 10000,
+                      "applied": true
+                    },
+                    "last": null,
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d1234000001000012340000000100094000048d280050000000a037fafb5514ab30"
+                }
+              ],
+              "reply": {
+                "value": {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438721,
+                      "groups": [
+                        "tx"
+                      ],
+                      "apply_at": null,
+                      "deadline": 10000,
+                      "applied": true
+                    },
+                    "last": null,
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "20"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "4d1234000001000012340000000100094000048d280050000000a037fafb5514ab30"
+                }
+              },
+              "events": []
+            }
+          },
+          {
+            "t": 10000,
+            "do": "due",
+            "device": [
+              {
+                "failed": "the radio did not answer",
+                "readback": {
+                  "tx": {
+                    "power_dbm": "14.50",
+                    "mode": "fsk"
+                  }
+                }
+              }
+            ],
+            "expect": {
+              "acts": [
+                "undo"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 2,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": null,
+                    "desired": null,
+                    "groups": {
+                      "tx": {
+                        "writable": true,
+                        "params": {
+                          "power_dbm": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "14.5"
+                          },
+                          "mode": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "fsk"
+                          },
+                          "sf": {
+                            "source": "file",
+                            "differs": false,
+                            "value": 9
+                          },
+                          "boost": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "band": {
+                        "writable": true,
+                        "params": {
+                          "centre_mhz": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "868.1"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0d12340000020000123400000002000900256ffb5514ab30"
+                }
+              ],
+              "reply": null,
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 3,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 2,
+                    "token": 305438721,
+                    "outcome": "partial",
+                    "edits": [
+                      {
+                        "group": "tx",
+                        "parameter": "power_dbm",
+                        "old": "14.5",
+                        "new": "20"
+                      },
+                      {
+                        "group": "tx",
+                        "parameter": "mode",
+                        "old": "lora",
+                        "new": "fsk"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
 }

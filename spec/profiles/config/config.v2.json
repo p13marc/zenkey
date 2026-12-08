@@ -1,16 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "config.v2.json",
-  "$comment": "config.v2's standard schema (spec/profiles/config/v2.md section 3; core section 10 point 1). A config contract lists this file, or a copy whose JCS bytes are equal, and its events/change carries ConfigChangeEvent from it. The type is the profile's by this artifact's id, never by its name alone. Objects are open: a reader ignores a member it does not know.",
+  "$comment": "config.v2's standard schema (spec/profiles/config/v2.md section 3; core section 10 point 1). A config contract lists this file, or a copy whose JCS bytes are equal, and its events/change carries ConfigChangeEvent from it. The type is the profile's by this artifact's id, never by its name alone. This is the schema's second revision: v2.md section 3 lists each revision's id. Objects are open: a reader ignores a member it does not know.",
   "$defs": {
     "ParamValue": {
-      "description": "One parameter's value, untagged: a boolean or an integer, as the parameter's kind says (v2.md 2.2).",
+      "description": "One parameter's value, untagged: a boolean, an integer or a string, as core 7.6's JSON reading spells the parameter's field (v2.md 2.2).",
       "anyOf": [
         {
           "type": "boolean"
         },
         {
           "type": "integer"
+        },
+        {
+          "type": "string"
         }
       ]
     },

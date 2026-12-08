@@ -473,8 +473,28 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   `Mint` stamps, which the runtime implements over its minter (G2).
   `restart` takes a new run; `restart_in`, a re-mint's, the run the new
   instance took already (#1064); `restart_plan` is config.v1's.
+  Since text 0.7 (#1235) a parameter is `ParamKind::{Int, Bool, Enum,
+  Fixed}`: `group_type` refuses an enum with an escape or a `width`
+  member, and `Groups::schema` maps each through `ParamKind::v1` to
+  `config::Kind`, which gains `Enum` and `Fixed` with
+  `#[serde(skip_deserializing)]` (config.v1's wire names neither, so none
+  is read from it). `Kind::check` is the one place a value is read: a
+  fixed-point value is rounded to its code and returned as the decimal
+  that code spells, a `Value::Text` in its shortest form, as an enum's is
+  its name. `config::Owner::start` keeps each startup and persisted value
+  as `check` reads it, so the owner compares values by their codes with
+  no other change; a failed undo's read-back goes through the same
+  `check` (`Owner::spelt`), kept as given where the kind does not read it.
+  `STANDARD_SCHEMAS` holds the standard schema's two revisions (§3):
+  `lint` takes either for `change`, the second alone beside an enum or a
+  fixed parameter. An edit to `config.v2.json` is a third id here, in
+  v2.md §3 and in zk2py, never a silent change.
   `tests/profiles/config_v2.rs`, a module of `profiles.rs`, runs the six
-  `v2/` fixtures and loads `rfcfg.v1.toml`; its two E051 tests build
+  `v2/` fixtures and loads `rfcfg.v1.toml`; the `kinds` sections of
+  `records.json`, `validation.json` and `lifecycle.json` run on an
+  interface built from their own `groups` (`interface_of_groups`), and
+  `lifecycle.json`'s `desire` step loops `Owner::converge` as a runtime
+  does; its two E051 tests build
   `derive.json` case 2's contract (a contract group alone, its `Record` at
   the tag 0, written by `zk2 config derive`), which loads with no code and
   lints clean, and the same `Record` declared freely, copied under another
