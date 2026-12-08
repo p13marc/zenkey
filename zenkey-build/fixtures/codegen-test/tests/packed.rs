@@ -209,3 +209,58 @@ fn the_codec_carries_a_generated_type() {
     let rec = m.encode(None).unwrap();
     assert_eq!(Mode::decode(Mode::TAG, &rec.bytes, None).unwrap(), m);
 }
+
+/// Where an owner starts a value from (#1182). A type with a required
+/// field has `new`, which takes each in the declared order and leaves the
+/// optional ones absent: the ones declared optional, and the ones behind
+/// an extension marker. A type whose fields are all optional has
+/// `Default`. Neither writes a value the owner did not give.
+#[test]
+fn a_generated_type_starts_from_its_required_fields() {
+    use zenkey_codegen_test::zk2::linkframes_v1::types as frames;
+    // One required field between an optional one and a marker.
+    assert_eq!(
+        Link::new(true),
+        Link {
+            rssi: None,
+            up: true
+        }
+    );
+    // The fields behind markers are absent.
+    let chain = Chain::new(9);
+    assert_eq!(
+        chain,
+        Chain {
+            id: 9,
+            a: None,
+            b: None
+        }
+    );
+    // It is a value the layout writes, at its shortest.
+    let rec = chain.encode(None).unwrap();
+    assert_eq!(Chain::decode(Chain::TAG, &rec.bytes, None).unwrap(), chain);
+    // Each required field, in the order the type declares them.
+    let r = Reserved::new(
+        zenkey::packed::Coded::NotAvailable,
+        zenkey::packed::Coded::Value("0".parse().unwrap()),
+        reserved::Phase::C,
+    );
+    assert_eq!(r.phase, reserved::Phase::C);
+    // Every field optional: `Default`, and a field set by name after it.
+    let mut link = frames::Link::default();
+    assert_eq!(
+        link,
+        frames::Link {
+            dropped: None,
+            queue_depth: None,
+            duty_available: None,
+            duty_wait_ms: None
+        }
+    );
+    link.dropped = Some(3);
+    let rec = link.encode(None).unwrap();
+    assert_eq!(
+        frames::Link::decode(frames::Link::TAG, &rec.bytes, None).unwrap(),
+        link
+    );
+}
