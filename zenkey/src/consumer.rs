@@ -245,6 +245,13 @@ pub struct Delivery {
     /// application does not show it as current. `false` for every
     /// delivery across no such face, and for a replay's.
     pub late: bool,
+    /// Whether it confirmed nothing for want of a time (`freshness.v2`
+    /// §2.5, "A put with no time"): across such a face, a put that carries
+    /// no time, of a member this subscription follows its owner's
+    /// heartbeat for. Its value is the member's, written nobody knows
+    /// when: the member's heartbeat confirms it, read by its time.
+    /// `false` for every other delivery.
+    pub unconfirmed: bool,
 }
 
 /// A frame as a subscription's reader of its key read it (core §7.7,
@@ -498,6 +505,10 @@ struct MemberSeen {
     /// one arrived late, which restarts no age. `None` for a value only
     /// late deliveries showed.
     confirmed: Option<Instant>,
+    /// Where its wait for a confirmation runs from: the first put with no
+    /// time since a delivery last confirmed it (`freshness.v2` §2.5, "A
+    /// put with no time"). `None` once one did.
+    waiting: Option<Instant>,
 }
 
 /// How long a re-read waits unless [`Consumer::with_reread_timeout`] says
@@ -593,6 +604,9 @@ struct Seen {
     /// (`freshness.v1` §2.5, "A late delivery").
     late: AtomicU64,
     read_untrusted: AtomicU64,
+    /// Puts taken as no confirmation for want of a time (`freshness.v2`
+    /// §2.5, "A put with no time").
+    unconfirmed: AtomicU64,
     /// Per stamping clock, the delivery whose stamp came closest to this
     /// host's clock at receipt: what `freshness.v1` §2.6 measures a GET
     /// reader's clock from.
@@ -1664,7 +1678,7 @@ impl Consumer {
                 // is behind this reader's clock by more than ttl plus the
                 // delta is delivered, and confirms nothing. A delete is no
                 // confirmation, so none is read.
-                let late = match &late_check {
+                let read_as = match &late_check {
                     Some(c) if !deleted => {
                         let read = zenkey_model::freshness::evidence(
                             true,
@@ -1686,13 +1700,22 @@ impl Consumer {
                             }
                             _ => {}
                         }
-                        read == Evidence::Late
+                        read
                     }
-                    _ => false,
+                    _ => Evidence::NoWord,
                 };
-                // A late delivery is no evidence its provider is live now
+                // `freshness.v2` §2.5, "A put with no time": of a member
+                // whose heartbeat this subscription follows, such a put is
+                // no confirmation either. Its heartbeat is, read by its
+                // time.
+                let unconfirmed = read_as == Evidence::NoTime && followed.is_some();
+                if unconfirmed {
+                    seen.unconfirmed.fetch_add(1, Ordering::Relaxed);
+                }
+                let late = read_as == Evidence::Late;
+                // Neither is evidence that its provider is live now
                 // (`freshness.v1` §2.9).
-                if !late {
+                if !late && !unconfirmed {
                     seen.last
                         .lock()
                         .expect("not poisoned")
@@ -1701,7 +1724,7 @@ impl Consumer {
                 // A heartbeat's confirmation of the value a late put
                 // replaces, which the view forgets with that value.
                 let vouched = match &followed {
-                    Some(f) if late => {
+                    Some(f) if late || unconfirmed => {
                         let views = seen.views.lock().expect("not poisoned");
                         views
                             .get(&addr)
@@ -1715,14 +1738,19 @@ impl Consumer {
                     // A late put restarts no age: the last confirmation of
                     // the value held before it stands, its delivery's or a
                     // heartbeat's, where one was held.
-                    let confirmed = if late {
-                        members
-                            .get(key)
-                            .filter(|m| !m.deleted)
-                            .and_then(|m| m.confirmed)
-                            .max(vouched)
+                    let live = members.get(key).filter(|m| !m.deleted);
+                    let confirmed = if late || unconfirmed {
+                        live.and_then(|m| m.confirmed).max(vouched)
                     } else {
                         Some(now)
+                    };
+                    // The wait for a heartbeat runs from the first put
+                    // with no time, and a late put changes nothing of it.
+                    let waiting = match (unconfirmed, late) {
+                        _ if confirmed.is_some() => None,
+                        (true, _) => live.and_then(|m| m.waiting).or(Some(now)),
+                        (false, true) => live.and_then(|m| m.waiting),
+                        (false, false) => None,
                     };
                     members.insert(
                         key.to_owned(),
@@ -1730,6 +1758,7 @@ impl Consumer {
                             at: now,
                             deleted,
                             confirmed,
+                            waiting,
                         },
                     );
                 }
@@ -1740,6 +1769,8 @@ impl Consumer {
                         view.delete(key, inband, now);
                     } else if late {
                         view.put_late(key, inband, now);
+                    } else if unconfirmed {
+                        view.put_unconfirmed(key, inband, now);
                     } else {
                         view.put(key, inband, now);
                     }
@@ -1768,6 +1799,7 @@ impl Consumer {
                     frame,
                     occurred,
                     late,
+                    unconfirmed,
                 });
             });
             match &redeclaring {
@@ -2269,6 +2301,7 @@ impl Consumer {
                             frame: None,
                             occurred,
                             late: false,
+                            unconfirmed: false,
                         },
                     ));
                 }
@@ -3094,7 +3127,11 @@ impl Subscription {
     /// A delivery that arrived late is no confirmation
     /// ([`Delivery::late`], §2.5): the age runs on from the confirmation
     /// before it, and a member only late deliveries showed is
-    /// [`Last::Late`], judged stale.
+    /// [`Last::Late`], judged stale. Nor is a put with no time of a member
+    /// whose heartbeat the subscription follows ([`Delivery::unconfirmed`],
+    /// `freshness.v2` §2.5): with no confirmation before it the member is
+    /// [`Last::Unconfirmed`], unobservable for one ttl and stale after,
+    /// until a heartbeat in time vouches for it.
     #[must_use]
     pub fn freshness(&self, key: &str) -> Observation {
         let now = Instant::now();
@@ -3104,11 +3141,14 @@ impl Subscription {
             .lock()
             .expect("not poisoned")
             .get(key)
-            .map(|m| match (m.deleted, m.confirmed) {
-                (true, _) => Last::Delete(now.saturating_duration_since(m.at)),
-                (false, Some(c)) => Last::Put(now.saturating_duration_since(c)),
+            .map(|m| match (m.deleted, m.confirmed, m.waiting) {
+                (true, _, _) => Last::Delete(now.saturating_duration_since(m.at)),
+                (false, Some(c), _) => Last::Put(now.saturating_duration_since(c)),
+                // A put with no time showed its value, and nothing has
+                // confirmed it yet (`freshness.v2` §2.5).
+                (false, None, Some(w)) => Last::Unconfirmed(now.saturating_duration_since(w)),
                 // Only late deliveries showed its value (§2.5).
-                (false, None) => Last::Late,
+                (false, None, None) => Last::Late,
             });
         // A heartbeat that vouched for the value held. A read's answer is
         // no delivery: it is judged as a GET's reply is (§2.6).
@@ -3231,6 +3271,18 @@ impl Subscription {
     #[must_use]
     pub fn deliveries_read_untrusted(&self) -> u64 {
         self.seen.read_untrusted.load(Ordering::Relaxed)
+    }
+
+    /// The puts taken as no confirmation for want of a time since this
+    /// subscription was declared (`freshness.v2` §2.5, "A put with no
+    /// time"): across a face whose policy states `clocks_agree = true`
+    /// ([`Consumer::across`]), each carried no time, of a member whose
+    /// heartbeat this subscription follows. Each was still handed to the
+    /// callback ([`Delivery::unconfirmed`]). 0 across no such face, and
+    /// for a subscription that follows no heartbeat.
+    #[must_use]
+    pub fn deliveries_unconfirmed(&self) -> u64 {
+        self.seen.unconfirmed.load(Ordering::Relaxed)
     }
 
     /// The last heartbeat of `key`'s provider that vouched for it, with

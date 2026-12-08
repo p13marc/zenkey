@@ -1033,6 +1033,22 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   `tasking.v1` (`desired.v1`'s scenarios), and the conformance corpus's
   contracts (`conformance/contracts/`, `link/conformance/contracts/
   sampler.v1.toml`: streams alone, no collection).
+- **A put with no time across a face** (#1213's rest; `freshness.v2`
+  0.16, `freshness.v1` 0.8, `alarms.v1` 0.15, `alarms.v2` 0.3): it
+  reverses 0.15's "confirms at its arrival" for a reader across a
+  `clocks_agree` face and a member of a collection it follows by its
+  heartbeat. Such a put is taken (value, stamp, digest) and confirms
+  nothing; the member's age runs on from its last confirmation; with
+  none it is unconfirmed, judged after rules 1 to 3 as unobservable
+  (`unconfirmed`, a new reason token) for one ttl from the first such
+  put and stale after. A heartbeat in time that vouches confirms it; a
+  late put moves no wait; a delete ends it. Not covered, and written
+  down: a collection the subscriber does not follow, a `freshness.v1`
+  member, a plain stream sample. `alarms.v1` §2.16's reader's-sight list
+  gains `unconfirmed` (eleven). Evidence: `late.json`'s
+  `confirms_followed`, `judgements.json` (105), `apply.json` (58; a
+  put's `unconfirmed`, a check's `last: {unconfirmed: at}`),
+  `scenarios-v2.md` §10. Written by reading the text.
 - **A late delivery across a face** (#1213; `link.v2` 0.33,
   `freshness.v1` 0.7, `freshness.v2` 0.15): an addition, opt-in per
   face, no new major, since a policy without the key and a reader told

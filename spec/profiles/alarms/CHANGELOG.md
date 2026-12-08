@@ -7,6 +7,31 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `alarms.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## alarms.v2 0.3 — 2026-12-08: it restates `alarms.v1` at text 0.15 (#1213)
+
+`v2.md`'s header named `alarms.v1` at text 0.14. It names 0.15, the
+entry below, so that v1 §2.16's list of the reader's own sight holds
+`unconfirmed` under `alarms.v2` too (v2 §2.16). No other line of
+`v2.md` changes, and no fixture.
+
+## 0.15 — 2026-12-08: §2.16: `unconfirmed` is the reader's own sight (#1213)
+
+`freshness.v2` 0.16 gives a subscriber's judgement one more reason,
+`unconfirmed`: across a face whose clocks agree, a put with no time
+showed the alarm's key, and no heartbeat has vouched for it yet.
+
+**What changed.** §2.16's closed list of the reader's own sight gains
+it, so the list holds eleven reasons. A key's first answer of neither
+with that reason is no answer to report: the next heartbeat settles it,
+or one ttl does.
+
+**Deliberately not changed.** The other list, and every answer of yes
+or no. A key that stays unconfirmed for one ttl reads stale, which was
+and is the key's own answer.
+
+**Evidence.** zk2py's reading of the two lists holds the reason, and
+`zenwatch`'s list of them does.
+
 ## Scenarios — 2026-11-28: editorial: §3 under a 5 s tombstone window, no keyword changed (#1151)
 
 Neither text's version moves: `v1.md` and `v2.md` are unchanged. This

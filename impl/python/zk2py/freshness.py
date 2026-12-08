@@ -154,7 +154,10 @@ class Delivery:
     """A subscriber's last delivery of a member: ``put`` or ``delete``, and
     its age on the subscriber's monotonic clock. Since text 0.7 (#1213) the
     kind may be ``late``: "A member that only late deliveries showed has a
-    value and no confirmation" (§2.5). It has no age."""
+    value and no confirmation" (§2.5). It has no age. Since text 0.8 it may
+    be ``unconfirmed``: "a put with no time showed it, and no heartbeat has
+    vouched for it yet"; its age is how long ago "its first such put
+    arrived"."""
 
     kind: str
     age_ns: int = 0
@@ -205,6 +208,13 @@ def confirms(evidence_token: str) -> bool:
     """Whether a delivery read so confirms at its arrival: every reading but
     ``late`` ("One-sided")."""
     return evidence_token != "late"
+
+
+def confirms_followed(evidence_token: str) -> bool:
+    """Text 0.8, "One exception is freshness.v2's": "A put with no time, of a
+    member whose collection the subscriber follows by its heartbeat, is no
+    confirmation there." So neither ``late`` nor ``no_time`` confirms."""
+    return evidence_token not in ("late", "no_time")
 
 
 @dataclass(frozen=True)
@@ -293,10 +303,19 @@ def judge_subscription(h: Horizon, obs: Subscription) -> Verdict:
     # 0.7: a value only late deliveries showed "is judged as rule 4 judges a
     # last delivery older than ttl": never rule 2's, whatever its age field.
     late = last is not None and last.kind == "late"
-    if last is not None and not late and last.age_ns <= ttl:
+    # 0.8: "An unconfirmed member ... has a value and no confirmation, and one
+    # may still come. After rules 1 to 3, it is unobservable (unconfirmed)
+    # while its first such put arrived ttl ago or less, and stale after."
+    waits = last is not None and last.kind == "unconfirmed"
+    if last is not None and not late and not waits and last.age_ns <= ttl:
         return Verdict(FRESH, "within_horizon", f"the last delivery is {last.age_ns / NS:.3f} s old")
     if not obs.complete:
         return Verdict(UNOBSERVABLE, "incomplete", "deliveries were lost, and one may have been a confirmation")
+    if waits and last.age_ns <= ttl:
+        return Verdict(UNOBSERVABLE, "unconfirmed",
+                       f"a put with no time showed it {last.age_ns / NS:.3f} s ago, and no heartbeat has vouched for it yet")
+    if waits:
+        return Verdict(STALE, "beyond_horizon", "no heartbeat vouched for it within ttl of its first put (§2.5)")
     if late:
         return Verdict(STALE, "beyond_horizon", "only late deliveries showed its value: no confirmation (§2.5)")
     if last is not None:

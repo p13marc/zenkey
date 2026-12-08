@@ -746,6 +746,7 @@ fn merge_seed(
                         frame: None,
                         occurred: None,
                         late: false,
+                        unconfirmed: false,
                     },
                     true,
                 );

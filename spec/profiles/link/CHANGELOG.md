@@ -7,6 +7,27 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.37 — 2026-12-08: §2.22: across a face whose clocks agree, a put with no time confirms nothing of a followed member (#1213)
+
+0.33 said a put with no time confirms at its arrival, and left it as
+the one delivery a face could hold and a reader would still take as
+fresh. `freshness.v2` 0.16 closes it for a member whose heartbeat the
+reader follows, and §2.22 now says the same.
+
+**What changed.**
+- **§2.22, "A put with no time":** of a member of a collection the
+  reader follows, it confirms nothing. The reader takes its value, and
+  the member waits for a heartbeat in time. The rule is `freshness.v2`
+  §2.5's, and its scenario is that profile's §10.
+- **§2.22, "Late":** the one-sided check names the exception.
+- **§5's table** says so in its row.
+
+**What did not.**
+- **No plan moves, and no fixture.** The rule is a reader's.
+- **A plain stream's sample, and a member the reader does not follow,**
+  still confirm at their arrival: nothing else would confirm either.
+- **A face without the word** reads no delivery's time, as before.
+
 ## link.v2 0.36 — 2026-12-08: §2.1, §2.3, §2.22: the plan warns of a face that holds traffic past a horizon and states no `clocks_agree` (`clocks_unstated`, #1218)
 
 0.33 gave a face `clocks_agree`, and said no finding follows from it.

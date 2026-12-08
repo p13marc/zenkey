@@ -142,6 +142,8 @@ test-threads = 12
 #     `zenkey::archive_example`, which polls a black box every 200 ms.
 #   - `profile_alarms_v2`'s §2, which counts the heartbeats of a 7 s
 #     window at most 2 s apart (#984's S2).
+#   - `profile_freshness_v2`'s §10, which reads a member inside its 2 s
+#     ttl and after it, and across a 6 s stall (#1213).
 #
 # `heavy`: tests that compute where the rest wait. Two at once leaves two
 # of a lane's four cores to the tests that are waiting on a clock.
@@ -190,6 +192,7 @@ binary_id(zenkey-fleet::link_face)
 | (binary_id(zenkey::profile_telemetry_v2) & test(=a_config_v2_owners_device_reset_is_a_new_instance))
 | (binary_id(zenkey::profile_alarms_v2) & test(=s2_escalate_refresh_and_confirm))
 | (binary_id(zenkey::profile_redundancy_v2) & test(=s14_an_incumbents_new_run_and_a_run_another_instance_states))
+| (binary_id(zenkey::profile_freshness_v2) & test(=s10_a_put_a_face_held))
 """
 test-group = "timing"
 priority = 60

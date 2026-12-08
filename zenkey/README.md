@@ -90,6 +90,32 @@ The walkthrough is the worked example: its contracts are in
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
 
+## Changes since 0.26
+
+- **Across a face whose clocks agree, a put with no time confirms
+  nothing of a member its heartbeat vouches for** (`freshness.v2` 0.16
+  §2.5, `freshness.v1` 0.8 §2.5, [#1213](https://git.marcpardo.eu/marcpardo/zenkey/issues/1213)): a put with
+  no Zenoh timestamp says nothing of when it was written, so a face
+  could hold one for an hour and its member read fresh on arrival.
+  - **Who it changes.** A consumer made `Consumer::across` a face whose
+    policy states `clocks_agree = true`, for a member of a collection the
+    subscription follows by its heartbeat (`subscribe_heartbeats`). Any
+    other consumer, a member with no heartbeat, and a put that carries a
+    time read as before.
+  - **What such a put does.** It is delivered, with
+    `Delivery::unconfirmed` set, and its value is the member's. It
+    restarts no age: `Subscription::freshness` judges the member by its
+    last confirmation, a heartbeat's or a timed put's.
+  - **A first value waits.** A member with no confirmation yet reads
+    `Last::Unconfirmed`: unobservable, reason `unconfirmed`, for one ttl
+    from its first such put, and stale after. A heartbeat in time that
+    vouches for it makes it fresh.
+  - **The count.** `Subscription::deliveries_unconfirmed()`.
+  - **Breaking:** `Delivery` gains the field `unconfirmed`, and
+    `zenkey_model::freshness`'s `Last` and `Reason` each gain a variant.
+    A member that 0.26 showed fresh on a put alone now waits for its
+    heartbeat, at most half its horizon.
+
 ## Changes since 0.25
 
 - **Across a face whose clocks agree, a late delivery confirms nothing**
@@ -104,7 +130,8 @@ its standard input.
   - **Late** is a time behind the consumer's clock by more than the
     resource's `freshness.ttl_s` plus 500 ms. The time is a heartbeat's,
     a frame's last record's, or a put's or sample's Zenoh timestamp. A
-    delivery with no time, or with one ahead, confirms at its arrival.
+    delivery with one ahead confirms at its arrival. So did every
+    delivery with no time, in 0.26.
   - **What a late delivery does.** It is still delivered, with
     `Delivery::late` set: its value is the member's, known to be old.
     It does not make the member fresh and restarts no age, so
@@ -121,9 +148,9 @@ its standard input.
     the clock guard holds. A consumer with no service reads the host's
     clock, unknown only after `Consumer::set_clock_unknown(true)`.
   - **A `freshness.v2` put carries no time** on a session without
-    timestamping, so one a face held still confirms at its arrival. Its
-    owner's heartbeats carry one: the member is stale one ttl later
-    unless its owner vouches for it now.
+    timestamping. In 0.26 one a face held still confirmed at its
+    arrival. It no longer does for a member whose heartbeat the
+    subscription follows: see "Changes since 0.26".
   - **Clocks.** State `clocks_agree` only where the clocks on both sides
     of the face are kept within 500 ms. A reader's clock ahead by more
     than a horizon refuses deliveries that were in time.

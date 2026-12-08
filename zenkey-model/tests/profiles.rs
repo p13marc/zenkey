@@ -993,6 +993,9 @@ fn observation(o: &Value) -> Observation {
                     match l["kind"].as_str().expect("last.kind") {
                         "put" => Some(Last::Put(age)),
                         "delete" => Some(Last::Delete(age)),
+                        // freshness.v1 0.8 §2.5: a value a put with no
+                        // time showed, waiting for its heartbeat.
+                        "unconfirmed" => Some(Last::Unconfirmed(age)),
                         other => panic!("last.kind {other:?}"),
                     }
                 }
@@ -1293,7 +1296,11 @@ fn freshness_late() {
         );
         assert_eq!(
             case["expect"],
-            json!({"evidence": got.as_str(), "confirms": got.confirms()}),
+            json!({
+                "evidence": got.as_str(),
+                "confirms": got.confirms(),
+                "confirms_followed": got.confirms_vouched(),
+            }),
             "{}",
             case["note"]
         );
@@ -5573,12 +5580,18 @@ fn freshness_v2_apply() {
         match last {
             None => Value::Null,
             Some(Last::Late) => json!("late"),
+            Some(Last::Unconfirmed(age)) => json!({"unconfirmed": at(age)}),
             Some(Last::Put(age)) => json!({"put": at(age)}),
             Some(Last::Delete(age)) => json!({"delete": at(age)}),
         }
     };
     let late_put = |p: &Value| p.get("late").and_then(Value::as_bool).unwrap_or(false);
-    let (mut late_sections, mut late_puts) = (0, 0);
+    let no_time = |p: &Value| {
+        p.get("unconfirmed")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    };
+    let (mut late_sections, mut late_puts, mut unconfirmed_puts) = (0, 0, 0);
     let count_late = |v: &Value| -> usize {
         fn walk(v: &Value, n: &mut usize) {
             match v {
@@ -5620,6 +5633,10 @@ fn freshness_v2_apply() {
                     assert!(case.get("across").is_some(), "{what}: late only across");
                     view.put_late(key, stamp, at);
                     late_puts += 1;
+                } else if no_time(p) {
+                    assert!(case.get("across").is_some(), "{what}: only across");
+                    view.put_unconfirmed(key, stamp, at);
+                    unconfirmed_puts += 1;
                 } else {
                     view.put(key, stamp, at);
                 }
@@ -5875,7 +5892,8 @@ fn freshness_v2_apply() {
     // Since 0.15 (#1213), 16 more: each an earlier case read by a
     // subscriber across a face whose clocks agree (15 of them), or with a
     // clock that takes no part (1), 6 of them an owner heartbeat's.
-    assert_eq!(cases.len(), 55, "apply.json's cases");
+    // Since 0.16 (#1213), 3 more across such a face: puts with no time.
+    assert_eq!(cases.len(), 58, "apply.json's cases");
     assert_eq!(
         cases.iter().filter(|c| c.get("catalog").is_some()).count(),
         29,
@@ -5883,12 +5901,12 @@ fn freshness_v2_apply() {
     );
     assert_eq!(
         cases.iter().filter(|c| c.get("across").is_some()).count(),
-        15,
+        18,
         "the cases across a face whose clocks agree"
     );
     assert!(
-        late_sections >= 15 && late_puts == 2,
-        "{late_sections} {late_puts}"
+        late_sections >= 15 && late_puts == 4 && unconfirmed_puts == 7,
+        "{late_sections} {late_puts} {unconfirmed_puts}"
     );
     assert!(heartbeats > 0 && owner_heartbeats > 0);
     // One of each since 0.12, and one more of each since 0.15: the same

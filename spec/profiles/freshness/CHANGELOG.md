@@ -5,6 +5,79 @@ entry naming its text. Each entry records what changed, what deliberately
 did not, and why. A breaking change is a new major, a new file, never an
 entry here ([`../README.md`](../README.md)).
 
+## `v2.md` 0.16 and `v1.md` 0.8 — 2026-12-08: across a face whose clocks agree, a put with no time confirms nothing of a followed member (#1213)
+
+0.15 left one delivery that a face could hold and a reader would still
+take as fresh: a put with no time. This closes it for a member whose
+heartbeat the reader follows.
+
+**The case.** A `freshness.v2` owner on a session without timestamping
+puts a member with no Zenoh timestamp. A face holds the put through an
+outage of an hour. When its link returns, the put arrives with nothing
+that says when it was written. 0.15 had it confirm at its arrival, so
+its member read fresh for one ttl with an hour-old value. zenoh-modem's
+routers stamp nothing, so every state put across its faces is one.
+
+**What changed in `v2.md`: §2.5, "A put with no time".**
+- **No confirmation.** A subscriber across a face whose policy states
+  `clocks_agree = true` MUST NOT take a put with no time as a
+  confirmation of a member of a collection it follows. This reverses
+  0.15's "confirms at its arrival" for those readers.
+- **It is still a put.** The view takes its value and its stamp, and a
+  digest counts it.
+- **The age runs on** from the member's last confirmation: a put in
+  time's, or a heartbeat's.
+- **An unconfirmed member** has no confirmation, and waits for a
+  heartbeat. It is unobservable for one ttl from the first such put, and
+  stale after. A heartbeat in time that vouches for it confirms it. A
+  late put changes nothing of the wait.
+- **§2.9:** such a put is no liveness evidence. **§5:** a tool shows an
+  unconfirmed member as unobservable, then stale.
+
+**What changed in `v1.md`: §2.5.**
+- **"One-sided" names the exception** and points at `v2.md`.
+- **The judgement of an unconfirmed member:** after rules 1 to 3,
+  unobservable (`unconfirmed`) while its first put with no time arrived
+  ttl ago or less, and stale after, as rule 4 judges.
+
+**What it costs a reader given the word.**
+- **A first value waits.** A member first seen by a put with no time
+  reads unobservable until its owner's next heartbeat, at most half its
+  horizon later. Before, it read fresh at once.
+- **A collection that diverges goes stale whole.** Its heartbeats
+  confirm nothing until a re-read mends the view, and its puts no longer
+  do either. Before, a member that changed often stayed fresh by its own
+  puts.
+- **In steady state nothing moves.** A member confirmed by a heartbeat
+  keeps that age through a put, and the next heartbeat confirms the new
+  value.
+
+**What did not.**
+- **A reader with no word** reads every delivery as before.
+- **A collection the subscriber does not follow** has no heartbeat read
+  for it, so its puts confirm at their arrival.
+- **A `freshness.v1` member**, re-put by its owner, has no heartbeat. A
+  re-put with no time still confirms it. A plain stream sample with no
+  time does too. Neither can be dated by anything else that crosses.
+- **A put that carries a Zenoh timestamp** is read by it, as 0.15 said.
+- **No time was added to a put.** It would cost bytes on every put
+  across a constrained face, and the heartbeat already carries one.
+
+**Evidence.**
+- `conformance/apply.json`: 3 new cases, 58 in all. A put may state
+  `unconfirmed: true`, and a check's `last` may be `{unconfirmed: at}`.
+  Case 55 is case 48 with its late puts given no time instead. Case 56
+  pins where the wait runs from. Case 57 has a held heartbeat read late
+  leave the member unconfirmed, and the same body in time confirm it.
+- `conformance/judgements.json`: 10 new cases, 105 in all, of a `last`
+  of kind `unconfirmed`: the wait, its end to the nanosecond, rule 3
+  before it, ttl 0, no horizon, and beside a GET.
+- `conformance/late.json`: each of the 26 cases states
+  `confirms_followed`, false for `late` and `no_time`.
+- `scenarios-v2.md` §10, on a real router.
+- Every expectation was written by reading the text. `zenkey-model` and
+  zk2py both pass them.
+
 ## `v2.md` 0.15 — 2026-12-06: across a face whose clocks agree, a late heartbeat confirms nothing (#1213)
 
 `v1.md` 0.7, below, has a subscriber across a face whose policy states

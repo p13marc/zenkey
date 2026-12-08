@@ -1147,6 +1147,22 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `operations.rs`'s `s10_a_calls_deadline` (operations.md §10, contract
   `tests/contracts/orders.v1.toml`).
 
+- **A put with no time across a face** (#1213's rest; `freshness.v2` 0.16
+  §2.5, `freshness.v1` 0.8 §2.5). `on_sample`'s late check yields the
+  put's `Evidence` (`NoWord` when the consumer has no check, and for a
+  delete). `Evidence::NoTime` on a subscription that follows the
+  member's collection (`subscribe_heartbeats`) is the unconfirmed put:
+  `Delivery::unconfirmed`, `Seen::unconfirmed`, `Seen::last` and the
+  member's confirmation left where they were, `MemberSeen::waiting` set
+  at the first one where no confirmation stands, and
+  `View::put_unconfirmed` for the view. `Subscription::freshness` reads
+  `(not late, no confirmation, waiting)` as `Last::Unconfirmed`.
+  A plain `subscribe` follows no heartbeat, so its puts with no time
+  confirm at arrival, as do a replay's, an arbitration's and a follow's.
+  A router that stamps the puts it routes gives each a time, and then
+  the put is read by it: the test turns `timestamping` off at both
+  routers. Test: `profile_freshness_v2.rs`'s `s10_a_put_a_face_held`
+  (scenarios-v2.md §10).
 - **A late delivery across a face** (#1213; `freshness.v1` 0.7 §2.5,
   `freshness.v2` 0.15 §2.5, `link.v2` 0.33 §2.22). Only a consumer made
   `Consumer::across` a face whose `FarSide::refuses_late` reads a
