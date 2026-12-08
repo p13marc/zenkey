@@ -18,7 +18,7 @@ something is *wrong* (`judge/`), does it turn a stream into a recording or
 back (`tape/`)? A new serde-pinned struct is not a module question at all —
 it goes to `report/`, by the rule that module's docs state.
 
-It reads a deployment through the zk2 runtime (`zenkey` 0.26) and its
+It reads a deployment through the zk2 runtime (`zenkey` 0.27) and its
 session-free model (`zenkey-model`): presence from instance and interface
 tokens, descriptors, contract bundles retrieved by fingerprint, and every
 payload rendered through the contract that declares it. **`main` is the zk2
@@ -135,6 +135,19 @@ library consumer of this crate does not pay for `dirs` and `toml`.
 
 ## Changes since 0.26
 
+- **`acl gen` plans what `link.v2` 0.34 to 0.38 added**
+  (`zenkey-model`'s README has each rule):
+  - a link router's `[trunk]`: a subject `trunk` and a policy `trunk`
+    that holds the face's denies with their flows reversed, and
+    `region_name` for a router a far one holds south
+    (`AclPlan::region_name`);
+  - `refuse_calls`: one deny of the calls that arrive across a face;
+  - `zm-1.10.2-r3` as a binding of its own;
+  - the warning `clocks_unstated`;
+  - **Breaking:** `AclPlan` gains `region_name`, and the plan types it
+    carries from `zenkey-model` gain fields and variants.
+
+  `link_says` has a sentence for each new code.
 - **The alarms' reader reads a heartbeat's time across a face that gave
   its word** ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217);
   `link.v2` §2.22, `freshness.v2` §2.5). `AlarmSpec::clocks_agree` is the
@@ -270,11 +283,11 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   checks.
 - **A watch across a face is repaired as the runtime's is** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `Monitor::repaired()` counts the repair subscriptions.
 
-## What 0.26 does not promise
+## What 0.27 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.26, and a 0.27 may break them:
+finished. These are still moving under 0.27, and a 0.28 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -293,10 +306,10 @@ finished. These are still moving under 0.26, and a 0.27 may break them:
   texts above.
 - **The authoring format** and the canonical form a fingerprint is taken
   over, which the lens and the contract retrieval read. A contract that
-  lints under 0.26 may need editing under 0.27, and its fingerprint may
+  lints under 0.27 may need editing under 0.28, and its fingerprint may
   change.
 
-A 0.26.x patch release changes none of them. The rules are the spec's
+A 0.27.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

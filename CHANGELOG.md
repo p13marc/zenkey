@@ -7,15 +7,100 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own |
+
+---
+
+## 0.27.0 — a link router's face policy, and a face that refuses calls (2026-12-08)
+
+**Release commit** on 2026-12-08, with the `0.27.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.27.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.27.0.
+
+Most of this release is `link.v2`, 0.33 to 0.38: what a face policy can say, and what `acl gen`
+writes from it. The case is zenoh-modem's node, which runs a central router and one router for
+each kind of link.
+- **A link router's trunk, and a far router in three shapes** (`link.v2` 0.38 §2.5, §2.23).
+  A policy may state a `[trunk]`: the link router's link to its node's central router. The plan
+  holds the face's denies there with their flows reversed, so the link router never learns of
+  what the face would deny, and no key of it crosses the face. A far router may be a region held
+  south (`south-region`, with one region or several), a router that holds this one south
+  (`north-region`), or a router of this one's own graph (`router`, only beside a `[trunk]`).
+- **A face may refuse the calls that arrive across it** (`link.v2` 0.35 §2.9): `refuse_calls`,
+  `"all"` or a list of `<iface>/<operation>`. The plan adds one deny of those queries as they
+  enter, whatever else is granted.
+- **A face that holds traffic past a horizon is told to state `clocks_agree`** (`link.v2` 0.36
+  §2.22, [#1218](https://git.marcpardo.eu/marcpardo/zenkey/issues/1218)): the warning `clocks_unstated`. `true` or `false` answers it.
+- **Across a face whose clocks agree, a put with no time confirms nothing of a followed member**
+  (`freshness.v2` 0.16 §2.5, `freshness.v1` 0.8, [#1213](https://git.marcpardo.eu/marcpardo/zenkey/issues/1213)). The member waits for a
+  heartbeat in time, unobservable up to its ttl and stale after.
+- **The tools read a heartbeat's time across such a face** ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217)): `zenkey-fleet`'s
+  alarm reader, `zenctl alarms` and zengui's freshness views. `alarms` says how many heartbeats
+  arrived late, `alarms --face` names the face, and `--clock-unknown` says the host's clock is
+  not to be trusted.
+- **A reader across a face that says `arq = false` repairs a silent subscription two horizons
+  sooner** (core 0.123 §8.5, [#1189](https://git.marcpardo.eu/marcpardo/zenkey/issues/1189)): the repair is declared beside the declaration
+  again, not two horizons after it.
+- **`zm-1.10.2-r3` is a binding of its own** (`link.v2` 0.34 §2.4, [#1219](https://git.marcpardo.eu/marcpardo/zenkey/issues/1219)): stock
+  zenoh's link protocols and its 5 s close. A fork release the text does not list reads as the
+  last one it lists, with a warning.
+- **A generated packed struct starts from its required fields** ([#1182](https://git.marcpardo.eu/marcpardo/zenkey/issues/1182)): `new` where
+  the type has a required field, `Default` where it has none.
+- **The texts say draft 5** wherever they named an older authoring draft ([#1220](https://git.marcpardo.eu/marcpardo/zenkey/issues/1220)).
+- **Three tests no longer race an owner's start** ([#1028](https://git.marcpardo.eu/marcpardo/zenkey/issues/1028)).
+
+**Breaking from 0.26: the face policy and what a reader shows.** No byte of the wire moved. A
+0.26 service and a 0.27 one understand each other.
+- **A face policy that states `[trunk]`, `refuse_calls`, `attach = "north-region"`,
+  `attach = "router"` or a `region` array** is refused by 0.26's reader, so by 0.26's `zenctl`,
+  `zengui` and `zenwatch`. A policy that states none of them plans byte-equal, with one
+  exception:
+- **`binding = "zm-1.10.2-r3"`** was read as `zm-1.10.2-r1`. Its `wait_before_close` default
+  falls from 10 s to 5 s, and a face on `unixsock-dgram` under it is refused
+  (`unknown_protocol`).
+- **A policy that planned clean may now warn** `clocks_unstated`. The block is the same.
+- **A reader across a `clocks_agree = true` face** no longer shows a member fresh on a put with
+  no time alone. It waits for the heartbeat, at most half the horizon.
+- **`zenctl alarms --across-face`** with a `--face-policy` of several faces and no `--face` is
+  refused, exit 2.
+
+**Breaking from 0.26, for code built on the libraries** (each crate's README, "Changes since
+0.26"). No type below is `#[non_exhaustive]`: a struct literal needs the new field, and an
+exhaustive `match` the new arm.
+- **`zenkey-model`:** `freshness::Last` gains `Unconfirmed`, and `freshness::Reason` a variant
+  for it. `link::Attach` gains `SouthRegions`, `NorthRegion` and `Router`, and `AttachPlan`
+  gains `NorthRegion` and `Router`. `AttachPlan::SouthRegion`'s `region` is an `Option`.
+  `link::FacePolicy` and `FacePlan` gain `trunk`. `link::Face` gains `refuse_calls` and
+  `clocks_stated`. `link::Binding` gains `Zm1_10_2R3`, and `link::Code` gains variants.
+- **`zenkey`:** `Delivery` gains `unconfirmed`.
+- **`zenkey-fleet`:** `AclPlan` gains `region_name`. `AlarmSpec` gains `clocks_agree` and
+  `clock_unknown`, `AlarmBookSpec` gains `clocks_agree`, `WatchReads` gains `clock_unknown`, and
+  `report::AlarmsReport` gains `heartbeats_late`.
+- **`zenkey-build`:** nothing breaks. A generated packed struct gains `new` or `Default`.
+- **`zenctl`'s output** ([`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md), 0.27.0): `acl gen`'s
+  table gains lines for a trunk, for refused calls and for a far router's shape.
+
+**Not run before this release:**
+- zenoh-modem's SBD files in the link router's shape pass its whole suite against this tree.
+  Its RF and LoRa routers are not in the shape yet.
+- No tool has read a late heartbeat across a real face. The rule is the model's, and its
+  fixtures test it. [#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217) stays open for a put with no time in the tools, and for
+  zk2py's live reader.
+- A face that lists a device whose far end is a router cannot state that router's region:
+  such a router's `gateway.south` or `region_name` is still written by hand
+  ([#1230](https://git.marcpardo.eu/marcpardo/zenkey/issues/1230)).
+
+**The texts:** `spec/core.md` 0.123, `spec/observer.md` 0.40, `link.v2` 0.38, `freshness.v1` 0.8
+and `freshness.v2` 0.16.
+**The stack:** zenoh 1.10.2 and Rust 1.98, unchanged.
 
 ---
 
