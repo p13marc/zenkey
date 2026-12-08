@@ -265,6 +265,9 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_two_silent_hori
     tokio::time::sleep(Duration::from_millis(300)).await;
     relay.lose_for(Duration::from_millis(1500));
     let t = Instant::now();
+    // When the first monitor began to watch: it declares nothing again
+    // before two horizons from here.
+    let mut first_began = None;
     let mut monitors = Vec::new();
     for i in 0..2 {
         if i == 1 {
@@ -273,6 +276,7 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_two_silent_hori
         let far = zenkey_fleet::bus::session::open(std::slice::from_ref(&ep_b), &[], false)
             .await
             .expect("a far client");
+        first_began.get_or_insert_with(Instant::now);
         let monitor = Monitor::start(&far, MonitorSpec::default()).await.unwrap();
         let events = monitor.events();
         monitor
@@ -287,6 +291,10 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_two_silent_hori
         relay.lost.load(Ordering::SeqCst) >= 1,
         "the far router's declarations were lost"
     );
+    // Read first, then ask whether it was still early: on a runner that
+    // took two horizons to set the monitors up, the first has declared
+    // again by now, rightly, and this check says nothing.
+    let mut early = Vec::new();
     for (_, monitor, events) in &mut monitors {
         let mut heard = 0;
         while let Some(item) = events.try_recv() {
@@ -294,8 +302,13 @@ async fn s9_two_watches_behind_one_far_router_are_repaired_after_two_silent_hori
                 heard += 1;
             }
         }
-        assert_eq!(heard, 0, "nothing before two horizons");
-        assert_eq!((monitor.redeclared(), monitor.repaired()), (0, 0));
+        early.push((heard, (monitor.redeclared(), monitor.repaired())));
+    }
+    if first_began.expect("a first monitor").elapsed() < Duration::from_secs(2) {
+        for (heard, again) in early {
+            assert_eq!(heard, 0, "nothing before two horizons");
+            assert_eq!(again, (0, 0));
+        }
     }
     for (i, (_, monitor, events)) in monitors.iter_mut().enumerate() {
         let deadline = tokio::time::Instant::now() + util::SETTLE;

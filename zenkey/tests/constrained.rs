@@ -677,12 +677,16 @@ async fn s9_two_readers_behind_one_far_router_are_repaired_after_two_silent_hori
     let contract = Arc::new(contract("faced.v1"));
     type Heard = Arc<Mutex<Vec<(Duration, String)>>>;
     let t = Instant::now();
+    // When the first reader began to subscribe: it declares nothing again
+    // before two horizons from here.
+    let mut first_began = None;
     let mut readers = Vec::new();
     for i in 0..2 {
         if i == 1 {
             tokio::time::sleep(Duration::from_millis(1000)).await;
         }
         let session = client(&ep_b).await;
+        first_began.get_or_insert_with(Instant::now);
         let consumer = Consumer::for_tool(
             &session,
             Arc::clone(&contract),
@@ -716,13 +720,25 @@ async fn s9_two_readers_behind_one_far_router_are_repaired_after_two_silent_hori
         link.lost_up() >= 1,
         "the far router's declarations were lost"
     );
-    for (_, s_level, s_trip, levels, trips) in &readers {
-        assert!(
-            levels.lock().unwrap().is_empty() && trips.lock().unwrap().is_empty(),
-            "nothing before two horizons"
-        );
-        assert_eq!((s_level.redeclared(), s_trip.redeclared()), (0, 0));
-        assert_eq!((s_level.repaired(), s_trip.repaired()), (0, 0));
+    // Read first, then ask whether it was still early: on a runner that
+    // took two horizons to set the readers up, the first has declared
+    // again by now, rightly, and this check says nothing.
+    let early: Vec<_> = readers
+        .iter()
+        .map(|(_, s_level, s_trip, levels, trips)| {
+            (
+                levels.lock().unwrap().len() + trips.lock().unwrap().len(),
+                (s_level.redeclared(), s_trip.redeclared()),
+                (s_level.repaired(), s_trip.repaired()),
+            )
+        })
+        .collect();
+    if first_began.expect("a first reader").elapsed() < Duration::from_secs(2) {
+        for (heard, redeclared, repaired) in early {
+            assert_eq!(heard, 0, "nothing before two horizons");
+            assert_eq!(redeclared, (0, 0));
+            assert_eq!(repaired, (0, 0));
+        }
     }
     eventually("both readers hear the stream and the event", || async {
         readers.iter().all(|(_, _, _, levels, trips)| {
