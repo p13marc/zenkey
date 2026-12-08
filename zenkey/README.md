@@ -90,6 +90,23 @@ The walkthrough is the worked example: its contracts are in
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
 
+## Changes since 0.26
+
+- **A reader across a face repairs a silent subscription two horizons
+  sooner** (core 0.123 §8.5, [#1189](https://git.marcpardo.eu/marcpardo/zenkey/issues/1189)).
+  A `Consumer::across` a face whose medium repairs no lost frame
+  declared a silent subscription again after two horizons, and its
+  repair subscription after two more. It now declares the repair beside
+  the declaration again. A lost declaration that declaring again cannot
+  mend costs a reader two horizons of the key, where it cost four: 10
+  minutes on a face whose horizon is 300 s, where it cost 20.
+  - **What it costs.** One more declaration the first time a
+    subscription is silent for two horizons, held for its life, and
+    three in its life as before. An owner silent for two horizons spends
+    one of each reader's three.
+  - `Subscription::repaired()` counts it at the same check as
+    `redeclared()`.
+
 ## Changes since 0.25
 
 - **Across a face whose clocks agree, a late delivery confirms nothing**

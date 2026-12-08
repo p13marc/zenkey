@@ -1032,8 +1032,8 @@ impl Monitor {
     }
 
     /// How many repair subscriptions the watches across a face declared,
-    /// each after a declaration again that two more horizons of silence
-    /// followed (core §8.5, #1185).
+    /// the first of a silence beside its declaration again, each later
+    /// one after two more horizons of it (core §8.5, #1185, #1189).
     pub fn repaired(&self) -> u64 {
         self.redeclaring
             .get()

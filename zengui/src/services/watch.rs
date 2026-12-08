@@ -179,7 +179,7 @@ pub fn scope(
 /// Watch the scope across a constrained face (#990 V7; core §8.5,
 /// observer §7.5): each of `selectors`, the face scope's or narrowed to
 /// it, unseeded, declared again after two horizons of silence where the
-/// face's medium repairs no lost frame, and repaired each later two, a
+/// face's medium repairs no lost frame, and repaired beside that and each later two, a
 /// selector with no horizon beside the others, as zenctl's
 /// `FaceScope::watch` does.
 pub fn scope_across(

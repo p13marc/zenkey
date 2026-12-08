@@ -8,7 +8,7 @@
 //! repairs no lost frame (`arq = false`) therefore declares a subscription
 //! again when it has heard nothing on it for two of its horizons
 //! ([`zenkey_model::link::SILENT_HORIZONS`]) while its session's transport
-//! stayed up, and repairs it when that changed nothing.
+//! stayed up, and declares a repair for it beside.
 //!
 //! - **Its horizon** is that of what it hears
 //!   ([`zenkey_model::link::redeclare_horizon`],
@@ -23,16 +23,19 @@
 //!   session's last transport event. A transport that opens again declares
 //!   the session's subscriptions anew, so a silence across one says
 //!   nothing of a lost declaration.
-//! - **The first time it is due, break, then make.** The old subscriber is
-//!   undeclared first, then the same key expression declared anew with the
-//!   same callback: zenoh 1.10.1 joins a subscriber on the key of one the
-//!   session holds to it, and declares nothing (`register_subscriber`). A
-//!   sample put in the instant between is missed; the subscription has
-//!   heard nothing for two horizons.
-//! - **Each later time, a repair** (#1185): a subscriber on
-//!   [`zenkey_model::link::repair_key`], the key expression with `$*` in
-//!   the last chunk of its resource that holds no wildcard. Declaring
-//!   again changes nothing at a near router that holds another
+//! - **The first time it is due, break, then make, and a repair beside.**
+//!   The old subscriber is undeclared first, then the same key expression
+//!   declared anew with the same callback: zenoh 1.10.1 joins a subscriber
+//!   on the key of one the session holds to it, and declares nothing
+//!   (`register_subscriber`). A sample put in the instant between is
+//!   missed; the subscription has heard nothing for two horizons. Then its
+//!   next repair is declared (core 0.123, #1189): the reader cannot tell
+//!   whether declaring again changed anything, and waiting two horizons
+//!   more to learn it cost a reader 20 minutes of a key on a slow face.
+//! - **Each later time, one more repair** (#1185). A repair is a
+//!   subscriber on [`zenkey_model::link::repair_key`], the key expression
+//!   with `$*` in the last chunk of its resource that holds no wildcard.
+//!   Declaring again changes nothing at a near router that holds another
 //!   subscription to the key: it declares toward the far side once, for
 //!   its first subscriber. No other reader declares the repair, so the
 //!   router declares it across, with a key expression of its own, and the
@@ -50,14 +53,15 @@
 //!     first, and nothing more is declared beside it: a repair held again
 //!     would join the one held, and declare nothing (#1185's review).
 //!   - **A sample heard** ends the run: the next silence starts from a
-//!     re-declaration again, the repairs held staying, and a repair after
-//!     it is the next one not held yet.
+//!     re-declaration again, the repairs held staying, and the repair
+//!     beside it is the next one not held yet.
 //! - **Not through a session cut off**: it holds no link
 //!   ([`crate::presence::cut_off`]), so a declaration goes nowhere, and the
 //!   transport that opens again declares everything anyway.
 //! - **A declaration that fails** leaves the subscription with no
-//!   subscriber, declared again at the next check; a repair that fails is
-//!   tried again at the next time due. Each failure is counted
+//!   subscriber, declared again at the next check, its repair left for the
+//!   next time due; a repair that fails is tried again at the next time
+//!   due. Each failure is counted
 //!   ([`Redeclaring::failed`]) and warned of, at most once a horizon for
 //!   each subscription, so a watch that stays dead says so (#1047).
 //! - **No lock across the network** (#1047): the checks take the due
@@ -133,8 +137,8 @@ struct Slot {
     /// Its repair subscriptions, kept while it stands.
     repairs: Vec<(String, Subscriber<()>)>,
     /// The times it was due since it last heard a sample: the first
-    /// declares it again, each later one a repair while it holds fewer
-    /// than [`zenkey_model::link::REPAIRS`].
+    /// declares it again, and each a repair while it holds fewer than
+    /// [`zenkey_model::link::REPAIRS`].
     dues: u32,
     /// When it last was declared again or repaired, ns since `base`: a
     /// sample after it ends the dues.
@@ -174,7 +178,10 @@ impl Slot {
     fn act(&mut self, now: u64) -> Act {
         let what = if self.subscriber.is_none() {
             // A declaration that failed: declared again, its run as it was.
-            What::Declare { old: None }
+            What::Declare {
+                old: None,
+                beside: None,
+            }
         } else {
             if self.heard.load(Ordering::SeqCst) > self.acted {
                 self.dues = 0;
@@ -185,13 +192,20 @@ impl Slot {
             // The next repair is the first it does not hold: the repairs
             // stay across runs, so three in its life (core §8.5).
             let next = u32::try_from(self.repairs.len() + 1).unwrap_or(u32::MAX);
-            let repair = (self.dues > 1)
-                .then(|| zenkey_model::link::repair_key(self.key.as_str(), next))
-                .flatten();
-            match repair.map(OwnedKeyExpr::new) {
-                Some(Ok(key)) => What::Repair(key),
-                _ => What::Declare {
+            let repair = zenkey_model::link::repair_key(self.key.as_str(), next)
+                .and_then(|k| OwnedKeyExpr::new(k).ok());
+            match (self.dues, repair) {
+                // The first time due of a run: declared again, and its
+                // next repair beside (core 0.123).
+                (1, beside) => What::Declare {
                     old: self.subscriber.take(),
+                    beside,
+                },
+                (_, Some(key)) => What::Repair(key),
+                // Past its repairs, or with none: declared again.
+                (_, None) => What::Declare {
+                    old: self.subscriber.take(),
+                    beside: None,
                 },
             }
         };
@@ -215,8 +229,12 @@ struct Act {
 }
 
 enum What {
-    /// Break, then make: its old subscriber, undeclared first.
-    Declare { old: Option<Subscriber<()>> },
+    /// Break, then make: its old subscriber, undeclared first. Then a
+    /// repair subscription on `beside`, a run's first time due.
+    Declare {
+        old: Option<Subscriber<()>>,
+        beside: Option<OwnedKeyExpr>,
+    },
     /// A repair subscription on this key expression.
     Repair(OwnedKeyExpr),
 }
@@ -557,8 +575,10 @@ impl Inner {
             if let Some(fresh) = unwatched {
                 let key = act.key;
                 tokio::task::spawn_blocking(move || {
-                    if let Err(e) = fresh.subscriber().undeclare().wait() {
-                        tracing::debug!(key = %key, "undeclaring an unwatched subscriber: {e}");
+                    for s in fresh.subscribers() {
+                        if let Err(e) = s.undeclare().wait() {
+                            tracing::debug!(key = %key, "undeclaring an unwatched subscriber: {e}");
+                        }
                     }
                 });
             }
@@ -581,7 +601,7 @@ impl Inner {
             self.base,
         );
         tokio::task::spawn_blocking(move || match what {
-            What::Declare { old } => {
+            What::Declare { old, beside } => {
                 // Break, then make (the module doc): the old subscriber,
                 // and with it the session's declaration of its key
                 // expression, go first.
@@ -590,7 +610,11 @@ impl Inner {
                 {
                     tracing::debug!(key = %key, "undeclaring the silent subscriber: {e}");
                 }
-                subscribe(&session, &key, &callback, &heard, base).map(Done::Declared)
+                let fresh = subscribe(&session, &key, &callback, &heard, base)?;
+                // A declaration that failed leaves the repair for the
+                // next time due.
+                let beside = beside.map(|on| repair(&session, &on).map(|s| (on.to_string(), s)));
+                Ok(Done::Declared(fresh, beside))
             }
             What::Repair(on) => repair(&session, &on).map(|s| Done::Repaired(on.to_string(), s)),
         })
@@ -605,7 +629,7 @@ impl Inner {
     fn store(&self, slot: &mut Slot, done: Result<Done>) {
         let mut totals = lock(&self.totals);
         match done {
-            Ok(Done::Declared(fresh)) => {
+            Ok(Done::Declared(fresh, beside)) => {
                 slot.subscriber = Some(fresh);
                 slot.counts.redeclared += 1;
                 totals.redeclared += 1;
@@ -614,13 +638,32 @@ impl Inner {
                     silence = ?slot.silence(),
                     "declared a silent subscription again (core §8.5)"
                 );
+                match beside {
+                    None => {}
+                    Some(Ok((on, repair))) => {
+                        tracing::info!(
+                            key = %slot.key,
+                            repair = %on,
+                            "declared a repair subscription beside it (core §8.5)"
+                        );
+                        slot.repairs.push((on, repair));
+                        slot.counts.repaired += 1;
+                        totals.repaired += 1;
+                    }
+                    // Held by none, so the next time due tries it again.
+                    Some(Err(e)) => {
+                        slot.counts.failed += 1;
+                        totals.failed += 1;
+                        tracing::debug!(key = %slot.key, "declaring a repair beside it: {e}");
+                    }
+                }
             }
             Ok(Done::Repaired(on, fresh)) => {
                 tracing::info!(
                     key = %slot.key,
                     repair = %on,
-                    "declared a repair subscription, the subscription declared again and still \
-                     silent (core §8.5)"
+                    "declared one more repair subscription, the subscription still silent \
+                     (core §8.5)"
                 );
                 slot.repairs.push((on, fresh));
                 slot.counts.repaired += 1;
@@ -653,14 +696,20 @@ impl Inner {
 
 /// What an act declared.
 enum Done {
-    Declared(Subscriber<()>),
+    /// The subscription, and the repair declared beside it, where one was
+    /// due and how it went.
+    Declared(Subscriber<()>, Option<Result<(String, Subscriber<()>)>>),
     Repaired(String, Subscriber<()>),
 }
 
 impl Done {
-    fn subscriber(self) -> Subscriber<()> {
+    /// Every subscriber it declared.
+    fn subscribers(self) -> Vec<Subscriber<()>> {
         match self {
-            Done::Declared(s) | Done::Repaired(_, s) => s,
+            Done::Declared(s, beside) => std::iter::once(s)
+                .chain(beside.and_then(Result::ok).map(|(_, r)| r))
+                .collect(),
+            Done::Repaired(_, s) => vec![s],
         }
     }
 }
@@ -784,18 +833,19 @@ mod tests {
         }
     }
 
-    /// The run of a subscription that stays silent (core §8.5, #1185):
-    /// declared again the first time it is due, then a repair each later
-    /// time, `$*` one character further left in its last chunk, up to
-    /// three, then declared again as at first. A subscription with no
-    /// horizon is due beside it, and is repaired the same way. A sample
+    /// The run of a subscription that stays silent (core §8.5, #1185;
+    /// 0.123, #1189): declared again the first time it is due, with its
+    /// first repair beside it, then one more repair each later time, `$*`
+    /// one character further left in its last chunk, up to three, then
+    /// declared again as at first. A subscription with no horizon is due
+    /// beside it, and is repaired the same way. A sample
     /// heard ends the run, and the next silence declares it again first;
     /// the repairs stay, three in its life, so a second whole run declares
     /// it again each time and no repair beside it. A repair delivers
     /// nothing: the subscription's own subscriber delivers each sample
     /// once.
     #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
-    async fn a_silent_subscription_is_declared_again_then_repaired_up_to_three_times() {
+    async fn a_silent_subscription_is_declared_again_and_repaired_up_to_three_times() {
         let (router, client) = pair().await;
         let r = Redeclaring::start(&client).await.unwrap();
         r.task.abort();
@@ -830,11 +880,18 @@ mod tests {
         };
         assert_eq!(
             (r.counts(&[level]), r.counts(&[trip])),
-            (one(1, 0), one(1, 0)),
-            "declared again first, the event's beside it"
+            (one(1, 1), one(1, 1)),
+            "declared again with its first repair, the event's beside it"
         );
-        assert_eq!(step().await, (one(1, 1), one(1, 1)), "then a repair");
-        assert_eq!(step().await, (one(1, 2), one(1, 2)));
+        assert_eq!(
+            r.repair_keys(),
+            [
+                "zk2/v/beacon/beacon.v1/stream/level$*",
+                "zk2/v/beacon/beacon.v1/events/trip$*/*",
+            ],
+            "the first repair of each"
+        );
+        assert_eq!(step().await, (one(1, 2), one(1, 2)), "then one more");
         assert_eq!(step().await, (one(1, 3), one(1, 3)));
         assert_eq!(
             step().await,

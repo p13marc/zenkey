@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.122** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.123** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -4387,8 +4387,7 @@ facts.
   - **Declaring again** undeclares the subscription, then declares it
     anew. Beside the old one, zenoh 1.10.1 would join the new subscriber
     to it and send nothing (Appendix B). A sample put between the two is
-    missed, after two horizons of silence. It costs one declaration a
-    silent subscription every two horizons.
+    missed, after two horizons of silence.
   - **What declaring again repairs** is a lost `DeclareSubscriber`, where
     the reader is its router's one subscriber to that key expression.
     - A router declares a key expression toward another once, for its
@@ -4397,9 +4396,13 @@ facts.
       crosses.
     - Nor does it repair a lost `DeclareKeyExpr`: a session's runtime
       declares a prefix toward its router once a transport (Appendix B).
-  - A consumer or a tool whose subscription stays silent for two more of
-    its horizons after declaring it again SHOULD declare a **repair
-    subscription** for it. `[F: repair/keys.json]` `[Sc: constrained.md §9]`
+  - A consumer or a tool that declares a subscription again SHOULD
+    declare a **repair subscription** for it at the same time, beside
+    it. `[F: repair/keys.json]` `[Sc: constrained.md §9]`
+    - **Why at once.** A reader cannot tell whether declaring again
+      changed anything: across a face, nothing answers a declaration.
+      Waiting two more horizons of silence to learn it would cost a
+      reader 20 minutes of a key on a face whose horizon is 300 s.
     - **Its key expression** is the subscription's, with `$*` appended to
       the last chunk of its literal prefix: `…/frames/fast$*`, and an
       event's `…/device_fault$*/*`. `$*` also matches no character, so
@@ -4421,12 +4424,15 @@ facts.
       up to three. Another reader behind the router may hold the same
       repair, so a lost one stays lost; the next one is new there. No key
       expression can carry a session's own id and still match the key.
-      Past three, the subscription is declared again.
-    - **A sample heard** ends the run, and the next silence is met by
-      declaring again first. The repairs held stay.
-    - **What it costs** is one declaration every two horizons of silence,
-      the first with its key expression. A key that the repair alone
-      matches crosses too, and is dropped.
+      Past three, the subscription is declared again, alone.
+    - **A sample heard** ends the run. The next silence is met by
+      declaring again, with the next repair not yet held beside it. The
+      repairs held stay, so a subscription declares three in its life.
+    - **What it costs.** A run's first two horizons of silence cost two
+      declarations: the subscription's again, and the repair's with its
+      key expression. Each further two cost one. A subscription whose
+      owner falls silent for two horizons spends a repair. A key that
+      the repair alone matches crosses too, and is dropped.
     - **Where it cannot help.** A template whose first chunk is a
       parameter has no repair: `$*` on its kind would leave the far
       side's grants (§11.1). A grant of one exact key, such as a
@@ -6303,14 +6309,16 @@ Measured by [`scenarios/constrained.md`](scenarios/constrained.md) §8 and
 - a call whose reply took 1.5 s drew none at its contract's 1 s. Across a
   face whose reply timeout is 3 s, it drew the value;
 - a subscription whose `DeclareSubscriber` a proxy dropped heard nothing
-  for two horizons. Declared again once, it heard the stream from then
-  on. With ARQ, it stayed silent;
-- one whose `DeclareKeyExpr` the proxy dropped stayed silent, declared
-  again. Its repair two horizons later crossed, and it heard the stream;
+  for two horizons. Declared again once, with its repair beside it, it
+  heard the stream from then on. With ARQ, it stayed silent;
+- one whose `DeclareKeyExpr` the proxy dropped heard nothing for two
+  horizons. Its repair, declared beside the declaration again, crossed,
+  and it heard the stream;
 - two readers behind one far router, whose declarations the proxy
-  dropped, stayed silent, each declared again. At four horizons the
-  first reader's repairs crossed, and both heard the stream and an event
-  beside it, each sample once.
+  dropped, heard nothing for two horizons. The first then declared each
+  subscription again, and its repairs beside them crossed. Both heard
+  the stream and an event beside it, each sample once. The second
+  declared nothing.
 
 **A first hop's declarations** (§8.1, §8.4). Read in zenoh's `src/`:
 1. **A client's runtime sends its declarations unasked.** A session

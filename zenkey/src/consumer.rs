@@ -2963,8 +2963,8 @@ impl Subscription {
     }
 
     /// How many repair subscriptions it declared for its subscribers,
-    /// each after a declaration again that two more horizons of silence
-    /// followed (core §8.5, #1185).
+    /// the first of a silence beside its declaration again, each later
+    /// one after two more horizons of it (core §8.5, #1185, #1189).
     #[must_use]
     pub fn repaired(&self) -> u64 {
         self.redeclare_counts().repaired

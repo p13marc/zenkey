@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Text version** | 0.39 ([`observer-CHANGELOG.md`](observer-CHANGELOG.md)) |
+| **Text version** | 0.40 ([`observer-CHANGELOG.md`](observer-CHANGELOG.md)) |
 | **Status** | draft |
 | **Written against** | core 0.108 ([`core.md`](core.md)) |
 | **Evidence** | the core's: [`conformance/`](conformance/), [`scenarios/`](scenarios/), and the profiles' under [`profiles/`](profiles/) |
@@ -1336,16 +1336,16 @@ reads. `[Sc: constrained.md §7]` `[F: scope/faces.json]`
   `zk2` (core Appendix B).
 - **What a scope costs.** Each is one declaration across the face, made
   again at every reconnect. Where the medium repairs no lost frame, one
-  is declared again after two horizons of silence too, and repaired
-  after two more (below). Nothing of a resource the plan keeps off the face crosses to
+  is declared again after two horizons of silence too, with a repair
+  beside it (below). Nothing of a resource the plan keeps off the face crosses to
   end that silence, so its scope would be declared again for as long as
   the tool reads.
 
 **Declaring again after silence** is core §8.5's, for a tool.
 - A tool across a constrained face whose medium repairs no lost frame
   SHOULD declare a scope again when it has heard nothing on it for two of
-  its horizons while its session's transport stayed up, and repair it
-  when two more pass, as core §8.5 says. `[Sc: constrained.md §9]`
+  its horizons while its session's transport stayed up, and declare its
+  repair beside it, as core §8.5 says. `[Sc: constrained.md §9]`
   - **Its horizon** comes from the contracts in hand, as its scope does:
     the shortest horizon of the resources the scope reads that have one.
     A heartbeat's is the shortest of the collections it covers (core
