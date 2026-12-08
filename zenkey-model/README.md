@@ -54,6 +54,17 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   - **Breaking:** `Last` and `Reason` each gain a variant, so a `match`
     over either without a wildcard arm needs one more.
 
+- **A far router in three shapes, and a link router's trunk** (`link.v2`
+  0.38 §2.5, §2.23). `link::Attach` gains `SouthRegions`, `NorthRegion`
+  and `Router`, and `FacePolicy` gains `trunk`, a `Trunk` of link
+  protocols. `AttachPlan::SouthRegion` carries `region` or `regions`,
+  and `AttachPlan` gains `NorthRegion` and `Router`. A face's plan
+  carries `trunk`, a `TrunkPlan`: the face's denies, each
+  `link::reversed`. `link::narrowed` leaves the trunk's link protocols
+  out. Three codes: `TrunkFaces`, `TrunkOnFace` and `TrunkUnderDeny`.
+  - **Breaking:** `Attach`, `AttachPlan` and `Code` each gain variants,
+    `AttachPlan::SouthRegion`'s `region` is an `Option`, and
+    `FacePolicy` and `FacePlan` each gain a field.
 - **A face that says nothing of the clocks is told** (`link.v2` 0.36
   §2.22, #1218). The plan warns `Code::ClocksUnstated`, at
   `clocks_agree`, of a link.v2 face that states no `clocks_agree` and

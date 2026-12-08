@@ -99,7 +99,11 @@
 //!   declarations of every queryable it may query, as the owner declares it
 //!   (`state/**`, an operation's pattern; core §8.5, 0.30). Router to router
 //!   is refused (the policy's `router_attach`), because a deny there hides
-//!   the declarations but lets their key strings cross.
+//!   the declarations but lets their key strings cross. A link.v2 policy
+//!   that states a `[trunk]` may attach a router of its own graph, or one
+//!   that holds its region south (`region_name`): the trunk's subject and
+//!   policy hold the face's denies with their flows reversed, so the link
+//!   router learns of nothing the face would deny (link.v2 §2.5, §2.23).
 //!
 //! Requests cross by grant, never by exposure (§2.9): no face deny names a
 //! query, a reply or a queryable outside `@zk`, `@adv` and the admin space.
@@ -416,6 +420,10 @@ const CITE_IDENTITY: &str = "§11.3: `zids` subjects are unauthenticated; princi
 const CITE_ROUTER_FACE: &str = "§8.5, §11.3: on a router-to-router link, a deny hides a denied \
      declaration from the far side, but its key string still crosses (spike S3: 11,330 B and \
      201 denied keys, against 506 B and none in a south region)";
+/// The id of a link router's trunk subject and of its policy (link.v2
+/// §2.23).
+const TRUNK: &str = "trunk";
+const CITE_TRUNK: &str = "link.v2 §2.23";
 
 // ── Key expressions ───────────────────────────────────────────────────────
 
@@ -2029,10 +2037,11 @@ pub fn plan_acl(
                     }
                 }
                 if is_far {
+                    // A far router, in whichever shape (link.v2 §2.5).
                     let south = my_faces
                         .into_iter()
                         .flatten()
-                        .any(|f| matches!(f.attach, link::AttachPlan::SouthRegion { .. }));
+                        .any(|f| f.attach.far_is_router());
                     // What it may GET or call, and the queryables those
                     // reach as their owners declare them (§8.5, 0.30: a
                     // declaration is checked by inclusion, so a grant over
@@ -2170,6 +2179,66 @@ pub fn plan_acl(
         }
     }
 
+    // A link router's trunk (link.v2 §2.23): a subject selected by the
+    // trunk's link protocols alone, in a policy of its own that holds the
+    // face's denies with their flows reversed. Only under `allow`: the plan
+    // refuses a trunk under `deny` (`trunk_under_deny`).
+    let mut trunk_subject: Option<AclSubject> = None;
+    for face in &faces {
+        let Some(trunk) = &face.trunk else { continue };
+        if placed.iter().any(|pl| pl.subject.id == TRUNK) {
+            return Err(Error::unaskable(
+                "--face-policy",
+                format!(
+                    "the trunk's own subject would be {TRUNK:?}, a principal's id already \
+                     (link.v2 §2.23)"
+                ),
+            ));
+        }
+        let ids: Vec<String> = trunk
+            .deny
+            .iter()
+            .map(|d| {
+                let mut r = face_rule(&ns, face, d, TRUNK);
+                r.id = format!("{TRUNK}:{}", d.id);
+                r.cite = CITE_TRUNK.to_owned();
+                rules.push(r)
+            })
+            .collect();
+        policies.push(AclPolicy {
+            id: TRUNK.to_owned(),
+            rules: ids,
+            subjects: vec![TRUNK.to_owned()],
+        });
+        trunk_subject = Some(AclSubject {
+            id: TRUNK.to_owned(),
+            cert_common_names: Vec::new(),
+            usernames: Vec::new(),
+            link_protocols: trunk.link_protocols.clone(),
+            runs: Vec::new(),
+        });
+    }
+    // The near router's region, where a far router holds it south
+    // (link.v2 §2.5): a router names one region.
+    let mut region_name: Option<String> = None;
+    for face in &faces {
+        if let link::AttachPlan::NorthRegion { region } = &face.attach {
+            match &region_name {
+                Some(r) if r != region => {
+                    return Err(Error::unaskable(
+                        "--face-policy",
+                        format!(
+                            "face {:?} names the near router's region {region:?} and another \
+                             names it {r:?}: a router is in one region (link.v2 §2.5)",
+                            face.name
+                        ),
+                    ));
+                }
+                _ => region_name = Some(region.clone()),
+            }
+        }
+    }
+
     let gateway = face_gateway(&faces);
     let downsampling: Vec<link::Downsampling> = faces
         .iter()
@@ -2215,10 +2284,12 @@ pub fn plan_acl(
             .into_iter()
             .map(|p| p.subject)
             .chain(face_subjects)
+            .chain(trunk_subject)
             .collect(),
         policies,
         downsampling,
         gateway,
+        region_name,
         warnings,
         refusals,
     })
@@ -2246,7 +2317,9 @@ fn face_policy(parsed: &link::Parsed) -> Result<&FacePolicy> {
                 detail.push_str(&format!(
                     ". Router to router is refused ({CITE_ROUTER_FACE}): attach the far router \
                      in a south region (attach = \"south-region\", region = \"<name>\"), or the \
-                     far session as a client (attach = \"client\")"
+                     far session as a client (attach = \"client\"). A link.v2 policy of a link \
+                     router may state its [trunk], and then attach a router of its own graph \
+                     ({CITE_TRUNK})"
                 ));
             }
             Err(Error::unaskable("--face-policy", detail))
@@ -2671,6 +2744,22 @@ pub fn link_says(code: link::Code) -> &'static str {
             "an entry of the face's refuse_calls names no operation of a listed interface \
              (link.v2 §2.9)"
         }
+        C::TrunkFaces => {
+            "a [trunk] beside more than one face: the trunk's policy would hold every face's \
+             denies, and keep from each face what another lets cross. A link router holds one \
+             face (link.v2 §2.23)"
+        }
+        C::TrunkOnFace => {
+            "the trunk selects a link protocol a face selects: a session over it would be \
+             held to the trunk's policy and the face's. Run the trunk over a link protocol no \
+             face selects (link.v2 §2.23)"
+        }
+        C::TrunkUnderDeny => {
+            "a [trunk] under default_permission: deny: the trunk carries every near-side \
+             principal's traffic, and its subject would need a grant of all of it. A link \
+             router runs default_permission: allow, its central router holding each \
+             principal to its grants (link.v2 §2.23)"
+        }
         C::CallFansOut => {
             "an operation the face refuses allows fan-out: a call on a wider key than the \
              deny's is not refused, and its owner runs it. Under deny, grant the far \
@@ -3050,7 +3139,13 @@ pub fn to_json5(plan: &AclPlan) -> String {
                 js_list(s.link_protocols.iter().map(String::as_str))
             );
         }
-        if s.runs.is_empty() {
+        if s.id == TRUNK {
+            let _ = writeln!(
+                out,
+                " }},  // every session over the trunk's transports: the router's link to its \
+                 node's central router ({CITE_TRUNK})"
+            );
+        } else if s.runs.is_empty() {
             let _ = writeln!(
                 out,
                 " }},  // every session over the face's transports (link.v1 §2.4)"
@@ -3120,11 +3215,11 @@ pub fn to_json5(plan: &AclPlan) -> String {
     if let (false, Some(gw)) = (south.is_empty(), &plan.gateway) {
         let regions: Vec<String> = south
             .iter()
-            .filter_map(|f| match &f.attach {
-                link::AttachPlan::SouthRegion { region, .. } => {
-                    Some(format!("{} (face {}, far {})", js(region), f.name, f.far))
-                }
-                link::AttachPlan::Client | link::AttachPlan::Device { .. } => None,
+            .flat_map(|f| {
+                f.attach
+                    .south_regions()
+                    .into_iter()
+                    .map(|region| format!("{} (face {}, far {})", js(region), f.name, f.far))
             })
             .collect();
         let _ = writeln!(
@@ -3163,6 +3258,16 @@ pub fn to_json5(plan: &AclPlan) -> String {
         let _ = writeln!(out, "  ],");
         let _ = writeln!(out, "}},");
     }
+    if let Some(region) = &plan.region_name {
+        let _ = writeln!(
+            out,
+            "// This router is in a region its far router holds south (link.v2 §2.5): the far\n\
+             // router's gateway.south lists the name, and sends this router's region no key\n\
+             // names. Every router of this side that is linked to this one names the region too.\n\
+             region_name: {},",
+            js(region)
+        );
+    }
     if let (Some(t), Some(b)) = (&plan.transport, plan.binding) {
         // The name the policy spells; `b` is the binding it reads as (#1204).
         let name = plan.binding_name.as_deref().unwrap_or(b.as_str());
@@ -3192,6 +3297,37 @@ pub fn to_json5(plan: &AclPlan) -> String {
                 );
             }
             link::AttachPlan::SouthRegion { .. } => {}
+            link::AttachPlan::NorthRegion { region } => {
+                let _ = writeln!(
+                    out,
+                    "// Face {}: the far router ({}) holds this router's region {} south (link.v2\n\
+                     // §2.5). Its gateway.south lists the region.",
+                    f.name,
+                    f.far,
+                    js(region)
+                );
+            }
+            link::AttachPlan::Router => {
+                let _ = writeln!(
+                    out,
+                    "// Face {}: the far router ({}) is a router of this one's own graph (link.v2\n\
+                     // §2.5). No region stands between them, so the weight of the face's link decides\n\
+                     // what takes it: routing.router.linkstate.transport_weights, which is the\n\
+                     // deployment's.",
+                    f.name, f.far
+                );
+            }
+        }
+        if let Some(trunk) = &f.trunk {
+            let _ = writeln!(
+                out,
+                "// The trunk ({}): this router's link to the router its own side's sessions attach\n\
+                 // to. Face {}'s denies are written against it with their flows reversed, so this\n\
+                 // router never learns of what the face would not carry, and no key name of it\n\
+                 // crosses the face (link.v2 §2.23).",
+                trunk.link_protocols.join(", "),
+                f.name
+            );
         }
     }
     out
@@ -6969,6 +7105,9 @@ link_bps     = 2400
             link::Code::CallUnknown,
             link::Code::CallFansOut,
             link::Code::ClocksUnstated,
+            link::Code::TrunkFaces,
+            link::Code::TrunkOnFace,
+            link::Code::TrunkUnderDeny,
         ] {
             assert_ne!(link_says(code), linter, "{code}");
         }

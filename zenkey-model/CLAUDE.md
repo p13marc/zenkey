@@ -856,6 +856,23 @@ reads, every refusal; every accepted read writes back).
   `tests/profiles.rs` reads `judgements.json`'s `last: {kind:
   unconfirmed, age_s}`, `apply.json`'s `put.unconfirmed` and
   `check.last: {unconfirmed: at}` (58 cases, 7 unconfirmed puts).
+- **Routers across a face, and the trunk** (`link.v2` 0.38 §2.5, §2.23;
+  for zenoh-modem#234). `parse_face` reads `attach = "north-region"`
+  always and `"router"` only when the policy has a `trunk` key
+  (`FaceCtx::trunk`), and `region` as a name or, on `south-region`, a
+  list (`region_list`). `parse_trunk` reads `[trunk]` as a face's
+  `select`; `trunk_lints` draws `trunk_faces` and `trunk_on_face`, and
+  `north_region_lints` a `bad_value` on each `north-region` face when
+  they name two regions. `plan` refuses a trunk under `deny`
+  (`TrunkUnderDeny`) and sets each face plan's `trunk`
+  (`TrunkPlan { link_protocols, deny }`, each deny `reversed`).
+  `narrowed` excludes the trunk's protocols. The generator
+  (`zenkey-fleet`'s `model/acl.rs`) writes the subject and policy
+  `trunk`, rules `trunk:<id>`, and `region_name` for a `north-region`
+  face; it writes no weight and no router id. `v2/lints.json` 101–136,
+  `v2/plan.json` 74–81, and `link_face.rs`'s `v2_s7` and `v2_s8` on
+  real routers: without the trunk's policy a denied token's id and a
+  denied subscription's key cross the face, with it neither does.
 - **`clocks_unstated`** (`link.v2` 0.36 §2.22; #1218). `plan_face` warns
   at `clocks_agree` when a v2 face states no `clocks_agree`
   (`Face::clocks_stated`, false for v1 and for a hand-built face) and its

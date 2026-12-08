@@ -190,7 +190,7 @@ against it: exit 2.
 ```console
 $ zenctl check face tests/cmd/fixtures/link/router.json5 --face-policy tests/cmd/fixtures/link/radio-router.face.toml --enrollment ../examples/zk2/link/radio.enrollment.toml --contracts ../examples/zk2/link/radio.v1.toml
 ? 2
-Error: --face-policy: the face policy is refused (link.v1 §2.1): error router_attach [face radio] attach. Router to router is refused (§8.5, §11.3: on a router-to-router link, a deny hides a denied declaration from the far side, but its key string still crosses (spike S3: 11,330 B and 201 denied keys, against 506 B and none in a south region)): attach the far router in a south region (attach = "south-region", region = "<name>"), or the far session as a client (attach = "client")
+Error: --face-policy: the face policy is refused (link.v1 §2.1): error router_attach [face radio] attach. Router to router is refused (§8.5, §11.3: on a router-to-router link, a deny hides a denied declaration from the far side, but its key string still crosses (spike S3: 11,330 B and 201 denied keys, against 506 B and none in a south region)): attach the far router in a south region (attach = "south-region", region = "<name>"), or the far session as a client (attach = "client"). A link.v2 policy of a link router may state its [trunk], and then attach a router of its own graph (link.v2 §2.23)
 check face: the question could not be asked — exit 2, the reserved non-verdict (1 here would claim a verdict this run never reached)
 
 ```

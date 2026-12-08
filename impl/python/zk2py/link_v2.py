@@ -215,6 +215,9 @@ class PolicyV2:
     faces: list[FaceV2]
     findings: list[dict[str, Any]] = field(default_factory=list)
     v1: link.Policy | None = None
+    #: §2.23 (0.38): the trunk's link protocols, where the policy states a
+    #: ``[trunk]``.
+    trunk: list[str] | None = None
 
     def as_v1(self) -> link.Policy:
         """``link.v1``'s policy over the same faces, each face's batch and
@@ -239,7 +242,7 @@ def parse_policy(text: str) -> tuple[PolicyV2 | None, list[dict[str, Any]]]:
                         [FaceV2(f, 0, True, 0) for f in p.faces], out, v1=p), out
     out: list[dict[str, Any]] = []
     for k in doc:
-        if k not in ("profile", "system", "services", "binding", "catalog", "transport", "face"):
+        if k not in ("profile", "system", "services", "binding", "catalog", "transport", "trunk", "face"):
             out.append(link.finding("unknown_field", None, k))
     if doc["profile"] != PROFILE:
         out.append(link.finding("bad_value", None, "profile"))
@@ -264,6 +267,7 @@ def parse_policy(text: str) -> tuple[PolicyV2 | None, list[dict[str, Any]]]:
                                  and all(c in "0123456789abcdef" for c in catalog)):
         out.append(link.finding("bad_value", None, "catalog"))
     transport = _transport(doc, out)
+    trunk = _trunk(doc["trunk"], protocols_of, out) if "trunk" in doc else None
     faces: list[FaceV2] = []
     good: dict[str, list[str]] = {}
     if "face" not in doc:
@@ -275,7 +279,7 @@ def parse_policy(text: str) -> tuple[PolicyV2 | None, list[dict[str, Any]]]:
             if not is_plain_chunk(name) or type(body) is not dict:
                 out.append(link.finding("bad_value", name, ""))
                 continue
-            f, protos = _face(name, body, protocols_of, transport, out)
+            f, protos = _face(name, body, protocols_of, transport, out, "trunk" in doc)
             if protos is not None:
                 good[name] = protos
             if f is not None:
@@ -288,12 +292,73 @@ def parse_policy(text: str) -> tuple[PolicyV2 | None, list[dict[str, Any]]]:
             if set(good[a]) & set(good[b]):
                 out += [link.finding("shared_protocol", a, "select.link_protocols"),
                         link.finding("shared_protocol", b, "select.link_protocols")]
+    if "trunk" in doc and type(doc.get("face")) is dict:
+        # §2.23 (0.38): "A policy with a [trunk] and more than one face is
+        # trunk_faces"; "A link protocol of the trunk's that a face selects
+        # is trunk_on_face", each whatever else the policy holds.
+        if len(doc["face"]) > 1:
+            out.append(link.finding("trunk_faces", None, "trunk"))
+        selected = set()
+        for body in doc["face"].values():
+            lp = body.get("select", {}).get("link_protocols") if type(body) is dict \
+                and type(body.get("select")) is dict else None
+            if type(lp) is list and lp and all(type(p) is str for p in lp) and len(set(lp)) == len(lp):
+                selected |= set(lp)
+        if trunk is not None and selected & set(trunk):
+            out.append(link.finding("trunk_on_face", None, "trunk.select.link_protocols"))
+    if type(doc.get("face")) is dict:
+        # §2.5 (0.38): "A router is in one region. Where the `north-region`
+        # faces of a policy name more than one, each of them is `bad_value`
+        # at `region`."
+        north = [(name, body["region"]) for name, body in doc["face"].items()
+                 if type(body) is dict and body.get("attach") == "north-region"
+                 and type(body.get("region")) is str and _region_ok(body["region"])]
+        if len({r for _, r in north}) > 1:
+            out += [link.finding("bad_value", name, "region") for name, _ in north]
     out = link.sort_findings(out)
     if any(f["severity"] == "error" for f in out):
         return None, out
     full = {k: transport[k] for k in TRANSPORT} if transport is not None else None
     return PolicyV2(system, list(services), binding, catalog, full,
-                    sorted(faces, key=lambda f: link._bytes(f.face.name)), out), out
+                    sorted(faces, key=lambda f: link._bytes(f.face.name)), out, trunk=trunk), out
+
+
+def _trunk(trunk: Any, protocols_of: list[str] | None, out: list[dict[str, Any]]) -> list[str] | None:
+    """§2.1 (0.38): "[trunk] is a table whose one key is select, a table
+    whose one key is link_protocols, read as a face's." Its link protocols
+    when it is one; each fault at its own key, with no face."""
+    def bad(at: str, code: str = "bad_value") -> None:
+        out.append(link.finding(code, None, at))
+
+    if type(trunk) is not dict:
+        bad("trunk")
+        return None
+    for k in trunk:
+        if k != "select":
+            bad(f"trunk.{k}", "unknown_field")
+    if "select" not in trunk:
+        bad("trunk.select", "missing_field")
+        return None
+    sel = trunk["select"]
+    if type(sel) is not dict:
+        bad("trunk.select")
+        return None
+    for k in sel:
+        if k == "interfaces":
+            bad("trunk.select.interfaces", "select_interfaces")
+        elif k != "link_protocols":
+            bad(f"trunk.select.{k}", "unknown_field")
+    at = "trunk.select.link_protocols"
+    lp = sel.get("link_protocols")
+    if "link_protocols" not in sel:
+        bad(at, "missing_field")
+    elif type(lp) is not list or not lp or any(type(p) is not str for p in lp) or len(set(lp)) != len(lp):
+        bad(at)
+    elif protocols_of is not None and any(p not in protocols_of for p in lp):
+        bad(at, "unknown_protocol")
+    else:
+        return list(lp)
+    return None
 
 
 def _device_listed(doc: dict[str, Any]) -> list[dict[str, Any]]:
@@ -353,8 +418,12 @@ def _transport(doc: dict[str, Any], out: list[dict[str, Any]]) -> dict[str, Any]
     return got
 
 
+def _region_ok(region: Any) -> bool:
+    return type(region) is str and 1 <= len(link._bytes(region)) <= 32
+
+
 def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, transport: dict[str, Any] | None,
-          out: list[dict[str, Any]]) -> tuple[FaceV2 | None, list[str] | None]:
+          out: list[dict[str, Any]], trunk: bool = False) -> tuple[FaceV2 | None, list[str] | None]:
     before = len(out)
 
     def bad(at: str, code: str = "bad_value", severity: str = "error") -> None:
@@ -372,16 +441,27 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
         bad("far")
     if "attach" not in body:
         bad("attach", "missing_field")
-    elif attach == "router":
+    elif attach == "router" and not trunk:
+        # §2.5 (0.38): "attach = "router" in a policy with no [trunk] is
+        # link.v1's router_attach."
         bad("attach", "router_attach")
-    elif attach not in ("client", "south-region", "device"):
+    elif attach not in ("client", "south-region", "device", "north-region", "router"):
         bad("attach")
-    if "region" in body and (type(region) is not str or not 1 <= len(link._bytes(region)) <= 32):
+    # §2.1 (0.38): "region is a name, or with south-region a non-empty array
+    # of names, none repeated. It is one value, reported once."
+    several = type(region) is list and bool(region) and all(_region_ok(r) for r in region) \
+        and len(set(region)) == len(region)
+    if "region" in body and not (_region_ok(region) or several):
         bad("region")
-    elif attach == "south-region" and "region" not in body:
+    elif attach in ("south-region", "north-region") and "region" not in body:
         bad("region", "missing_field")
-    elif attach in ("client", "device") and "region" in body:
-        # 0.7: "region with "device", as with "client"" is bad_value
+    elif attach in ("client", "device", "router") and "region" in body:
+        # 0.7: "region with "device", as with "client"" is bad_value; 0.38:
+        # with "router" too.
+        bad("region")
+    elif attach == "north-region" and several:
+        # 0.38: "A router is in one region: an array with north-region is
+        # bad_value."
         bad("region")
     # §2.1 (0.7): "devices with any attach but "device" is bad_value ... Each
     # is checked against attach only when attach is client, south-region or
@@ -390,7 +470,7 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     devices = body.get("devices")
     if attach == "device" and "devices" not in body:
         bad("devices", "missing_field")
-    elif "devices" in body and attach in ("client", "south-region"):
+    elif "devices" in body and attach in ("client", "south-region", "north-region", "router"):
         bad("devices")
     elif "devices" in body and attach == "device" and (
             type(devices) is not list or not devices or len(set(map(str, devices))) != len(devices)
@@ -1010,6 +1090,11 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
     allow = default_permission == "allow"
     if not allow:
         errors += near_opens_user(policy, users)
+        if policy.trunk is not None:
+            # §2.23 (0.38): "A generator MUST refuse a policy with a [trunk]
+            # under default_permission: deny (trunk_under_deny)", no face,
+            # at trunk.
+            errors.append(link.finding("trunk_under_deny", None, "trunk"))
     unauthenticated = {f["face"] for f in near_opens_user(policy, users)} if allow else set()
     readings = [FaceReading(f, policy.transport, devices) for f in policy.faces]
     faces = []
@@ -1055,6 +1140,14 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
         errors += _catalog_missing(_catalog(catalog_doc), interfaces, readings)
     if errors:
         return {"refused": link.sort_findings(errors)}
+    if policy.trunk is not None:
+        # §2.23 (0.38): "The face's plan carries trunk: {link_protocols,
+        # deny}, each of the face's denies in the face's order, its id its
+        # own, each flow reversed."
+        flip = {"egress": "ingress", "ingress": "egress"}
+        for fp in faces:
+            fp["trunk"] = {"link_protocols": list(policy.trunk),
+                           "deny": [{**d, "flows": sorted(flip[f] for f in d["flows"])} for d in fp["deny"]]}
     return {"binding": policy.binding, "catalog": policy.catalog, "transport": policy.transport, "faces": faces}
 
 
@@ -1145,6 +1238,9 @@ def narrowed(policy: PolicyV2, principal: str) -> list[str] | None:
     the binding's list, in its order, less the link protocols of every face
     whose far principal is not P"; None when no face excludes any."""
     off = {lp for f in policy.faces if f.face.far != principal for lp in f.face.link_protocols}
+    # §2.23 (0.38): "The trunk's link protocols are left out of every
+    # principal's subject."
+    off |= set(policy.trunk or ())
     if not off:
         return None
     return [lp for lp in BINDINGS[policy.binding] if lp not in off]

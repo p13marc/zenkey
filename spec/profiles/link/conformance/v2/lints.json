@@ -1638,7 +1638,421 @@
       ],
       "note": "a link.v1 policy knows no `refuse_calls`: `unknown_field` (§2.1). Case 2, the key added",
       "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"client\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\nrefuse_calls = \"all\"\n"
+    },
+    {
+      "expect": [],
+      "note": "a `south-region` face whose `region` is an array of two names: read, and no finding (§2.1, §2.5). Case 69, its `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = [\"ground\", \"relay\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [],
+      "note": "an array of one region: read as an array, and no finding (§2.1). Case 69, its `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = [\"ground\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a `region` that is an array with an empty array: `bad_value`, reported once (§2.1). Case 69, its `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = []\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a `region` that is an array with a region repeated: `bad_value`, reported once (§2.1). Case 69, its `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = [\"ground\", \"ground\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a `region` that is an array with an empty name among them: `bad_value`, reported once (§2.1). Case 69, its `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = [\"ground\", \"\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a `region` that is an array with an entry that is no string: `bad_value`, reported once (§2.1). Case 69, its `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = [\"ground\", 7]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a `region` that is an array with a name of 33 bytes among them: `bad_value`, reported once (§2.1). Case 69, its `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = [\"ground\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "arq",
+          "code": "no_arq",
+          "face": "radio",
+          "severity": "warning"
+        },
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "an array `region` on a `client` face: `bad_value`, as a name there is (§2.1). Case 0, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nregion           = [\"ground\", \"relay\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "expect": [],
+      "note": "`attach = \"north-region\"` with its `region`, the near router opening the link: read, and no finding (§2.1, §2.5). Case 69, its `attach` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"north-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "missing_field",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a `north-region` face with no `region`: `missing_field`; the near router names it (§2.1). Case 69, its `attach` changed and its `region` removed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"north-region\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a `north-region` face whose `region` is an array: `bad_value`; a router is in one region (§2.1). Case 69, its `attach` and `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"north-region\"\nregion           = [\"ground\", \"relay\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "devices",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "`devices` on a `north-region` face: `bad_value`, as with any `attach` but `\"device\"` (§2.1). Case 69, its `attach` changed and the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"north-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\ndevices          = [\"lab/probe\"]\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        },
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "sat",
+          "severity": "error"
+        }
+      ],
+      "note": "two `north-region` faces that name two regions: each is `bad_value` at `region`; a router is in one region (§2.5). Case 69, its `attach` changed, with a second face",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"north-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[face.sat]\nfar              = \"sat\"\nattach           = \"north-region\"\nregion           = \"relay\"\nselect           = { link_protocols = [\"serial\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "expect": [],
+      "note": "two `north-region` faces that name one region: no finding (§2.5). The case before, the second face's `region` changed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"north-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[face.sat]\nfar              = \"sat\"\nattach           = \"north-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"serial\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "attach",
+          "code": "router_attach",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "`attach = \"router\"` in a link.v2 policy with no `[trunk]`: `router_attach`, as in `link.v1` (§2.5). Case 69, its `attach` changed and its `region` removed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"router\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [],
+      "note": "`attach = \"router\"` in a policy with a `[trunk]`, the near router opening the link: read, and no finding (§2.5, §2.23). The case before, a `[trunk]` added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"router\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "`region` on a `router` face: `bad_value`; no region stands between the two routers (§2.1). Case 69, its `attach` changed and a `[trunk]` added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"router\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "arq",
+          "code": "no_arq",
+          "face": "radio",
+          "severity": "warning"
+        }
+      ],
+      "note": "a `[trunk]` beside a `client` face: read whatever the face's `attach`, and no finding follows from it (§2.1, §2.23). Case 0, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\n"
+    },
+    {
+      "expect": [],
+      "note": "a `[trunk]` beside a `south-region` face: no finding (§2.23). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk",
+          "code": "bad_value",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a `trunk` that is no table: `bad_value` at `trunk`, with no face (§2.1). Case 69, the key added",
+      "policy": "profile  = \"link.v2\"\ntrunk    = \"tcp\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.zid",
+          "code": "unknown_field",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a key of `[trunk]` other than `select`: `unknown_field` at `trunk.<key>` (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\nzid = \"c0\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select",
+          "code": "missing_field",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a `[trunk]` with no `select`: `missing_field` at `trunk.select` (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select",
+          "code": "bad_value",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a `trunk.select` that is no table: `bad_value` (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = \"tcp\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.interfaces",
+          "code": "select_interfaces",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a trunk selected by an interface: `select_interfaces`, as a face's is (§2.1, `link.v1` §2.14). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\"], interfaces = [\"lo\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.link_protocols",
+          "code": "missing_field",
+          "face": null,
+          "severity": "error"
+        },
+        {
+          "at": "trunk.select.zids",
+          "code": "unknown_field",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a `trunk.select` with another key and no `link_protocols`: `unknown_field` at the key, and `missing_field` at `trunk.select.link_protocols` (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { zids = [\"c0\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.link_protocols",
+          "code": "bad_value",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a trunk's `link_protocols` empty: `bad_value`, as a face's (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.link_protocols",
+          "code": "bad_value",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a trunk's `link_protocols` with a protocol repeated: `bad_value`, as a face's (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\", \"tcp\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.link_protocols",
+          "code": "bad_value",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a trunk's `link_protocols` with an entry that is no string: `bad_value`, as a face's (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\", 7] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.link_protocols",
+          "code": "bad_value",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a trunk's `link_protocols` that is no array: `bad_value`, as a face's (§2.1). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = \"tcp\" }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.link_protocols",
+          "code": "unknown_protocol",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a trunk's link protocol the binding does not name: `unknown_protocol` (§2.1, §2.4). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"carrier-pigeon\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk.select.link_protocols",
+          "code": "trunk_on_face",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a trunk that selects a link protocol its face selects: `trunk_on_face`, with no face; a session over it would be both the trunk's and the face's (§2.23). Case 69, the table added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[trunk]\nselect = { link_protocols = [\"tcp\", \"unixsock-stream\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk",
+          "code": "trunk_faces",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a `[trunk]` in a policy of two faces: `trunk_faces` at `trunk`, with no face; the trunk would carry both faces' denies, and cut what either lets cross (§2.23). Case 69 with a second face, which draws no finding without the table",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"south-region\"\nregion           = \"ground\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[face.sat]\nfar              = \"sat\"\nattach           = \"client\"\nselect           = { link_protocols = [\"serial\"] }\nclass            = \"constrained\"\nexpose           = \"none\"\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 0\narq              = true\nreply_timeout_ms = 15000\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk",
+          "code": "unknown_field",
+          "face": null,
+          "severity": "error"
+        }
+      ],
+      "note": "a link.v1 policy knows no `[trunk]`: `unknown_field` (§2.1). Case 2, the table added",
+      "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"client\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "attach",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a link.v1 policy knows no `north-region`: `bad_value` at `attach` (§2.1). Case 2, its `attach` changed",
+      "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"north-region\"\nregion       = \"ground\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "region",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a link.v1 policy's `region` is a name: an array is `bad_value` (§2.1). Case 2, its `attach` changed",
+      "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"south-region\"\nregion       = [\"ground\", \"relay\"]\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "trunk",
+          "code": "unknown_field",
+          "face": null,
+          "severity": "error"
+        },
+        {
+          "at": "attach",
+          "code": "router_attach",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a link.v1 policy with `attach = \"router\"` and a `[trunk]`: `router_attach` still, and the table is `unknown_field`; `link.v1` refuses router to router whatever else the file holds (§2.5). Case 2, changed",
+      "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"router\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\n\n[trunk]\nselect = { link_protocols = [\"tcp\"] }\n"
     }
   ],
-  "description": "link.v2's linter (v2.md §2.1, §2.4, §2.10, §2.11, §2.16), a face's `frames`, `events` and `horizon_s` among it. Each case is a face policy, `policy`, and `expect`, every finding of it, sorted by face (none first), `at`, then `code`, as link.v1's lints.json writes them. A policy with no `profile` is link.v1's, read finding for finding as link.v1 §2.1 says. A device face (§2.5) is `attach = \"device\"` with `devices`. A case may carry link.v1's `block`, read as link.v1's lints.json reads it, `zk_not_denied` on a device face read as §2.15 says. The device cases, from case 40, and the `events` cases, from case 63, were written by reading the text, not derived by the reference. A case may give a deployment and its windows as link.v1's lints.json does (`implements`, `contracts` or `interfaces`, `windows`): the plan is derived, and `window_under_outage` reads §2.11's floor. `clocks_agree` (§2.22): the cases from 78 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. A boolean draws no finding, on any face; any other value is `bad_value` at `clocks_agree`; a link.v1 policy knows no such key, `unknown_field`. `refuse_calls` (§2.1, §2.9): the cases from 88 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.35, not derived by the reference. `\"all\"` and a non-empty array of entries `<iface>/<path>` draw no finding of the policy's, on any face; any other value is `bad_value` at `refuse_calls`, reported once; a link.v1 policy knows no such key, `unknown_field`."
+  "description": "link.v2's linter (v2.md §2.1, §2.4, §2.10, §2.11, §2.16), a face's `frames`, `events` and `horizon_s` among it. Each case is a face policy, `policy`, and `expect`, every finding of it, sorted by face (none first), `at`, then `code`, as link.v1's lints.json writes them. A policy with no `profile` is link.v1's, read finding for finding as link.v1 §2.1 says. A device face (§2.5) is `attach = \"device\"` with `devices`. A case may carry link.v1's `block`, read as link.v1's lints.json reads it, `zk_not_denied` on a device face read as §2.15 says. The device cases, from case 40, and the `events` cases, from case 63, were written by reading the text, not derived by the reference. A case may give a deployment and its windows as link.v1's lints.json does (`implements`, `contracts` or `interfaces`, `windows`): the plan is derived, and `window_under_outage` reads §2.11's floor. `clocks_agree` (§2.22): the cases from 78 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. A boolean draws no finding, on any face; any other value is `bad_value` at `clocks_agree`; a link.v1 policy knows no such key, `unknown_field`. `refuse_calls` (§2.1, §2.9): the cases from 88 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.35, not derived by the reference. `\"all\"` and a non-empty array of entries `<iface>/<path>` draw no finding of the policy's, on any face; any other value is `bad_value` at `refuse_calls`, reported once; a link.v1 policy knows no such key, `unknown_field`. Routers across a face (§2.1, §2.5, §2.23): the cases from 101 on are each an earlier case, named in its note, with keys changed, written by reading link.v2 0.38, not derived by the reference. `region` may be an array on a `south-region` face; `attach` takes `\"north-region\"`, and `\"router\"` in a policy with a `[trunk]`; a `[trunk]` is read key by key as a face's `select`, and draws `trunk_on_face` and `trunk_faces`; a link.v1 policy knows none of it."
 }

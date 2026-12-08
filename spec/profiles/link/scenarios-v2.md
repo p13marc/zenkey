@@ -260,3 +260,71 @@ key. Each call waits 1 s for its replies.
 5. F's GET is answered, and none of its three calls is, each ending at
    once. The call on the wider key is answered: the deny's key does not
    include it, and under `allow` nothing else holds it.
+
+## §7 A link router's trunk (§2.5, §2.23)
+
+**Setup.** C is a router with N's users: the node's central router.
+N runs the generator's block for the face policy with
+`attach = "router"` and a trunk over `tcp`, under
+`default_permission: allow`, and connects to C:
+
+```toml
+[trunk]
+select = { link_protocols = ["tcp"] }
+```
+
+F is a router, user `ground`, that connects to N's face through a tap,
+which forwards both directions and keeps every byte N sends F. G is a
+client of F, as `ground`. On C, the owner of `radio-a` declares its
+tokens and its queryables, and a client, `local`, subscribes to
+`…/radio.v1/stream/air/frames_total/zz-trunk-needle`, a key the face
+denies.
+
+**Steps.**
+1. The generator compiles the policy. A tool checks N's block against
+   the plan, and a block with the trunk's subject, policy and rules
+   taken out.
+2. The generator compiles the policy under `default_permission: deny`,
+   and the policy without its `[trunk]` under `allow`.
+3. G subscribes to `zk2/lab/radio-a/radio.v1/**` and GETs
+   `…/state/peers/x`. The owner puts its traffic for 5 s. G then asks
+   for the tokens under `zk2/lab/radio-a/**`.
+4. **Control:** steps 3's run, with N running the block without the
+   trunk's subject, policy and rules.
+
+**Expected.**
+1. The face's plan carries `trunk`: `tcp`, and the face's denies in
+   order, each flow reversed. The block has a subject `trunk` selected
+   by `tcp` alone, and a policy `trunk` that lists it alone, its rules
+   `trunk:<id>` for each deny of the face in order. No other subject is
+   selected by `tcp`. The tool finds the block the plan's, and the
+   edited one not.
+2. Both are refused: `trunk_under_deny`, and `router_attach`.
+3. G's GET is answered, and G receives `state/oper`. G receives no put
+   of `stream/air/frames_total` or `@stream/raw`, and sees no token. Of
+   what N sent F, no byte sequence is the owner's instance id, and none
+   is `zz-trunk-needle`.
+4. G's GET is answered, G receives `state/oper`, no put of the two
+   denied streams, and no token: the face denies what it denied. What N
+   sent F holds the owner's instance id, and `zz-trunk-needle`.
+
+## §8 A far router holds the near router's region south (§2.5, §2.23)
+
+**Setup.** §7's, with the face's `attach = "north-region"` and
+`region = "vehicle"`. C names its region `vehicle`
+(`region_name = "vehicle"`). F holds it south:
+`gateway: { south: [{ filters: [{ modes: ["peer", "client"] }] },
+{ filters: [{ region_names: ["vehicle"] }] }] }`.
+
+**Steps.** §7's steps 1, 3 and 4.
+
+**Expected.**
+1. The plan's `attach` is `{shape: "north-region", region: "vehicle"}`,
+   with no `gateway`. The block states `region_name: "vehicle"`, and N
+   runs it. The trunk's subject and policy are as §7's.
+2. Step 3's, as §7's: what crosses does, and no denied key crosses.
+3. Step 4's, as §7's: the face denies the same, and the owner's
+   instance id and `zz-trunk-needle` cross.
+
+**Not judged.** That F treats N as a router south of it, and not as one
+of its own graph: nothing G observes tells the two apart.

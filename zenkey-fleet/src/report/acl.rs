@@ -399,6 +399,10 @@ pub struct AclPlan {
     /// south region (§8.5, U23).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gateway: Option<AclGateway>,
+    /// The near router's `region_name`, for a face whose far router holds
+    /// its region south (link.v2 §2.5, `north-region`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub region_name: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<AclWarning>,
     /// Principals the plan could not place, and why. A refused principal is
@@ -1239,6 +1243,7 @@ history   = true
             }],
             downsampling: vec![],
             gateway: None,
+            region_name: None,
             warnings: vec![AclWarning {
                 kind: AclWarningKind::RoleUnbound,
                 about: Some("h1/tc".into()),
@@ -1300,7 +1305,8 @@ history   = true
             name: "rf".into(),
             far: "ground".into(),
             attach: zenkey_model::link::AttachPlan::SouthRegion {
-                region: "ground".into(),
+                region: Some("ground".into()),
+                regions: None,
                 gateway: gateway.clone(),
             },
             deny: vec![zenkey_model::link::Deny {
@@ -1321,6 +1327,7 @@ history   = true
             reply_timeout_ms: None,
             frames: None,
             clocks_agree: false,
+            trunk: None,
             findings: vec![],
             crossing: Default::default(),
         }];
