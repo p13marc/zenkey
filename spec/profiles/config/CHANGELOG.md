@@ -41,6 +41,89 @@ reads `config.v1` by the one revision of it in `--contracts`, as it
 already read `config.v2`'s config interface. The tests run §1 and §14 on
 the copy, and §1 on the standard contract in the slow tier.
 
+## config.v2 0.7 — 2026-12-08: a parameter may be an enum or a fixed-point field, its value spelt as core §7.6's JSON reading spells it; the standard schema's second revision (#1235)
+
+0.6 took `int` and `bool` parameters alone. A setting of a few named
+values had to be an `int` whose numbers a reader could not name, and a
+decimal one an `int` in some smaller unit. Core §7.6 already packs both.
+
+**Changed: §2.2, a parameter's types.** A parameter is a field of type
+`int`, `bool`, `enum` or `fixed`. An enum's value is one of its names. A
+fixed-point value is a decimal on its grid. An enum declares no escape
+and holds no `width` member, and no field declares a reserved code:
+`group_type` otherwise. `units` names an `int` or a `fixed` parameter:
+`group_units` otherwise.
+
+**Added: §2.2, "A value's spelling", "What a writer takes".**
+- A value is spelt as core §7.6's JSON reading spells its field. An enum
+  value is its name, and a fixed-point value its decimal string in its
+  shortest form. The record's reading, a request's reading and the change
+  event's edits spell it so (§2.17, a new MUST).
+- A value given as JSON is read as core §7.6's writer takes it. A
+  fixed-point value is a string or a number, rounded to its code, a tie
+  to the even one. A value the field does not take, or one with no code,
+  is no value.
+- Two values are equal when their codes are. An owner holds, compares and
+  reports the value its code reads back.
+
+**Changed: §2.18.** A desired document's values are read so, and one that
+holds no value of its parameter is refused whole, `invalid_request` (a
+new MUST, where 0.6 named the kinds). Converging compares codes, and sets
+the value the code reads back (a new MUST). So an off-grid value
+converges in one `set`.
+
+**Changed: §2.2, "A bound is the wire".** So are a `resolution` and an
+enum's values (core §9.8). A contract SHOULD declare every value its
+device may take.
+
+**Changed: §3, the standard schema.** `config.v2.json` has a second
+revision, whose `ParamValue` also holds a string. Both revisions are the
+profile's. A contract with an `enum` or a `fixed` parameter lists the
+second: `resource_shape` at `change` otherwise. Any other contract may
+stay on the first, so no fingerprint moves. The example adopter,
+`sx1262_config.v1`, lists a copy of the first.
+
+**Added: §3, "The parameter's field".** A derived type carries the group
+type's field under its new name. A fixed-point field's decimals are
+written in their shortest form. The lint compares a decimal as a value,
+so `22.0` and `22` are one bound.
+
+**Changed: §2.5, §2.17, §4, Appendix A.** A name the enum does not
+declare has no code. An edit's `old` and `new` may be a string. The
+vocabulary's kinds are `bool`, `int`, `enum` and `fixed`.
+
+**Fixtures.**
+- `derive.json`: 49 cases to 57, 33 contracts to 39. The cases of a fixed
+  and of an enum field, `group_type` at 0.6, are declared. "Every check
+  of one entry" named the fixed-point type as its invalid one, and now
+  names the optional one. New cases: an enum with an escape, with
+  `escape = false`, with a width; a fixed-point field with a reserved
+  code; a unit for a fixed-point parameter and for an enum; a sensitive
+  enum; and the four kinds in one group. `standard_schema` lists both
+  revisions. The test contract lists the file, so its `change` is the
+  second revision's. Three of the new derived `Set<T>` types have the
+  layout tag 0 (§3).
+- `records.json`, `validation.json` and `lifecycle.json` each gain a
+  `kinds` section on one declaration of the four kinds: 5 writes and 7
+  reads; 7 requests and 19 desired documents; 2 sequences of 9 steps.
+  `lifecycle.json` gains a `desire` step.
+- Every case that was there reads as it did. No count of 0.6 moves but
+  `derive.json`'s two.
+
+**Deliberately not changed.**
+- **No escape.** An escape is a value the reader cannot name. An owner
+  could not apply it, and a caller could not set it.
+- **No reserved code.** A reserved code is a measurement's state. A
+  parameter whose value is unknown already has no value in the record
+  (§2.3).
+- **`config.v1`.** Its kinds, its wire and its fixtures are as they were.
+  A `config.v1` owner serves `bool`, `integer` and `text` alone.
+- **`Record`'s derivation.** A parameter's field is still the group
+  type's, optional. Only the types it may be grew.
+- **No text.** A text parameter still waits for a packed format that
+  carries one.
+- **The header** is still written against core 0.99.
+
 ## config.v2 0.6 — 2026-11-28: editorial: a derived type may have the layout tag 0, which E051 does not read, no rule changed (#1152)
 
 Core 0.117 makes a packed type at the layout tag 0 a lint error, E051.

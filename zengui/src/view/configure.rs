@@ -729,7 +729,8 @@ fn param_row<'a>(
 }
 
 /// The control a parameter is edited with, by its served kind: false/true
-/// for a bool, which can show neither lit; a box for an integer or a text;
+/// for a bool, which can show neither lit; an enum's names, likewise; a box
+/// for an integer, a fixed-point value or a text;
 /// a masked box for a sensitive value, never prefilled (§2.15).
 fn edit_control<'a>(
     g: &'a GroupView,
@@ -764,6 +765,37 @@ fn edit_control<'a>(
                     group: group.clone(),
                     param: param.clone(),
                     draft: Draft::Text(v.to_string()),
+                })
+            })
+        }
+        // An enum's names, one lit: the draft's, else the running value's
+        // (config.v2 §2.2). A name is sent as it is declared.
+        Kind::Enum { values } if !p.sensitive => {
+            let lit = match draft {
+                Some(Draft::Text(t)) => Some(t.clone()),
+                _ => match &p.value {
+                    Some(Value::Text(t)) => Some(t.clone()),
+                    _ => None,
+                },
+            };
+            if !enabled {
+                return kit::muted(lit.unwrap_or_else(|| "—".to_owned()));
+            }
+            let segments = values
+                .iter()
+                .map(|v| kit::Segment {
+                    value: v.clone(),
+                    label: v.clone(),
+                    icon: None,
+                    count: None,
+                    tip: None,
+                })
+                .collect();
+            kit::segmented(segments, lit, move |v: String| {
+                msg(ConfigMsg::Draft {
+                    group: group.clone(),
+                    param: param.clone(),
+                    draft: Draft::Text(v),
                 })
             })
         }

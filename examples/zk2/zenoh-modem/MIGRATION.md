@@ -46,9 +46,9 @@ shape, built from 0.23's packaged crates: `modem.v3` 3.4 with `frames/fast` alon
   `serde`, with `derive`, and `serde_json`.
 - **The contracts** (step 3). `modem.v3` 3.4 and `sx1262_config.v1` build unchanged, at the
   catalog's `04836e17` and `dc7c0106`. E051, a packed type at layout tag 0, refuses neither.
-  `sx1262_config.v1.toml` names `config.v2`'s standard schema inside zenkey's tree: a contract
-  crate copies `spec/profiles/config/config.v2.json` beside its schemas, at no cost to the
-  fingerprint.
+  `sx1262_config.v1.toml` names a copy of `config.v2`'s standard schema, its first revision,
+  beside its schemas (`config/schemas/config.v2.json`): a contract crate copies it the same
+  way, at no cost to the fingerprint.
 - **A packed record has no `Default`** (step 5). A generated packed struct, such as
   `modem_v3::types::Readings`, derives none, even with every field optional: fill each of its
   73 fields from the snapshot, `None` for an absent one, or build it from its JSON reading with
@@ -210,9 +210,9 @@ move together.
   - `src/config.rs` converts `modem_device::config` into `zenkey_model::config`'s types,
     `config.v1`'s, in place of v1's `zenkey::config`;
   - a contract over `config.v2`, such as [`sx1262_config.v1`](config/sx1262_config.v1.toml),
-    names the profile's standard schema, `config.v2.json`, which this directory reaches in
-    zenkey's `spec/profiles/config/`. The crate copies it beside its own schemas and names it
-    there. The path is no part of the fingerprint: `dc7c0106` either way.
+    names the profile's standard schema, `config.v2.json`: this directory holds a copy of
+    its first revision in `config/schemas/`, and the crate copies it beside its own schemas
+    the same way. The path is no part of the fingerprint: `dc7c0106` either way.
 - **Uses.** `zenkey_build::Config::new().contracts_dir(…).history_dir(…)`, `.json_type("json:LinkState",
   "crate::documents::LinkState")` for each Rust-first type (README gap 19), `.contract_crate(true)`
   and `.generate()`. Then `zk2 contract lint`, `zk2 contract bundle --history` and

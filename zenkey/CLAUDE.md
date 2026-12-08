@@ -369,7 +369,11 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   that use `config.v2`, `config.v1` beside it, a contract whose
   `config::v2::lint_contract` has a finding, and a `Startup::device_schema`
   that differs from the contract's by a group, class, parameter, kind,
-  bound or sensitive mark (Appendix B); it wraps
+  bound, resolution, enum value or sensitive mark (Appendix B; since
+  config.v2 0.7, #1235, a device's schema names an enum or a fixed-point
+  parameter as `Kind::Enum` or `Kind::Fixed`, its values a `Value::Text`
+  holding the name or the decimal, and `config_v1` refuses a schema that
+  holds either kind); it wraps
   `zenkey_model::config::v2::Owner` over a `Mint` of the service's
   `Minter` (`Minter::mint_seq`, `new_run`; each run's counter start drawn
   once, `Configuration::simulate_counter_start` a test's), and writes each

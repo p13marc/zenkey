@@ -238,6 +238,22 @@ impl Startup {
                 }
             }
         }
+        // config.v1's wire names three kinds (§2.2). An enum and a
+        // fixed-point kind are config.v2's, whose record carries them.
+        for g in &self.schema.groups {
+            if let Some(p) = g
+                .parameters
+                .iter()
+                .find(|p| matches!(p.kind, Kind::Enum { .. } | Kind::Fixed { .. }))
+            {
+                return Err(Error::Contract(format!(
+                    "config.v1: {}.{} is of kind {}, which config.v1 does not name (§2.2);                      config.v2 serves one",
+                    g.name,
+                    p.name,
+                    p.kind.as_str()
+                )));
+            }
+        }
         Owner::start(Start {
             service,
             instance,

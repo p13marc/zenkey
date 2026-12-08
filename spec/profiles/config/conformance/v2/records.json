@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.3, §3: the record of the test contract `contracts/rfcfg.v1.toml`, whose derived Record derive.json gives. Written by an independent reading of the text (Python, standard library), checked, never blessed. `layout` is the Record's tag, the sha256 of its layout form's JCS bytes, and its shortest and longest record in bits. `writes`: an owner's `state`, as config.v2 reads a record, and the deployment `epoch` in seconds -> `fields`, the Record's JSON reading (core §7.6: a time in milliseconds since the Unix epoch, an absent optional field no member), `bits` before the pad, `hex` the record's bytes, `mutation` the put's payload under `stamp` {run_width, run, seq} (core §7.5, form 0), and `value` a reply's payload under the same stamp (form 2). A state is: instance (the instance's first run), revision, floor_s, would_be; pending, null or {token, groups (the contract's order), apply_at (null when no reach group waits), deadline, applied (true when apply_at is null)}; last, null or {token, groups}; desired, null or {outcome, observed_revision, refusal: null or {code, group (null for one the contract does not declare), parameter (null for a group's own check, or one the group does not declare)}}; groups, each {writable (a hot or reach group alone), params: each {source (null when the value is unknown), differs and value (null when unknown), both left out for a sensitive parameter}}. Instants are milliseconds since the Unix epoch, whole seconds. Every write reads back to its state. `reads`: a record's bytes, its CH tag and the epoch -> {state} or {refused: token}: first core §7.6's refusals (tag, length, code, extension, length, pad), then config.v2's, the first that applies: group (a group behind a marker whose writable, pending and last bits are not all present, or whose parameter has a value field and no differs bit; a group with none of its fields is absent, a writer of an earlier revision's), pending (pending_token and pending_deadline not both present or both absent; pending_apply_at, or a group's pending bit, with no pending_token; a pending_token with no group's pending bit), last (last_token with no group's last bit, or a last bit with no last_token), desired (desired_revision, desired_code, desired_group or desired_parameter without desired; desired without desired_revision; desired_code absent for refused or failed, or present for converged; desired_group without desired_code; desired_parameter without desired_group; an index the contract's groups, or that group's parameters, do not reach), parameter (a non-sensitive parameter's value without its source, its source without its value, or differs set with no value). `growth` reads two revisions of one contract: `groups` as derive.json declares each, `records` each revision writes, read by each, and `reads` of the later revision's records, read by it.",
+  "description": "config.v2 §2.3, §3: the record of the test contract `contracts/rfcfg.v1.toml`, whose derived Record derive.json gives. Written by an independent reading of the text (Python, standard library), checked, never blessed. `layout` is the Record's tag, the sha256 of its layout form's JCS bytes, and its shortest and longest record in bits. `writes`: an owner's `state`, as config.v2 reads a record, and the deployment `epoch` in seconds -> `fields`, the Record's JSON reading (core §7.6: a time in milliseconds since the Unix epoch, an absent optional field no member), `bits` before the pad, `hex` the record's bytes, `mutation` the put's payload under `stamp` {run_width, run, seq} (core §7.5, form 0), and `value` a reply's payload under the same stamp (form 2). A state is: instance (the instance's first run), revision, floor_s, would_be; pending, null or {token, groups (the contract's order), apply_at (null when no reach group waits), deadline, applied (true when apply_at is null)}; last, null or {token, groups}; desired, null or {outcome, observed_revision, refusal: null or {code, group (null for one the contract does not declare), parameter (null for a group's own check, or one the group does not declare)}}; groups, each {writable (a hot or reach group alone), params: each {source (null when the value is unknown), differs and value (null when unknown), both left out for a sensitive parameter}}. Instants are milliseconds since the Unix epoch, whole seconds. Every write reads back to its state. `reads`: a record's bytes, its CH tag and the epoch -> {state} or {refused: token}: first core §7.6's refusals (tag, length, code, extension, length, pad), then config.v2's, the first that applies: group (a group behind a marker whose writable, pending and last bits are not all present, or whose parameter has a value field and no differs bit; a group with none of its fields is absent, a writer of an earlier revision's), pending (pending_token and pending_deadline not both present or both absent; pending_apply_at, or a group's pending bit, with no pending_token; a pending_token with no group's pending bit), last (last_token with no group's last bit, or a last bit with no last_token), desired (desired_revision, desired_code, desired_group or desired_parameter without desired; desired without desired_revision; desired_code absent for refused or failed, or present for converged; desired_group without desired_code; desired_parameter without desired_group; an index the contract's groups, or that group's parameters, do not reach), parameter (a non-sensitive parameter's value without its source, its source without its value, or differs set with no value). `growth` reads two revisions of one contract: `groups` as derive.json declares each, `records` each revision writes, read by each, and `reads` of the later revision's records, read by it. `kinds` reads a declaration of the four kinds, an int, a bool, an enum and a fixed-point parameter: `groups` as derive.json declares it (its last case), `layout` its Record's, and `writes` and `reads` as above, under it. A value is spelt as core §7.6's JSON reading spells its field: an enum's is its name, and a fixed-point one its decimal string in its shortest form.",
   "contract": "contracts/rfcfg.v1.toml",
   "layout": {
     "tag": 9,
@@ -3360,6 +3360,631 @@
               }
             }
           }
+        }
+      }
+    ]
+  },
+  "kinds": {
+    "groups": [
+      {
+        "name": "tx",
+        "class": "hot",
+        "type": "Tx",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "power_dbm",
+            "kind": "fixed",
+            "minimum": "-9",
+            "maximum": "22",
+            "resolution": "0.5",
+            "width": 6,
+            "unit": "dBm",
+            "sensitive": false
+          },
+          {
+            "name": "mode",
+            "kind": "enum",
+            "minimum": null,
+            "maximum": null,
+            "values": [
+              "lora",
+              "fsk",
+              "ook"
+            ],
+            "width": 2,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "sf",
+            "kind": "int",
+            "minimum": 7,
+            "maximum": 12,
+            "width": 3,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "boost",
+            "kind": "bool",
+            "minimum": null,
+            "maximum": null,
+            "width": 1,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      },
+      {
+        "name": "band",
+        "class": "reach",
+        "type": "Band",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "centre_mhz",
+            "kind": "fixed",
+            "minimum": "863",
+            "maximum": "870",
+            "resolution": "0.025",
+            "width": 9,
+            "unit": "MHz",
+            "sensitive": false
+          }
+        ]
+      }
+    ],
+    "layout": {
+      "tag": 13,
+      "sha256": "c286b204310694ef7bdc3c8b396bdfcac4bec9f0d99255246911bf0f1062e26d",
+      "min_bits": 112,
+      "max_bits": 349
+    },
+    "writes": [
+      {
+        "note": "an owner at its start: an enum's value is its name, a fixed-point value its decimal string",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 0,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": null,
+          "desired": null,
+          "groups": {
+            "tx": {
+              "writable": true,
+              "params": {
+                "power_dbm": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "14.5"
+                },
+                "mode": {
+                  "source": "default",
+                  "differs": false,
+                  "value": "lora"
+                },
+                "sf": {
+                  "source": "file",
+                  "differs": false,
+                  "value": 9
+                },
+                "boost": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "band": {
+              "writable": true,
+              "params": {
+                "centre_mhz": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "868.1"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 0,
+            "floor_s": 10,
+            "would_be": false,
+            "tx__writable": true,
+            "tx__pending": false,
+            "tx__last": false,
+            "tx__power_dbm__source": "file",
+            "tx__power_dbm__differs": false,
+            "tx__power_dbm": "14.5",
+            "tx__mode__source": "default",
+            "tx__mode__differs": false,
+            "tx__mode": "lora",
+            "tx__sf__source": "file",
+            "tx__sf__differs": false,
+            "tx__sf": 9,
+            "tx__boost__source": "default",
+            "tx__boost__differs": false,
+            "tx__boost": false,
+            "band__writable": true,
+            "band__pending": false,
+            "band__last": false,
+            "band__centre_mhz__source": "file",
+            "band__centre_mhz__differs": false,
+            "band__centre_mhz": "868.1"
+          },
+          "bits": "00000000000000000001001000110100000000000000000000000000000000000000000000001001000000000010010101101111100010010101010100010100101010110011000",
+          "hex": "0000123400000000000900256f895514ab30",
+          "bytes": 18,
+          "mutation": "0d12340000290000123400000000000900256f895514ab30",
+          "value": "4d12340000290000123400000000000900256f895514ab30"
+        }
+      },
+      {
+        "note": "the lowest codes: -9, a negative bound, and the enum's first name; 870, centre_mhz's top code",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 2,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": {
+            "token": 305438722,
+            "groups": [
+              "tx",
+              "band"
+            ]
+          },
+          "desired": null,
+          "groups": {
+            "tx": {
+              "writable": true,
+              "params": {
+                "power_dbm": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "-9"
+                },
+                "mode": {
+                  "source": "default",
+                  "differs": false,
+                  "value": "lora"
+                },
+                "sf": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": 7
+                },
+                "boost": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": true
+                }
+              }
+            },
+            "band": {
+              "writable": true,
+              "params": {
+                "centre_mhz": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "870"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 2,
+            "floor_s": 10,
+            "would_be": false,
+            "last_token": 305438722,
+            "tx__writable": true,
+            "tx__pending": false,
+            "tx__last": true,
+            "tx__power_dbm__source": "runtime",
+            "tx__power_dbm__differs": true,
+            "tx__power_dbm": "-9",
+            "tx__mode__source": "default",
+            "tx__mode__differs": false,
+            "tx__mode": "lora",
+            "tx__sf__source": "runtime",
+            "tx__sf__differs": true,
+            "tx__sf": 7,
+            "tx__boost__source": "runtime",
+            "tx__boost__differs": true,
+            "tx__boost": true,
+            "band__writable": true,
+            "band__pending": false,
+            "band__last": true,
+            "band__centre_mhz__source": "runtime",
+            "band__centre_mhz__differs": true,
+            "band__centre_mhz": "870"
+          },
+          "bits": "00000000000000000001001000110100000000000000000000000000000000100000000000001001000010000000000000000000100100011010010100000000000100000010111111000000100010011111000111111101111111000110000",
+          "hex": "0000123400000002000908000091a500102fc089f1fdfc60",
+          "bytes": 24,
+          "mutation": "0d12340000290000123400000002000908000091a500102fc089f1fdfc60",
+          "value": "4d12340000290000123400000002000908000091a500102fc089f1fdfc60"
+        }
+      },
+      {
+        "note": "the highest codes: 22, code 62 of 6 bits, the enum's last name, and 863.025, three decimals",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 1,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": {
+            "token": 305438721,
+            "groups": [
+              "tx"
+            ]
+          },
+          "desired": null,
+          "groups": {
+            "tx": {
+              "writable": true,
+              "params": {
+                "power_dbm": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "22"
+                },
+                "mode": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "ook"
+                },
+                "sf": {
+                  "source": "file",
+                  "differs": false,
+                  "value": 12
+                },
+                "boost": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "band": {
+              "writable": true,
+              "params": {
+                "centre_mhz": {
+                  "source": "overlay",
+                  "differs": false,
+                  "value": "863.025"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 1,
+            "floor_s": 10,
+            "would_be": false,
+            "last_token": 305438721,
+            "tx__writable": true,
+            "tx__pending": false,
+            "tx__last": true,
+            "tx__power_dbm__source": "runtime",
+            "tx__power_dbm__differs": true,
+            "tx__power_dbm": "22",
+            "tx__mode__source": "runtime",
+            "tx__mode__differs": true,
+            "tx__mode": "ook",
+            "tx__sf__source": "file",
+            "tx__sf__differs": false,
+            "tx__sf": 12,
+            "tx__boost__source": "default",
+            "tx__boost__differs": false,
+            "tx__boost": false,
+            "band__writable": true,
+            "band__pending": false,
+            "band__last": false,
+            "band__centre_mhz__source": "overlay",
+            "band__centre_mhz__differs": false,
+            "band__centre_mhz": "863.025"
+          },
+          "bits": "00000000000000000001001000110100000000000000000000000000000000010000000000001001000010000000000000000000100100011010010100000000000010000010111111111110111111010101101100010100110010000000010",
+          "hex": "0000123400000001000908000091a500082ffefd5b14c804",
+          "bytes": 24,
+          "mutation": "0d12340000290000123400000001000908000091a500082ffefd5b14c804",
+          "value": "4d12340000290000123400000001000908000091a500082ffefd5b14c804"
+        }
+      },
+      {
+        "note": "zero is spelt 0; an enum whose value is unknown has no source and no value",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 3,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": null,
+          "desired": null,
+          "groups": {
+            "tx": {
+              "writable": true,
+              "params": {
+                "power_dbm": {
+                  "source": "overlay",
+                  "differs": false,
+                  "value": "0"
+                },
+                "mode": {
+                  "source": null,
+                  "differs": false,
+                  "value": null
+                },
+                "sf": {
+                  "source": "file",
+                  "differs": false,
+                  "value": 9
+                },
+                "boost": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "band": {
+              "writable": true,
+              "params": {
+                "centre_mhz": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "863"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 3,
+            "floor_s": 10,
+            "would_be": false,
+            "tx__writable": true,
+            "tx__pending": false,
+            "tx__last": false,
+            "tx__power_dbm__source": "overlay",
+            "tx__power_dbm__differs": false,
+            "tx__power_dbm": "0",
+            "tx__mode__differs": false,
+            "tx__sf__source": "file",
+            "tx__sf__differs": false,
+            "tx__sf": 9,
+            "tx__boost__source": "default",
+            "tx__boost__differs": false,
+            "tx__boost": false,
+            "band__writable": true,
+            "band__pending": false,
+            "band__last": false,
+            "band__centre_mhz__source": "file",
+            "band__centre_mhz__differs": false,
+            "band__centre_mhz": "863"
+          },
+          "bits": "0000000000000000000100100011010000000000000000000000000000000011000000000000100100000000001001100101001000010101010100010100101010000000000",
+          "hex": "0000123400000003000900265215514a8000",
+          "bytes": 18,
+          "mutation": "0d12340000290000123400000003000900265215514a8000",
+          "value": "4d12340000290000123400000003000900265215514a8000"
+        }
+      },
+      {
+        "note": "-0.5, a negative fraction; a reach change of a fixed-point value pending; and a desired document refused for an enum's value, the parameter by its index",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 4,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": {
+            "token": 305438722,
+            "groups": [
+              "band"
+            ],
+            "apply_at": 2000,
+            "deadline": 31000,
+            "applied": false
+          },
+          "last": null,
+          "desired": {
+            "outcome": "refused",
+            "observed_revision": 7,
+            "refusal": {
+              "code": "invalid_request",
+              "group": "tx",
+              "parameter": "mode"
+            }
+          },
+          "groups": {
+            "tx": {
+              "writable": true,
+              "params": {
+                "power_dbm": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "-0.5"
+                },
+                "mode": {
+                  "source": "default",
+                  "differs": false,
+                  "value": "lora"
+                },
+                "sf": {
+                  "source": "file",
+                  "differs": false,
+                  "value": 9
+                },
+                "boost": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "band": {
+              "writable": true,
+              "params": {
+                "centre_mhz": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "868.1"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 4,
+            "floor_s": 10,
+            "would_be": false,
+            "pending_token": 305438722,
+            "pending_apply_at": 2000,
+            "pending_deadline": 31000,
+            "desired": "refused",
+            "desired_revision": 7,
+            "desired_code": "invalid_request",
+            "desired_group": 0,
+            "desired_parameter": 1,
+            "tx__writable": true,
+            "tx__pending": false,
+            "tx__last": false,
+            "tx__power_dbm__source": "runtime",
+            "tx__power_dbm__differs": true,
+            "tx__power_dbm": "-0.5",
+            "tx__mode__source": "default",
+            "tx__mode__differs": false,
+            "tx__mode": "lora",
+            "tx__sf__source": "file",
+            "tx__sf__differs": false,
+            "tx__sf": 9,
+            "tx__boost__source": "default",
+            "tx__boost__differs": false,
+            "tx__boost": false,
+            "band__writable": true,
+            "band__pending": true,
+            "band__last": false,
+            "band__centre_mhz__source": "file",
+            "band__centre_mhz__differs": false,
+            "band__centre_mhz": "868.1"
+          },
+          "bits": "0000000000000000000100100011010000000000000000000000000000000100000000000000100101000000000000000000010010001101001010000000000010100000000000000000000000000000010100000000000000000000000000011111010110000000000000000000000000000011110100100001000110011111010001100010010101010100010110101010110011000",
+          "hex": "000012340000000400094000048d2800a000000050000001f580000003d2119f4625545aacc0",
+          "bytes": 38,
+          "mutation": "0d1234000029000012340000000400094000048d2800a000000050000001f580000003d2119f4625545aacc0",
+          "value": "4d1234000029000012340000000400094000048d2800a000000050000001f580000003d2119f4625545aacc0"
+        }
+      }
+    ],
+    "reads": [
+      {
+        "note": "mode's code 3, past its three names: unused, since a parameter's enum has no escape",
+        "tag": 13,
+        "epoch": 0,
+        "hex": "0000123400000000000900256f8f5514ab30",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "power_dbm's code 63, past 22's code 62: unused, since a parameter has no reserved code",
+        "tag": 13,
+        "epoch": 0,
+        "hex": "0000123400000000000900257f895514ab30",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "centre_mhz's code 281, the first past 870's",
+        "tag": 13,
+        "epoch": 0,
+        "hex": "0000123400000000000900256f895514ac64",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "a fixed-point value with no source",
+        "tag": 13,
+        "epoch": 0,
+        "hex": "000012340000000000090021be255452acc0",
+        "expect": {
+          "refused": "parameter"
+        }
+      },
+      {
+        "note": "an enum's source with no value",
+        "tag": 13,
+        "epoch": 0,
+        "hex": "0000123400000000000900256f855452acc0",
+        "expect": {
+          "refused": "parameter"
+        }
+      },
+      {
+        "note": "differs set for a fixed-point value that is absent",
+        "tag": 13,
+        "epoch": 0,
+        "hex": "000012340000000000090022895514ab30",
+        "expect": {
+          "refused": "parameter"
+        }
+      },
+      {
+        "note": "core §7.6's refusal first: mode's unused code, in a record whose power_dbm has no source",
+        "tag": 13,
+        "epoch": 0,
+        "hex": "000012340000000000090021be3d5452acc0",
+        "expect": {
+          "refused": "code"
         }
       }
     ]

@@ -20,7 +20,25 @@ with its packed file [`../contracts/rfcfg.json`](../contracts/rfcfg.json)
 and the standard schema [`../../config.v2.json`](../../config.v2.json). Its
 six groups are the scenarios' owner's ([`../../scenarios-v2.md`](../../scenarios-v2.md)).
 The packed file holds the six group types, then the eight derived types.
-Every file here but `derive.json`'s own cases reads that contract.
+Every file here but `derive.json`'s own cases and the `kinds` sections
+reads that contract.
+
+**The `kinds` sections** are text 0.7's. `records.json`,
+`validation.json` and `lifecycle.json` each hold one. They read another
+declaration, `derive.json`'s last case:
+- `tx`, a hot group of a fixed-point, an enum, an int and a bool
+  parameter;
+- `band`, a reach group of a fixed-point one.
+
+Each section states it under `groups`. What they pin (§2.2, §2.18):
+- a value's spelling;
+- the codes a parameter leaves unused;
+- what a desired document's value is read as;
+- converging by codes.
+
+`lifecycle.json`'s section adds a `desire` step. It gives the owner a
+desired document. The sections were computed as the rest was. No
+implementation's answer was read.
 
 **`config.v1`'s fixtures** ([`../`](../)) still hold the rules this text
 keeps by reference. These hold what it adds or changes.

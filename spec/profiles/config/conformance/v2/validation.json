@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.5, §2.10, §2.13, §2.18: one request against the test contract `contracts/rfcfg.v1.toml` and an owner's state -> accepted, or the refusal the owner sends, before any act. Written by an independent reading of the text (Python, standard library), checked, never blessed. A case gives op (set, confirm, cancel, extend, persist), group (set's, the {g} of set/{g}), the request as `fields`, the JSON reading of its type (Set<T> for a set, Control otherwise; null where only bytes can say it), `hex`, the query's payload (core §7.5: CH, form 2, run width 0, the type's tag, then the record), and `state`: revision; pending, null or {token, applied: whether every group of the change is applied, deadline_passed: whether its deadline has come and its undo not yet run}; last, null or {token, set_sensitive}; persist, whether the owner has a persisted layer; in_flight, whether an act is in flight; writable, the groups the startup allowlist lets a set reach. Rows that need more state (an idempotency key held, the event's rate, a reach join near its deadline, the device) are lifecycle.json's. The order: persist without a layer, unavailable cause config, before the request is read; then a query under another Encoding (`encoding`, where a case gives it, zenoh/bytes where it gives none) is invalid_request, its bytes never read (core §5.1, \"The request\"; text 0.4); then a payload that does not parse as the request (core §7.5's refusals for a query, then §7.6's for the type: a value outside its bounds is an unused code) is invalid_request; then config.v1's rows without rows 3, 8 and 11. expect is {accepted: true}, or {refused: {code, cause, app}, reply_err}: code is core §5.2's, cause unavailable's alone, app the Error code app's alone, and reply_err the error form the owner sends (core §7.5, form 3) under `stamp`, the as-of mark the cases share, with Error's tag `error_tag`, no message and no detail. `desired`: a DesiredConfig (config.v1 §3) against the test contract and an allowlist -> {accepted: true} or {refused: {code, group, parameter}}: its revision above 4294967295 first (invalid_request, no group), then config.v1 §2.18's order, groups in the byte order of their names, each group's checks (not_found, contract, reach, unavailable), then each parameter in the byte order of its name (not_found, sensitive, invalid_request: not of its kind, a JSON integer with no fraction or exponent for an int, true or false for a bool, or outside its bounds). A group or parameter the contract does not declare is named null in the refusal, since the record carries indices.",
+  "description": "config.v2 §2.5, §2.10, §2.13, §2.18: one request against the test contract `contracts/rfcfg.v1.toml` and an owner's state -> accepted, or the refusal the owner sends, before any act. Written by an independent reading of the text (Python, standard library), checked, never blessed. A case gives op (set, confirm, cancel, extend, persist), group (set's, the {g} of set/{g}), the request as `fields`, the JSON reading of its type (Set<T> for a set, Control otherwise; null where only bytes can say it), `hex`, the query's payload (core §7.5: CH, form 2, run width 0, the type's tag, then the record), and `state`: revision; pending, null or {token, applied: whether every group of the change is applied, deadline_passed: whether its deadline has come and its undo not yet run}; last, null or {token, set_sensitive}; persist, whether the owner has a persisted layer; in_flight, whether an act is in flight; writable, the groups the startup allowlist lets a set reach. Rows that need more state (an idempotency key held, the event's rate, a reach join near its deadline, the device) are lifecycle.json's. The order: persist without a layer, unavailable cause config, before the request is read; then a query under another Encoding (`encoding`, where a case gives it, zenoh/bytes where it gives none) is invalid_request, its bytes never read (core §5.1, \"The request\"; text 0.4); then a payload that does not parse as the request (core §7.5's refusals for a query, then §7.6's for the type: a value outside its bounds is an unused code) is invalid_request; then config.v1's rows without rows 3, 8 and 11. expect is {accepted: true}, or {refused: {code, cause, app}, reply_err}: code is core §5.2's, cause unavailable's alone, app the Error code app's alone, and reply_err the error form the owner sends (core §7.5, form 3) under `stamp`, the as-of mark the cases share, with Error's tag `error_tag`, no message and no detail. `desired`: a DesiredConfig (config.v1 §3) against the test contract and an allowlist -> {accepted: true} or {refused: {code, group, parameter}}: its revision above 4294967295 first (invalid_request, no group), then config.v1 §2.18's order, groups in the byte order of their names, each group's checks (not_found, contract, reach, unavailable), then each parameter in the byte order of its name (not_found, sensitive, invalid_request: not of its kind, a JSON integer with no fraction or exponent for an int, true or false for a bool, or outside its bounds). A group or parameter the contract does not declare is named null in the refusal, since the record carries indices. `kinds`: `groups`, a declaration of the four kinds as derive.json declares it (its last case), and `cases` and `desired` as above, under it, with the file's `stamp` and `error_tag`. A desired value is read as core §7.6's writer takes it for the parameter's field: an enum's is one of its names, a string; a fixed-point one is a string holding a JSON number's text, or a JSON number, rounded to its code, a tie to the even one. A value the field does not take, or one with no code, is invalid_request.",
   "contract": "contracts/rfcfg.v1.toml",
   "stamp": {
     "run_width": 16,
@@ -2507,5 +2507,651 @@
         "accepted": true
       }
     }
-  ]
+  ],
+  "kinds": {
+    "groups": [
+      {
+        "name": "tx",
+        "class": "hot",
+        "type": "Tx",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "power_dbm",
+            "kind": "fixed",
+            "minimum": "-9",
+            "maximum": "22",
+            "resolution": "0.5",
+            "width": 6,
+            "unit": "dBm",
+            "sensitive": false
+          },
+          {
+            "name": "mode",
+            "kind": "enum",
+            "minimum": null,
+            "maximum": null,
+            "values": [
+              "lora",
+              "fsk",
+              "ook"
+            ],
+            "width": 2,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "sf",
+            "kind": "int",
+            "minimum": 7,
+            "maximum": 12,
+            "width": 3,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "boost",
+            "kind": "bool",
+            "minimum": null,
+            "maximum": null,
+            "width": 1,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      },
+      {
+        "name": "band",
+        "class": "reach",
+        "type": "Band",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "centre_mhz",
+            "kind": "fixed",
+            "minimum": "863",
+            "maximum": "870",
+            "resolution": "0.025",
+            "width": 9,
+            "unit": "MHz",
+            "sensitive": false
+          }
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "note": "an enum by its name and a fixed-point value by its decimal string",
+        "op": "set",
+        "group": "tx",
+        "fields": {
+          "power_dbm": "14.5",
+          "mode": "fsk",
+          "dry_run": false
+        },
+        "hex": "43df4000",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "the four kinds in one request, each at its lowest code",
+        "op": "set",
+        "group": "tx",
+        "fields": {
+          "power_dbm": "-9",
+          "mode": "lora",
+          "sf": 7,
+          "boost": false,
+          "dry_run": false
+        },
+        "hex": "43812200",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "each at its highest code",
+        "op": "set",
+        "group": "tx",
+        "fields": {
+          "power_dbm": "22",
+          "mode": "ook",
+          "sf": 12,
+          "boost": true,
+          "dry_run": false
+        },
+        "hex": "43fdb700",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "a reach fixed-point value with a window",
+        "op": "set",
+        "group": "band",
+        "fields": {
+          "centre_mhz": "869.525",
+          "confirm_s": 60,
+          "dry_run": false
+        },
+        "hex": "4fc1600760",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "mode's code 3, past its three names: the request does not parse",
+        "op": "set",
+        "group": "tx",
+        "fields": null,
+        "hex": "437000",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "cause": null,
+            "app": null
+          },
+          "reply_err": "6d123400002900"
+        }
+      },
+      {
+        "note": "power_dbm's code 63, past 22's",
+        "op": "set",
+        "group": "tx",
+        "fields": null,
+        "hex": "43fe00",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "cause": null,
+            "app": null
+          },
+          "reply_err": "6d123400002900"
+        }
+      },
+      {
+        "note": "centre_mhz's code 511, all ones: no reserved code reads it",
+        "op": "set",
+        "group": "band",
+        "fields": null,
+        "hex": "4fffe00760",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "tx",
+            "band"
+          ]
+        },
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "cause": null,
+            "app": null
+          },
+          "reply_err": "6d123400002900"
+        }
+      }
+    ],
+    "desired": [
+      {
+        "note": "an enum by its name, a fixed-point value by its string",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "mode": "fsk",
+              "power_dbm": "14.5"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "a fixed-point value as a JSON number",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": 14.5
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "as a JSON number with no fraction",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": 14
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "as a JSON number's text with an exponent",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "1.45e1"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "spelt with a zero at its end: the same value",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "14.50"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "off its grid: 14.26 is rounded to its code, 14.5's",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "14.26"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "half a resolution below the minimum: the tie goes to the even code, 0",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "-9.25"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "past half a resolution below the minimum: no code",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "-9.26"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "power_dbm"
+          }
+        }
+      },
+      {
+        "note": "half a resolution above the maximum: the tie goes to the even code, 62, the top one",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "22.25"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "past half a resolution above the maximum: no code",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": 22.26
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "power_dbm"
+          }
+        }
+      },
+      {
+        "note": "a name the enum does not declare",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "mode": "gfsk"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "mode"
+          }
+        }
+      },
+      {
+        "note": "an enum's name in another case",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "mode": "LoRa"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "mode"
+          }
+        }
+      },
+      {
+        "note": "a number for an enum: its value is its name, never its code",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "mode": 1
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "mode"
+          }
+        }
+      },
+      {
+        "note": "null for an enum: a parameter's enum has no escape",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "mode": null
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "mode"
+          }
+        }
+      },
+      {
+        "note": "a reserved code's name for a fixed-point value: a parameter has none",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "error"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "power_dbm"
+          }
+        }
+      },
+      {
+        "note": "a string that is no JSON number's text",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "+14.5"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "power_dbm"
+          }
+        }
+      },
+      {
+        "note": "a boolean for a fixed-point value",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": true
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "power_dbm"
+          }
+        }
+      },
+      {
+        "note": "a string for an int, beside a fixed-point value that takes one",
+        "document": {
+          "revision": 7,
+          "values": {
+            "tx": {
+              "power_dbm": "9",
+              "sf": "9"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "tx",
+            "parameter": "sf"
+          }
+        }
+      },
+      {
+        "note": "a group's checks before its values: a reach group's off-grid value is reach",
+        "document": {
+          "revision": 7,
+          "values": {
+            "band": {
+              "centre_mhz": "868.11"
+            }
+          }
+        },
+        "writable": [
+          "tx",
+          "band"
+        ],
+        "expect": {
+          "refused": {
+            "code": "reach",
+            "group": "band",
+            "parameter": null
+          }
+        }
+      }
+    ]
+  }
 }

@@ -36,7 +36,7 @@ import json
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -81,44 +81,102 @@ REDACTED = v1.REDACTED
 
 @dataclass(frozen=True)
 class Param:
-    """One parameter: a field of its group's type, ``int`` or ``bool``."""
+    """One parameter: a field of its group's type, ``int``, ``bool``,
+    ``enum`` or ``fixed`` (§2.2, text 0.7)."""
 
     name: str
-    kind: str                 # "int" or "bool"
-    minimum: int | None
-    maximum: int | None
+    kind: str                 # "int", "bool", "enum" or "fixed"
+    #: An int's bounds, integers; a fixed's, decimal strings in their
+    #: shortest form (§3 "The parameter's field"); None for a bool, an enum.
+    minimum: Any
+    maximum: Any
     unit: str | None = None
     sensitive: bool = False
     description: str | None = None
+    #: A fixed's resolution, in its shortest form.
+    resolution: str | None = None
+    #: An enum's names, in order.
+    values: tuple[str, ...] = ()
+
+    @classmethod
+    def of_field(cls, f: dict[str, Any]) -> "Param":
+        """A group type's field, already judged a parameter's (§2.2)."""
+        kind = f["type"]
+        if kind == "fixed":
+            pf = packed.field_of(f)
+            assert pf.resolution is not None
+            return cls(f["name"], kind, packed.shortest(pf.minimum), packed.shortest(pf.maximum),
+                       description=f.get("description"), resolution=packed.shortest(pf.resolution))
+        if kind == "enum":
+            return cls(f["name"], kind, None, None, description=f.get("description"), values=tuple(f["values"]))
+        return cls(f["name"], kind, f.get("minimum"), f.get("maximum"), description=f.get("description"))
+
+    def packed_field(self) -> packed.Field:
+        return packed.field_of(self.field(False))
 
     @property
     def width(self) -> int:
-        if self.kind == "bool":
-            return 1
-        assert self.minimum is not None and self.maximum is not None
-        return packed.bits_for(self.maximum - self.minimum + 1)
+        return self.packed_field().width
 
     def field(self, optional: bool) -> dict[str, Any]:
         """The parameter's field as the derived types carry it: its type and
-        bounds, no description."""
+        its bounds, its resolution or its values, no description."""
         out: dict[str, Any] = {"name": self.name, "type": self.kind}
         if self.kind == "int":
             out.update(minimum=self.minimum, maximum=self.maximum)
+        elif self.kind == "fixed":
+            out.update(minimum=self.minimum, maximum=self.maximum, resolution=self.resolution)
+        elif self.kind == "enum":
+            out["values"] = list(self.values)
         if optional:
             out["optional"] = True
         return out
 
     def declared(self) -> dict[str, Any]:
         """As ``derive.json`` writes a parameter."""
-        return {"name": self.name, "kind": self.kind, "minimum": self.minimum, "maximum": self.maximum,
-                "width": self.width, "unit": self.unit, "sensitive": self.sensitive}
+        out: dict[str, Any] = {"name": self.name, "kind": self.kind, "minimum": self.minimum,
+                               "maximum": self.maximum}
+        if self.kind == "fixed":
+            out["resolution"] = self.resolution
+        elif self.kind == "enum":
+            out["values"] = list(self.values)
+        out.update(width=self.width, unit=self.unit, sensitive=self.sensitive)
+        return out
+
+    def read(self, v: Any) -> Any:
+        """§2.2 "What a writer takes": ``v`` as the parameter's field takes
+        it, spelt as core §7.6's JSON reading spells its code. Raises
+        :class:`packed.Refused` for no value, or one with no code. An int is
+        a JSON integer with no fraction or exponent, a bool true or false,
+        an enum one of its names, a fixed a JSON number or its text, rounded
+        to its code."""
+        if self.kind == "bool":
+            if type(v) is not bool:
+                raise packed.Refused("value", f"{self.name}: a bool's value is true or false")
+            return v
+        if self.kind == "int":
+            if type(v) is not int:
+                raise packed.Refused("value", f"{self.name}: an int's value is an integer")
+            if not self.minimum <= v <= self.maximum:
+                raise packed.Refused("range", f"{self.name}: outside {self.minimum} to {self.maximum}")
+            return v
+        f = self.packed_field()
+        return packed.decode(f, packed.encode(f, v, None), None)
 
     def holds(self, v: Any) -> bool:
-        """§2.18: of its kind, a JSON integer with no fraction or exponent
-        for an int, true or false for a bool, within its bounds."""
-        if self.kind == "bool":
-            return type(v) is bool
-        return type(v) is int and self.minimum <= v <= self.maximum  # type: ignore[operator]
+        """§2.18: a value the parameter's field takes, that has a code."""
+        try:
+            self.read(v)
+        except packed.Refused:
+            return False
+        return True
+
+    def spelt(self, v: Any) -> Any:
+        """:meth:`read`'s spelling, or ``v`` itself where it has none."""
+        try:
+            return self.read(v)
+        except packed.Refused:
+            return v
 
 
 @dataclass(frozen=True)
@@ -143,7 +201,8 @@ class Group:
     def of_declared(cls, d: dict[str, Any]) -> "Group":
         """A group as ``derive.json`` (or ``records.json``'s growth) writes it."""
         return cls(d["name"], d["class"], d["type"],
-                   tuple(Param(p["name"], p["kind"], p["minimum"], p["maximum"], p["unit"], p["sensitive"])
+                   tuple(Param(p["name"], p["kind"], p["minimum"], p["maximum"], p["unit"], p["sensitive"],
+                               resolution=p.get("resolution"), values=tuple(p.get("values", ())))
                          for p in d["parameters"]))
 
 
@@ -240,10 +299,12 @@ def _type_problem(raw: Any) -> str | None:
             return "an item that is no field"
         if f.get("optional"):
             return f"{f.get('name')!r} optional"
-        if f.get("type") not in ("int", "bool"):
-            return f"{f.get('name')!r} of type {f.get('type')!r}: int and bool alone at 0.1"
+        if f.get("type") not in ("int", "bool", "enum", "fixed"):
+            return f"{f.get('name')!r} of type {f.get('type')!r}: int, bool, enum and fixed alone"
         if "reserved" in f:
             return f"{f.get('name')!r} with a reserved code"
+        if f.get("escape") or "width" in f:
+            return f"{f.get('name')!r}, an enum with an escape or a width"
         n = f.get("name")
         if not isinstance(n, str) or NAME.fullmatch(n) is None:
             return f"field name {n!r} not of a group name's form"
@@ -296,14 +357,12 @@ def read_groups(value: Any, docs: Docs) -> Declaration:
         params: list[Param] = []
         if type_ok:
             assert at is not None
-            for f in docs.raw(at)["fields"]:
-                params.append(Param(f["name"], f["type"], f.get("minimum"), f.get("maximum"),
-                                    description=f.get("description")))
+            params = [Param.of_field(f) for f in docs.raw(at)["fields"]]
         units = it.get("units")
         if "units" in it:
             if not isinstance(units, dict):
                 reasons.append("group_units")
-            elif type_ok and any(not any(p.name == k and p.kind == "int" for p in params)
+            elif type_ok and any(not any(p.name == k and p.kind in ("int", "fixed") for p in params)
                                  or not isinstance(u, str) or not u for k, u in units.items()):
                 reasons.append("group_units")
         sens = it.get("sensitive")
@@ -319,8 +378,8 @@ def read_groups(value: Any, docs: Docs) -> Declaration:
         units = units or {}
         sens = set(sens or [])
         out.items.append(Group(name, it["class"], at[1],  # type: ignore[index]
-                               tuple(Param(p.name, p.kind, p.minimum, p.maximum, units.get(p.name), p.name in sens,
-                                           p.description) for p in params)))
+                               tuple(replace(p, unit=units.get(p.name), sensitive=p.name in sens)
+                                     for p in params)))
     if out.reasons:
         out.items = []
     return out
@@ -450,8 +509,10 @@ def _normal(item: Any) -> Any:
     elif t == "time":
         out["ms"] = bool(item.get("ms", False))
     elif t == "fixed":
-        out.update(minimum=item.get("minimum"), maximum=item.get("maximum"), resolution=item.get("resolution"),
-                   reserved=list(f.reserved))
+        # A decimal is compared as a value (core §9.8): "22.0" and "22" are one bound.
+        assert f.resolution is not None
+        out.update(minimum=packed.shortest(f.minimum), maximum=packed.shortest(f.maximum),
+                   resolution=packed.shortest(f.resolution), reserved=list(f.reserved))
     return out
 
 
@@ -472,10 +533,20 @@ def retention_s(v: Any) -> int | None:
     return int(m.group(1)) * _UNIT_S[m.group(2)] if m else None
 
 
+#: §3: the standard schema's first revision, whose values hold no string.
+STANDARD_SCHEMA_FIRST = "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
+
+
 def standard_schema_id() -> str:
+    """The file's id: the standard schema's last revision (§3)."""
     from . import jcs
 
     return jcs.jcs_id(jcs.loads(STANDARD_SCHEMA.read_bytes()))
+
+
+def standard_schema_ids() -> list[str]:
+    """§3: each revision's id, in order."""
+    return [STANDARD_SCHEMA_FIRST, standard_schema_id()]
 
 
 def lint(resources: dict[str, dict[str, Any]], uses: list[str], docs: Docs,
@@ -487,7 +558,7 @@ def lint(resources: dict[str, dict[str, Any]], uses: list[str], docs: Docs,
     packed one a ``packed:`` reference, a JSON Schema one ``{kind, name,
     schema}``), ``fanout``, ``idempotent``, ``serving`` and ``replies``, an
     event's ``rate`` and ``retention``. Findings ``{at, reason}`` in order."""
-    std = standard_id or standard_schema_id()
+    last = standard_id or standard_schema_id()
     out: list[dict[str, str]] = []
     cfg = resources.get("config")
     if cfg is None or "config.groups" not in (cfg.get("annotations") or {}):
@@ -497,6 +568,10 @@ def lint(resources: dict[str, dict[str, Any]], uses: list[str], docs: Docs,
         return [{"at": "config", "reason": "groups_invalid"}]
     derived = derive(decl)
     settable = [g for g in decl.groups if g.settable]
+    # §2.2: an enum or a fixed parameter's value is a string, which the
+    # standard schema's first revision does not hold (§3).
+    strings = any(p.kind in ("enum", "fixed") for g in decl.groups for p in g.params)
+    std = (last,) if strings else (STANDARD_SCHEMA_FIRST, last)
 
     def packed_of(ref: Any) -> list[Any] | None:
         at = docs.resolve(ref)
@@ -543,7 +618,7 @@ def lint(resources: dict[str, dict[str, Any]], uses: list[str], docs: Docs,
                 t = r.get("type")
                 shape = (r.get("kind") == "event" and not r.get("params") and not r.get("optional")
                          and isinstance(t, dict) and t.get("kind") == "jsonschema"
-                         and t.get("name") == "ConfigChangeEvent" and t.get("schema") == std
+                         and t.get("name") == "ConfigChangeEvent" and t.get("schema") in std
                          and r.get("rate") == "burst(600/h)" and retention_s(r.get("retention")) == 7 * 86400)
             if not shape:
                 out.append({"at": tmpl, "reason": "resource_shape"})
@@ -1293,11 +1368,18 @@ class Core:
 
     def startup_value(self, group: str, param: str) -> tuple[Any, str | None]:
         if param in self.overlay.get(group, {}):
-            return self.overlay[group][param], "overlay"
+            return self._spelt(group, param, self.overlay[group][param]), "overlay"
         s = self.startup_file.get(group, {}).get(param)
         if s is None:
             return UNKNOWN, None
-        return s["value"], s["source"]
+        return self._spelt(group, param, s["value"]), s["source"]
+
+    def _spelt(self, group: str, param: str, v: Any) -> Any:
+        """A startup or a desired value as §2.2 spells it, so that values
+        are compared by their codes."""
+        g = self.layout.decl.group(group)
+        p = None if g is None else g.param(param)
+        return v if p is None else p.spelt(v)
 
     # -- the record ------------------------------------------------------------------------
 
@@ -1712,7 +1794,8 @@ class Core:
             return
         failed = None
         for gname in v1.bytewise(doc["values"]):
-            want = doc["values"][gname]
+            # §2.18 "Converging compares codes": each value as its code reads back.
+            want = {p: self._spelt(gname, p, v) for p, v in doc["values"][gname].items()}
             if all(v1.json_equal(self.running[(gname, p)].value, v) for p, v in want.items()):
                 continue
             if self._rate_spent(now):
@@ -1788,6 +1871,8 @@ def run_step(core: Core, results: list[Any], s: dict[str, Any]) -> Step:
         return core.due(t)
     if do == "restart":
         return core.restart()
+    if do == "desire":
+        return core.desire(json.loads(json.dumps(s["document"])), t)
     raise ValueError(f"no such step: {do!r}")
 
 

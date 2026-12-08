@@ -651,6 +651,16 @@ pub fn kind_words(kind: &Kind) -> String {
             let unit = unit.as_ref().map(|u| format!(" {u}")).unwrap_or_default();
             format!("integer{bounds}{unit}")
         }
+        Kind::Enum { values } => format!("enum {}", values.join(" | ")),
+        Kind::Fixed {
+            min,
+            max,
+            resolution,
+            unit,
+        } => {
+            let unit = unit.as_ref().map(|u| format!(" {u}")).unwrap_or_default();
+            format!("fixed {min}…{max} by {resolution}{unit}")
+        }
     }
 }
 
@@ -855,5 +865,17 @@ mod tests {
         };
         assert_eq!(kind_words(&k), "integer ≥ 0");
         assert_eq!(kind_words(&Kind::Bool), "bool");
+        let k = Kind::Enum {
+            values: vec!["lora".into(), "fsk".into()],
+        };
+        assert_eq!(kind_words(&k), "enum lora | fsk");
+        let d = |s: &str| zenkey_model::packed::Decimal::parse(s).expect("a decimal");
+        let k = Kind::Fixed {
+            min: d("-9"),
+            max: d("22"),
+            resolution: d("0.5"),
+            unit: Some("dBm".into()),
+        };
+        assert_eq!(kind_words(&k), "fixed -9…22 by 0.5 dBm");
     }
 }

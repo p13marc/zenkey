@@ -202,12 +202,28 @@ fn schema_differs(contract: &Schema, device: &Schema) -> Option<String> {
             ));
         }
         for (pc, pd) in c.parameters.iter().zip(&d.parameters) {
-            let bounds = |k: &Kind| match k {
-                Kind::Integer { min, max, .. } => Some((*min, *max)),
-                _ => None,
+            // The kind as the wire holds it: its bounds, a fixed-point
+            // kind's resolution and an enum's values, a unit aside.
+            let wire = |k: &Kind| match k {
+                Kind::Integer { min, max, .. } => Kind::Integer {
+                    min: *min,
+                    max: *max,
+                    unit: None,
+                },
+                Kind::Fixed {
+                    min,
+                    max,
+                    resolution,
+                    ..
+                } => Kind::Fixed {
+                    min: min.clone(),
+                    max: max.clone(),
+                    resolution: resolution.clone(),
+                    unit: None,
+                },
+                other => other.clone(),
             };
-            let same_kind = std::mem::discriminant(&pc.kind) == std::mem::discriminant(&pd.kind)
-                && bounds(&pc.kind) == bounds(&pd.kind);
+            let same_kind = wire(&pc.kind) == wire(&pd.kind);
             if !same_kind || pc.sensitive != pd.sensitive {
                 return Some(format!(
                     "{}.{}: the contract's {:?}{}, the device's {:?}{}",

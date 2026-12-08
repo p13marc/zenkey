@@ -40,6 +40,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
+use crate::packed::{self, Decimal};
+
 pub mod v2;
 
 /// The profile's id, which is also its standard contract's interface id.
@@ -279,12 +281,37 @@ pub enum Kind {
     },
     /// Any string.
     Text,
+    /// One of `values`, by its name: `config.v2`'s `enum` parameter (its
+    /// §2.2). `config.v1`'s wire names no such kind, so none is read from
+    /// it, and a `config.v1` owner does not serve one.
+    #[serde(skip_deserializing)]
+    Enum {
+        /// The names, in the order of their codes.
+        values: Vec<String>,
+    },
+    /// A decimal on a grid, `min` plus a whole number of `resolution`, up
+    /// to `max`: `config.v2`'s `fixed` parameter (its §2.2). Never read
+    /// from `config.v1`'s wire, as [`Kind::Enum`].
+    #[serde(skip_deserializing)]
+    Fixed {
+        /// The smallest value.
+        min: Decimal,
+        /// The largest value.
+        max: Decimal,
+        /// The grid's step, above 0, dividing `max − min`.
+        resolution: Decimal,
+        /// A word for a person: `dBm`, `MHz`.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+    },
 }
 
 /// Why a JSON value is not one of a kind's (§2.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Misfit {
-    /// Not a value of the kind: `1` for a bool, `2.0` for an integer, `null`.
+    /// Not a value of the kind: `1` for a bool, `2.0` for an integer,
+    /// `null`, a name an enum does not declare, a string that is no JSON
+    /// number's text for a fixed-point value.
     Kind,
     /// An integer below the declared minimum.
     Below(i64),
@@ -292,6 +319,9 @@ pub enum Misfit {
     Above(i64),
     /// An integer beyond the signed 64-bit range.
     Range,
+    /// A decimal that rounds to no code of a fixed-point kind: past half a
+    /// resolution beyond a bound (core §7.6).
+    NoCode,
 }
 
 impl Kind {
@@ -302,11 +332,44 @@ impl Kind {
             Self::Bool => "bool",
             Self::Integer { .. } => "integer",
             Self::Text => "text",
+            Self::Enum { .. } => "enum",
+            Self::Fixed { .. } => "fixed",
+        }
+    }
+
+    /// Whether the kind declares values at all: an integer's bounds do not
+    /// cross, an enum names a value and none twice, a fixed-point kind's
+    /// resolution is above 0 and divides its bounds' difference.
+    #[must_use]
+    pub fn declared(&self) -> bool {
+        match self {
+            Self::Bool | Self::Text => true,
+            Self::Integer { min, max, .. } => !matches!((min, max), (Some(a), Some(b)) if a > b),
+            Self::Enum { values } => {
+                !values.is_empty()
+                    && values
+                        .iter()
+                        .enumerate()
+                        .all(|(i, v)| !values[..i].contains(v))
+            }
+            Self::Fixed {
+                min,
+                max,
+                resolution,
+                ..
+            } => packed::fixed_values(min, max, resolution).is_some(),
         }
     }
 
     /// Reads `v` as a value of this kind, within its bounds (§2.5). An
     /// integer is a JSON number written without a fraction or an exponent.
+    ///
+    /// An enum's value is one of its names. A fixed-point value is a JSON
+    /// number or a string holding one's text, as core §7.6's writer takes
+    /// it: it is rounded to its code, a tie to the even one, and read back,
+    /// so the value returned is the one the code spells, a decimal string
+    /// in its shortest form (`config.v2` §2.2). Two values are equal when
+    /// what this returns for them is.
     ///
     /// # Errors
     ///
@@ -315,6 +378,26 @@ impl Kind {
         match (self, v) {
             (Self::Bool, Json::Bool(b)) => Ok(Value::Bool(*b)),
             (Self::Text, Json::String(s)) => Ok(Value::Text(s.clone())),
+            (Self::Enum { values }, Json::String(s)) if values.contains(s) => {
+                Ok(Value::Text(s.clone()))
+            }
+            (
+                Self::Fixed {
+                    min,
+                    max,
+                    resolution,
+                    ..
+                },
+                Json::String(_) | Json::Number(_),
+            ) => {
+                let x = packed::json_decimal(v).map_err(|_| Misfit::Kind)?;
+                let values = packed::fixed_values(min, max, resolution).ok_or(Misfit::Kind)?;
+                let code =
+                    packed::fixed_code(&x, min, resolution, values).map_err(|_| Misfit::NoCode)?;
+                packed::fixed_value(code, min, resolution, values)
+                    .map(|x| Value::Text(x.to_string()))
+                    .map_err(|_| Misfit::NoCode)
+            }
             (Self::Integer { min, max, .. }, Json::Number(n)) => {
                 let Some(i) = n.as_i64() else {
                     return Err(if n.is_u64() {
@@ -436,7 +519,8 @@ pub enum Value {
     Bool(bool),
     /// An `integer`'s.
     Integer(i64),
-    /// A `text`'s.
+    /// A `text`'s; an `enum`'s, its name; a `fixed`'s, its decimal string
+    /// in its shortest form (`config.v2` §2.2).
     Text(String),
 }
 
@@ -1383,7 +1467,7 @@ fn in_flight() -> Refusal {
 
 fn misfit_message(p: &ParamDecl, why: Misfit, v: &Json) -> String {
     let unit = match &p.kind {
-        Kind::Integer { unit: Some(u), .. } => format!(" {u}"),
+        Kind::Integer { unit: Some(u), .. } | Kind::Fixed { unit: Some(u), .. } => format!(" {u}"),
         _ => String::new(),
     };
     let shown = if p.sensitive {
@@ -1400,6 +1484,18 @@ fn misfit_message(p: &ParamDecl, why: Misfit, v: &Json) -> String {
         Misfit::Below(m) => format!("{}: below the minimum of {m}{unit}{shown}", p.name),
         Misfit::Above(m) => format!("{}: above the maximum of {m}{unit}{shown}", p.name),
         Misfit::Range => format!("{}: beyond the signed 64-bit range{shown}", p.name),
+        Misfit::NoCode => match &p.kind {
+            Kind::Fixed {
+                min,
+                max,
+                resolution,
+                ..
+            } => format!(
+                "{}: no value from {min} to {max}{unit} by {resolution} is within half a step of it{shown}",
+                p.name
+            ),
+            _ => format!("{}: outside its bounds{shown}", p.name),
+        },
     }
 }
 
@@ -2093,11 +2189,22 @@ impl Owner {
                 {
                     return fail(format!("{}.{}: min above max", g.name, p.name));
                 }
+                if !p.kind.declared() {
+                    return fail(format!(
+                        "{}.{}: its {} kind declares no value",
+                        g.name,
+                        p.name,
+                        p.kind.as_str()
+                    ));
+                }
             }
         }
-        let file = flat(&s.startup);
-        let overlay = flat(&s.overlay);
-        for ((g, p), (v, src)) in &file {
+        // Each value is kept as its kind reads it: a fixed-point one as the
+        // decimal its code spells, so that values compare by their codes
+        // (config.v2 §2.2). Every other kind reads a value as it is.
+        let mut file = flat(&s.startup);
+        let mut overlay = flat(&s.overlay);
+        for ((g, p), (v, src)) in &mut file {
             let Some(d) = s.schema.group(g).and_then(|gd| gd.parameter(p)) else {
                 return fail(format!(
                     "the startup layer names {g}.{p}, which the schema does not declare"
@@ -2108,16 +2215,19 @@ impl Owner {
                     "{g}.{p}: a startup value comes from the file or a default"
                 ));
             }
-            if d.kind
-                .check(&serde_json::to_value(v).unwrap_or(Json::Null))
-                .is_err()
+            match d
+                .kind
+                .check(&serde_json::to_value(&*v).unwrap_or(Json::Null))
             {
-                return fail(format!(
-                    "{g}.{p}: its startup value is not of its kind or bounds"
-                ));
+                Ok(read) => *v = read,
+                Err(_) => {
+                    return fail(format!(
+                        "{g}.{p}: its startup value is not of its kind or bounds"
+                    ));
+                }
             }
         }
-        for ((g, p), v) in &overlay {
+        for ((g, p), v) in &mut overlay {
             match s.schema.group(g).and_then(|gd| gd.parameter(p)) {
                 None => {
                     return fail(format!(
@@ -2127,16 +2237,17 @@ impl Owner {
                 Some(d) if d.sensitive => {
                     return fail(format!("{g}.{p} is sensitive, never persisted"));
                 }
-                Some(d)
-                    if d.kind
-                        .check(&serde_json::to_value(v).unwrap_or(Json::Null))
-                        .is_err() =>
+                Some(d) => match d
+                    .kind
+                    .check(&serde_json::to_value(&*v).unwrap_or(Json::Null))
                 {
-                    return fail(format!(
-                        "{g}.{p}: its persisted value is not of its kind or bounds"
-                    ));
-                }
-                Some(_) => {}
+                    Ok(read) => *v = read,
+                    Err(_) => {
+                        return fail(format!(
+                            "{g}.{p}: its persisted value is not of its kind or bounds"
+                        ));
+                    }
+                },
             }
         }
         let mut slots = BTreeMap::new();
@@ -3240,6 +3351,61 @@ mod tests {
         assert_eq!(int.check(&serde_json::json!(u64::MAX)), Err(Misfit::Range));
         assert_eq!(Kind::Bool.check(&serde_json::json!(1)), Err(Misfit::Kind));
         assert_eq!(Kind::Text.check(&Json::Null), Err(Misfit::Kind));
+    }
+
+    /// config.v2 §2.2, "What a writer takes": an enum's value is one of
+    /// its names, and a fixed-point value is rounded to its code and read
+    /// back, so two spellings of one value are one value.
+    #[test]
+    fn an_enum_and_a_fixed_kind_read_a_value_as_its_code_spells_it() {
+        use serde_json::json;
+        let mode = Kind::Enum {
+            values: vec!["lora".into(), "fsk".into()],
+        };
+        assert_eq!(mode.check(&json!("fsk")), Ok(Value::Text("fsk".into())));
+        for bad in [json!("LoRa"), json!(1), Json::Null, json!(true)] {
+            assert_eq!(mode.check(&bad), Err(Misfit::Kind), "{bad}");
+        }
+        let d = |s: &str| Decimal::parse(s).expect("a decimal");
+        let power = Kind::Fixed {
+            min: d("-9"),
+            max: d("22"),
+            resolution: d("0.5"),
+            unit: Some("dBm".into()),
+        };
+        let text = |s: &str| Ok(Value::Text(s.into()));
+        for same in [json!("14.5"), json!("14.50"), json!(14.5), json!("1.45e1")] {
+            assert_eq!(power.check(&same), text("14.5"), "{same}");
+        }
+        assert_eq!(power.check(&json!("14.26")), text("14.5"));
+        assert_eq!(power.check(&json!(14)), text("14"));
+        // A tie goes to the even code: 0 below the minimum, 62 above the maximum.
+        assert_eq!(power.check(&json!("-9.25")), text("-9"));
+        assert_eq!(power.check(&json!("22.25")), text("22"));
+        assert_eq!(power.check(&json!("-9.26")), Err(Misfit::NoCode));
+        assert_eq!(power.check(&json!(22.26)), Err(Misfit::NoCode));
+        for bad in [json!("+14.5"), json!("error"), json!(true), Json::Null] {
+            assert_eq!(power.check(&bad), Err(Misfit::Kind), "{bad}");
+        }
+        // Neither kind is config.v1's: its wire writes one, and reads none.
+        assert_eq!(
+            serde_json::to_value(&power).expect("written"),
+            json!({"kind": "fixed", "min": "-9", "max": "22", "resolution": "0.5", "unit": "dBm"})
+        );
+        assert!(serde_json::from_value::<Kind>(json!({"kind": "enum", "values": ["a"]})).is_err());
+        assert!(serde_json::from_value::<Kind>(json!({"kind": "text"})).is_ok());
+        // A kind that declares no value starts no owner.
+        assert!(!Kind::Enum { values: vec![] }.declared());
+        assert!(
+            !Kind::Fixed {
+                min: d("0"),
+                max: d("1"),
+                resolution: d("0.3"),
+                unit: None
+            }
+            .declared()
+        );
+        assert!(power.declared() && mode.declared());
     }
 
     #[test]

@@ -436,7 +436,9 @@ fn as_kind(kind: &Kind, text: &str) -> Json {
         Kind::Integer { .. } => text
             .parse::<i64>()
             .map_or_else(|_| Json::String(text.to_owned()), Json::from),
-        Kind::Text => Json::String(text.to_owned()),
+        // An enum's value is its name, and a fixed-point value its decimal
+        // text: a string either way (config.v2 §2.2).
+        Kind::Text | Kind::Enum { .. } | Kind::Fixed { .. } => Json::String(text.to_owned()),
     }
 }
 
@@ -1019,6 +1021,40 @@ pub fn set_of(iface: &Interface, group: &str, req: &SetRequest) -> Result<cv2::S
             (cv2::ParamKind::Int { .. }, Json::Number(n)) if n.as_i64().is_some() => {
                 Value::Integer(n.as_i64().expect("checked"))
             }
+            (cv2::ParamKind::Enum { values }, Json::String(s)) if values.contains(s) => {
+                Value::Text(s.clone())
+            }
+            // An owner rounds a fixed-point value to its code (config.v2
+            // §2.2). A person's value off the grid is refused here, in
+            // words that name the nearest one, and nothing is sent.
+            (
+                cv2::ParamKind::Fixed {
+                    minimum,
+                    maximum,
+                    resolution,
+                },
+                Json::String(_) | Json::Number(_),
+            ) => {
+                let grid = format!("a fixed from {minimum} to {maximum} by {resolution}");
+                let given = zenkey_model::packed::json_decimal(v).ok();
+                match (p.kind.v1(None).check(v), given) {
+                    (Ok(Value::Text(read)), Some(x))
+                        if zenkey_model::packed::Decimal::parse(&read).as_ref() == Some(&x) =>
+                    {
+                        Value::Text(read)
+                    }
+                    (Ok(Value::Text(read)), Some(_)) => {
+                        return Err(format!(
+                            "{group}.{name} is {grid}: {v} is not on its grid, whose nearest                              value is {read}; nothing was sent (config.v2 §2.2)"
+                        ));
+                    }
+                    _ => {
+                        return Err(format!(
+                            "{group}.{name} is {grid}: {v} is not one (config.v2 §2.2)"
+                        ));
+                    }
+                }
+            }
             (kind, _) => {
                 return Err(format!(
                     "{group}.{name} is {}: {v} is not one (config.v2 §2.2)",
@@ -1026,6 +1062,13 @@ pub fn set_of(iface: &Interface, group: &str, req: &SetRequest) -> Result<cv2::S
                         cv2::ParamKind::Bool => "a bool".to_owned(),
                         cv2::ParamKind::Int { minimum, maximum } =>
                             format!("an int from {minimum} to {maximum}"),
+                        cv2::ParamKind::Enum { values } =>
+                            format!("an enum of {}", values.join(", ")),
+                        cv2::ParamKind::Fixed {
+                            minimum,
+                            maximum,
+                            resolution,
+                        } => format!("a fixed from {minimum} to {maximum} by {resolution}"),
                     }
                 ));
             }
