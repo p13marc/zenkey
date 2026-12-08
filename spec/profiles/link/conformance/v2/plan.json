@@ -177,6 +177,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
                 "face": "radio",
@@ -438,6 +444,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
@@ -1138,6 +1150,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
                 "face": "radio",
@@ -1377,6 +1395,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "freshness.v2/stream/heartbeat/probe.v1",
                 "code": "horizon_under_face",
@@ -1669,6 +1693,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
                 "face": "radio",
@@ -1873,6 +1903,12 @@
             },
             "far": "ground-sat",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "sat",
+                "severity": "warning"
+              },
               {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
@@ -2104,6 +2140,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
@@ -2581,6 +2623,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
                 "face": "radio",
@@ -3032,6 +3080,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "rf",
+                "severity": "warning"
+              },
+              {
                 "at": "modem.v3/events/face/device_fault",
                 "code": "not_packed",
                 "face": "rf",
@@ -3456,6 +3510,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "lora",
+                "severity": "warning"
+              },
+              {
                 "at": "modem.v3/stream/frames/fast",
                 "code": "frame_over_batch",
                 "face": "lora",
@@ -3874,6 +3934,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "lora",
+                "severity": "warning"
+              },
+              {
                 "at": "modem.v3/stream/frames/fast",
                 "code": "frame_over_batch",
                 "face": "lora",
@@ -4258,6 +4324,12 @@
             "downsampling": null,
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "lora",
+                "severity": "warning"
+              },
               {
                 "at": "modem.v3/stream/frames/fast",
                 "code": "frame_unlisted",
@@ -4644,6 +4716,12 @@
             "far": "ground-gateway",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "sbd",
+                "severity": "warning"
+              },
+              {
                 "at": "modem.v3/stream/frames/fast",
                 "code": "frame_unlisted",
                 "face": "sbd",
@@ -4875,6 +4953,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
@@ -5114,6 +5198,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
@@ -5430,6 +5520,12 @@
             "far": "probe-a",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
                 "face": "radio",
@@ -5691,6 +5787,12 @@
             "far": "probe-a",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
                 "face": "radio",
@@ -5895,6 +5997,12 @@
             },
             "far": "ground-sat",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "sat",
+                "severity": "warning"
+              },
               {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
@@ -9130,6 +9238,12 @@
             "far": "ground-router",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
                 "face": "radio",
@@ -9403,6 +9517,12 @@
             "far": "ground-router",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
                 "face": "radio",
@@ -9650,6 +9770,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
                 "face": "radio",
@@ -9889,6 +10015,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
@@ -10163,6 +10295,12 @@
             "downsampling": null,
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "freshness.v2/stream/heartbeats/link",
                 "code": "block_over_batch",
@@ -10486,7 +10624,14 @@
             ],
             "downsampling": null,
             "far": "ground",
-            "findings": [],
+            "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
             "liveness": [
               {
                 "evidence": [
@@ -10818,7 +10963,14 @@
             ],
             "downsampling": null,
             "far": "ground",
-            "findings": [],
+            "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
             "liveness": [
               {
                 "evidence": [
@@ -11525,6 +11677,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
                 "face": "radio",
@@ -12028,6 +12186,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "freshness.v2/stream/heartbeats/link",
                 "code": "block_over_batch",
                 "face": "radio",
@@ -12369,6 +12533,12 @@
             "downsampling": null,
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "quiet.v1/state/note",
                 "code": "exposure_disagrees",
@@ -12912,6 +13082,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "rf",
+                "severity": "warning"
+              },
+              {
                 "at": "modem.v3/events/face/device_fault",
                 "code": "not_packed",
                 "face": "rf",
@@ -13329,6 +13505,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "rf",
+                "severity": "warning"
+              },
+              {
                 "at": "modem.v3/events/face/device_fault",
                 "code": "not_packed",
                 "face": "rf",
@@ -13573,6 +13755,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "probe.v1/stream/frames/detail",
                 "code": "frame_unlisted",
                 "face": "radio",
@@ -13806,6 +13994,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "probe.v1/state/config",
                 "code": "block_over_batch",
@@ -14074,6 +14268,12 @@
             },
             "far": "ground-router",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "opens",
                 "code": "near_opens_unauthenticated",
@@ -14856,6 +15056,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
                 "face": "radio",
@@ -15130,6 +15336,12 @@
             "far": "ground",
             "findings": [
               {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
                 "face": "radio",
@@ -15403,6 +15615,12 @@
             },
             "far": "ground",
             "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
               {
                 "at": "radio.v1/@stream/frames",
                 "code": "not_packed",
@@ -16219,7 +16437,1062 @@
       },
       "note": "two revisions of an interface, one of which lets `reset` fan out: read as allowing fan-out where any revision does, since a service on that revision runs a call on a wider key (`call_fans_out`, §2.9)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nrefuse_calls     = [\"probe.v1/reset\"]\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "zk2/**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "zk2/**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 4,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "`max_outage_s` at the shortest horizon of what crosses the face, 4 s: the face holds nothing longer than it stays fresh, and a face that states no `clocks_agree` draws no `clocks_unstated` (§2.22). Case 0, its `max_outage_s` moved",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 4\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "zk2/**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "zk2/**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 5,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "`max_outage_s` one second above the shortest horizon of what crosses the face: a face that states no `clocks_agree` draws `clocks_unstated`, at `clocks_agree` (§2.22). Case 0, its `max_outage_s` moved",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 5\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "zk2/**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "zk2/**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 5,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "`clocks_agree = false` on that face: the deployment has said its word, and the plan draws no `clocks_unstated` (§2.22). The case before, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 5\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nclocks_agree     = false\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "clocks_agree": true,
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "zk2/**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "zk2/**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 5,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "`clocks_agree = true` on that face: no `clocks_unstated`, and the plan states `clocks_agree: true` (§2.3, §2.22). The case before the last, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 5\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nclocks_agree     = true\n"
     }
   ],
-  "description": "link.v2's plan (v2.md §2.3, §2.4, §2.7, §2.8, §2.11, §2.12, §2.16, §2.17, §2.18). Each case is a face policy, `policy`, and a deployment as link.v1's plan.json writes it (`implements`, `contracts` loaded from the repository's root, or `interfaces` inline). A case may give `owner_heartbeats`, as link.v1's plan.json does: a link.v2 plan draws nothing from it (§0, §2.9). A case may give `users`, the principals the deployment binds by a user name (§2.5): `near_opens_user` reads them, and a case that gives none binds no principal by one. `expect` is `{refused}`, the findings that refuse it (a policy's linter's, warnings included, or a deployment's errors alone, link.v1 §2.3), or the plan: `binding`, `catalog` (null when the policy names none), `transport` (null for a link.v1 policy) and `faces`, each face as link.v1's plan.json writes it with `reply_timeout_ms` for a link.v2 face. A face's plan carries `frames` for a link.v2 face with `frames`: each listed frame that crosses, `{resource, every_s, keyframe_s}`, and none for an empty `frames` (§2.3). A case's own `catalog`, where it gives one, is the core §8.6 catalog the far side holds (§2.18); an inline revision has no fingerprint, so a case about the catalog loads contracts. An inline resource may state `type`, its type's kind: `packed` is packed, and any other or none is not (§2.17). `narrow` names principals: `expect.narrowed` gives, for each, the link protocols a subject bound to it is selected by (link.v1 §2.4 over the binding's list), null when no face excludes any. A device face (§2.5) names its devices by address: `implements` maps a listed service's name, or a device's `<system>/<service>`, to its interfaces, and its plan's `attach` is `{shape: \"device\", devices}`. An inline interface may state `uses`, which a device's `presence_required` reads for `redundancy.v1`, and an inline resource `epoch`, the parameter its template declares as its epoch (`epoch_on_device`). The device cases, from case 22, were written by reading the text, not derived by the reference. A link.v2 face's `windows` is §2.11's floor: each listed service that owns a state or @state resource whose deletes only a tombstone proves, a per-key resource (core §4.2) or a template whose first chunk is a parameter, read from its revisions' kinds, templates, resolved annotations and `uses`. A device's address is its window's `service`, as it is a listed service's. An inline revision uses what its `uses` lists, and none where it states none. An inline resource may state `cardinality`, a templated one's (core §2.2), which an owner heartbeat's longest put reads of a collection (§2.16); a templated one that states none is read there as no ceiling. Since 0.19 a link.v2 face that a heartbeat crosses denies the `host` class's owner heartbeat key by name and lists the `link` class's as evidence (§2.9); cases 46 and 47, an owner heartbeat's longest put on both sides of the batch, were written by reading the text, not derived by the reference. Case 48, a listed interface with no heartbeat that an owner heartbeat's plan does not count, was derived by the reference and then read by hand. Case 49, a `desired.v2` desired resource with no floor (§2.11, 0.23), is case 31 with its revision's `uses` moved: derived by the reference into a copy, read by hand, and inserted as text. Case 50, the same resource at a template whose first chunk is a parameter (§2.11), keeps its floor: derived by the reference into a copy, read by hand against cases 31 and 49, and inserted as text. Case 52, the same resource of a revision that also uses `redundancy.v1` (§2.11), keeps its floor: written by reading link.v2 0.26 against cases 33 and 50, and inserted as text. Case 54, a collection two revisions disagree on (§2.9, F-573), is case 48 with a second revision of quiet.v1 that reads `note` `link`: written by reading link.v2 0.28 and the reference's merge, its plan case 48's with one warning by hand, not derived by the reference, and inserted as text. Case 55, a device implementing an interface whose revision uses `redundancy.v2` (§2.5), is refused `presence_required` as case 25's `gov.v1` is: written by reading link.v2 0.29, and inserted as text. A put's allowance (link.v1 §2.8, §2.16; 0.30): cases 56 and 57, case 14 at the bound of `frames/fast`'s 216 bytes and their 10-byte allowance, and cases 58 and 59, case 5 at the bound of `config`'s 232 bytes and a `block` put's 12-byte allowance, were computed twice by two readings of the text sharing no code, not derived by the reference; cases 46 to 48, 53 and 54 moved their batches by 10 bytes to keep the owner heartbeat's bound. A case may give `default_permission`, the routers' posture (core §11.2): `allow` reads §2.5's near-opened face as a warning, and a case that gives none reads as `deny`. Case 60, case 41 under `allow`, was derived by the reference and read by hand (0.32). A face's plan carries `clocks_agree: true` where its face states it true, and omits the member otherwise (§2.3, §2.22): cases 61 and 62, case 0 with the key added, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. `refuse_calls` (§2.9): the cases from 64 on were written by reading link.v2 0.35. Each is an earlier case's plan, or an inline deployment's, with the `calls` deny as the face's last and its `call_fans_out` warnings added, or the `call_unknown` refusals. An inline operation, token `@op`, may state `fanout`: `allowed`, or forbidden where it states none."
+  "description": "link.v2's plan (v2.md §2.3, §2.4, §2.7, §2.8, §2.11, §2.12, §2.16, §2.17, §2.18). Each case is a face policy, `policy`, and a deployment as link.v1's plan.json writes it (`implements`, `contracts` loaded from the repository's root, or `interfaces` inline). A case may give `owner_heartbeats`, as link.v1's plan.json does: a link.v2 plan draws nothing from it (§0, §2.9). A case may give `users`, the principals the deployment binds by a user name (§2.5): `near_opens_user` reads them, and a case that gives none binds no principal by one. `expect` is `{refused}`, the findings that refuse it (a policy's linter's, warnings included, or a deployment's errors alone, link.v1 §2.3), or the plan: `binding`, `catalog` (null when the policy names none), `transport` (null for a link.v1 policy) and `faces`, each face as link.v1's plan.json writes it with `reply_timeout_ms` for a link.v2 face. A face's plan carries `frames` for a link.v2 face with `frames`: each listed frame that crosses, `{resource, every_s, keyframe_s}`, and none for an empty `frames` (§2.3). A case's own `catalog`, where it gives one, is the core §8.6 catalog the far side holds (§2.18); an inline revision has no fingerprint, so a case about the catalog loads contracts. An inline resource may state `type`, its type's kind: `packed` is packed, and any other or none is not (§2.17). `narrow` names principals: `expect.narrowed` gives, for each, the link protocols a subject bound to it is selected by (link.v1 §2.4 over the binding's list), null when no face excludes any. A device face (§2.5) names its devices by address: `implements` maps a listed service's name, or a device's `<system>/<service>`, to its interfaces, and its plan's `attach` is `{shape: \"device\", devices}`. An inline interface may state `uses`, which a device's `presence_required` reads for `redundancy.v1`, and an inline resource `epoch`, the parameter its template declares as its epoch (`epoch_on_device`). The device cases, from case 22, were written by reading the text, not derived by the reference. A link.v2 face's `windows` is §2.11's floor: each listed service that owns a state or @state resource whose deletes only a tombstone proves, a per-key resource (core §4.2) or a template whose first chunk is a parameter, read from its revisions' kinds, templates, resolved annotations and `uses`. A device's address is its window's `service`, as it is a listed service's. An inline revision uses what its `uses` lists, and none where it states none. An inline resource may state `cardinality`, a templated one's (core §2.2), which an owner heartbeat's longest put reads of a collection (§2.16); a templated one that states none is read there as no ceiling. Since 0.19 a link.v2 face that a heartbeat crosses denies the `host` class's owner heartbeat key by name and lists the `link` class's as evidence (§2.9); cases 46 and 47, an owner heartbeat's longest put on both sides of the batch, were written by reading the text, not derived by the reference. Case 48, a listed interface with no heartbeat that an owner heartbeat's plan does not count, was derived by the reference and then read by hand. Case 49, a `desired.v2` desired resource with no floor (§2.11, 0.23), is case 31 with its revision's `uses` moved: derived by the reference into a copy, read by hand, and inserted as text. Case 50, the same resource at a template whose first chunk is a parameter (§2.11), keeps its floor: derived by the reference into a copy, read by hand against cases 31 and 49, and inserted as text. Case 52, the same resource of a revision that also uses `redundancy.v1` (§2.11), keeps its floor: written by reading link.v2 0.26 against cases 33 and 50, and inserted as text. Case 54, a collection two revisions disagree on (§2.9, F-573), is case 48 with a second revision of quiet.v1 that reads `note` `link`: written by reading link.v2 0.28 and the reference's merge, its plan case 48's with one warning by hand, not derived by the reference, and inserted as text. Case 55, a device implementing an interface whose revision uses `redundancy.v2` (§2.5), is refused `presence_required` as case 25's `gov.v1` is: written by reading link.v2 0.29, and inserted as text. A put's allowance (link.v1 §2.8, §2.16; 0.30): cases 56 and 57, case 14 at the bound of `frames/fast`'s 216 bytes and their 10-byte allowance, and cases 58 and 59, case 5 at the bound of `config`'s 232 bytes and a `block` put's 12-byte allowance, were computed twice by two readings of the text sharing no code, not derived by the reference; cases 46 to 48, 53 and 54 moved their batches by 10 bytes to keep the owner heartbeat's bound. A case may give `default_permission`, the routers' posture (core §11.2): `allow` reads §2.5's near-opened face as a warning, and a case that gives none reads as `deny`. Case 60, case 41 under `allow`, was derived by the reference and read by hand (0.32). A face's plan carries `clocks_agree: true` where its face states it true, and omits the member otherwise (§2.3, §2.22): cases 61 and 62, case 0 with the key added, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. `refuse_calls` (§2.9): the cases from 64 on were written by reading link.v2 0.35. Each is an earlier case's plan, or an inline deployment's, with the `calls` deny as the face's last and its `call_fans_out` warnings added, or the `call_unknown` refusals. An inline operation, token `@op`, may state `fanout`: `allowed`, or forbidden where it states none. `clocks_unstated` (§2.22, link.v2 0.36, #1218): every case whose face states no `clocks_agree` and holds traffic longer than something crossing it stays fresh gained that one warning, at `clocks_agree`, and nothing else of its plan moved. The cases from 70 on are case 0 with its `max_outage_s` at its shortest crossing horizon and one second above, and the latter with `clocks_agree` stated false and true; their plans were written by zk2py and are checked by the reference."
 }

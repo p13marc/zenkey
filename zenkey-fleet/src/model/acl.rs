@@ -2627,6 +2627,12 @@ pub fn link_says(code: link::Code) -> &'static str {
              the uplink pays keep-alives beside its data, at the interval one before each \
              batch later than the one before (link.v2 §2.16)"
         }
+        C::ClocksUnstated => {
+            "the face may hold a delivery for longer than something that crosses it stays \
+             fresh, and its policy states no clocks_agree: a reader across it takes a held \
+             delivery as a confirmation at its arrival, however old. State clocks_agree = \
+             true where both ends keep UTC, or false (link.v2 §2.22)"
+        }
         C::TimedDownsampled => {
             "a timed stream, which a downsampling rule would make miss its deadline: it is \
              denied, never downsampled (link.v2 §2.8)"
@@ -6959,7 +6965,11 @@ link_bps     = 2400
     #[test]
     fn a_plan_finding_has_its_own_sentence() {
         let linter = link_says(link::Code::BadValue);
-        for code in [link::Code::CallUnknown, link::Code::CallFansOut] {
+        for code in [
+            link::Code::CallUnknown,
+            link::Code::CallFansOut,
+            link::Code::ClocksUnstated,
+        ] {
             assert_ne!(link_says(code), linter, "{code}");
         }
     }
