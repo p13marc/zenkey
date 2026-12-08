@@ -224,3 +224,39 @@ between the first put and the last, over 16 gaps.
    second keep-alive falls due two intervals after a put, when the next
    is due, and goes first when the next is later on its schedule.
 4. 8, one before each later put, and none before the others.
+
+## §6 A face refuses a call (§2.9)
+
+**Setup.** N and the owner as §3 runs them, under `deny`. The
+enrollment grants `ground` and `local` the call `reset` of `radio.v1`.
+The face policy states `refuse_calls = ["radio.v1/reset"]`. F attaches
+to N over the face as `ground`. L is a client of N on the near side, as
+`local`. The owner answers `…/radio.v1/@op/reset` from a zenoh
+queryable, as an operation that allows fan-out would answer a wider
+key. Each call waits 1 s for its replies.
+
+**Steps.**
+1. The generator compiles the policy.
+2. **Control:** N runs the block of the policy without `refuse_calls`.
+   F calls `reset`.
+3. N runs step 1's block. L calls `reset`. F GETs
+   `…/radio.v1/state/peers/x`. F calls `reset`, three times.
+4. F calls `zk2/lab/radio-a/radio.v1/@op/*`.
+5. **Under `allow`:** the generator compiles the same policy under
+   `default_permission: allow`, and N runs that block. F GETs
+   `peers/x`, calls `reset` three times, and calls
+   `zk2/lab/radio-a/radio.v1/@op/*`.
+
+**Expected.**
+1. The face's last deny is `calls`: `query` on `ingress`, on
+   `zk2/*/*/radio.v1/@op/reset`. `ground`'s policy lists it, and no
+   other principal's does. The plan draws no `call_fans_out`: `reset`
+   forbids fan-out.
+2. F's call is answered: it crosses by grant.
+3. L's call is answered. F's GET is answered. None of F's calls draws a
+   reply, and the quickest ends in under half its wait: N ends a query
+   it denies, and the caller waits no timeout.
+4. No reply: under `deny`, no grant of `ground`'s holds the wider key.
+5. F's GET is answered, and none of its three calls is, each ending at
+   once. The call on the wider key is answered: the deny's key does not
+   include it, and under `allow` nothing else holds it.

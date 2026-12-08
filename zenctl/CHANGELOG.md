@@ -26,6 +26,26 @@ before, and `r4` and later as `r3`, no longer as `r1`.
 | a plan or a report names the binding `zm-1.10.2-r1` for an `r3` policy | `zm-1.10.2-r3` | `acl gen`'s table says `zm-1.10.2-r4 (read as zm-1.10.2-r3)` for a later one |
 | a refused name's message ends "or zm-1.10.2-r<n> for a later release of the fork" | lists `zm-1.10.2-r3` too, and ends "or zm-1.10.2-r<n> for another release of the fork" | |
 
+### A face may refuse the calls that arrive across it (`refuse_calls`)
+
+`link.v2` 0.35 §2.9. A link.v2 face may state `refuse_calls = "all"`, or a
+list of entries `<iface>/<path>`, such as `["config.v1/set/admin"]`. `acl gen`
+then adds one rule to the far principal's policy, `face:<face>:calls`: a deny
+of `query` on `ingress`, on `zk2/*/*/*/@op/**` or on each entry's key. The
+near router refuses those calls when they arrive across the face, whatever
+the far principal is granted, and under `default_permission: allow` too. The
+caller's call ends at once with no reply. A GET of a state and a replay of
+events still cross by grant, and so does a call the near side makes.
+
+Nothing changes for a policy that states none.
+
+| New | What it says |
+|---|---|
+| `bad_value` at `refuse_calls` | a string other than `"all"`, an empty list, an entry that is not an interface id, `/` and plain chunks or `*`, or an entry repeated |
+| `call_unknown` (refusal) | an entry names no operation of a listed interface |
+| `call_fans_out` (warning) | a named operation allows fan-out: a call on a wider key than the deny's is not refused, and that operation runs it |
+| a line of the face's section in `acl gen`'s table | `calls refused when they arrive across the face, whatever is granted (link.v2 §2.9): <keys>` |
+
 ## 0.26.0 (2026-12-06)
 
 Released with zenkey 0.26.0 at the `0.26.0` tag. Three changes, each with

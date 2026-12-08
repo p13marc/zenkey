@@ -152,7 +152,7 @@ DEFAULTS = {
 }
 FACE_KEYS = ("far", "attach", "region", "select", "class", "expose", "interval_s", "max_outage_s", "link_bps",
              "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "opens",
-             "clocks_agree")
+             "clocks_agree", "refuse_calls")
 #: §2.1 (0.15): ``opens``'s two values, and its default.
 OPENS = ("far", "near")
 #: §2.1 (0.3): an entry of ``frames``'s own keys.
@@ -192,6 +192,10 @@ class FaceV2:
     #: across the face agree within the delta"; "An absent clocks_agree is
     #: false."
     clocks_agree: bool = False
+    #: §2.1, §2.9 (0.35): the calls the near router refuses when they arrive
+    #: across the face: None where the face states none, ``"all"``, or the
+    #: entries ``<iface>/<path>``.
+    refuse_calls: Any = None
 
 
 @dataclass
@@ -402,6 +406,14 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     clocks_agree = body.get("clocks_agree", False)
     if type(clocks_agree) is not bool:
         bad("clocks_agree")
+    # §2.1 (0.35): "refuse_calls is one value. An entry is an interface id,
+    # /, and a path: one or more chunks, each a plain chunk (core §1.2) or
+    # *. A string other than "all", an empty array, an entry of another form
+    # and an entry repeated are each bad_value at refuse_calls, reported
+    # once. It is read on any face, whatever its attach and its expose."
+    refuse_calls = body.get("refuse_calls")
+    if "refuse_calls" in body and not _refuse_calls_ok(refuse_calls):
+        bad("refuse_calls")
     protocols: list[str] | None = None
     if "select" not in body:
         bad("select", "missing_field")
@@ -487,7 +499,82 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     f = link.Face(name, far, attach, region, protocols or [], expose, interval if expose == "link" else None,
                   body["max_outage_s"], t["batch_bytes"], bps, t["lease_ms"])
     return FaceV2(f, loss, body["arq"], rt, frames, horizon, list(devices) if attach == "device" else None,
-                  events, opens, clocks_agree), protocols
+                  events, opens, clocks_agree, refuse_calls), protocols
+
+
+def _refuse_calls_ok(v: Any) -> bool:
+    """§2.1 (0.35): ``"all"``, or a non-empty array of entries
+    ``<iface>/<path>``, none repeated, each chunk of the path a plain chunk
+    or ``*``."""
+    from .lexical import is_interface_id, is_plain_chunk
+
+    if type(v) is str:
+        return v == "all"
+    if type(v) is not list or not v or any(type(e) is not str for e in v) or len(set(v)) != len(v):
+        return False
+    for e in v:
+        iface, sep, path = e.partition("/")
+        if not sep or not is_interface_id(iface) or not all(c == "*" or is_plain_chunk(c) for c in path.split("/")):
+            return False
+    return True
+
+
+def call_names(path: str, template: str) -> bool:
+    """§2.9 (0.35): "The operations of <iface> a key of which the path can
+    be, chunk for chunk: a literal chunk of the template meets its like or
+    *, a parameter meets any chunk, and a rest parameter the one or more
+    chunks that remain." """
+    from . import templates
+
+    chunks = path.split("/")
+    segs = templates.parse_template(template).segments
+    for i, seg in enumerate(segs):
+        if i >= len(chunks):
+            return False
+        if seg.kind == templates.REST:
+            return True
+        if seg.kind == templates.LITERAL and chunks[i] not in ("*", seg.text):
+            return False
+    return len(chunks) == len(segs)
+
+
+def refused_calls(f: FaceV2, listed: list[str], interfaces: dict[str, Any]) -> tuple[
+        dict[str, Any] | None, list[dict[str, Any]], list[dict[str, Any]]]:
+    """§2.9 (0.35) "Calls a face refuses": the face's ``calls`` deny (None
+    for a face with no ``refuse_calls``), its ``call_unknown`` refusals and
+    its ``call_fans_out`` warnings. "one deny calls in the far principal's
+    policy: the message query, the flow ingress, on the keys below, sorted
+    by their bytes"; "refuse_calls = "all": the one key zk2/*/*/*/@op/**";
+    "An entry <iface>/<path>: the key zk2/*/*/<iface>/@op/<path>". An
+    operation is read "as allowing fan-out where any revision does"."""
+    if f.refuse_calls is None:
+        return None, [], []
+    # each listed interface's operations: template -> fans out in any revision
+    ops: dict[str, dict[str, bool]] = {}
+    for i in listed:
+        for rev in link.revisions_of(interfaces[i]):
+            for r in rev:
+                if r["token"] == "@op":
+                    mine = ops.setdefault(i, {})
+                    mine[r["template"]] = mine.get(r["template"], False) or r.get("fanout") == "allowed"
+    errors, fan = [], set()
+    if f.refuse_calls == "all":
+        keys = ["zk2/*/*/*/@op/**"]
+        fan = {f"{i}/@op/{t}" for i, m in ops.items() for t, a in m.items() if a}
+    else:
+        keys = []
+        for e in f.refuse_calls:
+            iface, _, path = e.partition("/")
+            named = [(t, a) for t, a in ops.get(iface, {}).items() if call_names(path, t)]
+            if not named:
+                # "A generator MUST refuse an entry that names no operation
+                # of a listed interface (call_unknown)."
+                errors.append(link.finding("call_unknown", f.face.name, e))
+            fan |= {f"{iface}/@op/{t}" for t, a in named if a}
+            keys.append(f"zk2/*/*/{iface}/@op/{path}")
+        keys = sorted(set(keys), key=link._bytes)
+    deny = {"id": "calls", "flows": ["ingress"], "messages": ["query"], "key_exprs": keys}
+    return deny, errors, [link.finding("call_fans_out", f.face.name, at, "warning") for at in fan]
 
 
 def _events(body: dict[str, Any], expose: Any, bad: Any) -> list[str] | None:
@@ -919,6 +1006,15 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
             # states it true. It is absent otherwise, for a face that states
             # false too."
             fp["clocks_agree"] = True
+        # §2.3 (0.35): "A face's refused calls are one more deny, calls,
+        # after every other of the face (§2.9). A face that states no
+        # refuse_calls has none."
+        calls, unknown, fans = refused_calls(f, listed, interfaces)
+        errors += unknown
+        if calls is not None:
+            fp["deny"] = fp["deny"] + [calls]
+            if fans:
+                fp["findings"] = link.sort_findings(fp["findings"] + fans)
         if f.devices:
             # §2.5 (0.7): "The plan warns of each template of a device's
             # interface that declares epoch (epoch_on_device)."
