@@ -37,7 +37,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use common::{Beats, T, addr, client, config, eventually, imp, router, router_with};
+use common::{
+    Beats, T, addr, client, config, eventually, eventually_some, imp, router, router_with,
+};
 use zenkey::consumer::{Consumer, Subscription};
 use zenkey::health::{self, Health, Level, Read, v1};
 use zenkey::model::freshness::{self, ClockTrust, DEFAULT_DELTA, Horizon, Observation, StampAge};
@@ -431,7 +433,9 @@ fn verdict(j: Judged) -> (Verdict, Reason, Option<Level>) {
 /// the owner present, so the read waits for its instance token to reach
 /// the tool: a start returns before its declarations reach R1.
 async fn presence_of(tool: &zenoh::Session, address: &str) -> Presence {
-    let instance = || async {
+    // The token the wait found is the one read by: a second liveliness
+    // read under load can come back without it.
+    let instance = eventually_some("the owner's instance token", || async {
         presence::tokens(tool, &format!("zk2/{address}/@zk/**"), T)
             .await
             .unwrap()
@@ -440,14 +444,8 @@ async fn presence_of(tool: &zenoh::Session, address: &str) -> Presence {
                 ZkKey::Instance { instance, .. } => Some(instance),
                 _ => None,
             })
-    };
-    eventually("the owner's instance token", || async {
-        instance().await.is_some()
     })
     .await;
-    let Some(instance) = instance().await else {
-        return Presence::Absent;
-    };
     let d = presence::descriptor(tool, &addr(address), &instance, T)
         .await
         .unwrap()
