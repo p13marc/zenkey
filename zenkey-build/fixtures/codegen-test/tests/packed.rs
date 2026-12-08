@@ -226,6 +226,11 @@ fn a_generated_type_starts_from_its_required_fields() {
             up: true
         }
     );
+    let rec = Link::new(true).encode(None).unwrap();
+    assert_eq!(
+        Link::decode(Link::TAG, &rec.bytes, None).unwrap(),
+        Link::new(true)
+    );
     // The fields behind markers are absent.
     let chain = Chain::new(9);
     assert_eq!(
@@ -245,7 +250,15 @@ fn a_generated_type_starts_from_its_required_fields() {
         zenkey::packed::Coded::Value("0".parse().unwrap()),
         reserved::Phase::C,
     );
-    assert_eq!(r.phase, reserved::Phase::C);
+    assert_eq!(
+        r,
+        Reserved {
+            level: zenkey::packed::Coded::NotAvailable,
+            temperature: zenkey::packed::Coded::Value("0".parse().unwrap()),
+            phase: reserved::Phase::C,
+        },
+        "a swapped pair would not compare equal"
+    );
     // Every field optional: `Default`, and a field set by name after it.
     let mut link = frames::Link::default();
     assert_eq!(
