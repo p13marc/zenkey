@@ -4,11 +4,17 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
-## Unreleased
+## 0.27.0 (2026-12-08)
+
+Released with zenkey 0.27.0 at the `0.27.0` tag, on its libraries. One
+change of its own. The others come through the libraries.
 
 | Before | Now | Notes |
 |---|---|---|
 | across a `--face-policy` face that states `clocks_agree = true`, the freshness views take every heartbeat as a confirmation, and the `late · confirms nothing` chip is never shown | a heartbeat behind this host's clock by more than a collection's ttl plus 500 ms reads `late` for it, and vouches for nothing | `link.v2` §2.22, `freshness.v2` §2.5, #1217. The clock is read at the sample's arrival. A put with no time is still taken as a confirmation |
+| a `--face-policy` that states a `[trunk]`, `refuse_calls`, `attach = "north-region"`, `attach = "router"` or a `region` array: refused at launch | read | `link.v2` 0.35 and 0.38. The window sits on one face and uses none of them |
+| `--binding zm-1.10.2-r3` read as `zm-1.10.2-r1`: `wait_before_close` 10 s | 5 s, stock zenoh's | `link.v2` 0.34, #1219 |
+| a watch across a face that says `arq = false` is repaired four horizons after it fell silent | two | core 0.123 §8.5, #1189 |
 
 ## 0.26.0 (2026-12-06)
 

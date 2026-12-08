@@ -6,7 +6,25 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
-## Unreleased
+## 0.27.0 (2026-12-08)
+
+Released with zenkey 0.27.0 at the `0.27.0` tag. Six changes, each with
+its section below.
+- **New flags:** `alarms --face`, `alarms --clock-unknown` and
+  `watch --clock-unknown`. No flag is spelled differently, and no exit
+  code means something else.
+- **One invocation is now refused:** `alarms --across-face` with a
+  `--face-policy` of several faces and no `--face`, exit 2.
+- **JSON rows gain a member and lose none:** `alarms`' report may carry
+  `heartbeats_late`.
+- **`acl gen` reads more of a face policy:** a `[trunk]`, three shapes of
+  far router, `refuse_calls`, and `zm-1.10.2-r3` as itself. A policy that
+  states none of them plans byte-equal, except under `zm-1.10.2-r3`.
+- **One new warning on a policy that planned clean:** `clocks_unstated`.
+  State `clocks_agree`, `true` or `false`, to answer it.
+- **Against a 0.26 reader** a policy that states `[trunk]`,
+  `refuse_calls`, `attach = "north-region"`, `attach = "router"` or a
+  `region` array is refused.
 
 ### A watch across a face is repaired two horizons sooner (#1189)
 

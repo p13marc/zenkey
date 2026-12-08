@@ -7,6 +7,22 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
+## 0.27.0 (2026-12-08)
+
+Released with zenkey 0.27.0 at the `0.27.0` tag, on its libraries. No
+change of its own: no file of `zenwatch` moved. Three come through the
+libraries.
+
+| Before | Now | Notes |
+|---|---|---|
+| `binding = "zm-1.10.2-r3"` read as `zm-1.10.2-r1`: `wait_before_close` 10 s, a stall bound of 7.5 s | 5 s, the stall bound stock zenoh's | `link.v2` 0.34, #1219 |
+| `across_face.policy` naming a policy that states a `[trunk]`, `refuse_calls`, `attach = "north-region"`, `attach = "router"` or a `region` array: refused at load | read | `link.v2` 0.35 and 0.38. `zenwatch` uses none of them |
+| a watch across a face that says `arq = false` is repaired four horizons after it fell silent | two | core 0.123 §8.5, #1189 |
+
+Its `alerts` rules read no heartbeat's time across a face: `zenctl alarms`
+does since this release (#1217), and `zenwatch` takes no face's word for
+its alarm reader yet.
+
 ## 0.26.0 (2026-12-06)
 
 Released with zenkey 0.26.0 at the `0.26.0` tag, on its libraries. No
