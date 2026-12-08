@@ -101,6 +101,14 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 
 ## Changes since 0.23
 
+- **A face may refuse the calls that arrive across it** (`link.v2` 0.35
+  §2.9). `link::Face::refuse_calls` is a `RefuseCalls`: `None`, `All`, or
+  `Named` entries `<iface>/<path>`. The plan adds one deny, `calls`, the
+  face's last: `query` on `ingress`, on `RefuseCalls::key_exprs()`. An
+  entry that names no operation of a listed interface refuses the plan
+  (`Code::CallUnknown`), and a named operation that allows fan-out is
+  warned of (`Code::CallFansOut`). `link::call_names` says whether a path
+  can be a key of an operation's template. `Res` gains `fans_out`.
 - **A later release of the fork names the fork's binding** (`link.v2`
   0.31 §2.4, [#1191](https://git.marcpardo.eu/marcpardo/zenkey/issues/1191)). `link::Binding::parse` takes
   `zm-1.10.2-r<n>`, `n` a decimal from 1 with no leading zero, as

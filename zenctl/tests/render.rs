@@ -2214,6 +2214,24 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
         .find(|r| r["row"] == "face")
         .expect("a face row");
     assert_eq!(row["clocks_agree"], true);
+    // link.v2 0.35's `refuse_calls`: the face's `calls` deny, a line of its
+    // section; a face with none says no word of it.
+    assert!(!t.contains("calls refused"), "{t}");
+    let mut refusing = fx::acl_plan_face();
+    refusing.faces[0].deny.push(zenkey_model::link::Deny {
+        id: "calls".into(),
+        flows: vec!["ingress"],
+        messages: vec!["query"],
+        key_exprs: vec!["zk2/*/*/radio.v1/@op/reset".into()],
+    });
+    let t = table(&refusing);
+    assert!(
+        t.contains(
+            "  calls refused when they arrive across the face, whatever is granted (link.v2 \
+             §2.9): zk2/*/*/radio.v1/@op/reset\n"
+        ),
+        "{t}"
+    );
 }
 
 /// An `r2` policy's router runs `zm-1.10.2-r2`, which reads as

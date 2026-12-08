@@ -768,8 +768,8 @@ def resources_of(contract: Any) -> list[dict[str, Any]]:
         row = {"template": r["template"], "token": r["token"], "annotations": dict(r["annotations"]),
                "type": (r.get("type") or {}).get("kind"), "congestion": r.get("congestion"),
                "cardinality": r.get("cardinality"), "priority": r.get("priority"),
-               "express": r.get("express")}
-        for k in ("type", "congestion", "cardinality", "priority", "express"):
+               "express": r.get("express"), "fanout": r.get("fanout")}
+        for k in ("type", "congestion", "cardinality", "priority", "express", "fanout"):
             if row[k] is None:
                 del row[k]
         facts = frame_facts(contract, r) if r.get("frame") is not None else None

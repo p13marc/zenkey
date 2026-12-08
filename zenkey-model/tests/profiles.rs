@@ -1972,6 +1972,10 @@ fn link_resources(rs: &Value) -> Vec<link::Res> {
             res.cardinality = r
                 .get("cardinality")
                 .map(|c| c.as_u64().expect("cardinality"));
+            // An inline operation may state its `fanout` (link.v2 §2.9,
+            // `call_fans_out`): `allowed`, or forbidden where it states
+            // none.
+            res.fans_out = r.get("fanout").and_then(Value::as_str) == Some("allowed");
             res
         })
         .collect()

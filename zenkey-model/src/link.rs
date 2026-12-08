@@ -1250,6 +1250,12 @@ pub enum Code {
     /// interface (v2 §2.7). An event that is listed but not exposed is
     /// denied, never this.
     EventUnknown,
+    /// A face's `refuse_calls` entry that names no operation of a listed
+    /// interface (v2 §2.9).
+    CallUnknown,
+    /// An operation a face's `refuse_calls` names that allows fan-out: a
+    /// call on a wider key than the deny's reaches it (v2 §2.9; core O2).
+    CallFansOut,
     /// An exposed frame resource of a listed interface that a face's
     /// `frames` leaves out, and that crosses no face of the policy (v2
     /// §2.7).
@@ -1344,6 +1350,8 @@ impl Code {
             Self::NotPacked => "not_packed",
             Self::FrameUnknown => "frame_unknown",
             Self::EventUnknown => "event_unknown",
+            Self::CallUnknown => "call_unknown",
+            Self::CallFansOut => "call_fans_out",
             Self::FrameUnlisted => "frame_unlisted",
             Self::KeyframeUnreachable => "keyframe_unreachable",
             Self::HorizonUnderFace => "horizon_under_face",
@@ -1387,6 +1395,7 @@ impl Code {
             | Self::KeepAliveNotSuppressed
             | Self::TimedDownsampled
             | Self::EpochOnDevice
+            | Self::CallFansOut
             | Self::NearOpensUnauthenticated => Severity::Warning,
             _ => Severity::Error,
         }
@@ -1563,6 +1572,68 @@ pub struct Face {
     /// confirmation (`freshness.v1` §2.5). `false` in a `link.v1` policy,
     /// and where it states none.
     pub clocks_agree: bool,
+    /// link.v2's `refuse_calls` (v2 §2.1, §2.9): the calls the near router
+    /// refuses when they arrive across the face. [`RefuseCalls::None`] in
+    /// a `link.v1` policy, and where it states none.
+    pub refuse_calls: RefuseCalls,
+}
+
+/// A link.v2 face's `refuse_calls` (v2 §2.1, §2.9): which calls arriving
+/// across the face the near router refuses, whatever the far principal is
+/// granted.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum RefuseCalls {
+    /// The face states none: a call crosses by grant (`link.v1` §2.9).
+    #[default]
+    None,
+    /// `"all"`: every call.
+    All,
+    /// The calls on these keys, each `<iface>/<path>`: an interface id,
+    /// then the chunks below `@op`, each a plain chunk or `*`.
+    Named(BTreeSet<String>),
+}
+
+impl RefuseCalls {
+    /// The deny's keys (v2 §2.9), sorted: `zk2/*/*/*/@op/**` for every
+    /// call, or `zk2/*/*/<iface>/@op/<path>` for each entry. Empty where
+    /// the face refuses none.
+    #[must_use]
+    pub fn key_exprs(&self) -> Vec<String> {
+        match self {
+            Self::None => Vec::new(),
+            Self::All => vec![CALLS_DENY.to_owned()],
+            Self::Named(entries) => entries
+                .iter()
+                .filter_map(|e| e.split_once('/'))
+                .map(|(iface, path)| format!("zk2/*/*/{iface}/@op/{path}"))
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect(),
+        }
+    }
+}
+
+/// The key of every call (core §5): what `refuse_calls = "all"` denies.
+pub const CALLS_DENY: &str = "zk2/*/*/*/@op/**";
+
+/// Whether `path`, the chunks an entry of `refuse_calls` gives below
+/// `@op`, each a plain chunk or `*`, can be a key of the operation at
+/// `template` (v2 §2.9): chunk for chunk, where a literal chunk meets its
+/// like or `*`, a parameter meets any chunk, and a rest parameter the
+/// one or more chunks that remain.
+#[must_use]
+pub fn call_names(path: &str, template: &Template) -> bool {
+    let chunks: Vec<&str> = path.split('/').collect();
+    let segments = template.segments();
+    for (i, seg) in segments.iter().enumerate() {
+        match (seg, chunks.get(i)) {
+            (Segment::Rest(_), Some(_)) => return true,
+            (_, None) => return false,
+            (Segment::Literal(l), Some(c)) if *c != "*" && c != l => return false,
+            _ => {}
+        }
+    }
+    chunks.len() == segments.len()
 }
 
 /// A listed frame's cadence on a face (v2 §2.7): the deployment's word to
@@ -2339,6 +2410,7 @@ const FACE_KEYS_V2: &[&str] = &[
     "devices",
     "opens",
     "clocks_agree",
+    "refuse_calls",
 ];
 
 /// What a face's `attach` names, when it is valid (§2.1; v2 §2.1).
@@ -2451,6 +2523,27 @@ fn parse_frames(
 /// possibly empty; each kept as the event resource's name (§0,
 /// `<iface>/events/<template>`). `None` when it is not one: `events` is
 /// one value, reported once.
+/// A face's `refuse_calls` (v2 §2.1): `"all"`, or a non-empty array of
+/// entries `<iface>/<path>`, none repeated, the path one or more chunks,
+/// each a plain chunk (core §1.2) or `*`. `None` for any other value.
+fn parse_refuse_calls(v: &toml::Value) -> Option<RefuseCalls> {
+    if v.as_str() == Some("all") {
+        return Some(RefuseCalls::All);
+    }
+    let mut entries = BTreeSet::new();
+    for x in v.as_array()? {
+        let entry = x.as_str()?;
+        let (i, path) = entry.split_once('/')?;
+        let _: crate::grammar::IfaceId = i.parse().ok()?;
+        if !path.split('/').all(|c| c == "*" || is_plain_chunk(c))
+            || !entries.insert(entry.to_owned())
+        {
+            return None;
+        }
+    }
+    (!entries.is_empty()).then_some(RefuseCalls::Named(entries))
+}
+
 fn parse_events(face: &str, v: &toml::Value, out: &mut Vec<Finding>) -> Option<BTreeSet<String>> {
     let read = || {
         let mut names = BTreeSet::new();
@@ -2586,6 +2679,19 @@ fn parse_face(
             None
         }
         _ => Some(false),
+    };
+    // `refuse_calls` (v2 §2.1, §2.9): `"all"`, or a non-empty array of
+    // `<iface>/<path>`, none repeated. A link.v1 face's is `unknown_field`,
+    // above.
+    let refuse_calls = match t.get("refuse_calls") {
+        Some(v) if v2 => {
+            let read = parse_refuse_calls(v);
+            if read.is_none() {
+                bad(out, Code::BadValue, "refuse_calls");
+            }
+            read
+        }
+        _ => Some(RefuseCalls::None),
     };
     let link_protocols = match t.get("select") {
         None => {
@@ -2765,6 +2871,7 @@ fn parse_face(
             horizon_s,
             opens: opens?,
             clocks_agree: clocks_agree?,
+            refuse_calls: refuse_calls?,
         });
     }
     let batch_bytes = int("batch_bytes", 1, MAX_BATCH, true);
@@ -2812,6 +2919,7 @@ fn parse_face(
         horizon_s: None,
         opens: Opens::Far,
         clocks_agree: false,
+        refuse_calls: RefuseCalls::None,
     })
 }
 
@@ -3110,6 +3218,10 @@ pub struct Res {
     /// states none, read there as no ceiling. Across revisions, the
     /// largest any one states.
     pub cardinality: Option<u64>,
+    /// An operation that allows fan-out (core §5.1, O2): a call on a key
+    /// with a wildcard reaches its handler. Across revisions, where any
+    /// one allows it. `false` for a resource that is no operation.
+    pub fans_out: bool,
 }
 
 impl Res {
@@ -3132,6 +3244,7 @@ impl Res {
             epoch: None,
             tombstone_only: tombstone_only(token, &template, &annotations, |_| false),
             cardinality: None,
+            fans_out: false,
             template,
             token,
             annotations,
@@ -3219,6 +3332,10 @@ impl Res {
                 c.uses.iter().any(|u| u.to_string() == p)
             }),
             cardinality: r.cardinality.filter(|_| r.template.has_params()),
+            fans_out: matches!(
+                &r.body,
+                crate::contract::Body::Operation(o) if o.fanout == crate::authoring::Fanout::Allowed
+            ),
         }
     }
 }
@@ -3371,6 +3488,9 @@ fn merge(revisions: &[Vec<Res>]) -> (Vec<Res>, BTreeSet<usize>) {
         // since a change to it is breaking (core §9.8), but for
         // `keyframe_every`, a review, of which the least binds (v2 §2.7).
         out[i].history = rs.iter().any(|r| r.history);
+        // An operation fans out where any revision allows it (v2 §2.9): a
+        // service on that revision runs a call on a wider key.
+        out[i].fans_out = rs.iter().any(|r| r.fans_out);
         if out[i].epoch.is_none() {
             out[i].epoch = rs.iter().find_map(|r| r.epoch.clone());
         }
@@ -3825,6 +3945,50 @@ fn plan_face(
             errors.push(Finding::new(Code::EventUnknown, Some(name), entry.clone()));
         }
     }
+    // An entry of `refuse_calls` names an operation of a listed interface
+    // (v2 §2.9), and one it names that fans out is said.
+    let operations = || {
+        listed.iter().flat_map(|i| {
+            resources_of(i)
+                .iter()
+                .filter(|r| r.token == KindToken::Op)
+                .map(move |r| (*i, r))
+        })
+    };
+    let mut refused_fan_out = BTreeSet::new();
+    match &face.refuse_calls {
+        RefuseCalls::None => {}
+        RefuseCalls::All => {
+            refused_fan_out.extend(
+                operations()
+                    .filter(|(_, r)| r.fans_out)
+                    .map(|(i, r)| res_name(i, r)),
+            );
+        }
+        RefuseCalls::Named(entries) => {
+            for entry in entries {
+                let (iface, path) = entry.split_once('/').unwrap_or((entry, ""));
+                let named: Vec<&Res> = operations()
+                    .filter(|(i, r)| *i == iface && call_names(path, &r.template))
+                    .map(|(_, r)| r)
+                    .collect();
+                if named.is_empty() {
+                    errors.push(Finding::new(Code::CallUnknown, Some(name), entry.clone()));
+                }
+                refused_fan_out.extend(
+                    named
+                        .iter()
+                        .filter(|r| r.fans_out)
+                        .map(|r| res_name(iface, r)),
+                );
+            }
+        }
+    }
+    findings.extend(
+        refused_fan_out
+            .into_iter()
+            .map(|at| Finding::new(Code::CallFansOut, Some(name), at)),
+    );
     for iface in listed {
         let (resources, disagree) = &view[*iface];
         for (i, r) in resources.iter().enumerate() {
@@ -4005,6 +4169,17 @@ fn plan_face(
         by_token.insert(t, denies);
     }
     deny.extend(by_token.into_values().flatten());
+    // The calls the face refuses (v2 §2.9): queries arriving across it,
+    // after every push deny.
+    let refused = face.refuse_calls.key_exprs();
+    if !refused.is_empty() {
+        deny.push(Deny {
+            id: "calls".to_owned(),
+            flows: vec!["ingress"],
+            messages: vec!["query"],
+            key_exprs: refused,
+        });
+    }
 
     // The resources that cross, overlapped ones set aside.
     let crosses = |iface: &str, r: &Res| {
@@ -5574,6 +5749,7 @@ mod tests {
             horizon_s: None,
             opens: Opens::Far,
             clocks_agree: false,
+            refuse_calls: RefuseCalls::None,
         }
     }
 

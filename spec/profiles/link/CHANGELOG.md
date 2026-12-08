@@ -7,6 +7,48 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.35 — 2026-12-08: §2.1, §2.3, §2.9: a face may refuse the calls that arrive across it (`refuse_calls`)
+
+A call crossed a face by the far principal's grant alone (`link.v1`
+§2.9). Under `default_permission: allow` there is no grant to withhold,
+so a face could not keep one operation from its far side. zenoh-modem's
+ground terminal holds its `config.v1` `set` of the `admin` section
+closed for that reason: once open, a vehicle could call it over the
+satellite lane (zenoh-modem#247).
+
+**What changed.**
+- **§2.1** gains a face member, `refuse_calls`: `"all"`, or a non-empty
+  array of entries `<iface>/<path>`, the path's chunks each a plain
+  chunk or `*`. Any other value is `bad_value`.
+- **§2.9** says what it emits: one deny `calls` in the far principal's
+  policy, `query` on `ingress`, on `zk2/*/*/*/@op/**` or on
+  `zk2/*/*/<iface>/@op/<path>` per entry. It is the face's last deny.
+- **§2.3** gains a refusal, `call_unknown`, for an entry that names no
+  operation of a listed interface, and a warning, `call_fans_out`, for
+  a named operation that allows fan-out: a call on a wider key than the
+  deny's is not refused, and such an operation runs it.
+
+**What did not.**
+- **A face with no `refuse_calls`** plans as it did, byte for byte.
+- **A GET of a state and a replay of events** cross by grant, as
+  before. The member is about calls.
+- **A call the near side makes** across the face is not refused by it.
+- **No reply is denied.** A denied query has none. A deny on `reply`
+  would hold nothing more, and under `egress` it would be a second
+  rule to read.
+- **A link.v1 policy** knows no `refuse_calls`: it is `unknown_field`.
+
+**Why a face member, and not a grant.** A grant follows a principal
+wherever it attaches, and `default_permission: allow` has none to
+withhold. A face is one way in, and its denies already say what may
+not cross it unasked. This says what may not be asked across it.
+
+**Evidence.** `v2/lints.json` holds 101 cases, 13 of them new.
+`v2/plan.json` holds 70 cases, 6 new. Scenario §6 runs it on a real
+router: a refused call ends at once with no reply, the same call from
+the near side is served, a GET across the face still answers, and
+under `allow` a call on a wider key is not refused.
+
 ## link.v2 0.34 — 2026-12-08: §2.4, §2.19: `zm-1.10.2-r3` is a binding of its own, and a release the text does not list reads as the last one it lists (#1219)
 
 0.31 read every release of the fork as `zm-1.10.2-r1`, and said a

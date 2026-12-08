@@ -2661,6 +2661,15 @@ pub fn link_says(code: link::Code) -> &'static str {
              name binds nothing, and nobody across the face is authenticated (link.v2 §2.5, \
              core §11.3)"
         }
+        C::CallUnknown => {
+            "an entry of the face's refuse_calls names no operation of a listed interface \
+             (link.v2 §2.9)"
+        }
+        C::CallFansOut => {
+            "an operation the face refuses allows fan-out: a call on a wider key than the \
+             deny's is not refused, and its owner runs it. Under deny, grant the far \
+             principal no wider key (link.v2 §2.9)"
+        }
         _ => "the face policy's linter refuses it (§2.1)",
     }
 }
@@ -6943,5 +6952,15 @@ link_bps     = 2400
             .find(|r| r.template.as_str() == "persist")
             .expect("persist");
         assert_eq!(instance_of(persist, "persist"), None, "no parameter bound");
+    }
+
+    /// A finding the plan adds says what it is: none falls to the linter's
+    /// line, which speaks of a refusal.
+    #[test]
+    fn a_plan_finding_has_its_own_sentence() {
+        let linter = link_says(link::Code::BadValue);
+        for code in [link::Code::CallUnknown, link::Code::CallFansOut] {
+            assert_ne!(link_says(code), linter, "{code}");
+        }
     }
 }

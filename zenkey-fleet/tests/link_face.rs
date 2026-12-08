@@ -3436,3 +3436,113 @@ async fn v2_s2_frames_per_face() {
     let _ = std::fs::remove_file(&dict);
     let _ = std::fs::remove_file(&sock);
 }
+
+/// link.v2 scenarios §6: a face that states `refuse_calls` refuses the call
+/// it names when it arrives across the face, whatever the far principal is
+/// granted. The refused call ends at once with no reply; the same call from
+/// the near side is served, and a GET across the face still answers. A call
+/// on a wider key is not the deny's: under `deny` no grant holds it, and
+/// under `allow` it reaches the owner (link.v2 §2.9).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn v2_s6_a_face_refuses_a_call() {
+    const WIDER: &str = "zk2/lab/radio-a/radio.v1/@op/*";
+    let within = Duration::from_secs(5);
+    let refusing = V2_POLICY.replace(
+        "reply_timeout_ms = 1000\n",
+        "reply_timeout_ms = 1000\nrefuse_calls     = [\"radio.v1/reset\"]\n",
+    );
+    assert_ne!(refusing, V2_POLICY);
+    // The quickest of three calls, and how many values they drew in all: a
+    // call the router refuses ends at once, and one nothing answers ends at
+    // its timeout, `T`.
+    async fn refused(s: &zenoh::Session, selector: &str) -> (usize, Duration) {
+        let (mut n, mut quickest) = (0, Duration::MAX);
+        for _ in 0..3 {
+            let t0 = Instant::now();
+            n += values(s, selector, true).await;
+            quickest = quickest.min(t0.elapsed());
+        }
+        (n, quickest)
+    }
+
+    // 1. The plan: the face's last deny is `calls`, and the far principal's
+    //    policy alone carries it.
+    let p = plan(&refusing);
+    let last = p.faces[0].deny.last().expect("a deny");
+    assert_eq!(last.id, "calls");
+    assert_eq!(last.flows, ["ingress"]);
+    assert_eq!(last.messages, ["query"]);
+    assert_eq!(last.key_exprs, ["zk2/*/*/radio.v1/@op/reset"]);
+    assert!(
+        p.faces[0]
+            .findings
+            .iter()
+            .all(|f| f.code != link::Code::CallFansOut),
+        "`reset` forbids fan-out: {:?}",
+        p.faces[0].findings
+    );
+    for policy in &p.policies {
+        assert_eq!(
+            policy.rules.contains(&"face:radio:calls".to_owned()),
+            policy.id == "ground",
+            "{}: {:?}",
+            policy.id,
+            policy.rules
+        );
+    }
+
+    // 2. Control: the face without the member. F's call is served, by its
+    //    grant.
+    {
+        let (n, _) = v2_near(&acl_plan_json5(&plan(V2_POLICY)), "v2-s6-control", None).await;
+        let _o = owner(&n.tcp, "radio-a").await;
+        let f = client(&n.face, "ground").await;
+        assert!(
+            answered(&f, RESET, true, within).await,
+            "with no `refuse_calls`, a granted call crosses the face"
+        );
+    }
+
+    // 3. The face with it, under `deny`.
+    let (n, _) = v2_near(&acl_plan_json5(&p), "v2-s6-n", None).await;
+    let _o = owner(&n.tcp, "radio-a").await;
+    let f = client(&n.face, "ground").await;
+    let l = client(&n.tcp, "local").await;
+    assert!(
+        answered(&l, RESET, true, within).await,
+        "the same call from the near side is served"
+    );
+    assert!(
+        answered(&f, PEERS_X, false, within).await,
+        "a GET across the face still crosses by grant"
+    );
+    let (n_values, quickest) = refused(&f, RESET).await;
+    assert_eq!(n_values, 0, "the call across the face draws no reply");
+    assert!(
+        quickest < T / 2,
+        "a refused call ends at once, not at its timeout: {quickest:?}"
+    );
+    assert!(
+        answered(&l, RESET, true, within).await,
+        "and the near side's is still served"
+    );
+    // 4. A wider key: the deny does not hold it, and under `deny` no grant
+    //    of the far principal's does either.
+    assert_eq!(values(&f, WIDER, true).await, 0);
+
+    // 5. Under `allow`: the named call is refused all the same, and the
+    //    wider key reaches the owner, a zenoh queryable that answers it as
+    //    an operation that allows fan-out would.
+    let allowed = plan_with(&refusing, &contracts(), AclPermission::Allow);
+    let (n, _) = v2_near(&acl_plan_json5(&allowed), "v2-s6-allow", None).await;
+    let _o = owner(&n.tcp, "radio-a").await;
+    let f = client(&n.face, "ground").await;
+    assert!(answered(&f, PEERS_X, false, within).await);
+    let (n_values, quickest) = refused(&f, RESET).await;
+    assert_eq!(n_values, 0, "under allow too");
+    assert!(quickest < T / 2, "{quickest:?}");
+    assert!(
+        answered(&f, WIDER, true, within).await,
+        "a call on a wider key is not refused: the deny's key does not include it"
+    );
+}

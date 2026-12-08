@@ -842,6 +842,19 @@ reads, every refusal; every accepted read writes back).
   `spec/conformance/calls/` (`call_attachments`, `call_deadlines`); the
   fixtures were computed by two Python readings kept out of the repo.
 
+- **A face refuses calls** (`link.v2` 0.35 §2.9; for zenoh-modem#247).
+  `link::Face::refuse_calls` (`RefuseCalls::{None, All, Named}`, parsed by
+  `parse_refuse_calls`: `"all"` or a non-empty array of `<iface>/<path>`,
+  the path's chunks plain or `*`; `unknown_field` under link.v1).
+  `plan_face` pushes one `Deny { id: "calls", flows: ["ingress"],
+  messages: ["query"] }` after every push deny, refuses an entry that
+  names no operation of a listed interface (`CallUnknown`) and warns of a
+  named operation that fans out (`CallFansOut`; `Res::fans_out`, any
+  revision's). A wider key than the deny's is not denied by zenoh: the
+  text says so, and an operation that forbids fan-out answers it
+  `fanout_forbidden`. `v2/lints.json` 88–100, `v2/plan.json` 64–69, and
+  `zenkey-fleet/tests/link_face.rs::v2_s6_a_face_refuses_a_call` on a
+  real router.
 - **A late delivery across a face** (#1213; `link.v2` 0.33 §2.22,
   `freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5). `link::Face`,
   `FarSide` and `FacePlan` carry `clocks_agree` (a link.v2 face's
