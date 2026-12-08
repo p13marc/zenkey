@@ -247,7 +247,8 @@ impl Startup {
                 .find(|p| matches!(p.kind, Kind::Enum { .. } | Kind::Fixed { .. }))
             {
                 return Err(Error::Contract(format!(
-                    "config.v1: {}.{} is of kind {}, which config.v1 does not name (§2.2);                      config.v2 serves one",
+                    "config.v1: {}.{} is of kind {}, which config.v1 does not name (§2.2); \
+                     config.v2 serves one",
                     g.name,
                     p.name,
                     p.kind.as_str()

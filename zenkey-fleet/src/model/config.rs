@@ -1045,7 +1045,8 @@ pub fn set_of(iface: &Interface, group: &str, req: &SetRequest) -> Result<cv2::S
                     }
                     (Ok(Value::Text(read)), Some(_)) => {
                         return Err(format!(
-                            "{group}.{name} is {grid}: {v} is not on its grid, whose nearest                              value is {read}; nothing was sent (config.v2 §2.2)"
+                            "{group}.{name} is {grid}: {v} is not on its grid, whose nearest \
+                             value is {read}; nothing was sent (config.v2 §2.2)"
                         ));
                     }
                     _ => {

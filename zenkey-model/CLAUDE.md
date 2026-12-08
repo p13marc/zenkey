@@ -483,7 +483,8 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   that code spells, a `Value::Text` in its shortest form, as an enum's is
   its name. `config::Owner::start` keeps each startup and persisted value
   as `check` reads it, so the owner compares values by their codes with
-  no other change; a device's read-back is taken as the device gives it.
+  no other change; a failed undo's read-back goes through the same
+  `check` (`Owner::spelt`), kept as given where the kind does not read it.
   `STANDARD_SCHEMAS` holds the standard schema's two revisions (§3):
   `lint` takes either for `change`, the second alone beside an enum or a
   fixed parameter. An edit to `config.v2.json` is a third id here, in

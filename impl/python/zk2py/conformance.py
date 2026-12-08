@@ -13498,7 +13498,7 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
         return prm.read(v) if prm.holds(v) else None
 
     out.append(("config.v2 0.7's entry (#1235): the kinds sections, records.json 5 writes and 7 reads, "
-                "validation.json 7 requests and 19 documents, lifecycle.json 2 sequences of 9 steps, each on one "
+                "validation.json 7 requests and 19 documents, lifecycle.json 3 sequences of 11 steps, each on one "
                 "declaration, derive.json's last case; the standard schema's two revisions, the file the second",
                 [len(kr["writes"]), len(kr["reads"]), len(kv["cases"]), len(kv["desired"]), len(kl["cases"]),
                  sum(len(c["steps"]) for c in kl["cases"]), kr["groups"] == kv["groups"] == kl["groups"]
@@ -13510,7 +13510,7 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "A contract whose declaration holds an `enum` or a `fixed` parameter lists the second "
                           "(§2.2). Any other contract may stay on the first: no fingerprint moves.")
                 + missing(log, "## config.v2 0.7"),
-                [5, 7, 7, 19, 2, 9, True, True, True]))
+                [5, 7, 7, 19, 3, 11, True, True, True]))
     out.append(("config.v2 0.7 §2.2 as zk2py reads it: a value is spelt as core §7.6's JSON reading spells its "
                 "field; a fixed-point value is rounded to its code, a tie to the even one, so 14.26 on a grid of "
                 "0.5 is \"14.5\", and \"14.50\", 14.5 and \"1.45e1\" are one value; -9.25 is the minimum and "
@@ -13540,6 +13540,25 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  ["fsk", None, None, None],
                  {"name": "power_dbm", "type": "fixed", "minimum": "-9", "maximum": "22", "resolution": "0.5",
                   "optional": True}]))
+    # A read-back is held as the value its code reads back: the failed undo's is lifecycle.json's
+    # third kinds sequence; a re-mint's refused return has no step there, so it is read here.
+    core, _ = c2.core_of_setup(K, kl["cases"][0]["setup"])
+    held = core.running[("tx", "power_dbm")]
+    same = core.returned({"tx": {"power_dbm": "14.5", "mode": "lora"}},
+                         {"failed": "no", "readback": {"tx": {"power_dbm": "14.50", "mode": "fsk"}}})
+    now_p, now_m = core.running[("tx", "power_dbm")], core.running[("tx", "mode")]
+    moved = core.returned({"tx": {"power_dbm": "14.5"}}, {"failed": "no", "readback": {"tx": {"power_dbm": 9.74}}})
+    out.append(("config.v2 0.7 §2.11 \"A read-back\" as zk2py reads it: a device that would not return to its "
+                "startup values (v1 §2.12) and reads back \"14.50\" holds the 14.5 it held, its source kept, and "
+                "that parameter moves nothing; a name read back that is not the one held is runtime, one revision; "
+                "a read-back off the grid, 9.74, is held as 9.5",
+                [[held.value, held.source], [now_p.value, now_p.source], [now_m.value, now_m.source],
+                 len(same.puts), core.revision, core.running[("tx", "power_dbm")].value, len(moved.puts)]
+                + missing(v2, "**A read-back** is a value like any other (§2.2). An owner MUST hold the value its "
+                              "code reads back. So a device that answers `\"14.50\"` after a failed undo gave the "
+                              "`14.5` held before, and the parameter keeps its source.")
+                + missing(log, "**Added: §2.11, \"A read-back\".**"),
+                [["14.5", "file"], ["14.5", "file"], ["fsk", "runtime"], 1, 2, "9.5", 1]))
     return out
 
 

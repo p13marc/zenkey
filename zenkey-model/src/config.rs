@@ -2492,6 +2492,22 @@ impl Owner {
         }
     }
 
+    /// A value the device read back, as its parameter's kind reads it
+    /// (`config.v2` §2.2, "Equal values"): a fixed-point value as the
+    /// decimal its code spells. A value the kind does not read, or one of a
+    /// parameter the schema does not declare, is kept as the device gave it.
+    fn spelt(&self, k: &Key, v: &Value) -> Value {
+        self.schema
+            .group(&k.0)
+            .and_then(|g| g.parameter(&k.1))
+            .and_then(|d| {
+                d.kind
+                    .check(&serde_json::to_value(v).unwrap_or(Json::Null))
+                    .ok()
+            })
+            .unwrap_or_else(|| v.clone())
+    }
+
     fn startup_value(&self, k: &Key) -> Option<(Value, Source)> {
         self.overlay
             .get(k)
@@ -3224,7 +3240,13 @@ impl Owner {
                         };
                         for k in &plan {
                             let r = &ch.edits[k];
-                            let read = readback.get(&k.0).and_then(|ps| ps.get(&k.1)).cloned();
+                            // The read-back is held as its kind reads it,
+                            // as a startup value is: a fixed-point `14.50`
+                            // is the `14.5` held before the change.
+                            let read = readback
+                                .get(&k.0)
+                                .and_then(|ps| ps.get(&k.1))
+                                .map(|v| self.spelt(k, v));
                             let slot = match read {
                                 Some(v) => {
                                     let source = if Some(&v) == r.old.as_ref() {

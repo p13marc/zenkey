@@ -303,8 +303,10 @@ def _type_problem(raw: Any) -> str | None:
             return f"{f.get('name')!r} of type {f.get('type')!r}: int, bool, enum and fixed alone"
         if "reserved" in f:
             return f"{f.get('name')!r} with a reserved code"
-        if f.get("escape") or "width" in f:
-            return f"{f.get('name')!r}, an enum with an escape or a width"
+        if f.get("escape"):
+            return f"{f.get('name')!r} with an escape"
+        if "width" in f:
+            return f"{f.get('name')!r} with a width member"
         n = f.get("name")
         if not isinstance(n, str) or NAME.fullmatch(n) is None:
             return f"field name {n!r} not of a group name's form"
@@ -1335,7 +1337,8 @@ class Core:
             for p in ps:
                 cur = self.running[(g, p)]
                 if p in readback.get(g, {}):
-                    v = readback[g][p]
+                    # §2.2 "Equal values": the value its code reads back.
+                    v = self._spelt(g, p, readback[g][p])
                     same = cur.value is not UNKNOWN and v1.json_equal(v, cur.value)
                     now = Running(v, cur.source if same else "runtime")
                 else:
@@ -1375,8 +1378,9 @@ class Core:
         return self._spelt(group, param, s["value"]), s["source"]
 
     def _spelt(self, group: str, param: str, v: Any) -> Any:
-        """A startup or a desired value as §2.2 spells it, so that values
-        are compared by their codes."""
+        """A value the owner takes, from its startup, a desired document or
+        its device's read-back, as §2.2 spells it: values are held and
+        compared by their codes."""
         g = self.layout.decl.group(group)
         p = None if g is None else g.param(param)
         return v if p is None else p.spelt(v)
@@ -1539,7 +1543,9 @@ class Core:
         for key in change.applied:
             g, p = key
             if p in readback.get(g, {}):
-                v, b = readback[g][p], change.before[key]
+                # §2.2 "Equal values": a read-back is held as the value its
+                # code reads back, so "14.50" is the 14.5 held before.
+                v, b = self._spelt(g, p, readback[g][p]), change.before[key]
                 same = b.value is not UNKNOWN and v1.json_equal(v, b.value)
                 self.running[key] = Running(v, b.source if same else "runtime")
             else:

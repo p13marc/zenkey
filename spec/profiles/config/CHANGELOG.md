@@ -72,6 +72,10 @@ new MUST, where 0.6 named the kinds). Converging compares codes, and sets
 the value the code reads back (a new MUST). So an off-grid value
 converges in one `set`.
 
+**Added: §2.11, "A read-back".** A value a device reads back is held as
+the value its code reads back (a new MUST). So `"14.50"` read back after
+a failed undo is the `14.5` held before, with its source.
+
 **Changed: §2.2, "A bound is the wire".** So are a `resolution` and an
 enum's values (core §9.8). A contract SHOULD declare every value its
 device may take.
@@ -105,8 +109,9 @@ vocabulary's kinds are `bool`, `int`, `enum` and `fixed`.
   layout tag 0 (§3).
 - `records.json`, `validation.json` and `lifecycle.json` each gain a
   `kinds` section on one declaration of the four kinds: 5 writes and 7
-  reads; 7 requests and 19 desired documents; 2 sequences of 9 steps.
-  `lifecycle.json` gains a `desire` step.
+  reads; 7 requests and 19 desired documents; 3 sequences of 11 steps.
+  `lifecycle.json` gains a `desire` step. Its third sequence is a failed
+  undo whose read-back is spelt another way.
 - Every case that was there reads as it did. No count of 0.6 moves but
   `derive.json`'s two.
 
