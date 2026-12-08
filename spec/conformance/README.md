@@ -6,6 +6,10 @@ defined there. An implementation conforms when it produces every `expect`
 here. The reference implementation and the Python implementation run the
 same files.
 
+A consumer and a caller run only some of them.
+[`../implementing-a-consumer-and-caller.md`](../implementing-a-consumer-and-caller.md)
+says which, and who wrote each family's expected values.
+
 | File | Input → expected |
 |---|---|
 | [`keys.json`](keys.json) | A key → its parse (form, system, service, interface, kind token, resource chunks; or the control-key fields), or `null` when the key is refused (§1.1, §1.2). Every accepted key builds back to the same string. |

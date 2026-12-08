@@ -49,6 +49,11 @@
     "over": 0,
     "tags": 0
   },
+  "spec/implementing-a-consumer-and-caller.md": {
+    "mean": 11.54,
+    "over": 0,
+    "tags": 0
+  },
   "spec/observer-CHANGELOG.md": {
     "mean": 15.39,
     "over": 5,
