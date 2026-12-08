@@ -1,0 +1,37 @@
+# A link router's face policy (link.v2 §2.5, §2.23; acl-gen.trycmd): the
+# lab node runs one router a bearer. Its services attach to the node's
+# central router, and this router holds the RF face alone. Its link to the
+# central router, its trunk, runs over tcp.
+#
+# The far router is a router of this one's own graph (`attach = "router"`),
+# which a policy may say only beside a `[trunk]`: the trunk's policy holds the
+# face's denies with their flows reversed, so this router never learns of what
+# the face would deny, and no key of it crosses the face.
+profile  = "link.v2"
+system   = "lab"
+services = ["radio-a"]
+binding  = "zenoh-1.10.2"
+
+[transport]
+lease_ms             = 240000
+keep_alive           = 4
+wait_before_close_ms = 240000
+sequence             = "16bit"
+batch_bytes          = 222
+
+[face.radio]
+far              = "ground"
+attach           = "router"
+select           = { link_protocols = ["unixsock-stream"] }
+class            = "constrained"
+expose           = "link"
+interval_s       = 60
+max_outage_s     = 3600
+link_bps         = 2400
+loss_ppm         = 50000
+arq              = true
+clocks_agree     = false
+reply_timeout_ms = 15000
+
+[trunk]
+select = { link_protocols = ["tcp"] }

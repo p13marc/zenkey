@@ -3546,3 +3546,384 @@ async fn v2_s6_a_face_refuses_a_call() {
         "a call on a wider key is not refused: the deny's key does not include it"
     );
 }
+
+// ── link.v2 scenarios §7, §8: routers across a face (§2.5, §2.23) ────────
+
+/// A tap between a far router and N's face, over unix sockets. It forwards
+/// both directions and keeps every byte of each (0, F to N; 1, N to F), so
+/// a test can say whether a key's name crossed the face: a stream link
+/// carries a key expression as its bytes.
+struct Tap {
+    path: PathBuf,
+    bytes: Arc<Mutex<[Vec<u8>; 2]>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for Tap {
+    fn drop(&mut self) {
+        self.task.abort();
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+impl Tap {
+    fn endpoint(&self) -> String {
+        format!("unixsock-stream/{}", self.path.display())
+    }
+
+    /// How many times `needle` is among the bytes of direction `dir`.
+    fn carried(&self, dir: usize, needle: &str) -> usize {
+        self.bytes.lock().unwrap()[dir]
+            .windows(needle.len())
+            .filter(|w| *w == needle.as_bytes())
+            .count()
+    }
+}
+
+async fn tap_pump(
+    dir: usize,
+    mut src: tokio::net::unix::OwnedReadHalf,
+    mut dst: tokio::net::unix::OwnedWriteHalf,
+    bytes: Arc<Mutex<[Vec<u8>; 2]>>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut buf = vec![0u8; 65_536];
+    loop {
+        let n = src.read(&mut buf).await.unwrap_or(0);
+        if n == 0 || dst.write_all(&buf[..n]).await.is_err() {
+            return;
+        }
+        bytes.lock().unwrap()[dir].extend_from_slice(&buf[..n]);
+    }
+}
+
+/// A tap in front of the face at `face`, N's `unixsock-stream` endpoint.
+async fn tap(face: &str, name: &str) -> Tap {
+    let to = PathBuf::from(face.strip_prefix("unixsock-stream/").expect("a unix face"));
+    let path = scratch(name);
+    let listener = tokio::net::UnixListener::bind(&path).unwrap();
+    let bytes = Arc::new(Mutex::new([Vec::new(), Vec::new()]));
+    let b = bytes.clone();
+    let task = tokio::spawn(async move {
+        while let Ok((far, _)) = listener.accept().await {
+            let Ok(near) = tokio::net::UnixStream::connect(&to).await else {
+                continue;
+            };
+            let (far_r, far_w) = far.into_split();
+            let (near_r, near_w) = near.into_split();
+            let (up, down) = (b.clone(), b.clone());
+            // Either direction ending closes both, as one socket does.
+            tokio::spawn(async move {
+                tokio::select! {
+                    () = tap_pump(0, far_r, near_w, up) => {}
+                    () = tap_pump(1, near_r, far_w, down) => {}
+                }
+            });
+        }
+    });
+    Tap { path, bytes, task }
+}
+
+/// A plain router with N's users, presenting `user`: the router a node's
+/// own sessions attach to (C), or the far router (F), with `keys` beside.
+struct Hub {
+    _router: zenoh::Session,
+    tcp: String,
+    dict: PathBuf,
+}
+
+impl Drop for Hub {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.dict);
+    }
+}
+
+async fn hub(name: &str, user: &str, keys: &[(&str, String)]) -> Hub {
+    let dict = scratch(&format!("{name}.txt"));
+    std::fs::write(
+        &dict,
+        USERS
+            .iter()
+            .map(|u| format!("{u}:{u}-pw\n"))
+            .collect::<String>(),
+    )
+    .unwrap();
+    let mut c = base("router");
+    c.insert_json5("listen/endpoints", &format!("[\"{}\"]", util::ANY_PORT))
+        .unwrap();
+    c.insert_json5(
+        "transport/auth/usrpwd",
+        &format!(
+            "{{ user: \"{user}\", password: \"{user}-pw\", dictionary_file: {:?} }}",
+            dict.display().to_string()
+        ),
+    )
+    .unwrap();
+    for (k, v) in keys {
+        c.insert_json5(k, v)
+            .unwrap_or_else(|e| panic!("{k} = {v}: {e}"));
+    }
+    let router = zenoh::open(c)
+        .await
+        .unwrap_or_else(|e| panic!("{name} runs: {e}"));
+    let tcp = util::bound(&router).await;
+    Hub {
+        _router: router,
+        tcp,
+        dict,
+    }
+}
+
+/// `V2_POLICY`'s router as a link router: its face to a far router, in the
+/// shape `attach` (with its `region` line, if any), and a trunk over `tcp`.
+fn link_router(attach: &str) -> String {
+    let p = V2_POLICY.replace("attach           = \"client\"\n", attach);
+    assert_ne!(p, V2_POLICY);
+    format!("{p}\n[trunk]\nselect = {{ link_protocols = [\"tcp\"] }}\n")
+}
+
+/// `plan` with no trunk: the block of a link router that guards its face
+/// alone.
+fn without_trunk(plan: &AclPlan) -> AclPlan {
+    let mut p = plan.clone();
+    p.subjects.retain(|s| s.id != "trunk");
+    p.policies.retain(|x| x.id != "trunk");
+    p.rules.retain(|r| !r.id.starts_with("trunk:"));
+    p
+}
+
+/// The owner's instance id, the last chunk of its tokens and of its
+/// `@zk` queryable: what the face's `zk` deny holds.
+const INSTANCE_ID: &str = "00000000000000a1";
+/// A near-side subscription the face denies, by a chunk no other key has.
+const DENIED_SUB: &str = "zk2/lab/radio-a/radio.v1/stream/air/frames_total/zz-trunk-needle";
+const NEEDLE: &str = "zz-trunk-needle";
+
+/// What crossed a face between two routers.
+#[derive(Debug)]
+struct Crossed {
+    /// Times N sent F the owner's instance id, and the denied
+    /// subscription's chunk.
+    instance: usize,
+    denied_sub: usize,
+    /// Times N sent F a crossing key's last chunk.
+    oper: usize,
+    /// G's GET of `peers/x`, answered.
+    get: bool,
+    /// Puts G received of a crossing resource, and of a denied one.
+    puts_oper: usize,
+    puts_denied: usize,
+    /// The owner's tokens G sees.
+    tokens: usize,
+}
+
+/// O and a near-side subscriber on C, N a link router running `block` and
+/// linked to C over `tcp`, F a far router across N's face through a tap,
+/// and G a client of F. `near` are C's keys beside its own, and `far` F's.
+async fn across_routers(
+    block: &str,
+    name: &str,
+    near: &[(&str, String)],
+    far: &[(&str, String)],
+) -> Crossed {
+    let c = hub(&format!("{name}-c"), "router", near).await;
+    let (n, _) = v2_near(block, &format!("{name}-n"), Some(&c.tcp)).await;
+    let t = tap(&n.face, &format!("{name}-tap.sock")).await;
+    let mut keys = vec![("connect/endpoints", format!("[\"{}\"]", t.endpoint()))];
+    keys.extend(far.iter().cloned());
+    let f = hub(&format!("{name}-f"), "ground", &keys).await;
+    let o = owner(&c.tcp, "radio-a").await;
+    let l = client(&c.tcp, "local").await;
+    let _denied = l.declare_subscriber(DENIED_SUB).await.unwrap();
+    let g = client(&f.tcp, "ground").await;
+    let r = subscribed(&g, vec!["zk2/lab/radio-a/radio.v1/**".to_owned()]).await;
+    let get = answered(&g, PEERS_X, false, Duration::from_secs(8)).await;
+    traffic(&o).await;
+    tokio::time::sleep(SILENCE).await;
+    let rx = g
+        .liveliness()
+        .get("zk2/lab/radio-a/**")
+        .timeout(T)
+        .await
+        .expect("a liveliness get is sent");
+    let mut tokens = 0;
+    while rx.recv_async().await.is_ok() {
+        tokens += 1;
+    }
+    Crossed {
+        instance: t.carried(1, INSTANCE_ID),
+        denied_sub: t.carried(1, NEEDLE),
+        oper: t.carried(1, "oper"),
+        get,
+        puts_oper: r.seen.puts("state/oper"),
+        puts_denied: r.seen.puts("frames_total") + r.seen.puts("@stream/raw"),
+        tokens,
+    }
+}
+
+/// What §7 and §8 expect of a link router's block: with the trunk's policy,
+/// no name of what the face denies crosses the face, and what crosses still
+/// does; without it, the face denies the same and the names cross.
+fn assert_trunk(with: &Crossed, without: &Crossed) {
+    for c in [with, without] {
+        assert!(c.get, "a GET crosses: {c:?}");
+        assert!(
+            c.puts_oper > 0 && c.oper > 0,
+            "a crossing put crosses: {c:?}"
+        );
+        assert_eq!(c.puts_denied, 0, "the face denies its streams: {c:?}");
+        assert_eq!(c.tokens, 0, "the face denies `@zk`: {c:?}");
+    }
+    assert_eq!(
+        (with.instance, with.denied_sub),
+        (0, 0),
+        "with the trunk, no denied name crosses: {with:?}"
+    );
+    assert!(
+        without.instance > 0 && without.denied_sub > 0,
+        "without it, a denied declaration's name crosses: {without:?}"
+    );
+}
+
+/// What a link router's plan and block hold of its trunk (link.v2 §2.23).
+fn assert_trunk_planned(p: &AclPlan, text: &str) {
+    let face = &p.faces[0];
+    let trunk = face.trunk.as_ref().expect("the face's trunk");
+    assert_eq!(trunk.link_protocols, ["tcp"]);
+    assert_eq!(
+        trunk.deny,
+        face.deny.iter().map(link::reversed).collect::<Vec<_>>()
+    );
+    let s = p
+        .subjects
+        .iter()
+        .find(|s| s.id == "trunk")
+        .expect("the trunk's subject");
+    assert_eq!(s.link_protocols, ["tcp"]);
+    assert!(s.usernames.is_empty() && s.cert_common_names.is_empty());
+    let policy = p
+        .policies
+        .iter()
+        .find(|x| x.id == "trunk")
+        .expect("the trunk's policy");
+    assert_eq!(policy.subjects, ["trunk"]);
+    assert_eq!(
+        policy.rules,
+        face.deny
+            .iter()
+            .map(|d| format!("trunk:{}", d.id))
+            .collect::<Vec<_>>()
+    );
+    // A session over the trunk's protocol is the trunk's alone (§2.4).
+    for s in p.subjects.iter().filter(|s| s.id != "trunk") {
+        assert!(
+            !s.link_protocols.is_empty() && s.link_protocols.iter().all(|x| x != "tcp"),
+            "{s:?}"
+        );
+    }
+    // A tool finds the block as planned, and one with no trunk's policy not.
+    let c = check_text(&acl_plan_json5(p), p, text, None);
+    assert!(
+        c.comparison.findings.is_empty() && c.findings.is_empty(),
+        "{:?} {:?}",
+        c.comparison.findings,
+        c.findings
+    );
+    let c = check_text(&acl_plan_json5(&without_trunk(p)), p, text, None);
+    assert!(
+        !c.comparison.findings.is_empty(),
+        "a block with no trunk's policy is not the plan's"
+    );
+    // Under `deny` the plan is refused.
+    let refused = plan_acl(
+        &enrollment(),
+        &contracts(),
+        &AclOptions {
+            default_permission: AclPermission::Deny,
+            face_policy: Some(link::parse(text)),
+            ..AclOptions::default()
+        },
+    )
+    .expect_err("trunk_under_deny refuses the plan");
+    assert!(
+        refused.to_string().contains("trunk_under_deny"),
+        "{refused}"
+    );
+}
+
+/// link.v2 scenarios §7: a link router's face to a router of its own graph,
+/// and its trunk. With the trunk's policy, no name of what the face denies
+/// crosses the face; without it, the face denies the same and the names
+/// cross (link.v2 §2.5, §2.23).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn v2_s7_a_link_routers_trunk() {
+    let text = link_router("attach           = \"router\"\n");
+    let p = plan_with(&text, &contracts(), AclPermission::Allow);
+    // 1. The plan, and the block.
+    assert!(matches!(p.faces[0].attach, link::AttachPlan::Router));
+    assert!(p.gateway.is_none() && p.region_name.is_none());
+    assert_trunk_planned(&p, &text);
+    // Without a `[trunk]`, router to router is refused as in link.v1.
+    let bare = V2_POLICY.replace(
+        "attach           = \"client\"",
+        "attach           = \"router\"",
+    );
+    let err = plan_acl(
+        &enrollment(),
+        &contracts(),
+        &AclOptions {
+            default_permission: AclPermission::Allow,
+            face_policy: Some(link::parse(&bare)),
+            ..AclOptions::default()
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("router_attach"), "{err}");
+    // 2. to 4. On routers.
+    let with = across_routers(&acl_plan_json5(&p), "v2-s7", &[], &[]).await;
+    let without = across_routers(
+        &acl_plan_json5(&without_trunk(&p)),
+        "v2-s7-control",
+        &[],
+        &[],
+    )
+    .await;
+    assert_trunk(&with, &without);
+}
+
+/// link.v2 scenarios §8: a link router in a region its far router holds
+/// south. The block names the region, the far router's gateway lists it,
+/// and the trunk keeps the denied names off the face as in §7 (link.v2
+/// §2.5, §2.23).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn v2_s8_a_far_router_holds_the_near_routers_region_south() {
+    let text = link_router("attach           = \"north-region\"\nregion           = \"vehicle\"\n");
+    let p = plan_with(&text, &contracts(), AclPermission::Allow);
+    // 1. The plan, and the block.
+    assert!(
+        matches!(&p.faces[0].attach, link::AttachPlan::NorthRegion { region } if region == "vehicle")
+    );
+    assert!(p.gateway.is_none());
+    assert_eq!(p.region_name.as_deref(), Some("vehicle"));
+    assert!(acl_plan_json5(&p).contains("region_name: \"vehicle\","));
+    assert_trunk_planned(&p, &text);
+    // 2. to 4. On routers: C names the region as N does, and F holds it
+    //    south.
+    let near = [("region_name", "\"vehicle\"".to_owned())];
+    let far = [(
+        "gateway",
+        "{ south: [{ filters: [{ modes: [\"peer\", \"client\"] }] }, \
+         { filters: [{ region_names: [\"vehicle\"] }] }] }"
+            .to_owned(),
+    )];
+    let with = across_routers(&acl_plan_json5(&p), "v2-s8", &near, &far).await;
+    let without = across_routers(
+        &acl_plan_json5(&without_trunk(&p)),
+        "v2-s8-control",
+        &near,
+        &far,
+    )
+    .await;
+    assert_trunk(&with, &without);
+}

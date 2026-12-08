@@ -26,6 +26,33 @@ before, and `r4` and later as `r3`, no longer as `r1`.
 | a plan or a report names the binding `zm-1.10.2-r1` for an `r3` policy | `zm-1.10.2-r3` | `acl gen`'s table says `zm-1.10.2-r4 (read as zm-1.10.2-r3)` for a later one |
 | a refused name's message ends "or zm-1.10.2-r<n> for a later release of the fork" | lists `zm-1.10.2-r3` too, and ends "or zm-1.10.2-r<n> for another release of the fork" | |
 
+### A far router in three shapes, and a link router's trunk
+
+`link.v2` 0.38 §2.5, §2.23. A link.v2 face policy may now describe a node
+that runs one router a bearer: a central router for the node's sessions,
+and a link router for each bearer.
+
+| In the face policy | `acl gen` writes | Notes |
+|---|---|---|
+| `attach = "south-region"` with `region = ["a", "b"]` | `gateway.south` with each region in a subregion of its own, in the policy's order | one face that reaches several far routers, each a region of its own |
+| `attach = "north-region"`, `region = "a"` | `region_name: "a"`, and no `gateway` | the far router holds this router's region south; its own policy's `south-region` face writes its gateway |
+| `attach = "router"`, in a policy with a `[trunk]` | no `gateway` and no `region_name` | the far router is in this router's graph; `transport_weights` is yours to write |
+| `[trunk]` with `select = { link_protocols = ["tcp"] }` | a subject `trunk` selected by those link protocols, and a policy `trunk` with a rule `trunk:<id>` for each deny of the face, its flows reversed | the link router then learns of nothing its face denies, so no key of it crosses the face |
+
+- **`attach = "router"` without a `[trunk]`** is `router_attach`, as
+  before.
+- **New findings:** `trunk_faces` (a `[trunk]` beside more than one
+  face), `trunk_on_face` (the trunk selects a link protocol a face
+  selects), and the refusal `trunk_under_deny` (a link router runs
+  `default_permission: allow`).
+- **The narrowing** leaves the trunk's link protocols out of every
+  principal's subject.
+- **Not written:** a router's `id`, its endpoints and its link weights.
+- `acl gen`'s table names the shape in a face's heading, and prints a
+  `trunk over …` line. The face's row in `-o ndjson` carries `trunk`.
+- `opens = "near"` is read on a far router's face in any of the three
+  shapes.
+
 ### A face may refuse the calls that arrive across it (`refuse_calls`)
 
 `link.v2` 0.35 §2.9. A link.v2 face may state `refuse_calls = "all"`, or a

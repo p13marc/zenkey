@@ -150,11 +150,11 @@ impl Render for AclPlan {
             let regions: Vec<String> = self
                 .faces
                 .iter()
-                .filter_map(|f| match &f.attach {
-                    AttachPlan::SouthRegion { region, .. } => {
-                        Some(format!("the far router {} in region {region:?}", f.far))
-                    }
-                    AttachPlan::Client | AttachPlan::Device { .. } => None,
+                .flat_map(|f| {
+                    f.attach
+                        .south_regions()
+                        .into_iter()
+                        .map(|region| format!("the far router {} in region {region:?}", f.far))
                 })
                 .collect();
             t.blank()
@@ -485,7 +485,12 @@ fn transport_table(
 fn attach_word(a: &AttachPlan) -> String {
     match a {
         AttachPlan::Client => "client".to_owned(),
-        AttachPlan::SouthRegion { region, .. } => format!("south-region {region:?}"),
+        AttachPlan::SouthRegion { .. } => {
+            let regions: Vec<String> = a.south_regions().iter().map(|r| format!("{r:?}")).collect();
+            format!("south-region {}", regions.join(", "))
+        }
+        AttachPlan::NorthRegion { region } => format!("north-region {region:?}"),
+        AttachPlan::Router => "router".to_owned(),
         AttachPlan::Device { devices } => format!("device {}", devices.join(", ")),
     }
 }
@@ -559,6 +564,14 @@ fn face_table(t: &mut Table, f: &FacePlan) {
             "  calls refused when they arrive across the face, whatever is granted (link.v2 \
              §2.9): {}",
             calls.key_exprs.join(", ")
+        ));
+    }
+    if let Some(trunk) = &f.trunk {
+        t.line(format!(
+            "  trunk over {} (link.v2 §2.23): the policy `trunk` holds the face's {} deny \
+             rule(s) with their flows reversed, so no key of what the face denies crosses it",
+            trunk.link_protocols.join(", "),
+            trunk.deny.len()
         ));
     }
 }

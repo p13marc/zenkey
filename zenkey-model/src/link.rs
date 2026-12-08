@@ -1301,6 +1301,13 @@ pub enum Code {
     /// Under `allow`, a face the near router opens whose far principal is a
     /// user name: planned, and nobody across it is authenticated (v2 §2.5).
     NearOpensUnauthenticated,
+    /// A policy with a `[trunk]` and more than one face (v2 §2.23).
+    TrunkFaces,
+    /// A link protocol of `[trunk]`'s that a face selects (v2 §2.23).
+    TrunkOnFace,
+    /// A policy with a `[trunk]` under `default_permission: deny` (v2
+    /// §2.23).
+    TrunkUnderDeny,
 }
 
 impl Code {
@@ -1369,6 +1376,9 @@ impl Code {
             Self::EpochOnDevice => "epoch_on_device",
             Self::NearOpensUser => "near_opens_user",
             Self::NearOpensUnauthenticated => "near_opens_unauthenticated",
+            Self::TrunkFaces => "trunk_faces",
+            Self::TrunkOnFace => "trunk_on_face",
+            Self::TrunkUnderDeny => "trunk_under_deny",
         }
     }
 
@@ -1493,6 +1503,15 @@ pub enum Attach {
     Client,
     /// A far router in a south region, named by its `region_name`.
     SouthRegion { region: String },
+    /// link.v2's several far routers, each in a south region of its own
+    /// (v2 §2.5): `region` given as an array, in the policy's order.
+    SouthRegions { regions: Vec<String> },
+    /// link.v2's (v2 §2.5): the near router is in `region`, which the far
+    /// router holds south.
+    NorthRegion { region: String },
+    /// link.v2's (v2 §2.5): a far router of the near router's own
+    /// link-state graph. Only in a policy with a `[trunk]`.
+    Router,
     /// link.v2's device face (v2 §2.5): the sessions of owners on a first
     /// hop (core §8.1), each a client of the near router, by address
     /// `<system>/<service>`, sorted by their bytes.
@@ -1525,7 +1544,8 @@ pub enum Opens {
     /// `device`'s only.
     #[default]
     Far,
-    /// The near router connects to the far router: `south-region` only.
+    /// The near router connects to the far router: the shapes whose far
+    /// side is a router (`south-region`, `north-region`, `router`).
     Near,
 }
 
@@ -1734,6 +1754,18 @@ pub struct FacePolicy {
     /// The catalog's id the far side decodes with (v2 §2.1), when a
     /// link.v2 policy names one.
     pub catalog: Option<String>,
+    /// The near router's trunk (v2 §2.23), when a link.v2 policy states
+    /// one: the router is a link router, and its one face's denies are
+    /// planned against the trunk too.
+    pub trunk: Option<Trunk>,
+}
+
+/// A link router's trunk (v2 §2.23): its link to the router its own side's
+/// sessions attach to, selected by link protocols no face selects.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trunk {
+    /// `trunk.select.link_protocols`, in the policy's order.
+    pub link_protocols: Vec<String>,
 }
 
 impl FacePolicy {
@@ -2055,6 +2087,7 @@ const TOP_KEYS_V2: &[&str] = &[
     "binding",
     "catalog",
     "transport",
+    "trunk",
     "face",
 ];
 
@@ -2167,10 +2200,17 @@ pub fn parse(text: &str) -> Parsed {
             (binding, catalog, transport)
         }
     };
+    // link.v2's `[trunk]` (v2 §2.1, §2.23), each key checked alone.
+    let known = binding.as_ref().map(|(b, _)| b.protocols());
+    let trunk = match (profile, table.get("trunk")) {
+        (Profile::V2, Some(v)) => parse_trunk(v, known, &mut out),
+        _ => None,
+    };
     let ctx = FaceCtx {
         profile,
-        protocols: binding.as_ref().map(|(b, _)| b.protocols()),
+        protocols: known,
         transport: transport.as_ref(),
+        trunk: profile == Profile::V2 && table.contains_key("trunk"),
     };
     let mut faces = BTreeMap::new();
     match table.get("face") {
@@ -2198,6 +2238,12 @@ pub fn parse(text: &str) -> Parsed {
     if let Some(protocols) = ctx.protocols {
         shared_protocols(&table, protocols, &mut out);
     }
+    if ctx.trunk {
+        trunk_lints(&table, trunk.as_ref(), &mut out);
+    }
+    if profile == Profile::V2 {
+        north_region_lints(&table, &mut out);
+    }
     shared_far(&table, &mut out);
     if profile == Profile::V2 {
         device_listed(&table, system.as_deref(), services.as_deref(), &mut out);
@@ -2218,12 +2264,131 @@ pub fn parse(text: &str) -> Parsed {
             binding: binding.map(|(b, _)| b).unwrap_or_default(),
             transport: transport.as_ref().and_then(TransportDraft::complete),
             catalog,
+            trunk,
         })
     };
     Parsed {
         policy,
         findings: out,
     }
+}
+
+/// `[trunk]` (v2 §2.1): a table whose one key is `select`, a table whose
+/// one key is `link_protocols`, read as a face's. `None` when it is not
+/// one, each fault found at its own key.
+fn parse_trunk(v: &toml::Value, known: Option<&[&str]>, out: &mut Vec<Finding>) -> Option<Trunk> {
+    let mut bad = |code: Code, at: &str| out.push(Finding::new(code, None, at));
+    let toml::Value::Table(t) = v else {
+        bad(Code::BadValue, "trunk");
+        return None;
+    };
+    for k in t.keys() {
+        if k != "select" {
+            bad(Code::UnknownField, &format!("trunk.{k}"));
+        }
+    }
+    let s = match t.get("select") {
+        None => {
+            bad(Code::MissingField, "trunk.select");
+            return None;
+        }
+        Some(toml::Value::Table(s)) => s,
+        Some(_) => {
+            bad(Code::BadValue, "trunk.select");
+            return None;
+        }
+    };
+    for k in s.keys() {
+        if k == "interfaces" {
+            bad(Code::SelectInterfaces, "trunk.select.interfaces");
+        } else if k != "link_protocols" {
+            bad(Code::UnknownField, &format!("trunk.select.{k}"));
+        }
+    }
+    let at = "trunk.select.link_protocols";
+    match s.get("link_protocols") {
+        None => {
+            bad(Code::MissingField, at);
+            None
+        }
+        Some(v) => match protocol_list(v) {
+            None => {
+                bad(Code::BadValue, at);
+                None
+            }
+            Some(l) if known.is_some_and(|k| l.iter().any(|p| !k.contains(&p.as_str()))) => {
+                bad(Code::UnknownProtocol, at);
+                None
+            }
+            Some(l) => Some(Trunk { link_protocols: l }),
+        },
+    }
+}
+
+/// What a `[trunk]` asks of the faces (v2 §2.23), whatever else the policy
+/// holds: `trunk_faces` for more than one face, and `trunk_on_face` where
+/// a face selects a link protocol of the trunk's.
+fn trunk_lints(table: &toml::Table, trunk: Option<&Trunk>, out: &mut Vec<Finding>) {
+    let Some(toml::Value::Table(faces)) = table.get("face") else {
+        return;
+    };
+    if faces.len() > 1 {
+        out.push(Finding::new(Code::TrunkFaces, None, "trunk"));
+    }
+    let Some(trunk) = trunk else {
+        return;
+    };
+    let on_face = faces.values().any(|v| {
+        v.get("select")
+            .and_then(|s| s.get("link_protocols"))
+            .and_then(protocol_list)
+            .is_some_and(|l| l.iter().any(|p| trunk.link_protocols.contains(p)))
+    });
+    if on_face {
+        out.push(Finding::new(
+            Code::TrunkOnFace,
+            None,
+            "trunk.select.link_protocols",
+        ));
+    }
+}
+
+/// A router is in one region (v2 §2.5): where `north-region` faces name
+/// more than one, each of them draws `bad_value` at `region`. A face whose
+/// `region` is not a region name has its own finding, and is not counted.
+fn north_region_lints(table: &toml::Table, out: &mut Vec<Finding>) {
+    let Some(toml::Value::Table(faces)) = table.get("face") else {
+        return;
+    };
+    let north: Vec<(&String, &str)> = faces
+        .iter()
+        .filter(|(_, v)| v.get("attach").and_then(toml::Value::as_str) == Some("north-region"))
+        .filter_map(|(name, v)| Some((name, v.get("region")?.as_str()?)))
+        .filter(|(_, r)| !r.is_empty() && r.len() <= MAX_REGION)
+        .collect();
+    if north.iter().any(|(_, r)| *r != north[0].1) {
+        for (name, _) in north {
+            out.push(Finding::new(Code::BadValue, Some(name), "region"));
+        }
+    }
+}
+
+/// A face's `region` given as an array (v2 §2.1): non-empty, each a region
+/// name, none repeated. `None` when it is not one: it is one value.
+fn region_list(v: &toml::Value) -> Option<Vec<String>> {
+    let a = v.as_array()?;
+    if a.is_empty() {
+        return None;
+    }
+    let mut out: Vec<String> = Vec::with_capacity(a.len());
+    for x in a {
+        let s = x.as_str()?;
+        if s.is_empty() || s.len() > MAX_REGION || out.iter().any(|o| o == s) {
+            return None;
+        }
+        out.push(s.to_owned());
+    }
+    Some(out)
 }
 
 /// A catalog's id: 8 lowercase hex digits (v2 §2.1).
@@ -2431,6 +2596,16 @@ enum AttachKind {
     Client,
     South,
     Device,
+    North,
+    Router,
+}
+
+/// A face's `region` as read (§2.1; v2 §2.1): a name, or link.v2's array
+/// of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Region {
+    One(String),
+    Several(Vec<String>),
 }
 
 /// A device face's `devices` (v2 §2.1): a non-empty array of addresses
@@ -2583,6 +2758,9 @@ struct FaceCtx<'a> {
     profile: Profile,
     protocols: Option<&'static [&'static str]>,
     transport: Option<&'a TransportDraft>,
+    /// Whether the policy is a link.v2 one with a `trunk` key (v2 §2.5):
+    /// `attach = "router"` is read only there.
+    trunk: bool,
 }
 
 fn parse_face(
@@ -2626,6 +2804,11 @@ fn parse_face(
         Some(toml::Value::String(s)) if s == "client" => Some(AttachKind::Client),
         Some(toml::Value::String(s)) if s == "south-region" => Some(AttachKind::South),
         Some(toml::Value::String(s)) if v2 && s == "device" => Some(AttachKind::Device),
+        Some(toml::Value::String(s)) if v2 && s == "north-region" => Some(AttachKind::North),
+        // A router of the near router's own graph, in a link.v2 policy
+        // with a trunk alone (v2 §2.5): anywhere else its denied key
+        // strings would cross (`link.v1` §2.5).
+        Some(toml::Value::String(s)) if s == "router" && ctx.trunk => Some(AttachKind::Router),
         Some(toml::Value::String(s)) if s == "router" => {
             bad(out, Code::RouterAttach, "attach");
             None
@@ -2635,20 +2818,29 @@ fn parse_face(
             None
         }
     };
+    // `region`: a name, or in a link.v2 policy an array of them, which
+    // only `south-region` takes (v2 §2.1). It is one value, reported once.
     let region = match t.get("region") {
         None => None,
-        Some(toml::Value::String(s)) if !s.is_empty() && s.len() <= MAX_REGION => Some(s.clone()),
-        Some(_) => {
-            bad(out, Code::BadValue, "region");
-            None
+        Some(toml::Value::String(s)) if !s.is_empty() && s.len() <= MAX_REGION => {
+            Some(Region::One(s.clone()))
         }
+        Some(v @ toml::Value::Array(_)) if v2 => region_list(v).map(Region::Several),
+        Some(_) => None,
     };
-    match (attach, t.contains_key("region")) {
-        (Some(AttachKind::South), false) => bad(out, Code::MissingField, "region"),
-        (Some(AttachKind::Client | AttachKind::Device), true) => {
-            bad(out, Code::BadValue, "region");
+    let region_ok = match (attach, &region, t.contains_key("region")) {
+        (Some(AttachKind::South | AttachKind::North), _, false) => {
+            bad(out, Code::MissingField, "region");
+            true
         }
-        _ => {}
+        (_, _, false) => true,
+        (Some(AttachKind::Client | AttachKind::Device | AttachKind::Router), _, true) => false,
+        (Some(AttachKind::North), Some(Region::Several(_)), true) => false,
+        (_, None, true) => false,
+        (_, Some(_), true) => true,
+    };
+    if !region_ok {
+        bad(out, Code::BadValue, "region");
     }
     // `devices` (v2 §2.1): one value, required with `device` and refused
     // with any other `attach`, each checked against `attach` only when
@@ -2656,7 +2848,17 @@ fn parse_face(
     let devices = match t.get("devices") {
         Some(v) if v2 => {
             let l = device_list(v);
-            if l.is_none() || matches!(attach, Some(AttachKind::Client | AttachKind::South)) {
+            if l.is_none()
+                || matches!(
+                    attach,
+                    Some(
+                        AttachKind::Client
+                            | AttachKind::South
+                            | AttachKind::North
+                            | AttachKind::Router
+                    )
+                )
+            {
                 bad(out, Code::BadValue, "devices");
             }
             l
@@ -2666,7 +2868,8 @@ fn parse_face(
     if attach == Some(AttachKind::Device) && !t.contains_key("devices") {
         bad(out, Code::MissingField, "devices");
     }
-    // `opens` (v2 §2.1, §2.5): `"near"` only with `south-region`, checked
+    // `opens` (v2 §2.1, §2.5): `"near"` only where the far side is a
+    // router (`south-region`, `north-region`, `router`), checked
     // against `attach` only when `attach` is valid. A link.v1 face's is
     // `unknown_field`, above.
     let opens = match t.get("opens") {
@@ -2863,10 +3066,16 @@ fn parse_face(
         let tr = ctx.transport?;
         return Some(Face {
             far: far?,
-            attach: match attach? {
-                AttachKind::Client => Attach::Client,
-                AttachKind::South => Attach::SouthRegion { region: region? },
-                AttachKind::Device => Attach::Device { devices: devices? },
+            attach: match (attach?, region) {
+                (AttachKind::Client, _) => Attach::Client,
+                (AttachKind::South, Some(Region::One(region))) => Attach::SouthRegion { region },
+                (AttachKind::South, Some(Region::Several(regions))) => {
+                    Attach::SouthRegions { regions }
+                }
+                (AttachKind::North, Some(Region::One(region))) => Attach::NorthRegion { region },
+                (AttachKind::South | AttachKind::North, _) => return None,
+                (AttachKind::Router, _) => Attach::Router,
+                (AttachKind::Device, _) => Attach::Device { devices: devices? },
             },
             link_protocols: link_protocols?,
             expose: expose?,
@@ -2906,12 +3115,13 @@ fn parse_face(
     }
     Some(Face {
         far: far?,
-        attach: match attach? {
-            AttachKind::Client => Attach::Client,
-            AttachKind::South => Attach::SouthRegion { region: region? },
-            // A link.v1 policy has no device face: `attach = "device"` is
-            // its `bad_value`, above.
-            AttachKind::Device => return None,
+        attach: match (attach?, region) {
+            (AttachKind::Client, _) => Attach::Client,
+            (AttachKind::South, Some(Region::One(region))) => Attach::SouthRegion { region },
+            // A link.v1 policy has no device face, no north region, no
+            // router and no array of regions: each is its `bad_value` or
+            // `router_attach`, above.
+            _ => return None,
         },
         link_protocols: link_protocols?,
         expose: expose?,
@@ -3628,6 +3838,33 @@ pub struct Gateway {
     pub south: Vec<South>,
 }
 
+/// A link router's trunk, as the plan carries it (v2 §2.23).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TrunkPlan {
+    pub link_protocols: Vec<String>,
+    /// The face's denies, in the face's order, each id its own and each
+    /// flow reversed: what the face keeps from leaving, the trunk keeps
+    /// from arriving.
+    pub deny: Vec<Deny>,
+}
+
+/// A deny as the trunk carries it (v2 §2.23): its flows reversed.
+#[must_use]
+pub fn reversed(d: &Deny) -> Deny {
+    let mut flows: Vec<&'static str> = d
+        .flows
+        .iter()
+        .map(|f| if *f == "egress" { "ingress" } else { "egress" })
+        .collect();
+    flows.sort_unstable();
+    Deny {
+        id: d.id.clone(),
+        flows,
+        messages: d.messages.clone(),
+        key_exprs: d.key_exprs.clone(),
+    }
+}
+
 /// The attachment, as the plan carries it (§2.5; v2 §2.3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "shape")]
@@ -3635,10 +3872,55 @@ pub enum AttachPlan {
     #[serde(rename = "client")]
     Client,
     #[serde(rename = "south-region")]
-    SouthRegion { region: String, gateway: Gateway },
+    SouthRegion {
+        /// The region, where the policy names one.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        region: Option<String>,
+        /// The regions, where the policy gives an array (v2 §2.5).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        regions: Option<Vec<String>>,
+        gateway: Gateway,
+    },
+    /// The near router is in `region`, which the far router holds south
+    /// (v2 §2.5): it names the region, and needs no `gateway` block.
+    #[serde(rename = "north-region")]
+    NorthRegion { region: String },
+    /// A far router of the near router's own graph (v2 §2.5).
+    #[serde(rename = "router")]
+    Router,
     /// A device face's (v2 §2.3): its devices, sorted by their bytes.
     #[serde(rename = "device")]
     Device { devices: Vec<String> },
+}
+
+impl AttachPlan {
+    /// Whether the far side is a router (§2.5; v2 §2.5): a south region's,
+    /// the one that holds the near router's region south, or one of the
+    /// near router's own graph. It learns of a queryable only from a
+    /// declaration (§2.5).
+    #[must_use]
+    pub fn far_is_router(&self) -> bool {
+        matches!(
+            self,
+            Self::SouthRegion { .. } | Self::NorthRegion { .. } | Self::Router
+        )
+    }
+
+    /// The south regions the near router holds for the face, in the
+    /// policy's order; none for any other shape.
+    #[must_use]
+    pub fn south_regions(&self) -> Vec<&str> {
+        match self {
+            Self::SouthRegion {
+                region, regions, ..
+            } => region
+                .iter()
+                .chain(regions.iter().flatten())
+                .map(String::as_str)
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// A listed owner of state's tombstone window floor (§2.11): under a
@@ -3681,6 +3963,10 @@ pub struct FacePlan {
     /// face states it true.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub clocks_agree: bool,
+    /// The trunk's plan (v2 §2.23), on the one face of a policy with a
+    /// `[trunk]`: the face's denies, each with its flows reversed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trunk: Option<TrunkPlan>,
     pub findings: Vec<Finding>,
     /// What crosses the face, by name (§0): each resource of a listed
     /// interface whose pushes cross, overlapped ones set aside, each
@@ -3801,6 +4087,12 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
             }
         }
     }
+    // A trunk's subject is selected by its link protocols alone, and under
+    // `deny` it would have to be granted its side's whole traffic (v2
+    // §2.23).
+    if policy.trunk.is_some() && !deployment.default_allow {
+        errors.push(Finding::new(Code::TrunkUnderDeny, None, "trunk"));
+    }
     if !errors.is_empty() {
         sort_findings(&mut errors);
         return Err(errors);
@@ -3883,6 +4175,15 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
     if !errors.is_empty() {
         sort_findings(&mut errors);
         return Err(errors);
+    }
+    // The trunk carries its one face's denies, reversed (v2 §2.23).
+    if let Some(trunk) = &policy.trunk {
+        for (p, _) in &mut faces {
+            p.trunk = Some(TrunkPlan {
+                link_protocols: trunk.link_protocols.clone(),
+                deny: p.deny.iter().map(reversed).collect(),
+            });
+        }
     }
     Ok(faces.into_iter().map(|(p, _)| p).collect())
 }
@@ -4513,9 +4814,19 @@ fn plan_face(
         attach: match &face.attach {
             Attach::Client => AttachPlan::Client,
             Attach::SouthRegion { region } => AttachPlan::SouthRegion {
-                region: region.clone(),
+                region: Some(region.clone()),
+                regions: None,
                 gateway: gateway(region),
             },
+            Attach::SouthRegions { regions } => AttachPlan::SouthRegion {
+                region: None,
+                regions: Some(regions.clone()),
+                gateway: gateway_of(regions),
+            },
+            Attach::NorthRegion { region } => AttachPlan::NorthRegion {
+                region: region.clone(),
+            },
+            Attach::Router => AttachPlan::Router,
             Attach::Device { devices } => AttachPlan::Device {
                 devices: devices.clone(),
             },
@@ -4527,6 +4838,7 @@ fn plan_face(
         reply_timeout_ms: face.reply_timeout_ms,
         frames: face.frames.as_ref().map(|_| listed_frames),
         clocks_agree: face.clocks_agree,
+        trunk: None,
         findings,
         crossing,
     };
@@ -4751,22 +5063,27 @@ fn push_deny(id: String, mut key_exprs: Vec<String>) -> Deny {
 /// its own peers and clients south first, then the region.
 #[must_use]
 pub fn gateway(region: &str) -> Gateway {
-    Gateway {
-        south: vec![
-            South {
-                filters: vec![Filter {
-                    modes: vec!["peer".to_owned(), "client".to_owned()],
-                    region_names: Vec::new(),
-                }],
-            },
-            South {
-                filters: vec![Filter {
-                    modes: Vec::new(),
-                    region_names: vec![region.to_owned()],
-                }],
-            },
-        ],
-    }
+    gateway_of(std::slice::from_ref(&region.to_owned()))
+}
+
+/// [`gateway`] for several far routers (v2 §2.5): the near router's own
+/// peers and clients south first, then each region a subregion of its
+/// own, in the order given.
+#[must_use]
+pub fn gateway_of(regions: &[String]) -> Gateway {
+    let mut south = vec![South {
+        filters: vec![Filter {
+            modes: vec!["peer".to_owned(), "client".to_owned()],
+            region_names: Vec::new(),
+        }],
+    }];
+    south.extend(regions.iter().map(|r| South {
+        filters: vec![Filter {
+            modes: Vec::new(),
+            region_names: vec![r.clone()],
+        }],
+    }));
+    Gateway { south }
 }
 
 // ── The carve-out (§2.7) ─────────────────────────────────────────────────
@@ -5338,6 +5655,11 @@ pub fn check_narrowing(policy: &FacePolicy, block: &BlockSubjects) -> Vec<Findin
 /// principal it is not (`is_far`, by the face's name), in the list's order.
 /// `None` when no face excludes any: the subject names none. Empty when
 /// every protocol is excluded: the principal could connect over none.
+///
+/// A link router's trunk excludes its link protocols from every subject
+/// (v2 §2.23): a session over them is the trunk's, and a principal's
+/// subject that matched there too would be allowed what the trunk's
+/// policy does not deny (§2.4).
 #[must_use]
 pub fn narrowed(policy: &FacePolicy, is_far: impl Fn(&str) -> bool) -> Option<Vec<String>> {
     let excluded: BTreeSet<&str> = policy
@@ -5345,6 +5667,12 @@ pub fn narrowed(policy: &FacePolicy, is_far: impl Fn(&str) -> bool) -> Option<Ve
         .iter()
         .filter(|(name, _)| !is_far(name))
         .flat_map(|(_, f)| f.link_protocols.iter().map(String::as_str))
+        .chain(
+            policy
+                .trunk
+                .iter()
+                .flat_map(|t| t.link_protocols.iter().map(String::as_str)),
+        )
         .collect();
     (!excluded.is_empty()).then(|| {
         policy
@@ -5804,6 +6132,7 @@ mod tests {
             binding_name: Binding::Zenoh1_10_1.as_str().to_owned(),
             transport: None,
             catalog: None,
+            trunk: None,
         };
         let two = policy(vec![
             ("radio", face("ground", &["unixsock-stream"])),

@@ -7,6 +7,68 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.38 — 2026-12-08: §2.1, §2.3, §2.5, §2.23: a far router in three shapes, and a link router's trunk
+
+`link.v1` refuses a far router that is not in a south region, since a
+denied declaration's key crosses a link between two routers. zenoh-modem
+measured a node of one router a bearer: a central router for the node's
+sessions, and a link router for each bearer. Two of its findings need
+what the text refused.
+
+- Two nodes joined by two bearers must be one graph, where a weight
+  chooses the bearer. Held as regions, a put looped.
+- A link router can keep the denied keys off its face, by denying them
+  on its link to the central router.
+
+**What changed.**
+- **§2.1, §2.5: `region` may be an array** on a `south-region` face: a
+  near router whose one face reaches several far routers, each in a
+  region of its own. `gateway.south` lists each in a subregion of its
+  own, in the policy's order.
+- **§2.1, §2.5: `attach = "north-region"`**, the same link from its
+  other end. The generator writes the near router's `region_name`. The
+  `north-region` faces of a policy name one region.
+- **§2.1, §2.5: `attach = "router"`**, read in a policy with a
+  `[trunk]`. In any other it is `router_attach`, as before.
+- **§2.1, §2.23: `[trunk]`**, a link router's link to its node's central
+  router, stated by its link protocols. The generator writes a subject
+  `trunk` and a policy `trunk`: each of the face's denies with its flows
+  reversed.
+  - Two lints: `trunk_faces`, for a trunk beside more than one face,
+    and `trunk_on_face`, for a link protocol a face selects.
+  - One refusal: `trunk_under_deny`.
+  - The narrowing (§2.4) leaves the trunk's link protocols out of every
+    principal's subject.
+- **§2.1: `opens = "near"`** is read on a far router's face in any of
+  the three shapes.
+- **§2.3:** the plan's `attach` for each shape, and a face's `trunk`.
+- **§2.15, §2.18, §5, Appendix A** say what a generator writes of a link
+  router, what it leaves to the deployment (its `id`, its endpoints, its
+  link weights), and what no check reads.
+
+**What did not.**
+- **A link.v1 policy** reads as before. It knows none of this.
+- **No plan of an earlier policy moves.** A link.v2 policy that was
+  accepted is accepted, with the same plan. One that drew
+  `router_attach` still does, unless it states a `[trunk]`.
+- **No weight is generated.** A weight names a far router's id, and no
+  policy states one.
+- **Under `deny`** a link router has no plan. A trunk's subject would
+  need a grant of every near-side principal's traffic.
+
+**Evidence.**
+- `v2/lints.json` holds 137 cases, 36 of them new. `v2/plan.json` holds
+  82 cases, 8 new. Each new case is an earlier one with keys changed,
+  and what this entry adds to its expectation was written by hand.
+- [`scenarios-v2.md`](scenarios-v2.md) gains §7 and §8, on routers.
+  Without the trunk's policy, the owner's instance id crossed the face
+  twice and a denied subscription's key once. With it, neither did.
+- zenoh-modem's measurements, on its simulated satellite link
+  (`docs/measurements/node-routers.md` there): two bearers held as
+  regions delivered one put up to 207 times; 150 entities whose
+  declarations a face denies cost 67 to 71 billed messages without the
+  trunk's denies, and 3 with them.
+
 ## link.v2 0.37 — 2026-12-08: §2.22: across a face whose clocks agree, a put with no time confirms nothing of a followed member (#1213)
 
 0.33 said a put with no time confirms at its arrival, and left it as

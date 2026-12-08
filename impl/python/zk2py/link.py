@@ -1049,10 +1049,23 @@ def plan_face(policy: Policy, face: Face, implements: dict[str, list[str]],
         attach: dict[str, Any] = {"shape": "client"}
     elif face.attach == "device":
         attach = {"shape": "device", "devices": sorted(own, key=_bytes)}
+    elif face.attach == "north-region":
+        # link.v2 §2.5 (0.38): "The plan's attach is {shape: "north-region",
+        # region}, and the near router needs no gateway block."
+        attach = {"shape": "north-region", "region": face.region}
+    elif face.attach == "router":
+        # link.v2 §2.5 (0.38): "The plan's attach is {shape: "router"}."
+        attach = {"shape": "router"}
     else:
-        attach = {"shape": "south-region", "region": face.region,
+        # link.v2 §2.5 (0.38): "region may be an array ... the plan's attach
+        # carries regions in place of region, and gateway.south lists each
+        # region in a subregion of its own, in the policy's order, after the
+        # near router's own peers and clients."
+        several = type(face.region) is list
+        regions = face.region if several else [face.region]
+        attach = {"shape": "south-region", ("regions" if several else "region"): face.region,
                   "gateway": {"south": [{"filters": [{"modes": ["peer", "client"]}]},
-                                        {"filters": [{"region_names": [face.region]}]}]}}
+                                        *({"filters": [{"region_names": [r]}]} for r in regions)]}}
     members: dict[str, Any] = {}
     if v2 is not None and expose == "link":
         more, members = v2.after(listed, res, crossing_res, beats, owners,

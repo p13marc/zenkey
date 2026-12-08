@@ -2232,6 +2232,26 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
         ),
         "{t}"
     );
+    // link.v2 0.38's trunk: a line of the face's section, and the far
+    // router's shape in its heading; a face with none says no word of it.
+    assert!(!t.contains("trunk"), "{t}");
+    let mut link_router = fx::acl_plan_face();
+    let face = &mut link_router.faces[0];
+    face.attach = zenkey_model::link::AttachPlan::Router;
+    face.trunk = Some(zenkey_model::link::TrunkPlan {
+        link_protocols: vec!["tcp".into()],
+        deny: face.deny.iter().map(zenkey_model::link::reversed).collect(),
+    });
+    let n = face.deny.len();
+    let t = table(&link_router);
+    assert!(t.contains("(router), "), "{t}");
+    assert!(
+        t.contains(&format!(
+            "  trunk over tcp (link.v2 §2.23): the policy `trunk` holds the face's {n} deny \
+             rule(s) with their flows reversed, so no key of what the face denies crosses it\n"
+        )),
+        "{t}"
+    );
 }
 
 /// An `r2` policy's router runs `zm-1.10.2-r2`, which reads as
