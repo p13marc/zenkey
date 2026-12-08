@@ -33,7 +33,7 @@ cargo run -p zenkey-model --bin zk2 -- contract bundle <file> --history examples
 | [`acl/`](acl/) | Access-control enrollments (spec §11) for the walkthrough's vehicle router and the tcgui pilot: principals, the services, archives and tools they run, their bindings and calls; and the vehicle router's face policy toward the ground (`walkthrough.face.toml`, `link.v1`). `zenctl acl gen` plans them; `*.enrollment.toml` and `*.face.toml` are deployment files, not contracts | #612, #769 |
 | [`link/`](link/) | `link.v1`'s scenarios as an example: the `radio.v1` contract, every kind exposed in part, with its enrollment and the lab router's face policy. `zenctl acl gen --face-policy` compiles them into the `access_control` and `downsampling` blocks; `zenctl check face` judges a router's block against them | #769 |
 
-## The authoring format (draft 3, r3.3)
+## The authoring format (draft 5, r3.3)
 
 **Draft 1** applies r3.3's decisions (D1–D26, `docs/zk2/architecture.md`
 §0.3) to draft 0, which the mappings were first written in. `zenkey-model`
@@ -60,6 +60,20 @@ never an explicit stream's, an attachment or an operation's (E044). A
 contract that lists no packed file has the canonical form it had, so the
 `format` tag is still `zk2-contract/draft-1` and no example's fingerprint
 moved.
+
+**Draft 4** (core 0.83, #981) adds a resource's `frame` table (core §7.7):
+a plain stream of a packed type that carries records, each a delta of the
+one before it or a full record. It is a plain stream's alone, with no
+template parameter (E046) and a packed type (E047), and it is never
+defaulted. E048 to E050 bound its values, its deadbands and its timing.
+
+**Draft 5** (core 0.122, #1212) adds an operation's `expires_ms` (core
+§5.1, O8): each call is void that long after it is made, and its owner
+refuses one that arrives later. An operation's alone, never defaulted
+(E052).
+
+Neither changed the canonical form of a contract that does not use it, so
+the `format` tag is still `zk2-contract/draft-1`.
 
 ### One file per interface major
 
@@ -170,6 +184,7 @@ chunk.
 | ✱ `history` | `false` \| `true` \| `{ depth = <n>, miss_detection_ms = <ms> }` | false. zenoh-ext advanced pub/sub, on plain stream and state only; `true` means depth 1 (D20). |
 | ✱ `rate` | `"rare"` (≤ 1/h) \| `"low"` (≤ 1/min) \| `"burst(<n>/h)"` | event only, required |
 | `retention` | duration (`"7d"`) | event only, required: how far back a replay GET may reach. The cardinality is rate × retention. |
+| `frame` | `{ records = <n>, step_ms = <ms>, jitter_ms = <ms>, keyframe_every = <n>, deadband = { <field> = { delta = "<decimal>", max_records = <n> } } }` | draft 4, a plain stream of a packed type with no template parameter only: none. `records` is 1 to 256, 1 when absent; `step_ms` is given exactly when `records` is above 1; `keyframe_every` is 1 to 65,536, 1 when absent (core §7.7, E048). |
 
 **Operations** (the key is `…/@op/<template>`):
 
@@ -183,6 +198,7 @@ chunk.
 | `replies` | `"one"` \| `"many"` | one |
 | ✱ `summary` | type reference | none. With `replies = "many"`, each replier ends with one summary reply: partial, scanned, cursor (D10). |
 | `timeout_ms` | integer | none (the caller's default) |
+| `expires_ms` | integer, 1 to 2^32 − 1 | draft 5: none. Each call is void that many milliseconds after it is made (core §5.1, O8; E052). |
 | `priority` | as above | interactive_high (a recommendation; replies inherit the caller's QoS) |
 
 ### `[requires.<role>]`

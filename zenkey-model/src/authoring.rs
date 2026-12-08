@@ -3,7 +3,8 @@
 //! Draft 2 is draft 1 plus one spelling, `cardinality = "unbounded"`
 //! ([`Cardinality`], core 0.57, #937). Draft 3 adds `[schemas] packed`
 //! and the `packed:` references (core 0.75, §7.6, #979). Draft 4 adds a
-//! resource's `frame` table ([`FrameSpec`], core 0.83, §7.7, #981). None
+//! resource's `frame` table ([`FrameSpec`], core 0.83, §7.7, #981). Draft 5
+//! adds an operation's `expires_ms` (core 0.122, §5.1 O8, #1212). None
 //! changed the canonical form of a contract that does not use what it
 //! adds, so its `format` tag is still `zk2-contract/draft-1`.
 //!
