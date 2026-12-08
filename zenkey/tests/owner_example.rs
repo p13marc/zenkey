@@ -2388,18 +2388,24 @@ async fn the_owner_example_runs_a_redundancy_v2_candidate() {
         ask_json(&a, "redundancy run").await,
         serde_json::json!({"redundancy": "run", "run": "0a0b0c0d"})
     );
-    // Its takeover's put, under its run, answered by one snapshot.
-    let replies: Vec<Sample> = get(
-        &tool,
-        balance,
-        b"",
-        QueryTarget::All,
-        ConsolidationMode::None,
-    )
-    .await
-    .into_iter()
-    .filter_map(|r| r.into_result().ok())
-    .collect();
+    // Its takeover's put, under its run, answered by one snapshot. The
+    // candidate says it serves before the router has told this session of
+    // its queryable, so the read waits for an answer (#1028).
+    let replies: Vec<Sample> = common::eventually_some("A answers for its state", || async {
+        let replies: Vec<Sample> = get(
+            &tool,
+            balance,
+            b"",
+            QueryTarget::All,
+            ConsolidationMode::None,
+        )
+        .await
+        .into_iter()
+        .filter_map(|r| r.into_result().ok())
+        .collect();
+        (!replies.is_empty()).then_some(replies)
+    })
+    .await;
     assert_eq!(replies.len(), 1);
     assert!(zenkey::inband::is_snapshot(&replies[0]), "a snapshot");
     let entries = common::replies(replies[0].clone());
