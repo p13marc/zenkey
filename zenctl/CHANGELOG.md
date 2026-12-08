@@ -8,6 +8,15 @@ sitting.
 
 ## Unreleased
 
+### A watch across a face is repaired two horizons sooner (#1189)
+
+Core 0.123 §8.5. With `--face` naming a face whose policy says
+`arq = false`, `watch`, `echo`, `events` and the other verbs that
+subscribe declared a silent selector again after two horizons, and its
+repair (`…/frames/fast$*`) after two more. They now declare the repair
+beside the declaration again. No flag and no output changes, and the
+help text says so.
+
 ### `zm-1.10.2-r3` is a binding of its own (#1219)
 
 `link.v2` 0.34 §2.4. The fork's third release dropped its `unixsock-dgram`

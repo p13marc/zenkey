@@ -473,14 +473,14 @@ enum Lost {
 /// declaration of `stream/level`, its transport left up, and nothing is
 /// delivered for two horizons.
 /// - **The subscriber's declaration lost**, across a face with no ARQ: the
-///   subscription is then declared again, once, and the stream is
-///   delivered from then on.
+///   subscription is then declared again, once, with its repair beside it
+///   (core 0.123, #1189), and the stream is delivered from then on.
 /// - **With ARQ** (the control) it is never declared again, and stays
 ///   silent.
-/// - **The key expression's declaration lost**: declared again, it stays
-///   silent, since zenoh 1.10.1 declares a prefix toward its router once a
-///   transport (core Appendix B). Two horizons later its repair
-///   subscription (`…/level$*`) crosses with a key expression of its own,
+/// - **The key expression's declaration lost**: declaring again cannot
+///   mend it, since zenoh 1.10.1 declares a prefix toward its router once
+///   a transport (core Appendix B). The repair subscription declared
+///   beside it (`…/level$*`) crosses with a key expression of its own,
 ///   and the stream is delivered from then on (#1185).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s9_a_lost_declaration_is_declared_again_after_two_silent_horizons() {
@@ -556,14 +556,18 @@ async fn s9_a_lost_declaration_is_declared_again_after_two_silent_horizons() {
                     after >= Duration::from_secs(2),
                     "two horizons first: {after:?}"
                 );
-                assert_eq!(sub.redeclared(), 1);
+                assert_eq!(
+                    (sub.redeclared(), sub.repaired()),
+                    (1, 1),
+                    "{case}: declared again, its repair beside it"
+                );
                 let before = heard.load(Ordering::SeqCst);
                 tokio::time::sleep(Duration::from_millis(1000)).await;
                 assert!(heard.load(Ordering::SeqCst) > before, "it goes on crossing");
                 assert_eq!(
-                    sub.redeclared(),
-                    1,
-                    "a stream that crosses is not re-declared"
+                    (sub.redeclared(), sub.repaired()),
+                    (1, 1),
+                    "a stream that crosses is not re-declared, and gains no repair"
                 );
             }
             (Lost::Subscriber, true) => {
@@ -572,14 +576,6 @@ async fn s9_a_lost_declaration_is_declared_again_after_two_silent_horizons() {
                 assert_eq!(sub.redeclared(), 0, "{case}: never declared again");
             }
             (Lost::KeyExpr, _) => {
-                tokio::time::sleep(Duration::from_millis(1500)).await;
-                assert!(sub.redeclared() >= 1, "{case}: declared again");
-                assert_eq!(sub.repaired(), 0, "{case}: not yet repaired");
-                assert_eq!(
-                    heard.load(Ordering::SeqCst),
-                    0,
-                    "{case}: a lost DeclareKeyExpr is not declared again on this transport"
-                );
                 let deadline = Instant::now() + common::SETTLE;
                 while heard.load(Ordering::SeqCst) == 0 {
                     assert!(
@@ -591,13 +587,13 @@ async fn s9_a_lost_declaration_is_declared_again_after_two_silent_horizons() {
                 }
                 let after = t.elapsed();
                 assert!(
-                    after >= Duration::from_secs(4),
-                    "{case}: four horizons first: {after:?}"
+                    after >= Duration::from_secs(2),
+                    "{case}: two horizons first: {after:?}"
                 );
                 assert_eq!(
                     (sub.redeclared(), sub.repaired()),
                     (1, 1),
-                    "{case}: declared again, then repaired once"
+                    "{case}: declared again, and repaired once beside it"
                 );
             }
         }
@@ -641,18 +637,18 @@ async fn level_and_trip_owner(ep: &str) -> (zenkey::Service, tokio::task::JoinHa
 /// stream and of an event, behind one far router, which attaches through
 /// the proxy. The far router declared the keys' prefixes with a first
 /// subscription, and the proxy drops every batch it sends for 1.5 s while
-/// the readers subscribe, the second 0.5 s after the first: their
+/// the readers subscribe, the second 1 s after the first: their
 /// router's `DeclareSubscriber`s.
-/// - **Nothing for two horizons**, then each subscription is declared
-///   again, the event's beside the stream's, and still nothing: the far
-///   router holds the other reader's, and sends nothing.
-/// - **At four horizons** the first reader's repairs cross,
-///   `…/stream/level$*` and `…/events/trip$*/*`, new at the far router, and
-///   both readers hear the stream and the event from then on, each sample
-///   once. The second reader, hearing again before its own four horizons,
-///   declares no repair.
+/// - **Nothing for two horizons.** Then the first reader declares each
+///   subscription again, the event's beside the stream's. That crosses
+///   nothing: the far router holds the other reader's, and sends nothing.
+/// - **Its repairs, declared beside them** (core 0.123, #1189), cross:
+///   `…/stream/level$*` and `…/events/trip$*/*`, new at the far router.
+///   Both readers hear the stream and the event from then on, each sample
+///   once. The second reader, hearing before its own two horizons,
+///   declares nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn s9_two_readers_behind_one_far_router_are_repaired_after_four_silent_horizons() {
+async fn s9_two_readers_behind_one_far_router_are_repaired_after_two_silent_horizons() {
     use std::sync::Mutex;
     use zenkey::consumer::Consumer;
     let (_ra, ep) = router(None).await;
@@ -681,12 +677,16 @@ async fn s9_two_readers_behind_one_far_router_are_repaired_after_four_silent_hor
     let contract = Arc::new(contract("faced.v1"));
     type Heard = Arc<Mutex<Vec<(Duration, String)>>>;
     let t = Instant::now();
+    // When the first reader began to subscribe: it declares nothing again
+    // before two horizons from here.
+    let mut first_began = None;
     let mut readers = Vec::new();
     for i in 0..2 {
         if i == 1 {
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            tokio::time::sleep(Duration::from_millis(1000)).await;
         }
         let session = client(&ep_b).await;
+        first_began.get_or_insert_with(Instant::now);
         let consumer = Consumer::for_tool(
             &session,
             Arc::clone(&contract),
@@ -715,19 +715,30 @@ async fn s9_two_readers_behind_one_far_router_are_repaired_after_four_silent_hor
             .unwrap();
         readers.push((session, s_level, s_trip, levels, trips));
     }
-    tokio::time::sleep(Duration::from_millis(3500)).await;
+    tokio::time::sleep(Duration::from_millis(1800).saturating_sub(t.elapsed())).await;
     assert!(
         link.lost_up() >= 1,
         "the far router's declarations were lost"
     );
-    for (_, s_level, s_trip, levels, trips) in &readers {
-        assert!(
-            levels.lock().unwrap().is_empty() && trips.lock().unwrap().is_empty(),
-            "nothing for three horizons and a half"
-        );
-        assert_eq!(s_level.redeclared(), 1, "declared again once");
-        assert_eq!(s_trip.redeclared(), 1, "the event's beside it");
-        assert_eq!((s_level.repaired(), s_trip.repaired()), (0, 0));
+    // Read first, then ask whether it was still early: on a runner that
+    // took two horizons to set the readers up, the first has declared
+    // again by now, rightly, and this check says nothing.
+    let early: Vec<_> = readers
+        .iter()
+        .map(|(_, s_level, s_trip, levels, trips)| {
+            (
+                levels.lock().unwrap().len() + trips.lock().unwrap().len(),
+                (s_level.redeclared(), s_trip.redeclared()),
+                (s_level.repaired(), s_trip.repaired()),
+            )
+        })
+        .collect();
+    if first_began.expect("a first reader").elapsed() < Duration::from_secs(2) {
+        for (heard, redeclared, repaired) in early {
+            assert_eq!(heard, 0, "nothing before two horizons");
+            assert_eq!(redeclared, (0, 0));
+            assert_eq!(repaired, (0, 0));
+        }
     }
     eventually("both readers hear the stream and the event", || async {
         readers.iter().all(|(_, _, _, levels, trips)| {
@@ -738,19 +749,25 @@ async fn s9_two_readers_behind_one_far_router_are_repaired_after_four_silent_hor
     for (i, (_, s_level, s_trip, levels, trips)) in readers.iter().enumerate() {
         let levels = levels.lock().unwrap();
         assert!(
-            levels[0].0 >= Duration::from_secs(4),
-            "four horizons first: {:?}",
+            levels[0].0 >= Duration::from_secs(2),
+            "two horizons first: {:?}",
             levels[0].0
         );
-        assert!(trips.lock().unwrap()[0].0 >= Duration::from_secs(4));
+        assert!(trips.lock().unwrap()[0].0 >= Duration::from_secs(2));
         // Each sample once: the counter only rises.
         let n: Vec<u64> = levels.iter().map(|(_, v)| v.parse().unwrap()).collect();
         assert!(n.windows(2).all(|w| w[0] < w[1]), "each once: {n:?}");
-        assert_eq!((s_level.redeclared(), s_trip.redeclared()), (1, 1));
-        let repairs = if i == 0 { (1, 1) } else { (0, 0) };
+        // The first reader's repairs serve both: the second heard before
+        // its own two horizons, and declared nothing.
+        let once = if i == 0 { (1, 1) } else { (0, 0) };
+        assert_eq!(
+            (s_level.redeclared(), s_trip.redeclared()),
+            once,
+            "reader {i}"
+        );
         assert_eq!(
             (s_level.repaired(), s_trip.repaired()),
-            repairs,
+            once,
             "the first reader's repairs serve both"
         );
     }

@@ -13,6 +13,21 @@ profile has a directory because it carries its own fixtures and
 scenarios; this text carries none: its evidence is the core's
 `conformance/` and `scenarios/`, and the profiles'.
 
+## 0.40 — 2026-12-08: §7.5: a tool declares a scope's repair beside the declaration again, as core 0.123 says (#1189)
+
+Core 0.123 moves §8.5's repair subscription to the same two horizons of
+silence as the declaration again. This is a tool's half.
+
+**What changed.**
+- **§7.5, "Declaring again after silence."** A tool's SHOULD declares a
+  scope again after two silent horizons, and its repair beside it, where
+  it repaired when two more passed.
+- **"What a scope costs"** says so too.
+
+**Deliberately not changed.** What a tool concludes of a scope declared
+again or repaired: silence still. The text stays written against core
+0.108: §8.5's rule is cited, not restated.
+
 ## 0.39 — 2026-11-29: §7.5: a tool repairs a scope that declaring again did not, and declares an event's again beside the others, as core 0.121 says (#1185)
 
 0.23.0's release-candidate soak (#1186) found a far reader's

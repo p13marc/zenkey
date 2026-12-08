@@ -880,8 +880,13 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   undeclared), and a failed declaration is counted
   (`Redeclaring::failed`, `Subscription::redeclare_failed`) and warned of
   once a horizon per slot; its unit test refuses declarations through a
-  `cfg(test)` counter (`Inner::refuse`). #1185 (core 0.121 §8.5): a slot
-  due again after its re-declaration declares a repair instead,
+  `cfg(test)` counter (`Inner::refuse`). #1189 (core 0.123 §8.5): a
+  run's first time due declares the slot again and its next repair
+  beside it (`What::Declare { old, beside }`, `Done::Declared(sub,
+  beside)`; a repair that fails there is counted and left for the next
+  time due, and a declaration that fails skips it), where 0.121 waited
+  two more horizons for the repair. #1185 (core 0.121 §8.5): a slot
+  due again after its re-declaration declares one more repair instead,
   `link::repair_key(key, n)` (`$*` in the literal prefix's last chunk,
   each later one a character further left, up to `link::REPAIRS` = 3,
   then re-declared again), kept in the slot (`repairs`) until it is
