@@ -787,12 +787,14 @@ class Report:
 
 #: §2.16 (0.7, 0.8), "A key's first answer": neither "splits by its reason,
 #: in two closed lists". The reader's own sight, "which time or the next
-#: read settles", is these ten, `silent` among them since 0.8 (F-141);
+#: read settles", is these eleven, `silent` among them since 0.8 (F-141) and
+#: `unconfirmed` since 0.15 ("a value its heartbeat has not vouched for yet");
 #: "any other reason … MAY be reported". zk2py's reporter reports no first
 #: neither, so it needs neither list; the readings family checks that every
 #: neither reason its judge gives is on exactly one.
 READER_SIGHT = frozenset({"incomplete", "presence_incomplete", "no_descriptor", "not_read", "nothing_crossed",
-                          "silent", "clock_untrusted", "listened_too_short", "near_horizon", "no_observation"})
+                          "silent", "clock_untrusted", "listened_too_short", "unconfirmed", "near_horizon",
+                          "no_observation"})
 
 
 def first_neither_list(reason: str) -> str:

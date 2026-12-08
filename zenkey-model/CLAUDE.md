@@ -842,6 +842,20 @@ reads, every refusal; every accepted read writes back).
   `spec/conformance/calls/` (`call_attachments`, `call_deadlines`); the
   fixtures were computed by two Python readings kept out of the repo.
 
+- **A put with no time across a face** (#1213's rest; `freshness.v2` 0.16
+  §2.5, `freshness.v1` 0.8 §2.5). `View::put_unconfirmed` is
+  `View::mutation` with `Arrived::NoTime`: the value and stamp are taken,
+  the confirmation that stood is kept, and with none `Held::waiting` is
+  set at the first such put (a late put keeps a wait and starts none; a
+  put in time and a delete end it). `View::last` gives
+  `Last::Unconfirmed(now − waiting)` for a member with a wait and no
+  confirmation, which `judge` reads after the `!complete` arm:
+  `Unobservable`/`Reason::Unconfirmed` at age ≤ ttl, then rule 4's
+  stale. A heartbeat in time that vouches confirms it as any member.
+  `Evidence::confirms_vouched` is `late.json`'s `confirms_followed`.
+  `tests/profiles.rs` reads `judgements.json`'s `last: {kind:
+  unconfirmed, age_s}`, `apply.json`'s `put.unconfirmed` and
+  `check.last: {unconfirmed: at}` (58 cases, 7 unconfirmed puts).
 - **`clocks_unstated`** (`link.v2` 0.36 §2.22; #1218). `plan_face` warns
   at `clocks_agree` when a v2 face states no `clocks_agree`
   (`Face::clocks_stated`, false for v1 and for a hand-built face) and its

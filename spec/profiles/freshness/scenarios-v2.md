@@ -419,3 +419,47 @@ it from 2.5 s on.
      B counts none.
 4. Both judge `status` fresh, each by a heartbeat in time. A's count of
    late heartbeats no longer rises.
+
+## §10 A put a face held (§2.5, §2.9; link.v2 §2.22)
+
+**Setup.** §9's: two routers and a link the runner can stall, the owner
+at R1, and two subscribers at R2 that follow `state/status`. A's face
+states `clocks_agree = true`, and B's states none. `status`'s ttl is 2 s.
+The owner's session stamps nothing, and neither router stamps a put it
+routes (`timestamping` off at both, as a deployment that pays for each
+byte across the face runs them, [`../link/v2.md`](../link/v2.md) §2.18).
+So a put reaches A and B with no time.
+
+**Steps.**
+1. The owner withholds its vouch for `status`, then puts `status` =
+   `up`. A and B each receive the put, and judge `status`.
+2. 2.5 s later, each judges `status` again.
+3. The owner vouches for `status`. A and B each read a heartbeat that
+   confirms it, and judge `status`.
+4. The link stalls for 6 s, less than the transport's lease. 1 s into
+   the stall the owner puts `status` = `down`. 1.5 s in, it withdraws
+   its vouch.
+5. The link heals. A and B each receive the put the link held, and
+   judge `status` once they have read a heartbeat written after the
+   vouch was withdrawn.
+6. The owner vouches for `status` again. A and B each judge `status`.
+
+**Expected.**
+1. Both hold `up`.
+   - **A** takes the put as no confirmation, and counts it. It judges
+     `status` **unobservable**, `unconfirmed`: a value, and a heartbeat
+     may yet vouch for it.
+   - **B** confirms `status` by the put at its arrival, and judges it
+     **fresh**. B counts none.
+2. No heartbeat vouched for `status`. Both judge it **stale**: A's wait
+   of one ttl has run out, and B's put is older than ttl.
+3. Both judge `status` fresh, by a heartbeat in time.
+5. Both hold `down`, written 5 s before it arrived.
+   - **A** takes the put as no confirmation, and counts a second. Its
+     last confirmation is step 3's, more than 6 s old: it judges
+     `status` **stale**. It read at least one held heartbeat late.
+   - **B** confirms `status` by the put at its arrival, and judges it
+     **fresh**, though its owner wrote it 5 s before and vouches for it
+     no more. B counts none.
+6. Both judge `status` fresh, each by a heartbeat in time. A's count of
+   puts taken as no confirmation stays at two.

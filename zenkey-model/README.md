@@ -41,6 +41,19 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 
 ## Changes since 0.26
 
+- **A put with no time across a face** (`freshness.v2` 0.16 §2.5,
+  `freshness.v1` 0.8 §2.5, [#1213](https://git.marcpardo.eu/marcpardo/zenkey/issues/1213)).
+  - `freshness::View::put_unconfirmed` takes the value and the stamp of a
+    put with no time, and no confirmation. The member's age runs on from
+    its last confirmation. With none, it waits from its first such put.
+  - `freshness::Last::Unconfirmed(age)` is that wait, and `judge` reads
+    it after rules 1 to 3: `Unobservable`, `Reason::Unconfirmed`, while
+    the age is ttl or less, and rule 4's stale after.
+  - `Evidence::confirms_vouched` says whether a delivery read so confirms
+    a member its heartbeat vouches for: neither `Late` nor `NoTime` does.
+  - **Breaking:** `Last` and `Reason` each gain a variant, so a `match`
+    over either without a wildcard arm needs one more.
+
 - **A face that says nothing of the clocks is told** (`link.v2` 0.36
   §2.22, #1218). The plan warns `Code::ClocksUnstated`, at
   `clocks_agree`, of a link.v2 face that states no `clocks_agree` and

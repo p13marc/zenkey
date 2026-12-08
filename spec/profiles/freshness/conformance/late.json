@@ -1,5 +1,5 @@
 {
-  "description": "freshness.v1 §2.5, \"A late delivery\", and freshness.v2 §2.5, \"A late heartbeat\": what one delivery's own time says of it to a subscriber. Written by an independent reading of the text (Python, standard library), checked by a second, never blessed. `word`: whether the subscriber reads across a face whose policy states `clocks_agree = true` (link.v2 §2.22). `kind` and `annotations`: the resource whose member the delivery would confirm, read as horizons.json reads them; for a heartbeat, the collection. `time_ms`: the instant the delivery carries, in milliseconds since the Unix epoch (a put's or a sample's Zenoh timestamp, a frame's last record's time or a heartbeat's time, under the deployment epoch), or `null` for a delivery that carries none: no timestamp, the unknown time, the ahead time. `clock`: the subscriber's clock at the delivery's arrival, in milliseconds since the Unix epoch, or `unknown` or `ahead` for a clock it cannot trust (unknown by its application's word, or held ahead by its clock guard). `tolerance_ms`: the delta. `expect.evidence` is the first of these that answers: `no_word` (no such face: the time takes no part); `no_horizon` (the resource has no horizon above 0: nothing is late); `no_time`; `clock_untrusted` (it refuses nothing, and counts the delivery); then `late`, its time behind the clock by more than ttl plus the delta, in whole milliseconds, or `in_time`, behind by that much or less, or ahead. `expect.confirms` is false for `late` alone: under every other reading the delivery confirms at its arrival, as it does with no word.",
+  "description": "freshness.v1 §2.5, \"A late delivery\", and freshness.v2 §2.5, \"A late heartbeat\": what one delivery's own time says of it to a subscriber. Written by an independent reading of the text (Python, standard library), checked by a second, never blessed. `word`: whether the subscriber reads across a face whose policy states `clocks_agree = true` (link.v2 §2.22). `kind` and `annotations`: the resource whose member the delivery would confirm, read as horizons.json reads them; for a heartbeat, the collection. `time_ms`: the instant the delivery carries, in milliseconds since the Unix epoch (a put's or a sample's Zenoh timestamp, a frame's last record's time or a heartbeat's time, under the deployment epoch), or `null` for a delivery that carries none: no timestamp, the unknown time, the ahead time. `clock`: the subscriber's clock at the delivery's arrival, in milliseconds since the Unix epoch, or `unknown` or `ahead` for a clock it cannot trust (unknown by its application's word, or held ahead by its clock guard). `tolerance_ms`: the delta. `expect.evidence` is the first of these that answers: `no_word` (no such face: the time takes no part); `no_horizon` (the resource has no horizon above 0: nothing is late); `no_time`; `clock_untrusted` (it refuses nothing, and counts the delivery); then `late`, its time behind the clock by more than ttl plus the delta, in whole milliseconds, or `in_time`, behind by that much or less, or ahead. `expect.confirms` is false for `late` alone: under every other reading the delivery confirms at its arrival, as it does with no word. Since freshness.v2 0.16, `expect.confirms_followed` says whether the delivery confirms a member of a collection its subscriber follows by a heartbeat (freshness.v2 §2.5, \"A put with no time\"): false for `late` and for `no_time`, true under every other reading. Under `no_word` the time takes no part, so a put with none confirms there as any other.",
   "cases": [
     {
       "note": "no word from the deployment: the time takes no part, however old (§2.5, \"Where nothing is late\")",
@@ -13,7 +13,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_word",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -28,7 +29,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "in_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -43,7 +45,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "late",
-        "confirms": false
+        "confirms": false,
+        "confirms_followed": false
       }
     },
     {
@@ -58,7 +61,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "in_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -73,7 +77,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "in_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -88,7 +93,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "in_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -103,7 +109,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "late",
-        "confirms": false
+        "confirms": false,
+        "confirms_followed": false
       }
     },
     {
@@ -118,7 +125,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "in_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -133,7 +141,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "in_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -148,7 +157,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "late",
-        "confirms": false
+        "confirms": false,
+        "confirms_followed": false
       }
     },
     {
@@ -163,7 +173,8 @@
       "tolerance_ms": 0,
       "expect": {
         "evidence": "in_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -178,7 +189,8 @@
       "tolerance_ms": 0,
       "expect": {
         "evidence": "late",
-        "confirms": false
+        "confirms": false,
+        "confirms_followed": false
       }
     },
     {
@@ -193,7 +205,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "late",
-        "confirms": false
+        "confirms": false,
+        "confirms_followed": false
       }
     },
     {
@@ -208,7 +221,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": false
       }
     },
     {
@@ -223,7 +237,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "clock_untrusted",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -238,7 +253,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "clock_untrusted",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -253,7 +269,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "clock_untrusted",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -268,7 +285,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_time",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": false
       }
     },
     {
@@ -283,7 +301,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_horizon",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -296,7 +315,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_horizon",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -311,7 +331,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_horizon",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -326,7 +347,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_horizon",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -341,7 +363,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_horizon",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -354,7 +377,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "no_word",
-        "confirms": true
+        "confirms": true,
+        "confirms_followed": true
       }
     },
     {
@@ -369,7 +393,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "late",
-        "confirms": false
+        "confirms": false,
+        "confirms_followed": false
       }
     },
     {
@@ -384,7 +409,8 @@
       "tolerance_ms": 500,
       "expect": {
         "evidence": "late",
-        "confirms": false
+        "confirms": false,
+        "confirms_followed": false
       }
     }
   ]

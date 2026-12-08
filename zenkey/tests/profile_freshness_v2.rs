@@ -1,5 +1,6 @@
-//! `spec/profiles/freshness/scenarios-v2.md` §1–§9 (`freshness.v2`, #978's
-//! F3; §8 is #1110's H3, an owner sending owner heartbeats; §9 is #1213's,
+//! `spec/profiles/freshness/scenarios-v2.md` §1–§10 (`freshness.v2`, #978's
+//! F3; §8 is #1110's H3, an owner sending owner heartbeats; §10 a put with
+//! no time that a face held, #1213's too; §9 is #1213's,
 //! a heartbeat a face held, the last test), one test per section, named
 //! after it. §2's step 6, a candidate's, has a test of its
 //! own, and so have §8's steps 3 and 4, which run a face's plan on R1.
@@ -2914,4 +2915,160 @@ async fn s9_a_heartbeat_a_face_held() {
     tokio::time::sleep(Duration::from_millis(2500)).await;
     assert_eq!(a.deliveries_late(), counted, "4. none late in time");
     assert_eq!(judged(&a), (Verdict::Fresh, Reason::WithinHorizon));
+}
+
+type Puts = Arc<Mutex<Vec<bool>>>;
+
+/// [`listen_across`], recording also each put's [`Delivery::unconfirmed`].
+async fn listen_puts_across(
+    s: &zenoh::Session,
+    far: &zenkey::model::link::FarSide,
+) -> (Subscription, Reads, Puts) {
+    let (reads, puts): (Reads, Puts) = Default::default();
+    let (w, p) = (Arc::clone(&reads), Arc::clone(&puts));
+    let sub = reader(s, "lab/beacon")
+        .across(far)
+        .subscribe_heartbeats(
+            STATUS,
+            move |d: Delivery| p.lock().unwrap().push(d.unconfirmed),
+            move |h: zenkey::consumer::HeartbeatRead| w.lock().unwrap().push(h),
+        )
+        .await
+        .unwrap();
+    (sub, reads, puts)
+}
+
+/// §10: neither the owner's session nor a router stamps a put, so each
+/// carries no time.
+/// Across a face whose policy states `clocks_agree = true` such a put is
+/// taken and confirms nothing: a first value waits for its heartbeat,
+/// unobservable for one ttl and stale after, and a put the link held
+/// through a stall leaves `status` at the age of its last heartbeat.
+/// Across a face that states none each put confirms at its arrival.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s10_a_put_a_face_held() {
+    use zenkey::consumer::HeartbeatSection;
+    const STALL: Duration = Duration::from_secs(6);
+    // Neither router stamps a put it routes, as on a face that pays for
+    // each byte (`link.v2` §2.18): a put reaches A and B with no time.
+    const UNSTAMPED: &[(&str, &str)] = &[("timestamping/enabled", "false")];
+    let (_r1, ep1) = common::router_with(None, UNSTAMPED).await;
+    let link = link_to(&ep1).await;
+    let (_r2, ep2) = common::router_via_with(&link, UNSTAMPED).await;
+    let os = client(&ep1).await;
+    let rs = client(&ep2).await;
+    let (a, a_reads, a_puts) = listen_puts_across(&rs, &far(true)).await;
+    let (b, b_reads, b_puts) = listen_puts_across(&rs, &far(false)).await;
+    let o = owner(&os, "lab/beacon", &[], 0, None).await;
+    matched(o.status.writer()).await;
+    let h = ttl(2);
+    let judged = |sub: &Subscription| verdict(&h, &sub.freshness(STATUS_KEY));
+    let fresh = (Verdict::Fresh, Reason::WithinHorizon);
+    let stale = (Verdict::Stale, Reason::BeyondHorizon);
+    let got = |puts: &Puts| puts.lock().unwrap().clone();
+
+    // 1. A first value, its owner's vouch withheld: with the word it
+    // waits for a heartbeat, and without it the put confirms.
+    o.status.set_vouched(false);
+    o.status.put("up").await.unwrap();
+    eventually("the put reaches both", || async {
+        got(&a_puts).len() == 1 && got(&b_puts).len() == 1
+    })
+    .await;
+    assert_eq!(
+        (got(&a_puts), got(&b_puts)),
+        (vec![true], vec![false]),
+        "1. A takes the put as no confirmation, and B as one"
+    );
+    assert_eq!(
+        judged(&a),
+        (Verdict::Unobservable, Reason::Unconfirmed),
+        "1. a value, and a heartbeat may yet vouch for it"
+    );
+    assert_eq!(judged(&b), fresh, "1. with no word the put confirms");
+    assert_eq!(
+        (a.deliveries_unconfirmed(), b.deliveries_unconfirmed()),
+        (1, 0)
+    );
+    assert_eq!(a.deliveries_late(), 0, "1. a put with no time is not late");
+
+    // 2. One ttl on, no heartbeat has vouched for it: stale to both.
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(judged(&a), stale, "2. A's wait of one ttl has run out");
+    assert_eq!(judged(&b), stale, "2. B's put is older than ttl");
+
+    // 3. The owner vouches: a heartbeat in time confirms across both.
+    o.status.set_vouched(true);
+    for sub in [&a, &b] {
+        eventually("a heartbeat confirms status", || async {
+            judged(sub) == fresh
+        })
+        .await;
+    }
+
+    // 4. The link stalls. 1 s in the owner puts `down`, and 1.5 s in it
+    // vouches for status no more.
+    link.stall();
+    let stalled = Instant::now();
+    let (a_before, b_before) = (a_reads.lock().unwrap().len(), b_reads.lock().unwrap().len());
+    until(stalled, Duration::from_secs(1)).await;
+    o.status.put("down").await.unwrap();
+    until(stalled, Duration::from_millis(1500)).await;
+    o.status.set_vouched(false);
+    until(stalled, STALL).await;
+    assert_eq!(got(&a_puts).len(), 1, "4. nothing crosses a stalled link");
+
+    // 5. The link heals: the put it held arrives, 5 s after it was
+    // written, among the heartbeats it held.
+    link.heal();
+    let cleared =
+        |r: &zenkey::consumer::HeartbeatRead| r.section == HeartbeatSection::Confirmed(Vec::new());
+    for (reads, before, puts) in [(&a_reads, a_before, &a_puts), (&b_reads, b_before, &b_puts)] {
+        eventually(
+            "the held put, and a heartbeat written after the vouch went",
+            || async {
+                got(puts).len() == 2 && reads.lock().unwrap()[before..].iter().any(cleared)
+            },
+        )
+        .await;
+    }
+    let (a_judged, b_judged) = (judged(&a), judged(&b));
+    assert_eq!(
+        (got(&a_puts), got(&b_puts)),
+        (vec![true, true], vec![false, false]),
+        "5. the held put confirms nothing to A"
+    );
+    assert_eq!(
+        a_judged, stale,
+        "5. A's last confirmation is step 3's, before the stall"
+    );
+    assert!(
+        a.confirmed(STATUS_KEY).is_none_or(|c| c < stalled),
+        "5. no heartbeat confirmed the held value to A"
+    );
+    assert_eq!(a.deliveries_unconfirmed(), 2, "5. counted");
+    assert!(
+        a.deliveries_late() >= 1,
+        "5. and the heartbeats held before the vouch went are late"
+    );
+    assert_eq!(
+        b_judged, fresh,
+        "5. with no word, a put written 5 s before confirms at its arrival"
+    );
+    assert_eq!(
+        (b.deliveries_unconfirmed(), b.deliveries_late()),
+        (0, 0),
+        "5. B reads no time"
+    );
+
+    // 6. The owner vouches again: a heartbeat in time confirms the value
+    // the put brought, across both.
+    o.status.set_vouched(true);
+    for sub in [&a, &b] {
+        eventually("the next heartbeat confirms status", || async {
+            judged(sub) == fresh
+        })
+        .await;
+    }
+    assert_eq!(a.deliveries_unconfirmed(), 2, "6. no put since");
 }

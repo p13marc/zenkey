@@ -38,6 +38,13 @@
 //! ([`Last::Late`], [`View::put_late`]), and a late heartbeat's section
 //! reads [`SectionRead::Late`] ([`View::apply_across`]).
 //! `conformance/late.json` pins the check.
+//!
+//! **A put with no time** (#1213; v2 §2.5): across such a face, a put
+//! with no time of a member a heartbeat vouches for is no confirmation
+//! either ([`Evidence::confirms_vouched`], [`View::put_unconfirmed`]).
+//! Its heartbeat confirms it, read by its time. Until one does, a member
+//! with no earlier confirmation is [`Last::Unconfirmed`]: unobservable
+//! for one ttl, then stale.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -336,6 +343,13 @@ pub enum Last {
     /// (§2.5, "A late delivery"). It is read as a last delivery older than
     /// ttl: rule 4, stale.
     Late,
+    /// A value, and no confirmation yet: across such a face, a put with
+    /// no time showed a member that a heartbeat vouches for, and no
+    /// heartbeat in time has vouched for it since (`freshness.v2` §2.5,
+    /// "A put with no time"). How long ago the first such put arrived. It
+    /// is unobservable for one ttl, the wait for a heartbeat, and stale
+    /// after.
+    Unconfirmed(Duration),
 }
 
 /// What a delivery's own time says of it (§2.5, "A late delivery";
@@ -382,6 +396,17 @@ impl Evidence {
     #[must_use]
     pub const fn confirms(self) -> bool {
         !matches!(self, Self::Late)
+    }
+
+    /// Whether the delivery confirms a member that a heartbeat vouches
+    /// for, one of a collection its reader follows (`freshness.v2` §2.5,
+    /// "A put with no time"): not [`Evidence::Late`], and not
+    /// [`Evidence::NoTime`] either. Across a face that holds traffic, a
+    /// put with no time says nothing of when it was written, and the
+    /// member's heartbeat does.
+    #[must_use]
+    pub const fn confirms_vouched(self) -> bool {
+        !matches!(self, Self::Late | Self::NoTime)
     }
 }
 
@@ -600,6 +625,9 @@ pub enum Reason {
     NearHorizon,
     /// Unobservable: no observation to judge.
     NoObservation,
+    /// Unobservable: a value no confirmation has followed yet, within one
+    /// ttl of its arrival ([`Last::Unconfirmed`]).
+    Unconfirmed,
     /// Not asked: no horizon (§2.3).
     NoHorizon,
     /// Not this profile's: an event or an operation (§2.2).
@@ -628,6 +656,7 @@ impl Reason {
             Self::ClockDisagrees => "clock_disagrees",
             Self::NearHorizon => "near_horizon",
             Self::NoObservation => "no_observation",
+            Self::Unconfirmed => "unconfirmed",
             Self::NoHorizon => "no_horizon",
             Self::Kind => "kind",
             Self::LastKnown => "last_known",
@@ -656,6 +685,10 @@ impl Reason {
             Self::ClockDisagrees => "the stamp is ahead of this reader's clock beyond the delta",
             Self::NearHorizon => "the age is within the delta of the horizon",
             Self::NoObservation => "nothing was observed",
+            Self::Unconfirmed => {
+                "its value arrived with no time across a face that holds traffic, and no \
+                 heartbeat has vouched for it yet"
+            }
             Self::NoHorizon => "no freshness.ttl_s, so freshness is not asked",
             Self::Kind => "an event or an operation has no freshness",
             Self::LastKnown => "an archive's last-known value is never current",
@@ -725,6 +758,8 @@ pub fn judge(h: &Horizon, o: &Observation) -> Judged {
         ) => match last {
             Some(Last::Put(a)) if a <= ttl => Judged::new(V::Fresh, R::WithinHorizon),
             _ if !complete => Judged::new(V::Unobservable, R::Incomplete),
+            // v2 §2.5, "A put with no time": the wait for a heartbeat.
+            Some(Last::Unconfirmed(a)) if a <= ttl => Judged::new(V::Unobservable, R::Unconfirmed),
             Some(_) => Judged::new(V::Stale, R::BeyondHorizon),
             None if listened > ttl => Judged::new(V::Stale, R::NoDelivery),
             None => Judged::new(V::Unobservable, R::ListenedTooShort),
@@ -829,6 +864,19 @@ impl Arrival for crate::timing::Mono {
     }
 }
 
+/// How a mutation reached a [`View`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arrived {
+    /// A put in time, or one read under no face's word: a confirmation.
+    Put,
+    /// A put that arrived late (v1 §2.5).
+    Late,
+    /// A put that carried no time, across a face on the deployment's word
+    /// (v2 §2.5).
+    NoTime,
+    Delete,
+}
+
 /// One member as a [`View`] holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Held<T> {
@@ -845,6 +893,11 @@ struct Held<T> {
     since: Option<T>,
     /// The last heartbeat that vouched for it, since its last mutation.
     confirmed: Option<T>,
+    /// Where its wait for a confirmation runs from: the first put with no
+    /// time since it was last confirmed by a delivery or put anew after a
+    /// delete (v2 §2.5, "A put with no time"). `None` once a put in time
+    /// arrived.
+    waiting: Option<T>,
 }
 
 impl<T: Arrival> Held<T> {
@@ -1116,7 +1169,7 @@ impl<T: Arrival> View<T> {
     /// carried none). A key of no collection is not held, and a put older
     /// than the one held within one run is not taken.
     pub fn put(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, false, false, at);
+        self.mutation(key, stamp, Arrived::Put, at);
     }
 
     /// A put of `key` heard at `at` that arrived late (v1 §2.5, "A late
@@ -1126,16 +1179,28 @@ impl<T: Arrival> View<T> {
     /// stood before it; with none, the member is [`Last::Late`] until a
     /// heartbeat confirms it or a put arrives in time.
     pub fn put_late(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, false, true, at);
+        self.mutation(key, stamp, Arrived::Late, at);
+    }
+
+    /// A put of `key` heard at `at` that carried no time, by a reader
+    /// across a face on the deployment's word (v2 §2.5, "A put with no
+    /// time"): the view takes its value and its stamp as [`View::put`]
+    /// does, so a digest counts it, and it is no confirmation. The
+    /// member's age runs on from the confirmation that stood before it;
+    /// with none, the member is [`Last::Unconfirmed`], its wait counted
+    /// from the first such put, until a heartbeat in time vouches for it
+    /// or a put arrives in time.
+    pub fn put_unconfirmed(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
+        self.mutation(key, stamp, Arrived::NoTime, at);
     }
 
     /// A delete of `key` heard at `at`, with its in-band stamp where its
     /// attachment carried one.
     pub fn delete(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, true, false, at);
+        self.mutation(key, stamp, Arrived::Delete, at);
     }
 
-    fn mutation(&mut self, key: &str, stamp: Option<Stamp>, deleted: bool, late: bool, at: T) {
+    fn mutation(&mut self, key: &str, stamp: Option<Stamp>, how: Arrived, at: T) {
         let Some(k) = crate::heartbeat::base_relative(key) else {
             return;
         };
@@ -1149,23 +1214,31 @@ impl<T: Arrival> View<T> {
         {
             return;
         }
-        // A late put restarts no age: the confirmation of the value held
-        // before it stands, where one was held live.
-        let since = if late {
-            held.filter(|h| !h.deleted)
-                .and_then(Held::last_confirmation)
-        } else {
-            Some(at)
+        let live = held.filter(|h| !h.deleted);
+        // A put that is no confirmation restarts no age: the confirmation
+        // of the value held before it stands, where one was held live.
+        let since = match how {
+            Arrived::Put | Arrived::Delete => Some(at),
+            Arrived::Late | Arrived::NoTime => live.and_then(Held::last_confirmation),
+        };
+        // A member with no confirmation waits for a heartbeat, from the
+        // first put with no time: a late put changes nothing of the wait.
+        let waiting = match how {
+            _ if since.is_some() => None,
+            Arrived::Put | Arrived::Delete => None,
+            Arrived::Late => live.and_then(|h| h.waiting),
+            Arrived::NoTime => live.and_then(|h| h.waiting).or(Some(at)),
         };
         self.members.insert(
             k.to_owned(),
             Held {
                 collection,
                 stamp,
-                deleted,
+                deleted: how == Arrived::Delete,
                 at,
                 since,
                 confirmed: None,
+                waiting,
             },
         );
     }
@@ -1196,6 +1269,7 @@ impl<T: Arrival> View<T> {
                         at,
                         since: Some(at),
                         confirmed: None,
+                        waiting: None,
                     },
                 );
             }
@@ -1547,9 +1621,10 @@ impl<T: Arrival> View<T> {
         Some(if h.deleted {
             Last::Delete(now.since(h.at))
         } else {
-            match h.last_confirmation() {
-                Some(c) => Last::Put(now.since(c)),
-                None => Last::Late,
+            match (h.last_confirmation(), h.waiting) {
+                (Some(c), _) => Last::Put(now.since(c)),
+                (None, Some(w)) => Last::Unconfirmed(now.since(w)),
+                (None, None) => Last::Late,
             }
         })
     }
@@ -1875,9 +1950,9 @@ fn iface_of(key: &str) -> Option<crate::grammar::IfaceId> {
 pub fn confirmed_last(delivered: Option<Last>, heartbeat: Option<Duration>) -> Option<Last> {
     match (delivered, heartbeat) {
         (Some(Last::Put(a)), Some(h)) => Some(Last::Put(a.min(h))),
-        // A value that only late deliveries showed is confirmed by the
-        // heartbeat that vouches for it.
-        (None | Some(Last::Late), Some(h)) => Some(Last::Put(h)),
+        // A value that only late deliveries showed, or puts with no time,
+        // is confirmed by the heartbeat that vouches for it.
+        (None | Some(Last::Late | Last::Unconfirmed(_)), Some(h)) => Some(Last::Put(h)),
         (d, _) => d,
     }
 }

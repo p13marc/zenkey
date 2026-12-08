@@ -534,6 +534,7 @@ def _freshness_observation(o: dict[str, Any]):
         # text 0.7: `{"kind": "late"}` has no age
         return f.Subscription(f.seconds_to_ns(o["listened_s"]), bool(o.get("complete", True)),
                               None if last is None else f.Delivery("late") if last["kind"] == "late"
+                              # text 0.8: `unconfirmed` has the age of its first put with no time
                               else f.Delivery(last["kind"], f.seconds_to_ns(last["age_s"])))
     if o["via"] == "get":
         reply, clock = o.get("reply"), o.get("clock") or {"trusted": False}
@@ -612,8 +613,9 @@ def _freshness_late(path: Path) -> list[Result]:
     for i, c in enumerate(_load_json(path)["cases"]):
         e = freshness.evidence(c["word"], c["kind"], c["annotations"], c["time_ms"], c["clock"], c["tolerance_ms"])
         seen.add(e)
-        out.append(_check(f"late.json {i}: {c['note']}", {"evidence": e, "confirms": freshness.confirms(e)},
-                          c["expect"]))
+        out.append(_check(f"late.json {i}: {c['note']}",
+                          {"evidence": e, "confirms": freshness.confirms(e),
+                           "confirms_followed": freshness.confirms_followed(e)}, c["expect"]))
     out.append(_check("late.json: every reading has a case", sorted(seen), sorted(freshness.EVIDENCE)))
     return out
 
@@ -2696,6 +2698,10 @@ def _first_neither_cases() -> list[tuple[str, Any, Any]]:
         ("near_horizon", R("present", lists, observations=[get(age=899.8)], latest="firing"), std, sight),
         ("listened_too_short", R("present", lists, observations=[sub(age=None, listened=10)], latest="firing"),
          std, sight),
+        # 0.15: "a value its heartbeat has not vouched for yet"
+        ("unconfirmed", R("present", lists,
+                          observations=[fr.Subscription(1200 * fr.NS, True, fr.Delivery("unconfirmed", 10 * fr.NS))],
+                          latest="firing"), std, sight),
         ("not_a_horizon", R("present", lists, observations=[sub()], latest="firing"), invalid, other),
     ]
     label = "alarms.v1 0.8 §2.16, a key's first answer"
@@ -2708,9 +2714,10 @@ def _first_neither_cases() -> list[tuple[str, Any, Any]]:
                      "list": got_list},
                     {"answer_neither": True, "reason": want, "list": want_list}))
     reasons = [t[0] for t in table]
-    out.append((f"{label}: the table holds twenty distinct reasons, and its reader's-sight ones are 0.8's ten",
+    out.append((f"{label}: the table holds twenty-one distinct reasons, and its reader's-sight ones are 0.15's "
+                "eleven, 0.8's ten and `unconfirmed`",
                 {"distinct": len(set(reasons)), "sight": sorted(r for r, _, _, lst in table if lst == sight)},
-                {"distinct": 20, "sight": sorted(alarms.READER_SIGHT)}))
+                {"distinct": 21, "sight": sorted(alarms.READER_SIGHT)}))
     return out
 
 
@@ -5414,6 +5421,17 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                   ["max_outage_s     = 5", "clocks_agree     = false"],
                   ["max_outage_s     = 5", "clocks_agree     = true"]],
                  [[], ["radio clocks_agree"], [], []], [None, True]]))
+    out.append(("link.v2 0.37 (#1213): §2.22 says with freshness.v2 0.16 that across a face whose clocks agree a put "
+                "with no time confirms nothing of a member of a collection its reader follows, and confirms at its "
+                "arrival elsewhere; no fixture of link's moves",
+                missing(l2, "- **Of a member of a collection the reader follows, it confirms\n    nothing** "
+                            "(`freshness.v2` §2.5).",
+                        "- **Elsewhere it confirms at its arrival:** a plain stream's sample,",
+                        "So does one with no time, but for a put\n  of a followed member (below)")
+                + missing(llog, "## link.v2 0.37 — 2026-12-08: §2.22: across a face whose clocks agree, a put with no "
+                                "time confirms nothing of a followed member (#1213)",
+                          "- **No plan moves, and no fixture.** The rule is a reader's."),
+                []))
     out.append(("link.v2 0.25's transport cases (zk2py agrees with each): 32 is case 3's configuration, nothing "
                 "stated, under zenoh-1.10.2, which is case 4's policy with its binding moved: case 4's emit and its "
                 "three findings, transport_differs and wait_under_lease at wait_before_close and face_timestamping; "
@@ -7008,19 +7026,20 @@ def _round124_readings(root: Path) -> list[tuple[str, Any, Any]]:
     v2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", v2t)
     obs_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", obs)
     f2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", f2)
-    out.append(("core 0.115 or later, observer 0.35 or later (0.36, round 125), alarms.v1 still 0.14, freshness.v2 "
+    out.append(("core 0.115 or later, observer 0.35 or later (0.36, round 125), alarms.v1 at 0.14 then and 0.15 "
+                "since #1213 (`unconfirmed` on §2.16's list), freshness.v2 "
                 "0.12 or later (0.13, round 125), and alarms.v2 at text 0.1 or later, experimental, written against "
-                "core 0.115, using freshness.v2 0.12 and restating alarms.v1 0.14: each header says so, and each "
-                "changelog has its entry",
+                "core 0.115, using freshness.v2 0.12 and restating alarms.v1 0.14 then, 0.15 since alarms.v2 0.3: "
+                "each header says so, and each changelog has its entry",
                 [at is not None and _at_least(at.group(1), "0.115"),
                  v2_at is not None and _at_least(v2_at.group(1), "0.1")]
                 + ([] if obs_at is not None and _at_least(obs_at.group(1), "0.35") else ["observer below 0.35"])
-                + missing(v1t, "| **Text version** | 0.14 (")
+                + missing(v1t, "| **Text version** | 0.15 (")
                 + ([] if f2_at is not None and _at_least(f2_at.group(1), "0.12") else ["freshness.v2 below 0.12"])
                 + missing(v2t, "| **Status** | experimental |",
                           "| **Written against** | core 0.115 ([`../../core.md`](../../core.md)) |",
                           "[`freshness.v2`](../freshness/v2.md), text 0.12",
-                          "It restates [`alarms.v1`](v1.md)'s rules by reference, text 0.14")
+                          "It restates [`alarms.v1`](v1.md)'s rules by reference, text 0.15")
                 + missing(log, "## 0.115 — 2026-11-27: Appendix D and §8.1 name `alarms.v2` (#984)",
                           "- **No rule, and no lint's rule.** The SHOULD of §8.1 is the same SHOULD, with one more "
                           "name. 297 rules.", "- **Observer** stays 0.35.")
@@ -7368,8 +7387,9 @@ def _round98_readings(root: Path) -> list[tuple[str, Any, Any]]:
          + entry("profiles/alarms/CHANGELOG.md", "0.12", "clock ahead")
          + missing(v1, "| **Status** | experimental |")
          # freshness.v1 0.6 (round 107): editorial, no rule; 0.7 (#1213): a
-         # late delivery across a face whose clocks agree
-         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.7 | experimental | none |"),
+         # late delivery across a face whose clocks agree; 0.8 (#1213): the
+         # judgement of an unconfirmed member
+         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.8 | experimental | none |"),
          [True]),
     ]
     # core §4.3 "Ahead" (0.88): what the guard holds is a write that carries a Zenoh timestamp.
@@ -10996,14 +11016,15 @@ def _round113_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "cases 15 to 31, one of them an owner that names none; 37 since freshness.v2 0.11 (round 117), 22 "
                 "with a catalog, cases 15 to 36; 39 since freshness.v2 0.12 (round 120), its last an owner "
                 "heartbeat's, case 38; 55 since freshness.v2 0.15 (#1213), whose sixteen are earlier cases read "
-                "across a face whose clocks agree, six of them with a catalog, cases 49 to 54",
+                "across a face whose clocks agree, six of them with a catalog, cases 49 to 54; 58 since freshness.v2 "
+                "0.16 (#1213), whose three state puts with no time, none with a catalog",
                 [len(cases), owned, [i for i in owned if cases[i]["catalog"] is None]]
                 + missing(flog, "`conformance/apply.json` gains 17 cases over owner heartbeats, beside its 15.",
                           "- **37 cases,** 22 of them over owner heartbeats.",
                           "- `conformance/apply.json` holds 39 cases. Two are new, each an earlier case's first "
                           "heartbeat with its time alone changed to the ahead time: a heartbeat, and W2's owner "
                           "heartbeat."),
-                [55, list(range(15, 37)) + [38] + list(range(49, 55)), [20]]))
+                [58, list(range(15, 37)) + [38] + list(range(49, 55)), [20]]))
 
     # F-548: which checks of the 17 would tell "named within the run" from
     # "every interface it follows". A gap check tells them apart when some
@@ -11313,12 +11334,12 @@ def _round113_readings(root: Path) -> list[tuple[str, Any, Any]]:
     sc = (spec / "profiles" / "freshness" / "scenarios-v2.md").read_text(encoding="utf-8")
     out.append(("F-547, resolved (freshness.v2 0.10, round 115): freshness.v2 cites `[Sc: §8]` six times, three of "
                 "them the owner's MUSTs' one evidence, and scenarios-v2.md holds §1 to §8, where round 113 read §1 to "
-                "§7; its §8 is headed with the rules it runs; §9 since freshness.v2 0.15 (#1213)",
+                "§7; its §8 is headed with the rules it runs; §9 since freshness.v2 0.15 (#1213), §10 since 0.16",
                 [fv.count("`[Sc: §8]`"), re.findall(r"^## §(\d+) ", sc, re.M)]
                 + missing(flog, "`scenarios-v2.md` §8 runs an owner heartbeat on a bus.",
                           "**Answered: F-547, a gap.** `scenarios-v2.md` §8 is in the text")
                 + missing(sc, "## §8 An owner heartbeat (§2.4, §2.5, §2.9; link.v2 §2.9)"),
-                [6, ["1", "2", "3", "4", "5", "6", "7", "8", "9"]]))
+                [6, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]]))
     out.append(("F-550 and F-551, answered by link.v2 0.22 (round 117), each as the text states it and the sentence "
                 "it replaced gone: an owner heartbeat's horizon and its longest put count the listed interfaces that "
                 "have a heartbeat, in §2.9 and in §2.16, and every listed service with a group is weighed against "
@@ -11490,10 +11511,10 @@ def _observer034_readings(root: Path, layouts_contracts: dict[str, Any]) -> list
                   (9, 3, 3, None, None)], envelopes, envelopes, False]))
     apply_cases = _load_json(spec / "profiles" / "freshness" / "conformance" / "apply.json")["cases"]
     out.append(("apply.json at fcc2f65b: 32 cases still then (37 since freshness.v2 0.11, round 117; 39 since "
-                "0.12, round 120; 55 since 0.15, #1213); case 18's "
+                "0.12, round 120; 55 since 0.15, #1213; 58 since 0.16); case 18's "
                 "note reworded, the catalog holding five entries, indices 0 to 4, and 7 past it",
                 [len(apply_cases), "the catalog holds five entries, indices 0 to 4, and 7 is past it"
-                 in apply_cases[18]["note"]], [55, True]))
+                 in apply_cases[18]["note"]], [58, True]))
     s25 = fv.split("### 2.5 A subscriber's age")[1].split("### 2.6")[0]
     out.append(("F-556 to F-559, answered (freshness.v2 0.11, observer 0.35 and core 0.111, round 117), each as the "
                 "text states it: §2.5 says a subscriber without the catalog its owner names reads no group and the "

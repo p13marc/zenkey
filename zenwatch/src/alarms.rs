@@ -108,11 +108,11 @@ const ABSENT: &str = "absent";
 /// The reasons that say only what this reader has not established yet, a
 /// loss included: a key's answer with one of them leaves the key at its
 /// last word (see the module doc). alarms.v1 §2.16 closes the list (text
-/// 0.7, F-140; `silent` since 0.8, F-141): every other answer — yes, no, and an unobservable or not
+/// 0.7, F-140; `silent` since 0.8, F-141; `unconfirmed` since 0.15, #1213): every other answer — yes, no, and an unobservable or not
 /// asked that says something of the alarm, its owner or the deployment
 /// (`stale`, `absent`, `previous_instance`, `undecodable`, `face_closed`,
 /// `no_stamp`, `clock_disagrees`, `not_a_horizon`, …) — is the key's.
-pub const NOT_YET: [&str; 10] = [
+pub const NOT_YET: [&str; 11] = [
     "incomplete",
     "presence_incomplete",
     "no_descriptor",
@@ -121,6 +121,7 @@ pub const NOT_YET: [&str; 10] = [
     "silent",
     "clock_untrusted",
     "listened_too_short",
+    "unconfirmed",
     "near_horizon",
     "no_observation",
 ];
@@ -1885,12 +1886,13 @@ mod tests {
             "silent",
             "clock_untrusted",
             "listened_too_short",
+            "unconfirmed",
             "near_horizon",
             "no_observation",
         ] {
             assert!(!settled(&answer(Unobservable, r)), "{r}");
         }
-        assert_eq!(NOT_YET.len(), 10, "the text's ten, and no more");
+        assert_eq!(NOT_YET.len(), 11, "the text's eleven, and no more");
         for (a, r) in [
             (Yes, "firing"),
             (No, "resolved"),

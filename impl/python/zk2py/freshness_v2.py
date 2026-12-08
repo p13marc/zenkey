@@ -88,6 +88,10 @@ class Member:
     #: mutation's arrival, or for a put that arrived late "the confirmation
     #: that stood before it" (None where none stood). ``...`` reads as ``at``.
     since: Any = ...
+    #: text 0.16 (#1213): where an unconfirmed member's wait runs from, "the
+    #: first such put". None for a member with a confirmation, and for one
+    #: only late puts showed.
+    waiting: int | None = None
 
     def last_confirmation(self) -> int | None:
         """The later of where its age runs from and its last heartbeat
@@ -190,7 +194,8 @@ class View:
 
     # -- what it heard -------------------------------------------------------------------
 
-    def mutate(self, key: str, stamp: zk2c.InBand | None, at: int, live: bool, late: bool = False) -> bool:
+    def mutate(self, key: str, stamp: zk2c.InBand | None, at: int, live: bool, late: bool = False,
+               unconfirmed: bool = False) -> bool:
         """A put (``live``) or delete it heard. "A put older than the one held
         within one run is not taken": nor a delete, nor the same stamp again
         (one mutation, kept once). Returns whether it was taken; a mutation
@@ -208,9 +213,19 @@ class View:
                 and stamp.seq <= held.stamp.seq:
             return False
         since: Any = ...
-        if late and live:
-            since = held.last_confirmation() if held is not None and held.live else None
-        self.members[key] = Member(stamp, live, at, since=since)
+        waiting = None
+        # text 0.16, "A put with no time": "It is still a put", "The member's
+        # age runs on from its last confirmation", and with none it "is
+        # unconfirmed ... for one ttl from the first such put". "A late put
+        # changes nothing of the wait."
+        if (late or unconfirmed) and live:
+            was = held if held is not None and held.live else None
+            since = was.last_confirmation() if was is not None else None
+            if since is None:
+                waiting = was.waiting if was is not None else None
+                if unconfirmed and waiting is None:
+                    waiting = at
+        self.members[key] = Member(stamp, live, at, since=since, waiting=waiting)
         return True
 
     def last_of(self, key: str) -> Any:
@@ -224,7 +239,11 @@ class View:
         if not m.live:
             return {"delete": m.at}
         c = m.last_confirmation()
-        return "late" if c is None else {"put": c}
+        if c is not None:
+            return {"put": c}
+        # text 0.16: "A member with no confirmation, which such a put showed,
+        # is unconfirmed", its wait counted "from the first such put"
+        return "late" if m.waiting is None else {"unconfirmed": m.waiting}
 
     def read(self, resource: str, asked: int, at: int, live: Iterable[tuple[str, zk2c.InBand | None]],
              deleted: Iterable[tuple[str, zk2c.InBand | None]] = (), replace: bool = True) -> None:
@@ -594,7 +613,7 @@ def apply_case(layout: heartbeat.Layout, case: dict[str, Any]) -> list[tuple[str
     for i, step in enumerate(case["steps"]):
         if "put" in step:
             v.mutate(step["put"]["key"], _stamp(step["put"]["stamp"]), step["at"], True,
-                     late=bool(step["put"].get("late")))
+                     late=bool(step["put"].get("late")), unconfirmed=bool(step["put"].get("unconfirmed")))
         elif "delete" in step:
             v.mutate(step["delete"]["key"], _stamp(step["delete"]["stamp"]), step["at"], False)
         elif "read" in step:
