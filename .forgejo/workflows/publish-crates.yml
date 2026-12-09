@@ -25,10 +25,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The same constraint ci.yml's `test` job carries, and for the same
     # measured reason: unconstrained, zengui's pane tests segfault on a
-    # headless runner at 12/128 runs. This lane runs the identical
-    # `cargo test --workspace` and had no such env, so roughly one dispatch
-    # in ten failed its gate before publishing anything — a flaky guard on
-    # an operation that cannot be undone.
+    # headless runner at 12/128 runs. This lane had no such env, so roughly
+    # one dispatch in ten failed its gate before publishing anything — a
+    # flaky guard on an operation that cannot be undone.
     env:
       WGPU_BACKEND: gl
     steps:
@@ -37,7 +36,17 @@ jobs:
       - uses: https://github.com/Swatinem/rust-cache@v2.9.3
         with:
           cache-targets: false
-      - run: cargo test --workspace --locked
+      # The gate is ci.yml's `test` job, step for step: nextest under its
+      # `ci` profile, which retries a failed test once, then the doc tests.
+      # This lane ran `cargo test --workspace` with no retry, so a test the
+      # pull request's CI passes on its second try failed a release here:
+      # 0.27.0 (`f268`, #1028) and 0.28.0 (`s7`, #1244) each needed a second
+      # dispatch. Keep the two in step, nextest's version included.
+      - uses: https://github.com/taiki-e/install-action@v2.90.8
+        with:
+          tool: cargo-nextest@0.9.143
+      - run: cargo nextest run --workspace --locked --profile ci
+      - run: cargo test --workspace --doc --locked
       # Publish what moved, in dependency order — a crate already on
       # crates.io at this tree's version is skipped rather than attempted.
       #
