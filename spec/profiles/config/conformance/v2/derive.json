@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.2, §3: a contract's `config.groups` and the types it names -> the declared groups and the derived types, or the reasons the declaration is invalid; and a contract's resources -> the lint's findings. Written by an independent reading of the text (Python, standard library), checked, never blessed. `schema` is a packed document (core §7.6) whose types the cases' groups name, as `packed:<Name>` or `packed:schema#<Name>`, its stem being `schema`. A case gives `groups`, the annotation's value as TOML reads it into JSON -> `expect`: {declaration: \"declared\", groups, derived, layouts} or {declaration: \"invalid\", reasons}. `groups` lists each group as declared: name, class, its type's name, settable (hot or reach), and its parameters in its type's field order, each with name, kind (int, bool, enum or fixed), minimum and maximum (integers for an int, decimal strings in their shortest form for a fixed, null for a bool and an enum), resolution (a fixed alone, in its shortest form), values (an enum alone, its names in order), width (core §7.6), unit (null where `units` gives none) and sensitive; a marker item `...` is kept where it stands. `derived` maps each derived type's name to its `fields` as `zk2 config derive` writes them, in derivation order: Record, Set<T> for each hot or reach group in the groups' order, T being its type's name, Control, Error. A field lists name, type and its type's members, a fixed-point field's decimals in their shortest form; `optional` appears only when true, and no field carries a description. `layouts` gives each derived type's tag, the sha256 of its layout form's JCS bytes (core §7.6), and min_bits and max_bits, the shortest and the longest record before the pad. `reasons` are {entry, reason}: entry null for the annotation whole, `groups_value` (not an array, no group, more than 16 groups, or a marker first, last or after a marker; nothing else is then checked); else each item by its index in the array, markers counted, its reasons in this order, each check made alone and one that needs a wrong value skipped: group_value (the item is neither a table nor the string `...`, which skips the rest, or a table holding a member other than name, class, type, units and sensitive), group_name (missing, not a string, not [a-z][a-z0-9]*(_[a-z0-9]+)*, or an earlier group's), group_class (not hot, reach or contract), group_type (missing; not a packed reference that names one listed type; a type with a marker, an optional field, a field that is not int, bool, enum or fixed, an enum whose `escape` is true or that holds a `width` member, a `reserved` member, more than 16 fields, a field name not of the group name's form, or one of confirm_s, token, expected_revision, idempotency_key, dry_run, writable, pending, last; or an earlier group's type), group_units (not a table; or, with a valid type, a key naming no int or fixed field of it, or a value that is not a non-empty string), group_sensitive (not an array; or, with a valid type, an item that is not a field's name, or a name twice). `contracts` gives a contract's resources resolved (core §9.3: kind, optional, params the template's parameters, annotations merged; a state's or an event's type, an operation's request, response and error, fanout, idempotent, serving and replies; an event's rate and retention), its `uses` and the packed document they name. Each case is `contracts_base`, the test contract resolved, with the case's `uses` in place of its own where given, each of the case's `resources` replacing the resource of its template or, null, removing it, and `contracts_packed`, the test contract's rfcfg.json, with the case's `types` replacing or adding the types they name; or a case gives `contract`, a path under `conformance/` read whole -> `expect.findings`, [{at, reason}] in this order: groups_missing (no resource `config` with `config.groups`; nothing else is checked), groups_invalid (the declaration is invalid; nothing else is checked), then for config, set/<g> for each hot or reach group in order, confirm, cancel, extend, persist and change: resource_missing; else resource_shape (a template parameter; config not a non-optional state of a packed type; an operation not of kind operation, optional other than persist's true, fanout not forbidden, idempotent not false, serving not exclusive, replies not one, or a request, response or error that is not one packed type; change not a non-optional event of ConfigChangeEvent from a revision of the standard schema, `standard_schema` below, with rate burst(600/h) and retention 7d, or from its first revision where a group holds an enum or a fixed parameter); else config_derivation (a type whose fields are not its derivation's: the same items in the same order, a marker for a marker, each field with the same name, type, width, optional and type members, a decimal compared as a value, descriptions and the types' own names aside); for config alone, then freshness (no freshness.ttl_s above 0 on it, or uses lacking freshness.v2); then each other resource whose template is `set` or begins `set/`, in byte order: set_not_settable; then each resource other than config holding `config.groups`, in byte order: groups_place. `standard_schema` names config.v2.json, its artifact id (the sha256 of its JCS bytes) and `revisions`, each revision's id in order, the file's last, and `contract_groups` the declared groups of the test contract.",
+  "description": "config.v2 §2.2, §3: a contract's `config.groups` and the types it names -> the declared groups and the derived types, or the reasons the declaration is invalid; and a contract's resources -> the lint's findings. Written by an independent reading of the text (Python, standard library), checked, never blessed. `schema` is a packed document (core §7.6) whose types the cases' groups name, as `packed:<Name>` or `packed:schema#<Name>`, its stem being `schema`. A case gives `groups`, the annotation's value as TOML reads it into JSON -> `expect`: {declaration: \"declared\", groups, derived, layouts} or {declaration: \"invalid\", reasons}. `groups` lists each group as declared: name, class, its type's name, settable (hot or reach), and its parameters in its type's field order, each with name, kind (int, bool, enum, fixed or text), minimum and maximum (integers for an int, decimal strings in their shortest form for a fixed, null for a bool, an enum and a text), resolution (a fixed alone, in its shortest form), values (an enum alone, its names in order), max_bytes (a text alone), width (core §7.6: a text's is its length's bits and 8 for each byte of its bound), unit (null where `units` gives none) and sensitive; a marker item `...` is kept where it stands. `derived` maps each derived type's name to its `fields` as `zk2 config derive` writes them, in derivation order: Record, Set<T> for each hot or reach group in the groups' order, T being its type's name, Control, Error. A field lists name, type and its type's members, a fixed-point field's decimals in their shortest form; `optional` appears only when true, and no field carries a description. `layouts` gives each derived type's tag, the sha256 of its layout form's JCS bytes (core §7.6), and min_bits and max_bits, the shortest and the longest record before the pad. `reasons` are {entry, reason}: entry null for the annotation whole, `groups_value` (not an array, no group, more than 16 groups, or a marker first, last or after a marker; nothing else is then checked); else each item by its index in the array, markers counted, its reasons in this order, each check made alone and one that needs a wrong value skipped: group_value (the item is neither a table nor the string `...`, which skips the rest, or a table holding a member other than name, class, type, units and sensitive), group_name (missing, not a string, not [a-z][a-z0-9]*(_[a-z0-9]+)*, or an earlier group's), group_class (not hot, reach or contract), group_type (missing; not a packed reference that names one listed type; a type with a marker, an optional field, a field that is not int, bool, enum, fixed or text, an enum whose `escape` is true or that holds a `width` member, a `reserved` member, more than 16 fields, a field name not of the group name's form, or one of confirm_s, token, expected_revision, idempotency_key, dry_run, writable, pending, last; or an earlier group's type), group_units (not a table; or, with a valid type, a key naming no int or fixed field of it, or a value that is not a non-empty string), group_sensitive (not an array; or, with a valid type, an item that is not a field's name, or a name twice). `contracts` gives a contract's resources resolved (core §9.3: kind, optional, params the template's parameters, annotations merged; a state's or an event's type, an operation's request, response and error, fanout, idempotent, serving and replies; an event's rate and retention), its `uses` and the packed document they name. Each case is `contracts_base`, the test contract resolved, with the case's `uses` in place of its own where given, each of the case's `resources` replacing the resource of its template or, null, removing it, and `contracts_packed`, the test contract's rfcfg.json, with the case's `types` replacing or adding the types they name; or a case gives `contract`, a path under `conformance/` read whole -> `expect.findings`, [{at, reason}] in this order: groups_missing (no resource `config` with `config.groups`; nothing else is checked), groups_invalid (the declaration is invalid; nothing else is checked), then for config, set/<g> for each hot or reach group in order, confirm, cancel, extend, persist and change: resource_missing; else resource_shape (a template parameter; config not a non-optional state of a packed type; an operation not of kind operation, optional other than persist's true, fanout not forbidden, idempotent not false, serving not exclusive, replies not one, or a request, response or error that is not one packed type; change not a non-optional event of ConfigChangeEvent from a revision of the standard schema, `standard_schema` below, with rate burst(600/h) and retention 7d, or from its first revision where a group holds an enum, a fixed or a text parameter); else config_derivation (a type whose fields are not its derivation's: the same items in the same order, a marker for a marker, each field with the same name, type, width, optional and type members, a decimal compared as a value, descriptions and the types' own names aside); for config alone, then freshness (no freshness.ttl_s above 0 on it, or uses lacking freshness.v2); then each other resource whose template is `set` or begins `set/`, in byte order: set_not_settable; then each resource other than config holding `config.groups`, in byte order: groups_place. `standard_schema` names config.v2.json, its artifact id (the sha256 of its JCS bytes) and `revisions`, each revision's id in order, the file's last, and `contract_groups` the declared groups of the test contract.",
   "schema": {
     "description": "config.v2's declarations: the test contract's group types, and types each case's group shows a rule with",
     "types": {
@@ -437,6 +437,73 @@
             "reserved": [
               "not_available"
             ]
+          }
+        ]
+      },
+      "Name": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "max_bytes": 8
+          }
+        ]
+      },
+      "Secret": {
+        "fields": [
+          {
+            "name": "key",
+            "type": "text",
+            "max_bytes": 4
+          },
+          {
+            "name": "slot",
+            "type": "int",
+            "minimum": 0,
+            "maximum": 3
+          }
+        ]
+      },
+      "OptName": {
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "max_bytes": 8,
+            "optional": true
+          }
+        ]
+      },
+      "Station": {
+        "description": "Who this station is",
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "max_bytes": 8,
+            "description": "The station's name"
+          },
+          {
+            "name": "passphrase",
+            "type": "text",
+            "max_bytes": 12,
+            "description": "What it joins its net with"
+          },
+          {
+            "name": "beacon",
+            "type": "bool",
+            "description": "Whether it announces itself"
+          }
+        ]
+      },
+      "Bearer": {
+        "description": "How the modem attaches",
+        "fields": [
+          {
+            "name": "apn",
+            "type": "text",
+            "max_bytes": 20,
+            "description": "The access point's name"
           }
         ]
       }
@@ -6825,6 +6892,1041 @@
           }
         }
       }
+    },
+    {
+      "note": "a text parameter: its bound declared, 4 bits of length and 64 of text, and its field in the Record and in SetName at that width (§2.2, §3)",
+      "groups": [
+        {
+          "name": "ident",
+          "class": "hot",
+          "type": "packed:Name"
+        }
+      ],
+      "expect": {
+        "declaration": "declared",
+        "groups": [
+          {
+            "name": "ident",
+            "class": "hot",
+            "type": "Name",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "name",
+                "kind": "text",
+                "minimum": null,
+                "maximum": null,
+                "max_bytes": 8,
+                "width": 68,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
+          }
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "ident__writable",
+                "type": "bool"
+              },
+              {
+                "name": "ident__pending",
+                "type": "bool"
+              },
+              {
+                "name": "ident__last",
+                "type": "bool"
+              },
+              {
+                "name": "ident__name__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "ident__name__differs",
+                "type": "bool"
+              },
+              {
+                "name": "ident__name",
+                "type": "text",
+                "max_bytes": 8,
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetName": {
+            "fields": [
+              {
+                "name": "name",
+                "type": "text",
+                "max_bytes": 8,
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 10,
+            "sha256": "8d5dfc533079ef5b0d2dff9fa7ca514c59bc90a9162c66e812ef849e45fdd50a",
+            "min_bits": 97,
+            "max_bits": 373
+          },
+          "SetName": {
+            "tag": 5,
+            "sha256": "884652a94983da215b3a5c5e53804b2e0e954a0b8e19612f2fb6638337c46a05",
+            "min_bits": 6,
+            "max_bits": 202
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
+      }
+    },
+    {
+      "note": "a unit for a text",
+      "groups": [
+        {
+          "name": "ident",
+          "class": "hot",
+          "type": "packed:Name",
+          "units": {
+            "name": "chars"
+          }
+        }
+      ],
+      "expect": {
+        "declaration": "invalid",
+        "reasons": [
+          {
+            "entry": 0,
+            "reason": "group_units"
+          }
+        ]
+      }
+    },
+    {
+      "note": "an optional text: a parameter's unknown value is the absent value of its Record's field, never the group type's (§2.2)",
+      "groups": [
+        {
+          "name": "ident",
+          "class": "hot",
+          "type": "packed:OptName"
+        }
+      ],
+      "expect": {
+        "declaration": "invalid",
+        "reasons": [
+          {
+            "entry": 0,
+            "reason": "group_type"
+          }
+        ]
+      }
+    },
+    {
+      "note": "a sensitive text: its source alone in the Record, which holds no bit of it, and its field at its fixed width in SetSecret (§2.15)",
+      "groups": [
+        {
+          "name": "lock",
+          "class": "hot",
+          "type": "packed:Secret",
+          "sensitive": [
+            "key"
+          ]
+        }
+      ],
+      "expect": {
+        "declaration": "declared",
+        "groups": [
+          {
+            "name": "lock",
+            "class": "hot",
+            "type": "Secret",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "key",
+                "kind": "text",
+                "minimum": null,
+                "maximum": null,
+                "max_bytes": 4,
+                "width": 35,
+                "unit": null,
+                "sensitive": true
+              },
+              {
+                "name": "slot",
+                "kind": "int",
+                "minimum": 0,
+                "maximum": 3,
+                "width": 2,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
+          }
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "lock__writable",
+                "type": "bool"
+              },
+              {
+                "name": "lock__pending",
+                "type": "bool"
+              },
+              {
+                "name": "lock__last",
+                "type": "bool"
+              },
+              {
+                "name": "lock__key__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "lock__slot__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "lock__slot__differs",
+                "type": "bool"
+              },
+              {
+                "name": "lock__slot",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 3,
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetSecret": {
+            "fields": [
+              {
+                "name": "key",
+                "type": "text",
+                "max_bytes": 4,
+                "optional": true
+              },
+              {
+                "name": "slot",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 3,
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 9,
+            "sha256": "61be1161a4c0524465b038d9151c1ae49057ee2ef09a1aaade6e5a334d092ce9",
+            "min_bits": 98,
+            "max_bits": 310
+          },
+          "SetSecret": {
+            "tag": 7,
+            "sha256": "e2ead489c9b90cef91ff00d8ac0e430154bd37be246f83bb920f64d1bf357937",
+            "min_bits": 7,
+            "max_bits": 172
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
+      }
+    },
+    {
+      "note": "two texts and a bool in one hot group, one of the texts sensitive, and a reach group of a text of 20 bytes (§2.2, §2.15, §3)",
+      "groups": [
+        {
+          "name": "station",
+          "class": "hot",
+          "type": "packed:Station",
+          "sensitive": [
+            "passphrase"
+          ]
+        },
+        {
+          "name": "bearer",
+          "class": "reach",
+          "type": "packed:Bearer"
+        }
+      ],
+      "expect": {
+        "declaration": "declared",
+        "groups": [
+          {
+            "name": "station",
+            "class": "hot",
+            "type": "Station",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "name",
+                "kind": "text",
+                "minimum": null,
+                "maximum": null,
+                "max_bytes": 8,
+                "width": 68,
+                "unit": null,
+                "sensitive": false
+              },
+              {
+                "name": "passphrase",
+                "kind": "text",
+                "minimum": null,
+                "maximum": null,
+                "max_bytes": 12,
+                "width": 100,
+                "unit": null,
+                "sensitive": true
+              },
+              {
+                "name": "beacon",
+                "kind": "bool",
+                "minimum": null,
+                "maximum": null,
+                "width": 1,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
+          },
+          {
+            "name": "bearer",
+            "class": "reach",
+            "type": "Bearer",
+            "settable": true,
+            "parameters": [
+              {
+                "name": "apn",
+                "kind": "text",
+                "minimum": null,
+                "maximum": null,
+                "max_bytes": 20,
+                "width": 165,
+                "unit": null,
+                "sensitive": false
+              }
+            ]
+          }
+        ],
+        "derived": {
+          "Record": {
+            "fields": [
+              {
+                "name": "instance",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              {
+                "name": "floor_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              {
+                "name": "would_be",
+                "type": "bool"
+              },
+              {
+                "name": "pending_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "pending_apply_at",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "pending_deadline",
+                "type": "time",
+                "optional": true
+              },
+              {
+                "name": "last_token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "desired",
+                "type": "enum",
+                "values": [
+                  "converged",
+                  "refused",
+                  "failed"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "desired_code",
+                "type": "enum",
+                "values": [
+                  "reach",
+                  "contract",
+                  "sensitive",
+                  "not_found",
+                  "invalid_request",
+                  "unavailable",
+                  "busy",
+                  "device_refused"
+                ],
+                "escape": true,
+                "optional": true
+              },
+              {
+                "name": "desired_group",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "desired_parameter",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 15,
+                "optional": true
+              },
+              {
+                "name": "station__writable",
+                "type": "bool"
+              },
+              {
+                "name": "station__pending",
+                "type": "bool"
+              },
+              {
+                "name": "station__last",
+                "type": "bool"
+              },
+              {
+                "name": "station__name__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "station__name__differs",
+                "type": "bool"
+              },
+              {
+                "name": "station__name",
+                "type": "text",
+                "max_bytes": 8,
+                "optional": true
+              },
+              {
+                "name": "station__passphrase__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "station__beacon__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "station__beacon__differs",
+                "type": "bool"
+              },
+              {
+                "name": "station__beacon",
+                "type": "bool",
+                "optional": true
+              },
+              {
+                "name": "bearer__writable",
+                "type": "bool"
+              },
+              {
+                "name": "bearer__pending",
+                "type": "bool"
+              },
+              {
+                "name": "bearer__last",
+                "type": "bool"
+              },
+              {
+                "name": "bearer__apn__source",
+                "type": "enum",
+                "values": [
+                  "default",
+                  "file",
+                  "overlay",
+                  "runtime"
+                ],
+                "optional": true
+              },
+              {
+                "name": "bearer__apn__differs",
+                "type": "bool"
+              },
+              {
+                "name": "bearer__apn",
+                "type": "text",
+                "max_bytes": 20,
+                "optional": true
+              },
+              "..."
+            ]
+          },
+          "SetStation": {
+            "fields": [
+              {
+                "name": "name",
+                "type": "text",
+                "max_bytes": 8,
+                "optional": true
+              },
+              {
+                "name": "passphrase",
+                "type": "text",
+                "max_bytes": 12,
+                "optional": true
+              },
+              {
+                "name": "beacon",
+                "type": "bool",
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "SetBearer": {
+            "fields": [
+              {
+                "name": "apn",
+                "type": "text",
+                "max_bytes": 20,
+                "optional": true
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              },
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655,
+                "optional": true
+              },
+              {
+                "name": "expected_revision",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "idempotency_key",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 4294967295,
+                "optional": true
+              },
+              {
+                "name": "dry_run",
+                "type": "bool"
+              }
+            ]
+          },
+          "Control": {
+            "fields": [
+              {
+                "name": "token",
+                "type": "int",
+                "minimum": 0,
+                "maximum": 281474976710655
+              },
+              {
+                "name": "confirm_s",
+                "type": "int",
+                "minimum": 1,
+                "maximum": 65535,
+                "optional": true
+              }
+            ]
+          },
+          "Error": {
+            "fields": [
+              {
+                "name": "code",
+                "type": "enum",
+                "values": [
+                  "device_refused"
+                ],
+                "escape": true,
+                "width": 4
+              }
+            ]
+          }
+        },
+        "layouts": {
+          "Record": {
+            "tag": 4,
+            "sha256": "b8856486a67dfa6ac5a74c8cfd12536f1ddfa6f0a8083e6e4ec4374f3d3b06f4",
+            "min_bits": 107,
+            "max_bits": 555
+          },
+          "SetStation": {
+            "tag": 1,
+            "sha256": "e7855ce26d084ec5eff06aa191556fe859015cee05d5320c1acc44225987c551",
+            "min_bits": 8,
+            "max_bits": 305
+          },
+          "SetBearer": {
+            "tag": 5,
+            "sha256": "950b2a521ac0c3487a9ca183b53c54c0c2a94cddcf1030bad50927b057d3b205",
+            "min_bits": 6,
+            "max_bits": 299
+          },
+          "Control": {
+            "tag": 8,
+            "sha256": "f04d2c1ac3b80f6e02b3f34abc48907b26d04dbced56a86abc0b7227fcddbc18",
+            "min_bits": 49,
+            "max_bits": 65
+          },
+          "Error": {
+            "tag": 13,
+            "sha256": "f5354668f7a286dd1595392c8d22bd1a51de98289c9ea4c92d916d2a23242b4d",
+            "min_bits": 4,
+            "max_bits": 4
+          }
+        }
+      }
     }
   ],
   "contracts_base": {
@@ -12820,6 +13922,1565 @@
       },
       "expect": {
         "findings": []
+      }
+    },
+    {
+      "note": "a seventh group with a text parameter, the second revision: no finding",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "bearer",
+                "class": "reach",
+                "type": "packed:Bearer"
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/bearer": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetBearer",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        }
+      },
+      "types": {
+        "Bearer": {
+          "description": "How the modem attaches",
+          "fields": [
+            {
+              "name": "apn",
+              "type": "text",
+              "max_bytes": 20,
+              "description": "The access point's name"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "bearer__writable",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__pending",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__last",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__apn__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "bearer__apn__differs",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__apn",
+              "type": "text",
+              "max_bytes": 20,
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetBearer": {
+          "fields": [
+            {
+              "name": "apn",
+              "type": "text",
+              "max_bytes": 20,
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": []
+      }
+    },
+    {
+      "note": "the same on the first revision, whose values hold no string: resource_shape on change (§2.2)",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "bearer",
+                "class": "reach",
+                "type": "packed:Bearer"
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/bearer": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetBearer",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        },
+        "change": {
+          "kind": "event",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "type": {
+            "kind": "jsonschema",
+            "name": "ConfigChangeEvent",
+            "schema": "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
+          },
+          "rate": "burst(600/h)",
+          "retention": "7d"
+        }
+      },
+      "types": {
+        "Bearer": {
+          "description": "How the modem attaches",
+          "fields": [
+            {
+              "name": "apn",
+              "type": "text",
+              "max_bytes": 20,
+              "description": "The access point's name"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "bearer__writable",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__pending",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__last",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__apn__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "bearer__apn__differs",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__apn",
+              "type": "text",
+              "max_bytes": 20,
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetBearer": {
+          "fields": [
+            {
+              "name": "apn",
+              "type": "text",
+              "max_bytes": 20,
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": [
+          {
+            "at": "change",
+            "reason": "resource_shape"
+          }
+        ]
+      }
+    },
+    {
+      "note": "SetBearer's apn bounded at 21 bytes, where the group type bounds it at 20: config_derivation on set/bearer alone",
+      "resources": {
+        "config": {
+          "kind": "state",
+          "optional": false,
+          "params": [],
+          "annotations": {
+            "freshness.ttl_s": 60,
+            "config.groups": [
+              {
+                "name": "duty",
+                "class": "hot",
+                "type": "packed:Duty",
+                "units": {
+                  "fraction_ppm": "ppm",
+                  "period_s": "s"
+                }
+              },
+              {
+                "name": "radio",
+                "class": "reach",
+                "type": "packed:Radio",
+                "units": {
+                  "frequency_hz": "Hz"
+                }
+              },
+              {
+                "name": "link",
+                "class": "reach",
+                "type": "packed:Link"
+              },
+              {
+                "name": "sim",
+                "class": "hot",
+                "type": "packed:Sim",
+                "sensitive": [
+                  "pin"
+                ]
+              },
+              {
+                "name": "queue",
+                "class": "hot",
+                "type": "packed:Queue",
+                "units": {
+                  "tx_queue_len": "packets"
+                }
+              },
+              {
+                "name": "modulation",
+                "class": "contract",
+                "type": "packed:Modulation"
+              },
+              {
+                "name": "bearer",
+                "class": "reach",
+                "type": "packed:Bearer"
+              }
+            ]
+          },
+          "type": "packed:Record"
+        },
+        "set/bearer": {
+          "kind": "operation",
+          "optional": false,
+          "params": [],
+          "annotations": {},
+          "request": "packed:SetBearer",
+          "response": "packed:Record",
+          "error": "packed:Error",
+          "fanout": "forbidden",
+          "idempotent": false,
+          "serving": "exclusive",
+          "replies": "one"
+        }
+      },
+      "types": {
+        "Bearer": {
+          "description": "How the modem attaches",
+          "fields": [
+            {
+              "name": "apn",
+              "type": "text",
+              "max_bytes": 20,
+              "description": "The access point's name"
+            }
+          ]
+        },
+        "Record": {
+          "fields": [
+            {
+              "name": "instance",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "name": "floor_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            {
+              "name": "would_be",
+              "type": "bool"
+            },
+            {
+              "name": "pending_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "pending_apply_at",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "pending_deadline",
+              "type": "time",
+              "optional": true
+            },
+            {
+              "name": "last_token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "desired",
+              "type": "enum",
+              "values": [
+                "converged",
+                "refused",
+                "failed"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "desired_code",
+              "type": "enum",
+              "values": [
+                "reach",
+                "contract",
+                "sensitive",
+                "not_found",
+                "invalid_request",
+                "unavailable",
+                "busy",
+                "device_refused"
+              ],
+              "escape": true,
+              "optional": true
+            },
+            {
+              "name": "desired_group",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "desired_parameter",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 15,
+              "optional": true
+            },
+            {
+              "name": "duty__writable",
+              "type": "bool"
+            },
+            {
+              "name": "duty__pending",
+              "type": "bool"
+            },
+            {
+              "name": "duty__last",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__fraction_ppm__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__fraction_ppm",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 1000000,
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__period_s__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__period_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 86400,
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "duty__enforce__differs",
+              "type": "bool"
+            },
+            {
+              "name": "duty__enforce",
+              "type": "bool",
+              "optional": true
+            },
+            {
+              "name": "radio__writable",
+              "type": "bool"
+            },
+            {
+              "name": "radio__pending",
+              "type": "bool"
+            },
+            {
+              "name": "radio__last",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "radio__frequency_hz__differs",
+              "type": "bool"
+            },
+            {
+              "name": "radio__frequency_hz",
+              "type": "int",
+              "minimum": 150000000,
+              "maximum": 960000000,
+              "optional": true
+            },
+            {
+              "name": "link__writable",
+              "type": "bool"
+            },
+            {
+              "name": "link__pending",
+              "type": "bool"
+            },
+            {
+              "name": "link__last",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "link__net_id__differs",
+              "type": "bool"
+            },
+            {
+              "name": "link__net_id",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 255,
+              "optional": true
+            },
+            {
+              "name": "sim__writable",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pending",
+              "type": "bool"
+            },
+            {
+              "name": "sim__last",
+              "type": "bool"
+            },
+            {
+              "name": "sim__pin__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "sim__attempts__differs",
+              "type": "bool"
+            },
+            {
+              "name": "sim__attempts",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 10,
+              "optional": true
+            },
+            {
+              "name": "queue__writable",
+              "type": "bool"
+            },
+            {
+              "name": "queue__pending",
+              "type": "bool"
+            },
+            {
+              "name": "queue__last",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "queue__tx_queue_len__differs",
+              "type": "bool"
+            },
+            {
+              "name": "queue__tx_queue_len",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 1024,
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "modulation__spreading_factor__differs",
+              "type": "bool"
+            },
+            {
+              "name": "modulation__spreading_factor",
+              "type": "int",
+              "minimum": 7,
+              "maximum": 12,
+              "optional": true
+            },
+            {
+              "name": "bearer__writable",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__pending",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__last",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__apn__source",
+              "type": "enum",
+              "values": [
+                "default",
+                "file",
+                "overlay",
+                "runtime"
+              ],
+              "optional": true
+            },
+            {
+              "name": "bearer__apn__differs",
+              "type": "bool"
+            },
+            {
+              "name": "bearer__apn",
+              "type": "text",
+              "max_bytes": 20,
+              "optional": true
+            },
+            "..."
+          ]
+        },
+        "SetBearer": {
+          "fields": [
+            {
+              "name": "apn",
+              "type": "text",
+              "max_bytes": 21,
+              "optional": true
+            },
+            {
+              "name": "confirm_s",
+              "type": "int",
+              "minimum": 1,
+              "maximum": 65535,
+              "optional": true
+            },
+            {
+              "name": "token",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 281474976710655,
+              "optional": true
+            },
+            {
+              "name": "expected_revision",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "idempotency_key",
+              "type": "int",
+              "minimum": 0,
+              "maximum": 4294967295,
+              "optional": true
+            },
+            {
+              "name": "dry_run",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "findings": [
+          {
+            "at": "set/bearer",
+            "reason": "config_derivation"
+          }
+        ]
       }
     }
   ]

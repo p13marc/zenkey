@@ -268,8 +268,8 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   the writer's `range`, never shortened; a length over the bound, a
   non-zero bit after the text and ill-formed UTF-8 are `code`, after the
   field's `length`; no frame type has one (§7.7, E047, once a resource);
-  a moved `max_bytes` is §9.8's `bound_changed`; config.v2 derives none
-  (a group's field is an `int` or a `bool`);
+  a moved `max_bytes` is §9.8's `bound_changed`; config.v2 0.8 takes one
+  as a parameter (#1236);
   §9.8 classifies it by layout (growth behind a marker compatible);
   `spec/conformance/packed/vectors.json` is its evidence, written by an
   independent Python reading of the text, kept out of the repo so zk2py
@@ -963,8 +963,15 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   `fixed` parameter must list the second, and an edit to the file is a
   third revision, never a silent change. `records.json`,
   `validation.json` and `lifecycle.json` each hold a `kinds` section on a
-  declaration of the four kinds (`derive.json`'s last case), beside the
-  test contract's cases.
+  declaration of the four kinds (`derive.json`'s case 56), beside the
+  test contract's cases. Since text 0.8 (#1236) a parameter may be a
+  `text` field of a declared `max_bytes`: its value a string taken as
+  given, never shortened, with no unit; a sensitive one in `Set<T>` at
+  its fixed width and not in `Record`; a contract that holds one lists
+  the second revision, and `config.v2.json` did not move. The same three
+  files and `redaction.json` each hold a `text` section on `derive.json`'s
+  last case (`station` and `bearer`). The text is written against core
+  0.124 since then.
 - **`health.v2`** (#986 Q1, text 0.2, `experimental`, written against
   core 0.113) sits beside `health.v1` in `spec/profiles/health/`:
   `v2.md`, `scenarios-v2.md` (9 sections; the reference runs §1–§5 and §9

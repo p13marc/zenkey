@@ -188,7 +188,8 @@ pub struct Invalid {
 }
 
 /// A parameter's kind (§2.2): config.v1's `integer` with its bounds,
-/// `bool`, an `enum` of names, or a `fixed` decimal on its grid.
+/// `bool`, an `enum` of names, a `fixed` decimal on its grid, or a `text`
+/// of at most its bound's bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParamKind {
     Int {
@@ -206,6 +207,10 @@ pub enum ParamKind {
         maximum: Decimal,
         resolution: Decimal,
     },
+    /// The most bytes its UTF-8 holds, 1 to 255 (core §7.6).
+    Text {
+        max_bytes: u32,
+    },
 }
 
 impl ParamKind {
@@ -217,6 +222,7 @@ impl ParamKind {
             Self::Bool => "bool",
             Self::Enum { .. } => "enum",
             Self::Fixed { .. } => "fixed",
+            Self::Text { .. } => "text",
         }
     }
 
@@ -224,7 +230,10 @@ impl ParamKind {
     /// standard schema's first revision does not hold (§3).
     #[must_use]
     pub fn spelt_as_string(&self) -> bool {
-        matches!(self, Self::Enum { .. } | Self::Fixed { .. })
+        matches!(
+            self,
+            Self::Enum { .. } | Self::Fixed { .. } | Self::Text { .. }
+        )
     }
 
     /// config.v1's kind for it, with the parameter's unit: what
@@ -252,6 +261,8 @@ impl ParamKind {
                 resolution: resolution.clone(),
                 unit,
             },
+            // A text has no unit (§2.2).
+            Self::Text { max_bytes } => V1Kind::bounded_text(*max_bytes),
         }
     }
 }
@@ -294,14 +305,19 @@ impl Parameter {
                 resolution: Some(resolution.to_string()),
                 ..FieldDecl::new(name, "fixed", optional)
             },
+            ParamKind::Text { max_bytes } => FieldDecl {
+                max_bytes: Some(*max_bytes),
+                ..FieldDecl::new(name, "text", optional)
+            },
         }
     }
 
     /// Reads a JSON value as this parameter's (§2.2, "What a writer
     /// takes"): `true` or `false` for a `bool`, an integer within the
-    /// bounds for an `int`, one of its names for an `enum`, and for a
-    /// `fixed` a number or its text, rounded to its code. The value
-    /// returned is spelt as core §7.6's JSON reading spells that code.
+    /// bounds for an `int`, one of its names for an `enum`, for a `fixed` a
+    /// number or its text, rounded to its code, and for a `text` a string
+    /// of at most its bound's bytes of UTF-8, as given. The value returned
+    /// is spelt as core §7.6's JSON reading spells that code.
     fn value_of(&self, v: &Json) -> Option<Value> {
         match &self.kind {
             ParamKind::Bool => v.as_bool().map(Value::Bool),
@@ -309,7 +325,9 @@ impl Parameter {
                 .as_i64()
                 .filter(|i| (*minimum..=*maximum).contains(i))
                 .map(Value::Integer),
-            ParamKind::Enum { .. } | ParamKind::Fixed { .. } => self.kind.v1(None).check(v).ok(),
+            ParamKind::Enum { .. } | ParamKind::Fixed { .. } | ParamKind::Text { .. } => {
+                self.kind.v1(None).check(v).ok()
+            }
         }
     }
 }
@@ -405,7 +423,7 @@ fn resolve<'a>(reference: &'a str, files: &[(&'a str, &'a Json)]) -> Option<Reso
 
 /// A group type's parameters, or `None` when the type is not one a group
 /// may name (§2.2): it must read as a packed type, and hold int, bool,
-/// enum and fixed fields alone, at most 16, none optional, none with
+/// enum, fixed and text fields alone, at most 16, none optional, none with
 /// `reserved`, no enum with an escape or a `width` member, each named in
 /// a group name's form and none of [`RESERVED_NAMES`].
 fn group_type(r: &Resolved<'_>) -> Option<Vec<Parameter>> {
@@ -422,7 +440,7 @@ fn group_type(r: &Resolved<'_>) -> Option<Vec<Parameter>> {
             || f.contains_key("width")
             || !matches!(
                 f.get("type").and_then(Json::as_str),
-                Some("int" | "bool" | "enum" | "fixed")
+                Some("int" | "bool" | "enum" | "fixed" | "text")
             )
             || !is_name(name)
             || RESERVED_NAMES.contains(&name)
@@ -462,6 +480,9 @@ fn group_type(r: &Resolved<'_>) -> Option<Vec<Parameter>> {
                     minimum: minimum.clone(),
                     maximum: maximum.clone(),
                     resolution: resolution.clone(),
+                },
+                FieldKind::Text { max_bytes } => ParamKind::Text {
+                    max_bytes: *max_bytes,
                 },
                 _ => return None,
             };
@@ -700,7 +721,7 @@ impl Groups {
                             let (minimum, maximum) = match &p.kind {
                                 ParamKind::Int { minimum, maximum } => (json!(minimum), json!(maximum)),
                                 ParamKind::Fixed { minimum, maximum, .. } => (json!(minimum), json!(maximum)),
-                                ParamKind::Bool | ParamKind::Enum { .. } => (Json::Null, Json::Null),
+                                ParamKind::Bool | ParamKind::Enum { .. } | ParamKind::Text { .. } => (Json::Null, Json::Null),
                             };
                             let mut out = json!({
                                 "name": p.name,
@@ -714,6 +735,7 @@ impl Groups {
                             match &p.kind {
                                 ParamKind::Fixed { resolution, .. } => out["resolution"] = json!(resolution),
                                 ParamKind::Enum { values } => out["values"] = json!(values),
+                                ParamKind::Text { max_bytes } => out["max_bytes"] = json!(max_bytes),
                                 ParamKind::Int { .. } | ParamKind::Bool => {}
                             }
                             out
@@ -747,6 +769,9 @@ struct FieldDecl {
     escape: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     width: Option<u32>,
+    /// A text's bound.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_bytes: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     optional: Option<bool>,
 }
@@ -762,6 +787,7 @@ impl FieldDecl {
             values: None,
             escape: None,
             width: None,
+            max_bytes: None,
             optional: optional.then_some(true),
         }
     }

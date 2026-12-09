@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.5, §2.10, §2.13, §2.18: one request against the test contract `contracts/rfcfg.v1.toml` and an owner's state -> accepted, or the refusal the owner sends, before any act. Written by an independent reading of the text (Python, standard library), checked, never blessed. A case gives op (set, confirm, cancel, extend, persist), group (set's, the {g} of set/{g}), the request as `fields`, the JSON reading of its type (Set<T> for a set, Control otherwise; null where only bytes can say it), `hex`, the query's payload (core §7.5: CH, form 2, run width 0, the type's tag, then the record), and `state`: revision; pending, null or {token, applied: whether every group of the change is applied, deadline_passed: whether its deadline has come and its undo not yet run}; last, null or {token, set_sensitive}; persist, whether the owner has a persisted layer; in_flight, whether an act is in flight; writable, the groups the startup allowlist lets a set reach. Rows that need more state (an idempotency key held, the event's rate, a reach join near its deadline, the device) are lifecycle.json's. The order: persist without a layer, unavailable cause config, before the request is read; then a query under another Encoding (`encoding`, where a case gives it, zenoh/bytes where it gives none) is invalid_request, its bytes never read (core §5.1, \"The request\"; text 0.4); then a payload that does not parse as the request (core §7.5's refusals for a query, then §7.6's for the type: a value outside its bounds is an unused code) is invalid_request; then config.v1's rows without rows 3, 8 and 11. expect is {accepted: true}, or {refused: {code, cause, app}, reply_err}: code is core §5.2's, cause unavailable's alone, app the Error code app's alone, and reply_err the error form the owner sends (core §7.5, form 3) under `stamp`, the as-of mark the cases share, with Error's tag `error_tag`, no message and no detail. `desired`: a DesiredConfig (config.v1 §3) against the test contract and an allowlist -> {accepted: true} or {refused: {code, group, parameter}}: its revision above 4294967295 first (invalid_request, no group), then config.v1 §2.18's order, groups in the byte order of their names, each group's checks (not_found, contract, reach, unavailable), then each parameter in the byte order of its name (not_found, sensitive, invalid_request: not of its kind, a JSON integer with no fraction or exponent for an int, true or false for a bool, or outside its bounds). A group or parameter the contract does not declare is named null in the refusal, since the record carries indices. `kinds`: `groups`, a declaration of the four kinds as derive.json declares it (its last case), and `cases` and `desired` as above, under it, with the file's `stamp` and `error_tag`. A desired value is read as core §7.6's writer takes it for the parameter's field: an enum's is one of its names, a string; a fixed-point one is a string holding a JSON number's text, or a JSON number, rounded to its code, a tie to the even one. A value the field does not take, or one with no code, is invalid_request.",
+  "description": "config.v2 §2.5, §2.10, §2.13, §2.18: one request against the test contract `contracts/rfcfg.v1.toml` and an owner's state -> accepted, or the refusal the owner sends, before any act. Written by an independent reading of the text (Python, standard library), checked, never blessed. A case gives op (set, confirm, cancel, extend, persist), group (set's, the {g} of set/{g}), the request as `fields`, the JSON reading of its type (Set<T> for a set, Control otherwise; null where only bytes can say it), `hex`, the query's payload (core §7.5: CH, form 2, run width 0, the type's tag, then the record), and `state`: revision; pending, null or {token, applied: whether every group of the change is applied, deadline_passed: whether its deadline has come and its undo not yet run}; last, null or {token, set_sensitive}; persist, whether the owner has a persisted layer; in_flight, whether an act is in flight; writable, the groups the startup allowlist lets a set reach. Rows that need more state (an idempotency key held, the event's rate, a reach join near its deadline, the device) are lifecycle.json's. The order: persist without a layer, unavailable cause config, before the request is read; then a query under another Encoding (`encoding`, where a case gives it, zenoh/bytes where it gives none) is invalid_request, its bytes never read (core §5.1, \"The request\"; text 0.4); then a payload that does not parse as the request (core §7.5's refusals for a query, then §7.6's for the type: a value outside its bounds is an unused code) is invalid_request; then config.v1's rows without rows 3, 8 and 11. expect is {accepted: true}, or {refused: {code, cause, app}, reply_err}: code is core §5.2's, cause unavailable's alone, app the Error code app's alone, and reply_err the error form the owner sends (core §7.5, form 3) under `stamp`, the as-of mark the cases share, with Error's tag `error_tag`, no message and no detail. `desired`: a DesiredConfig (config.v1 §3) against the test contract and an allowlist -> {accepted: true} or {refused: {code, group, parameter}}: its revision above 4294967295 first (invalid_request, no group), then config.v1 §2.18's order, groups in the byte order of their names, each group's checks (not_found, contract, reach, unavailable), then each parameter in the byte order of its name (not_found, sensitive, invalid_request: not of its kind, a JSON integer with no fraction or exponent for an int, true or false for a bool, or outside its bounds). A group or parameter the contract does not declare is named null in the refusal, since the record carries indices. `kinds`: `groups`, a declaration of the four kinds as derive.json declares it (its case of the four kinds), and `cases` and `desired` as above, under it, with the file's `stamp` and `error_tag`. A desired value is read as core §7.6's writer takes it for the parameter's field: an enum's is one of its names, a string; a fixed-point one is a string holding a JSON number's text, or a JSON number, rounded to its code, a tie to the even one. A value the field does not take, or one with no code, is invalid_request. `text`: `groups`, a declaration of text parameters as derive.json declares it (its last case), and `cases` and `desired` as above, under it, with the file's `stamp` and `error_tag`. A Set<T> carries a text at its fixed width, absent or present: a request's length does not follow the text's. A desired text is a JSON string of at most its bound's bytes of UTF-8, taken as given; a longer one is invalid_request and is never shortened, and so is a number, a boolean or null.",
   "contract": "contracts/rfcfg.v1.toml",
   "stamp": {
     "run_width": 16,
@@ -3148,6 +3148,567 @@
           "refused": {
             "code": "reach",
             "group": "band",
+            "parameter": null
+          }
+        }
+      }
+    ]
+  },
+  "text": {
+    "groups": [
+      {
+        "name": "station",
+        "class": "hot",
+        "type": "Station",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "name",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 8,
+            "width": 68,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "passphrase",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 12,
+            "width": 100,
+            "unit": null,
+            "sensitive": true
+          },
+          {
+            "name": "beacon",
+            "kind": "bool",
+            "minimum": null,
+            "maximum": null,
+            "width": 1,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      },
+      {
+        "name": "bearer",
+        "class": "reach",
+        "type": "Bearer",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "apn",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 20,
+            "width": 165,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "note": "a text by its string",
+        "op": "set",
+        "group": "station",
+        "fields": {
+          "name": "relay",
+          "dry_run": false
+        },
+        "hex": "41ab932b630bc800000000",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "a text absent from its request: each parameter of a Set<T> is optional",
+        "op": "set",
+        "group": "station",
+        "fields": {
+          "beacon": true,
+          "dry_run": false
+        },
+        "hex": "413000",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "at its bound, 8 bytes in 7 characters",
+        "op": "set",
+        "group": "station",
+        "fields": {
+          "name": "Zürichs",
+          "dry_run": false
+        },
+        "hex": "41c2d61de3934b1b439800",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "the empty text, a value",
+        "op": "set",
+        "group": "station",
+        "fields": {
+          "name": "",
+          "dry_run": false
+        },
+        "hex": "4180000000000000000000",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "a sensitive text: SetStation carries it, at its fixed width",
+        "op": "set",
+        "group": "station",
+        "fields": {
+          "passphrase": "correcthorse",
+          "dry_run": false
+        },
+        "hex": "41718dbdc9c9958dd1a1bdc9cd9400",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "a reach text with a window, at its bound of 20 bytes",
+        "op": "set",
+        "group": "bearer",
+        "fields": {
+          "apn": "iot.eu-west.example1",
+          "confirm_s": 60,
+          "dry_run": false
+        },
+        "hex": "45d1a5bdd0b995d4b5dd95cdd0b995e185b5c1b194c6007600",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "name's length 9, above its bound: the request does not parse",
+        "op": "set",
+        "group": "station",
+        "fields": null,
+        "hex": "41cb932b630bc800000000",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "cause": null,
+            "app": null
+          },
+          "reply_err": "6d123400002900"
+        }
+      },
+      {
+        "note": "a bit set after the text's last byte",
+        "op": "set",
+        "group": "station",
+        "fields": null,
+        "hex": "41ab932b630bc800000800",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "cause": null,
+            "app": null
+          },
+          "reply_err": "6d123400002900"
+        }
+      },
+      {
+        "note": "ill-formed UTF-8: a sequence cut short",
+        "op": "set",
+        "group": "station",
+        "fields": null,
+        "hex": "418e180000000000000000",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "cause": null,
+            "app": null
+          },
+          "reply_err": "6d123400002900"
+        }
+      },
+      {
+        "note": "a sensitive text whose length is above its bound: invalid_request, with no message",
+        "op": "set",
+        "group": "station",
+        "fields": null,
+        "hex": "41758dbdc9c9958dd1a1bdc9cd9400",
+        "state": {
+          "revision": 4,
+          "pending": null,
+          "last": null,
+          "persist": true,
+          "in_flight": false,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "cause": null,
+            "app": null
+          },
+          "reply_err": "6d123400002900"
+        }
+      }
+    ],
+    "desired": [
+      {
+        "note": "a text by its string",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": "relay"
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "at its bound, 8 bytes in 7 characters: the bound counts bytes of UTF-8",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": "Zürichs"
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "one byte over, in 8 characters: no value, and never shortened",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": "Zürichse"
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "station",
+            "parameter": "name"
+          }
+        }
+      },
+      {
+        "note": "nine ASCII characters",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": "station-1"
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "station",
+            "parameter": "name"
+          }
+        }
+      },
+      {
+        "note": "the empty text",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": ""
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "a text is taken as given: spaces at its ends are its own",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": " relay "
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "accepted": true
+        }
+      },
+      {
+        "note": "a number for a text",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": 7
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "station",
+            "parameter": "name"
+          }
+        }
+      },
+      {
+        "note": "a boolean for a text",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": true
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "station",
+            "parameter": "name"
+          }
+        }
+      },
+      {
+        "note": "null for a text: a parameter's unknown value is not a desired one",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "name": null
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "station",
+            "parameter": "name"
+          }
+        }
+      },
+      {
+        "note": "a string for a bool, beside a text that takes one",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "beacon": "true",
+              "name": "relay"
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "invalid_request",
+            "group": "station",
+            "parameter": "beacon"
+          }
+        }
+      },
+      {
+        "note": "a sensitive text: sensitive, whatever its length",
+        "document": {
+          "revision": 7,
+          "values": {
+            "station": {
+              "passphrase": "far too long to be one"
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "sensitive",
+            "group": "station",
+            "parameter": "passphrase"
+          }
+        }
+      },
+      {
+        "note": "a group's checks before its values: a reach group's text past its bound is reach",
+        "document": {
+          "revision": 7,
+          "values": {
+            "bearer": {
+              "apn": "iot.eu-west.example1x"
+            }
+          }
+        },
+        "writable": [
+          "station",
+          "bearer"
+        ],
+        "expect": {
+          "refused": {
+            "code": "reach",
+            "group": "bearer",
             "parameter": null
           }
         }

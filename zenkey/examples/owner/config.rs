@@ -89,7 +89,7 @@ pub fn rf_schema(contract: bool) -> Schema {
             Class::Hot,
             "the SIM",
             true,
-            param("pin", Kind::Text, "the SIM's PIN", true),
+            param("pin", Kind::text(), "the SIM's PIN", true),
         ),
         group(
             "queue",

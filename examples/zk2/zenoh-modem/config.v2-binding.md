@@ -13,8 +13,9 @@ step is one radio frame:
 - the record crosses as a push, 46 B after the apply, so no GET follows;
 - `confirm` is 8 B, and its reply 36 B, where `config.v1`'s was the 1.3 KB view.
 
-Three backends are ready at 0.1. Four hold a text parameter, which `config.v2` 0.1 cannot
-declare, and stay on `config.v1` until a packed format carries text (§4).
+Three backends are ready at 0.1. Four hold a text parameter, which `config.v2` 0.1 could not
+declare. Text 0.8 declares one, with a bound in bytes. Their contracts are not written, so
+they stay on `config.v1` until then (§4).
 
 | | |
 |---|---|
@@ -127,11 +128,13 @@ cannot reference another's types (README gap 18), so every config contract carri
 | `sx1262-medium` | `duty` (hot): `fraction_ppm` 20, `period_s` 17; `radio` (reach): `frequency_hz` 30; `modulation` (contract): `spreading_factor` 2 | **yes**: this contract |
 | `fake-medium` | `duty` (hot); its cell's `radio` (reach): `channel` 0 to 255, 8 | yes, not written |
 | `udp-medium` | `air` (hot): `rate_bps` 1 to 10,000,000, 24 | yes, not written |
-| `sbd-medium` | `poll` (hot): two intervals; `alerts` (hot): `ring_alerts`; `terminal` (contract): `port`, `imei`, `baud` | no: `port` and `imei` are text |
-| `netdev-modem`, `dlep-modem` | `link` (hot): `mtu` 68 to 65,535, 16; `queue` (hot); `interface` (contract) | no: `interface` is text |
-| `mm-modem` | netdev's, `bearer` (reach): `apn`; `sim` (hot): `pin`, sensitive | no: `apn` and `pin` are text |
+| `sbd-medium` | `poll` (hot): two intervals; `alerts` (hot): `ring_alerts`; `terminal` (contract): `port`, `imei`, `baud` | no: `port` and `imei` are text, declarable since 0.8 |
+| `netdev-modem`, `dlep-modem` | `link` (hot): `mtu` 68 to 65,535, 16; `queue` (hot); `interface` (contract) | no: `interface` is text, declarable since 0.8 |
+| `mm-modem` | netdev's, `bearer` (reach): `apn`; `sim` (hot): `pin`, sensitive | no: `apn` and `pin` are text, declarable since 0.8 |
 
-The four that wait need text, which #979's B3 brings to packed records. v1's classes hold as
+The four that waited needed text. Core 0.124 packs a text of a declared bound, and `config.v2`
+0.8 takes one as a parameter (#1236). Each of their contracts picks a bound for each text. A
+record carries a text at its bound whatever its length, so the bound is chosen tightly. v1's classes hold as
 [`config.v1-binding.md`](config.v1-binding.md) §4 gives them. Two things change:
 - **The class is in the contract.** v1 served it in the view, so codegen and the ACL generator
   could not read it. Now both can, and a tool knows `radio` is reach before it calls.

@@ -20,12 +20,12 @@ with its packed file [`../contracts/rfcfg.json`](../contracts/rfcfg.json)
 and the standard schema [`../../config.v2.json`](../../config.v2.json). Its
 six groups are the scenarios' owner's ([`../../scenarios-v2.md`](../../scenarios-v2.md)).
 The packed file holds the six group types, then the eight derived types.
-Every file here but `derive.json`'s own cases and the `kinds` sections
-reads that contract.
+Every file here but `derive.json`'s own cases and the `kinds` and `text`
+sections reads that contract.
 
 **The `kinds` sections** are text 0.7's. `records.json`,
 `validation.json` and `lifecycle.json` each hold one. They read another
-declaration, `derive.json`'s last case:
+declaration, `derive.json`'s case of the four kinds:
 - `tx`, a hot group of a fixed-point, an enum, an int and a bool
   parameter;
 - `band`, a reach group of a fixed-point one.
@@ -39,6 +39,29 @@ Each section states it under `groups`. What they pin (§2.2, §2.18):
 `lifecycle.json`'s section adds a `desire` step. It gives the owner a
 desired document. The sections were computed as the rest was. No
 implementation's answer was read.
+
+**The `text` sections** are text 0.8's. `records.json`,
+`validation.json`, `lifecycle.json` and `redaction.json` each hold one.
+They read a third declaration, `derive.json`'s last case:
+- `station`, a hot group of a text of at most 8 bytes, a sensitive text
+  of at most 12, and a bool;
+- `bearer`, a reach group of a text of at most 20 bytes.
+
+Each section states it under `groups`. What they pin (§2.2, §2.5, §2.15,
+§2.18):
+- a text at its bound in multi-byte characters, and one a byte over;
+- the empty text, U+0000, and a character of four bytes;
+- each unused code of a text, and `length` before `code`;
+- a text never shortened, in a request and in a desired document;
+- a sensitive text: no bit of the record, and requests of one length.
+
+`redaction.json`'s section names its group under `group`. Its `expect`
+holds that group's part of the record under the group's name, where the
+file's own cases say `sim`. The sections were computed as the rest was.
+No implementation's answer was read. One expectation was first stated
+wrongly: `length`, for a record cut after a text whose length is above
+its bound. Core §7.6 reads the fields in order, so that text is refused
+first, `code`. The text settled it, and two cases now show both orders.
 
 **`config.v1`'s fixtures** ([`../`](../)) still hold the rules this text
 keeps by reference. These hold what it adds or changes.

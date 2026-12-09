@@ -1231,6 +1231,8 @@ def _config_v2_records(path: Path) -> list[Result]:
     section(_config_v2_layout(path, d), d, "")
     # Text 0.7: a declaration of the four kinds, as derive.json declares it.
     section(c2.Layout.of(c2.Declaration.of_declared(d["kinds"]["groups"])), d["kinds"], ", kinds")
+    # Text 0.8: a declaration of text parameters, as derive.json declares it.
+    section(c2.Layout.of(c2.Declaration.of_declared(d["text"]["groups"])), d["text"], ", text")
     g = d["growth"]
     revs = {rev: c2.Layout.of(c2.Declaration.of_declared(items)) for rev, items in g["groups"].items()}
     out.append(_check("v2 records, growth: the Record's tag is the earlier revision's (core §7.6, §3 \"Growth\")",
@@ -1282,6 +1284,8 @@ def _config_v2_validation(path: Path) -> list[Result]:
     section(_config_v2_layout(path, d), d, "")
     # Text 0.7: a declaration of the four kinds, as derive.json declares it.
     section(c2.Layout.of(c2.Declaration.of_declared(d["kinds"]["groups"])), d["kinds"], ", kinds")
+    # Text 0.8: a declaration of text parameters, as derive.json declares it.
+    section(c2.Layout.of(c2.Declaration.of_declared(d["text"]["groups"])), d["text"], ", text")
     return out
 
 
@@ -1312,7 +1316,10 @@ def _config_v2_lifecycle(path: Path) -> list[Result]:
     # Text 0.7: `kinds`, a declaration of the four kinds, as derive.json declares it.
     for name, L, cases in (("", _config_v2_layout(path, d), d["cases"]),
                            (", kinds", c2.Layout.of(c2.Declaration.of_declared(d["kinds"]["groups"])),
-                            d["kinds"]["cases"])):
+                            d["kinds"]["cases"]),
+                           # Text 0.8: `text`, a declaration of text parameters.
+                           (", text", c2.Layout.of(c2.Declaration.of_declared(d["text"]["groups"])),
+                            d["text"]["cases"])):
         for i, c in enumerate(cases):
             core, results = c2.core_of_setup(L, c["setup"])
             got, want = [c2.step_expect(L, core.start_step)], [c["start"]]
@@ -1325,34 +1332,54 @@ def _config_v2_lifecycle(path: Path) -> list[Result]:
 
 
 def _config_v2_redaction(path: Path) -> list[Result]:
-    """§2.15: sim's part of the record, the reply, the event's edits and the
-    log line for each call on sim; and two PINs whose records are one."""
+    """§2.15: the group's part of the record, the reply, the event's edits
+    and the log line for each call on the group that holds the sensitive
+    parameter; and two sensitive values whose records are one. Text 0.8's
+    section adds a sensitive text, whose requests are of one length."""
     from . import config_v2 as c2
     from . import zk2c
 
     d = _load_json(path)
-    L = _config_v2_layout(path, d)
     out: list[Result] = []
-    for i, c in enumerate(d["cases"]):
-        core, results = c2.core_of_setup(L, c["setup"])
-        for s in c["before"]:
-            c2.run_step(core, results, s)
-        step = c2.run_step(core, results, {"t": 10_000, "do": c["op"], "group": "sim", "hex": c["hex"],
-                                           "device": [{"refused": c["device_words"]}] if c["device_words"] else []})
-        v = c2.step_expect(L, step)
-        rec = v["reply"]["value"]["record"] if v["reply"] and "value" in v["reply"] else core.state()
-        got = {"sim": {k: x for k, x in c2.state_fields(L, rec).items() if k.startswith("sim__")},
-               "reply": v["reply"], "edits": v["events"][0]["event"]["edits"] if v["events"] else None,
-               "log": step.logged}
-        sensitive_in_log = any("1234" in line or "9999" in line for line in core.log)
-        out.append(_check(f"v2 redaction #{i}: {c['note']}", [got, sensitive_in_log], [c["expect"], False]))
-    puts = []
-    for p in d["same_bytes"]:
-        core, _ = c2.core_of_setup(L, d["cases"][0]["setup"])
-        rec = L.set_type("sim")
-        puts.append(core.set("sim", zk2c.request(rec.write(p["fields"]), rec.tag), 0).puts[0].payload.hex())
-    out.append(_check("v2 redaction, same_bytes: two PINs set, one record, byte for byte",
-                      puts, [p["hex"] for p in d["same_bytes"]]))
+
+    def section(L: Any, sec: dict[str, Any], group: str, name: str) -> None:
+        for i, c in enumerate(sec["cases"]):
+            core, results = c2.core_of_setup(L, c["setup"])
+            for s in c["before"]:
+                c2.run_step(core, results, s)
+            step = c2.run_step(core, results, {"t": 10_000, "do": c["op"], "group": group, "hex": c["hex"],
+                                               "device": [{"refused": c["device_words"]}] if c["device_words"]
+                                               else []})
+            v = c2.step_expect(L, step)
+            rec = v["reply"]["value"]["record"] if v["reply"] and "value" in v["reply"] else core.state()
+            got = {group: {k: x for k, x in c2.state_fields(L, rec).items() if k.startswith(group + "__")},
+                   "reply": v["reply"], "edits": v["events"][0]["event"]["edits"] if v["events"] else None,
+                   "log": step.logged}
+            # Each sensitive value the case sets, as the owner's log would spell it.
+            g = L.decl.group(group)
+            secret = [str(x) for k, x in (c["fields"] or {}).items() if g.param(k) is not None and g.param(k).sensitive]
+            secret += ["1234", "9999"] if group == "sim" else []
+            sensitive_in_log = any(x in line for x in secret for line in core.log)
+            out.append(_check(f"v2 redaction{name} #{i}: {c['note']}", [got, sensitive_in_log], [c["expect"], False]))
+        puts, requests = [], []
+        for p in sec["same_bytes"]:
+            core, _ = c2.core_of_setup(L, sec["cases"][0]["setup"])
+            rec = L.set_type(group)
+            request = zk2c.request(rec.write(p["fields"]), rec.tag)
+            requests.append(request.hex())
+            puts.append(core.set(group, request, 0).puts[0].payload.hex())
+        out.append(_check(f"v2 redaction{name}, same_bytes: two sensitive values set, one record, byte for byte",
+                          puts, [p["hex"] for p in sec["same_bytes"]]))
+        if all("request" in p for p in sec["same_bytes"]):
+            # §2.15: a Set<T> carries a text at its fixed width.
+            out.append(_check(f"v2 redaction{name}, same_bytes: each request's bytes, of one length",
+                              [requests, len({len(r) for r in requests})],
+                              [[p["request"] for p in sec["same_bytes"]], 1]))
+
+    section(_config_v2_layout(path, d), d, "sim", "")
+    # Text 0.8: a declaration of text parameters, one of them sensitive.
+    t = d["text"]
+    section(c2.Layout.of(c2.Declaration.of_declared(t["groups"])), t, t["group"], ", text")
     return out
 
 
@@ -6083,7 +6110,9 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
                 "count, 308 since config.v2 0.7's derive.json added six group types and five contracts of "
                 "three types each (#1235), and 326 in 100 since core 0.124's `text` types (#1236: seven in "
                 "packed/vectors.json and in the runtime's copy of it, two in contracts/schemas/packed/text.json, "
-                "and one in each revision of compat/payload/packed/text-bound-moved; none of them at the tag 0); "
+                "and one in each revision of compat/payload/packed/text-bound-moved; none of them at the tag 0), "
+                "and 340 since config.v2 0.8's derive.json added five group types and three contracts of three "
+                "types each (#1236), none at the tag 0 either; "
                 "at the tag 0, the two cases' types and frame/layouts.json's Tick, as the "
                 "entry says; and derive.json case 2's derived Record (F-619), which the entry names since the mend "
                 "after round 126, and since config.v2 0.7 three derived Set types of one two-valued enum, which "
@@ -6092,7 +6121,7 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
                 + missing(log, "287 declarations in 97 files, each published bundle's included.",
                           "- **`frame/layouts.json`'s `Tick`** has it.",
                           "`config.v2`'s `derive.json` case 2 derives one at 0, and its contract loads."),
-                [326, 100, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
+                [340, 100, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
                            ("tag.json", "Unnamed", False), ("tag.json", "Zero", False)],
                  [("derive.json", "/cases[2]/expect/derived/Record"),
                   ("derive.json", "/cases[30]/expect/derived/SetMode"),
@@ -13107,12 +13136,13 @@ def _round102_readings(root: Path) -> list[tuple[str, Any, Any]]:
     # their texts unchanged at 0.1 and 0.6.
     out.append(("config.v2 0.1 or later and link.v2 0.6 or later are draft, used by zenoh-modem, in the index's first "
                 "table (config.v2 0.2 since round 102's answers)",
-                # config.v2 0.4 is written against core 0.99 (round 105)
-                missing(v2, "| **Status** | draft |", "| **Written against** | core 0.99")
+                # config.v2 0.4 is written against core 0.99 (round 105), and 0.8
+                # against core 0.124, whose §7.6 defines the `text` field (#1236)
+                missing(v2, "| **Status** | draft |", "| **Written against** | core 0.124")
                 + [bool(re.search(r"\| \*\*Text version\*\* \| 0\.\d+ ", v2))]
                 + missing(l2, "| **Status** | draft |")
-                + [bool(re.search(r"\| \[`config\.v2`\]\(config/v2\.md\) \| 0\.\d+ \| draft \| zenoh-modem \| 0\.99 \|",
-                                  idx))]
+                + [bool(re.search(r"\| \[`config\.v2`\]\(config/v2\.md\) \| 0\.\d+ \| draft \| zenoh-modem "
+                                  r"\| 0\.124 \|", idx))]
                 + [bool(re.search(r"\| \[`link\.v2`\]\(link/v2\.md\) \| 0\.\d+ \| draft \| zenoh-modem \|", idx))],
                 [True, True, True]))
     return out + _config_v2_readings(root) + _core096_readings(root) + _modem33_readings(root)
@@ -13510,14 +13540,15 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
     life, red = _load_json(fx / "lifecycle.json"), _load_json(fx / "redaction.json")
     out: list[tuple[str, Any, Any]] = []
     out.append(("config.v2 0.1's entry: derive.json 49 declarations and 33 contracts (57 and 39 since 0.7's eight "
-                "and six, #1235), records.json 16 writes, 28 reads and 4 across two revisions, validation.json 65 "
+                "and six, #1235; 62 and 42 since 0.8's five and three, #1236), records.json 16 writes, 28 reads "
+                "and 4 across two revisions, validation.json 65 "
                 "requests and 18 documents (67 since 0.4's two, round 105), window.json 15, lifecycle.json 17 "
                 "sequences of 61 steps, redaction.json 7 and a pair",
                 [len(der["cases"]), len(der["contracts"]), len(rec["writes"]), len(rec["reads"]),
                  len(rec["growth"]["records"]), len(val["cases"]), len(val["desired"]), len(win["cases"]),
                  len(life["cases"]), sum(len(c["steps"]) for c in life["cases"]), len(red["cases"]),
                  len(red["same_bytes"])],
-                [57, 39, 16, 28, 4, 67, 18, 15, 17, 61, 7, 2]))
+                [62, 42, 16, 28, 4, 67, 18, 15, 17, 61, 7, 2]))
     # zenoh-modem's SX1262, §3's sizes and the binding's §15, through zk2py's
     # own codec and owner.
     k = load_contract(c2.SX1262, check_file_name=True)
@@ -13655,16 +13686,17 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
 
     out.append(("config.v2 0.7's entry (#1235): the kinds sections, records.json 5 writes and 7 reads, "
                 "validation.json 7 requests and 19 documents, lifecycle.json 3 sequences of 11 steps, each on one "
-                "declaration, derive.json's last case; the standard schema's two revisions, the file the second",
+                "declaration, derive.json's case of the four kinds, its last until 0.8; the standard schema's two "
+                "revisions, the file the second",
                 [len(kr["writes"]), len(kr["reads"]), len(kv["cases"]), len(kv["desired"]), len(kl["cases"]),
                  sum(len(c["steps"]) for c in kl["cases"]), kr["groups"] == kv["groups"] == kl["groups"]
-                 == der["cases"][-1]["expect"]["groups"], der["standard_schema"]["revisions"]
+                 == der["cases"][56]["expect"]["groups"], der["standard_schema"]["revisions"]
                  == c2.standard_schema_ids(), c2.standard_schema_ids()[0] == c2.STANDARD_SCHEMA_FIRST]
                 + missing(v2, "| 1 | `sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1` | a "
                               "boolean or an integer |",
                           f"| 2 | `{c2.standard_schema_id()}` | a boolean, an integer or a string |",
-                          "A contract whose declaration holds an `enum` or a `fixed` parameter lists the second "
-                          "(§2.2). Any other contract may stay on the first: no fingerprint moves.")
+                          "A contract whose declaration holds an `enum`, a `fixed` or a `text` parameter lists "
+                          "the second (§2.2). Any other contract may stay on the first: no fingerprint moves.")
                 + missing(log, "## config.v2 0.7"),
                 [5, 7, 7, 19, 3, 11, True, True, True]))
     out.append(("config.v2 0.7 §2.2 as zk2py reads it: a value is spelt as core §7.6's JSON reading spells its "
@@ -13675,17 +13707,18 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 [[reads(power, v) for v in ("14.26", "14.50", 14.5, "1.45e1", 14, "-9.25", "-9.26", "22.25", 22.26,
                                             "+14.5", "error", True, None)],
                  [reads(mode, v) for v in ("fsk", "LoRa", 1, None)], power.field(True)]
-                + missing(v2, "- **A parameter** is a field of one of four types (core §7.6):",
+                + missing(v2, "- **A parameter** is a field of one of five types (core §7.6):",
                           "**A value's spelling.** A parameter's value is spelt as core §7.6's JSON reading spells "
                           "its field: - a `bool` is `true` or `false`; - an `int` is an integer; - an `enum` value "
-                          "is its name; - a `fixed` value is its decimal string in its shortest form.",
+                          "is its name; - a `fixed` value is its decimal string in its shortest form; - a `text` "
+                          "value is its string.",
                           "- **A fixed-point value** is a string or a number. It is rounded to its code, a tie to "
                           "the even one. So `14.26` on a grid of `0.5` is `14.5`.",
                           "- **No value.** A value the field does not take is no value of the parameter. Nor is "
                           "one with no code.",
                           "- **Equal values.** Two values are equal when their codes are. An owner holds, compares "
                           "and reports the value its code reads back. So `\"14.50\"` and `14.5` are one value, "
-                          "spelt `\"14.5\"`.",
+                          "spelt `\"14.5\"`. A text has one code, so two texts are equal when their characters are.",
                           "An enum declares no escape, and holds no `width` member.",
                           "- **Converging** compares codes. An owner MUST take a document's value as the running "
                           "one when their codes are equal. It MUST set the value the code reads back.",
@@ -13715,6 +13748,54 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                               "`14.5` held before, and the parameter keeps its source.")
                 + missing(log, "**Added: §2.11, \"A read-back\".**"),
                 [["14.5", "file"], ["14.5", "file"], ["fsk", "runtime"], 1, 2, "9.5", 1]))
+    # config.v2 0.8 (#1236): text parameters.
+    tr, tv, tl, td = rec["text"], val["text"], life["text"], red["text"]
+    T = c2.Layout.of(c2.Declaration.of_declared(tr["groups"]))
+    station = T.decl.group("station")
+    name, passphrase = station.param("name"), station.param("passphrase")
+    st = T.set_type("station")
+    sizes = {len(st.write({"passphrase": x, "dry_run": False})) for x in ("", "a", "correcthorse")}
+    out.append(("config.v2 0.8's entry (#1236): the text sections, records.json 5 writes and 13 reads, "
+                "validation.json 10 requests and 12 documents, lifecycle.json 2 sequences of 8 steps, redaction.json "
+                "6 calls and a pair, each on one declaration, derive.json's last case; the standard schema is "
+                "0.7's second revision, no byte moved; the header names core 0.124",
+                [len(tr["writes"]), len(tr["reads"]), len(tv["cases"]), len(tv["desired"]), len(tl["cases"]),
+                 sum(len(c["steps"]) for c in tl["cases"]), len(td["cases"]), len(td["same_bytes"]),
+                 tr["groups"] == tv["groups"] == tl["groups"] == td["groups"] == der["cases"][-1]["expect"]["groups"],
+                 c2.standard_schema_id()]
+                + missing(v2, "| **Text version** | 0.8 (", "| **Written against** | core 0.124 (")
+                + missing(log, "## config.v2 0.8", "`config.v2.json` is unchanged, byte for byte: its `ParamValue` "
+                               "already holds a string."),
+                [5, 13, 10, 12, 2, 8, 6, 2, True,
+                 "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"]))
+    out.append(("config.v2 0.8 §2.2 and §2.15 as zk2py reads it: a text is a string of at most its bound's bytes "
+                "of UTF-8, taken as given, so \"Zürichs\" fits a bound of 8 and \"Zürichse\", 8 characters, "
+                "does not; the empty text is a value; a number, a boolean and null are none; a text has no unit; "
+                "its field keeps its max_bytes, 68 bits wide; a sensitive text's field is in SetStation and not "
+                "in the Record, and a SetStation is as long whatever the passphrase",
+                [[reads(name, v) for v in ("relay", "Zürichs", "Zürichse", "", " relay ", 7, True, None)],
+                 name.field(True), name.width, [f["name"] for f in T.derived["SetStation"] if f != c2.MARKER][:3],
+                 [f["name"] for f in T.derived["Record"]
+                  if f != c2.MARKER and f["name"].startswith("station__passphrase")], len(sizes)]
+                + missing(v2, "- `text`, whose value is a string of at most its `max_bytes` bytes of UTF-8. It is "
+                              "config.v1's `text` with a bound.",
+                          "- **What a text costs.** A `text` field is as wide as its bound, whatever the text's "
+                          "length (core §7.6).",
+                          "- **A text** is a string, taken as given. Nothing trims it, and nothing normalises it "
+                          "(core §7.6). Its bound counts the bytes of its UTF-8, not its characters. So `Zürichs` "
+                          "fits a bound of 8, and `Zürichse` does not.",
+                          "- **Never shortened.** An owner MUST NOT shorten a text to its bound.",
+                          "Nor has a text longer than its bound. A request whose text holds an unused code does "
+                          "not parse: a length above the bound, a bit set after the text's last byte, or "
+                          "ill-formed UTF-8 (core §7.6).",
+                          "- **A sensitive text** is carried at its fixed width (core §7.6). So a request's length "
+                          "does not follow the text's, and its size tells an observer nothing of it.",
+                          "**A bound is the wire.** So are a `resolution`, an enum's values and a text's "
+                          "`max_bytes`.",
+                          "| Kind | `bool`, `int`, `enum`, `fixed`, `text` | the group type's fields (§2.2) |"),
+                [["relay", "Zürichs", None, "", " relay ", None, None, None],
+                 {"name": "name", "type": "text", "max_bytes": 8, "optional": True}, 68,
+                 ["name", "passphrase", "beacon"], ["station__passphrase__source"], 1]))
     return out
 
 

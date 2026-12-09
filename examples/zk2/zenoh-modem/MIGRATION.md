@@ -149,7 +149,7 @@ move together.
 | 4 | modem-mgmt serves each device as a zk2 service | step 3 |
 | 5 | Telemetry crosses as frames | step 4; 3.3's frames, never 3.2's |
 | 6 | States and events, confirmed by the heartbeat | step 4 |
-| 7 | Configuration | step 4; `config.v1`, or `config.v2` for a backend with no text parameter |
+| 7 | Configuration | step 4; `config.v1`, or `config.v2` for a backend with a config contract of its own |
 | 8 | Each node's cutover: the generated access control | steps 4 to 7 |
 | 9 | The ground side | step 8 |
 
@@ -396,8 +396,9 @@ move together.
   - `Startup::device_schema` takes the backend's runtime schema. The start is refused on any
     difference from the contract in a group, a class, a parameter, a kind, a bound or a
     sensitive mark (`config.v2` Appendix B). Descriptions, units and `writable` are not compared.
-  - `sbd-medium`, `netdev-modem`, `dlep-modem` and `mm-modem` hold text parameters, and wait for
-    #979's B3 on `config.v1`.
+  - `sbd-medium`, `netdev-modem`, `dlep-modem` and `mm-modem` hold text parameters. `config.v2`
+    0.8 declares one with a bound (#1236). They stay on `config.v1` until their contracts are
+    written.
 - **Check.** `zenkey/tests/profile_config_v2.rs` runs `scenarios-v2.md` §1 to §12 over the
   spec's `rfcfg.v1`, and the owner example's `--config-v2` drives `rfcfg.v1` by hand.
   `zenkey/tests/zenoh_modem_config.rs` runs the binding's §15 round trip on `sx1262_config.v1`
@@ -718,7 +719,7 @@ A migration started today would hit each of these.
 
 | What it hits | What to do meanwhile | Issue |
 |---|---|---|
-| **No text in packed records,** so four backends cannot move to `config.v2` | Text stays in the JSON states, and those backends on `config.v1`. Across RF, a GET of the status by grant; the view is never pushed | #979 (B3) |
+| **A text in a packed record is as wide as its bound** (core 0.124), and four backends' config contracts are not written | `config.v2` 0.8 declares a text parameter with a bound. Until those contracts exist, text stays in the JSON states, and those backends on `config.v1`. Across RF, a GET of the status by grant; the view is never pushed | #1236, #979 (B3) for the rest |
 | **The link that never comes back** (W2, finding 5). After a reopen over RF, router A sent nothing A→B for a whole lease, at 0 % loss too, so both of W2's `config set` calls drew silence, `no_token_visible` | zenoh-modem's tracker holds the cause, in its driver or its fork: zenkey's reference crosses a reopen (#1114). Keep nothing `block` larger than a batch on a crossing key | zenoh-modem#210; #1109 |
 | **`freshness.v2`'s heartbeat is one put per interface:** on W2 it cost 238 KB a day, where the model folded it into 52 KB | The maintainer picked one heartbeat per owner and class of exposure (`freshness.v2` 0.9), and the runtime sends it with `ServiceConfig::owner_heartbeat` set, off by default (#1110's H3). Measured on W2 (#1147): the heartbeat element took 176.6 KB a day across RF, where three heartbeats took 226.8 KB. With the option off, count a heartbeat for each crossing interface that uses `freshness.v2`, at its own horizon; with it on, one put per class at the class's shortest horizon. On LoRa only a longer horizon fits (`link.v2` Appendix B) | #1110 |
 | **Off RF and LoRa, most bytes are modelled.** W1-73 ran at SF7, SF9 and SF12 with `zenctl gen`'s frames, never zenoh-modem's own owner (`docs/zk2/measurements/wire-baseline/README.md`, "W1-73 at LoRa SF9 and SF12"). W2 on LoRa and SBD have not run on zk2c | Read every unmarked figure for those media as a model. At its stated cadence and lease, SF12's uplink took the whole duty with all 73 readings | #989 |

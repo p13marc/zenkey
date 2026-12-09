@@ -673,9 +673,10 @@ Each gap gives what is missing, the evidence, and a proposed correction. "r3.2" 
      `writable` bit per group: 30 to 50 B with its envelope, one frame, put on a change and
      confirmed by the heartbeat. Every control operation answers it
      ([binding](config.v2-binding.md) §7). `fake-medium` and `udp-medium` can follow at 0.1.
-     `sbd-medium`, `netdev-modem`, `dlep-modem` and `mm-modem` cannot: `config.v2` 0.1 has `int`
-     and `bool` alone, and their `imei`, `port`, `interface`, `apn` and `pin` are text, which
-     waits for #979's B3. They stay on `config.v1`.
+     `sbd-medium`, `netdev-modem`, `dlep-modem` and `mm-modem` could not: `config.v2` 0.1 had
+     `int` and `bool` alone, and their `imei`, `port`, `interface`, `apn` and `pin` are text.
+     Text 0.8 declares a text parameter with a bound (#1236). They stay on `config.v1` until
+     their contracts are written.
 10. **Per-face exposure fails on a node with two radios.** Device-as-service gives per-device keys,
     but the face selector cannot tell rf0's lane from sat0's: `unixsock-stream` reports no
     interfaces. RF's carve-out and SBD's "nothing" cannot both hold on one router.

@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.3, §2.5 to §2.14, §2.17: sequences of calls, device results and clock instants on one owner of the test contract `contracts/rfcfg.v1.toml` -> what it puts, replies and publishes, on config.v2's wire. Written by an independent reading of the text (Python, standard library), checked, never blessed. config.v1's lifecycle.json holds every rule this file does not restate; these cases hold what config.v2 adds: the record put before the reply, the reply's as-of mark, tokens, times and the forms. setup: service; epoch, E in seconds; runs, the runs the owner takes in order, each {width, run}: its first at the start, the next whenever it takes a new run (the seq or the token counter spent, or a restart); counters, the token counter each run starts at, in the same order; seq_start, the first run's first seq where it is not 0; startup ({group: {parameter: {value, source}}}: the startup file's or the default values), overlay (the persisted layer, {group: {parameter: value}}), floor_s, apply_after_ms (the device states apply_at as the instant the set was received plus this), persist (whether the owner has a persisted layer), writable (the allowlist). `start` is the start: the owner puts its record before its tokens. Each step has t, milliseconds since the Unix epoch on the owner's clock, and do: set (group, fields, the Set<T> request's JSON reading, and hex, the query's payload; call, the O7 metadata {actor, request_id}, or absent), confirm, cancel, extend or persist (fields, a Control's, and hex), due (every act owed at t: the undo when the deadline has come, else each reach apply whose apply_at has come, earliest first), or restart (a new instance, taking the next run; the persisted layer survives it). device lists the device's results for the acts the step makes, in order: \"ok\", {\"refused\": words} for an apply, or {\"failed\": words, \"readback\": {group: {parameter: value}}} for an undo; a missing result is \"ok\". expect.acts lists the device acts, apply or undo. expect.puts lists the record's puts, in order, each {run, seq, record (config.v2's reading, as records.json writes a state), hex (the put's payload: CH form 0, the stamp, the record)}. expect.reply is null for due and restart, else {value: {run, seq, record, hex}} (form 2) or {error: {run, seq, code, cause, app, message, hex}} (form 3, Error's tag, the detail an Error record when app is set). The run and seq are the as-of mark: the run the owner writes under, and the last seq it minted under it, 0 for none. A replayed first answer (§2.14) is the first answer's bytes, its mark included. A message is sent with device_refused alone, the device's words, and never for a change that carries a sensitive value. expect.events lists the change events, each {run, seq, event}: config.v2.json's ConfigChangeEvent, its edits in the contract's order of groups, then of parameters. The owner mints no seq between a put and its reply, and publishes a change's event after its reply, or after its put when no call is answered. `kinds`: `groups`, a declaration of the four kinds as derive.json declares it (its last case), and `cases` as above, on an owner of that declaration. A step's do is also desire: document, a DesiredConfig bound to the owner (§2.18), refused whole or converged by one set without a window per group whose values differ, by their codes, each the owner's own, with no call metadata, then the report's put; its expect.reply is null. A value is spelt as core §7.6's JSON reading spells its field, in a record, a request's fields and an event's edits. A device's read-back is held as the value its code reads back (§2.2, \"Equal values\").",
+  "description": "config.v2 §2.3, §2.5 to §2.14, §2.17: sequences of calls, device results and clock instants on one owner of the test contract `contracts/rfcfg.v1.toml` -> what it puts, replies and publishes, on config.v2's wire. Written by an independent reading of the text (Python, standard library), checked, never blessed. config.v1's lifecycle.json holds every rule this file does not restate; these cases hold what config.v2 adds: the record put before the reply, the reply's as-of mark, tokens, times and the forms. setup: service; epoch, E in seconds; runs, the runs the owner takes in order, each {width, run}: its first at the start, the next whenever it takes a new run (the seq or the token counter spent, or a restart); counters, the token counter each run starts at, in the same order; seq_start, the first run's first seq where it is not 0; startup ({group: {parameter: {value, source}}}: the startup file's or the default values), overlay (the persisted layer, {group: {parameter: value}}), floor_s, apply_after_ms (the device states apply_at as the instant the set was received plus this), persist (whether the owner has a persisted layer), writable (the allowlist). `start` is the start: the owner puts its record before its tokens. Each step has t, milliseconds since the Unix epoch on the owner's clock, and do: set (group, fields, the Set<T> request's JSON reading, and hex, the query's payload; call, the O7 metadata {actor, request_id}, or absent), confirm, cancel, extend or persist (fields, a Control's, and hex), due (every act owed at t: the undo when the deadline has come, else each reach apply whose apply_at has come, earliest first), or restart (a new instance, taking the next run; the persisted layer survives it). device lists the device's results for the acts the step makes, in order: \"ok\", {\"refused\": words} for an apply, or {\"failed\": words, \"readback\": {group: {parameter: value}}} for an undo; a missing result is \"ok\". expect.acts lists the device acts, apply or undo. expect.puts lists the record's puts, in order, each {run, seq, record (config.v2's reading, as records.json writes a state), hex (the put's payload: CH form 0, the stamp, the record)}. expect.reply is null for due and restart, else {value: {run, seq, record, hex}} (form 2) or {error: {run, seq, code, cause, app, message, hex}} (form 3, Error's tag, the detail an Error record when app is set). The run and seq are the as-of mark: the run the owner writes under, and the last seq it minted under it, 0 for none. A replayed first answer (§2.14) is the first answer's bytes, its mark included. A message is sent with device_refused alone, the device's words, and never for a change that carries a sensitive value. expect.events lists the change events, each {run, seq, event}: config.v2.json's ConfigChangeEvent, its edits in the contract's order of groups, then of parameters. The owner mints no seq between a put and its reply, and publishes a change's event after its reply, or after its put when no call is answered. `kinds`: `groups`, a declaration of the four kinds as derive.json declares it (its case of the four kinds), and `cases` as above, on an owner of that declaration. A step's do is also desire: document, a DesiredConfig bound to the owner (§2.18), refused whole or converged by one set without a window per group whose values differ, by their codes, each the owner's own, with no call metadata, then the report's put; its expect.reply is null. A value is spelt as core §7.6's JSON reading spells its field, in a record, a request's fields and an event's edits. A device's read-back is held as the value its code reads back (§2.2, \"Equal values\"). `text`: `groups`, a declaration of text parameters as derive.json declares it (its last case), and `cases` as above, on an owner of that declaration, with kinds' desire step. A text is spelt as its string in a record, a request's fields and an event's edits, and two texts are equal when their characters are.",
   "contract": "contracts/rfcfg.v1.toml",
   "cases": [
     {
@@ -13319,6 +13319,1196 @@
                         "parameter": "mode",
                         "old": "lora",
                         "new": "fsk"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "text": {
+    "groups": [
+      {
+        "name": "station",
+        "class": "hot",
+        "type": "Station",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "name",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 8,
+            "width": 68,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "passphrase",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 12,
+            "width": 100,
+            "unit": null,
+            "sensitive": true
+          },
+          {
+            "name": "beacon",
+            "kind": "bool",
+            "minimum": null,
+            "maximum": null,
+            "width": 1,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      },
+      {
+        "name": "bearer",
+        "class": "reach",
+        "type": "Bearer",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "apn",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 20,
+            "width": 165,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "note": "a text set beside a bool: the record, the reply and the event's edits spell it as its string, the edits in the contract's order of parameters; then a reach change of a text, confirmed (§2.2, §2.9, §2.17)",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "start": {
+          "acts": [],
+          "puts": [
+            {
+              "run": 4660,
+              "seq": 0,
+              "record": {
+                "instance": 4660,
+                "revision": 0,
+                "floor_s": 10,
+                "would_be": false,
+                "pending": null,
+                "last": null,
+                "desired": null,
+                "groups": {
+                  "station": {
+                    "writable": true,
+                    "params": {
+                      "name": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "base-1"
+                      },
+                      "passphrase": {
+                        "source": "file"
+                      },
+                      "beacon": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "bearer": {
+                    "writable": true,
+                    "params": {
+                      "apn": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "internet"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "041234000000000012340000000000090025598985cd94b4c40002c52a8696e7465726e65740000000000000000000000000"
+            }
+          ],
+          "reply": null,
+          "events": []
+        },
+        "steps": [
+          {
+            "t": 0,
+            "do": "set",
+            "group": "station",
+            "fields": {
+              "name": "Zürichs",
+              "beacon": true,
+              "dry_run": false
+            },
+            "hex": "41c2d61de3934b1b439b00",
+            "call": {
+              "actor": "ops",
+              "request_id": "r1"
+            },
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "Zürichs"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000010000123400000001000908000091a500082fe16b0ef1c9a58da1ceff2a8696e7465726e65740000000000000000000000000"
+                }
+              ],
+              "reply": {
+                "value": {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "Zürichs"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "4412340000010000123400000001000908000091a500082fe16b0ef1c9a58da1ceff2a8696e7465726e65740000000000000000000000000"
+                }
+              },
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 2,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 1,
+                    "token": 305438721,
+                    "outcome": "applied",
+                    "edits": [
+                      {
+                        "group": "station",
+                        "parameter": "name",
+                        "old": "base-1",
+                        "new": "Zürichs"
+                      },
+                      {
+                        "group": "station",
+                        "parameter": "beacon",
+                        "old": false,
+                        "new": true
+                      }
+                    ],
+                    "actor": "ops",
+                    "request_id": "r1"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "t": 1000,
+            "do": "set",
+            "group": "bearer",
+            "fields": {
+              "apn": "iot.example",
+              "confirm_s": 30,
+              "dry_run": false
+            },
+            "hex": "45ada5bdd0b995e185b5c1b194000000000000000002003a00",
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 3,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438722,
+                      "groups": [
+                        "bearer"
+                      ],
+                      "apply_at": 2000,
+                      "deadline": 31000,
+                      "applied": false
+                    },
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "Zürichs"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "041234000003000012340000000100094000048d2800a000000050000001f8000091a500082fe16b0ef1c9a58da1ceffaa8696e7465726e65740000000000000000000000000"
+                }
+              ],
+              "reply": {
+                "value": {
+                  "run": 4660,
+                  "seq": 3,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438722,
+                      "groups": [
+                        "bearer"
+                      ],
+                      "apply_at": 2000,
+                      "deadline": 31000,
+                      "applied": false
+                    },
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "Zürichs"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "441234000003000012340000000100094000048d2800a000000050000001f8000091a500082fe16b0ef1c9a58da1ceffaa8696e7465726e65740000000000000000000000000"
+                }
+              },
+              "events": []
+            }
+          },
+          {
+            "t": 2000,
+            "do": "due",
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 4,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": {
+                      "token": 305438722,
+                      "groups": [
+                        "bearer"
+                      ],
+                      "apply_at": null,
+                      "deadline": 31000,
+                      "applied": true
+                    },
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "Zürichs"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "iot.example"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "041234000004000012340000000200094000048d280090000001f8000091a500082fe16b0ef1c9a58da1ceffbeb696f742e6578616d706c650000000000000000000"
+                }
+              ],
+              "reply": null,
+              "events": []
+            }
+          },
+          {
+            "t": 3000,
+            "do": "confirm",
+            "fields": {
+              "token": 305438722
+            },
+            "hex": "4800001234a00200",
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 5,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "bearer"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "Zürichs"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "iot.example"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000050000123400000002000908000091a5001027e16b0ef1c9a58da1ceff7eb696f742e6578616d706c650000000000000000000"
+                }
+              ],
+              "reply": {
+                "value": {
+                  "run": 4660,
+                  "seq": 5,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "bearer"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "Zürichs"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": true
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "iot.example"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "4412340000050000123400000002000908000091a5001027e16b0ef1c9a58da1ceff7eb696f742e6578616d706c650000000000000000000"
+                }
+              },
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 6,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 2,
+                    "token": 305438722,
+                    "outcome": "confirmed",
+                    "edits": [
+                      {
+                        "group": "bearer",
+                        "parameter": "apn",
+                        "old": "internet",
+                        "new": "iot.example"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "note": "desired documents: a text is set in one change, and the report is converged; the same text again converges with no set; one a byte past its bound refuses the document whole, and nothing is shortened; the empty text is a value, set like another (§2.2, §2.18)",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "start": {
+          "acts": [],
+          "puts": [
+            {
+              "run": 4660,
+              "seq": 0,
+              "record": {
+                "instance": 4660,
+                "revision": 0,
+                "floor_s": 10,
+                "would_be": false,
+                "pending": null,
+                "last": null,
+                "desired": null,
+                "groups": {
+                  "station": {
+                    "writable": true,
+                    "params": {
+                      "name": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "base-1"
+                      },
+                      "passphrase": {
+                        "source": "file"
+                      },
+                      "beacon": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "bearer": {
+                    "writable": true,
+                    "params": {
+                      "apn": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "internet"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "041234000000000012340000000000090025598985cd94b4c40002c52a8696e7465726e65740000000000000000000000000"
+            }
+          ],
+          "reply": null,
+          "events": []
+        },
+        "steps": [
+          {
+            "t": 0,
+            "do": "desire",
+            "document": {
+              "revision": 1,
+              "values": {
+                "station": {
+                  "name": "relay"
+                }
+              }
+            },
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 1,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": null,
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "relay"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000010000123400000001000908000091a500082fd5c995b185e4000002c52a8696e7465726e65740000000000000000000000000"
+                },
+                {
+                  "run": 4660,
+                  "seq": 3,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "converged",
+                      "observed_revision": 1,
+                      "refusal": null
+                    },
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "relay"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000030000123400000001000908000091a5000c800000008bf572656c6179000000b14aa1a5b9d195c9b995d0000000000000000000000000"
+                }
+              ],
+              "reply": null,
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 2,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 1,
+                    "token": 305438721,
+                    "outcome": "applied",
+                    "edits": [
+                      {
+                        "group": "station",
+                        "parameter": "name",
+                        "old": "base-1",
+                        "new": "relay"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "t": 1000,
+            "do": "desire",
+            "document": {
+              "revision": 2,
+              "values": {
+                "station": {
+                  "name": "relay",
+                  "beacon": false
+                }
+              }
+            },
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 4,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "converged",
+                      "observed_revision": 2,
+                      "refusal": null
+                    },
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "relay"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000040000123400000001000908000091a5000c800000010bf572656c6179000000b14aa1a5b9d195c9b995d0000000000000000000000000"
+                }
+              ],
+              "reply": null,
+              "events": []
+            }
+          },
+          {
+            "t": 2000,
+            "do": "desire",
+            "document": {
+              "revision": 3,
+              "values": {
+                "station": {
+                  "name": "Zürichse"
+                }
+              }
+            },
+            "expect": {
+              "acts": [],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 5,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 1,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438721,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "refused",
+                      "observed_revision": 3,
+                      "refusal": {
+                        "code": "invalid_request",
+                        "group": "station",
+                        "parameter": "name"
+                      }
+                    },
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": "relay"
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000050000123400000001000908000091a5000d80000001d210bf572656c6179000000b14aa1a5b9d195c9b995d00000000000000000000000000"
+                }
+              ],
+              "reply": null,
+              "events": []
+            }
+          },
+          {
+            "t": 3000,
+            "do": "desire",
+            "document": {
+              "revision": 4,
+              "values": {
+                "station": {
+                  "name": ""
+                }
+              }
+            },
+            "expect": {
+              "acts": [
+                "apply"
+              ],
+              "puts": [
+                {
+                  "run": 4660,
+                  "seq": 6,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "refused",
+                      "observed_revision": 3,
+                      "refusal": {
+                        "code": "invalid_request",
+                        "group": "station",
+                        "parameter": "name"
+                      }
+                    },
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": ""
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000060000123400000002000908000091a5001580000001d210bf00000000000000000b14aa1a5b9d195c9b995d00000000000000000000000000"
+                },
+                {
+                  "run": 4660,
+                  "seq": 8,
+                  "record": {
+                    "instance": 4660,
+                    "revision": 2,
+                    "floor_s": 10,
+                    "would_be": false,
+                    "pending": null,
+                    "last": {
+                      "token": 305438722,
+                      "groups": [
+                        "station"
+                      ]
+                    },
+                    "desired": {
+                      "outcome": "converged",
+                      "observed_revision": 4,
+                      "refusal": null
+                    },
+                    "groups": {
+                      "station": {
+                        "writable": true,
+                        "params": {
+                          "name": {
+                            "source": "runtime",
+                            "differs": true,
+                            "value": ""
+                          },
+                          "passphrase": {
+                            "source": "file"
+                          },
+                          "beacon": {
+                            "source": "default",
+                            "differs": false,
+                            "value": false
+                          }
+                        }
+                      },
+                      "bearer": {
+                        "writable": true,
+                        "params": {
+                          "apn": {
+                            "source": "file",
+                            "differs": false,
+                            "value": "internet"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "hex": "0412340000080000123400000002000908000091a50014800000020bf00000000000000000b14aa1a5b9d195c9b995d0000000000000000000000000"
+                }
+              ],
+              "reply": null,
+              "events": [
+                {
+                  "run": 4660,
+                  "seq": 7,
+                  "event": {
+                    "service": "lab/rf0",
+                    "instance": 4660,
+                    "revision": 2,
+                    "token": 305438722,
+                    "outcome": "applied",
+                    "edits": [
+                      {
+                        "group": "station",
+                        "parameter": "name",
+                        "old": "relay",
+                        "new": ""
                       }
                     ]
                   }

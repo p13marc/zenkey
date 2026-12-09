@@ -203,7 +203,8 @@ fn schema_differs(contract: &Schema, device: &Schema) -> Option<String> {
         }
         for (pc, pd) in c.parameters.iter().zip(&d.parameters) {
             // The kind as the wire holds it: its bounds, a fixed-point
-            // kind's resolution and an enum's values, a unit aside.
+            // kind's resolution, an enum's values and a text's bound, a
+            // unit aside.
             let wire = |k: &Kind| match k {
                 Kind::Integer { min, max, .. } => Kind::Integer {
                     min: *min,
@@ -1504,6 +1505,24 @@ mod tests {
         assert_eq!(schema_differs(&contract, &same), None);
         assert!(schema_differs(&contract, &schema(928_000_000, Class::Reach)).is_some());
         assert!(schema_differs(&contract, &schema(960_000_000, Class::Hot)).is_some());
+    }
+
+    /// A text's bound is its wire (§2.2): the device states the contract's,
+    /// or the owner does not start.
+    #[test]
+    fn a_texts_bound_is_compared() {
+        let with = |kind: Kind| {
+            let mut s = schema(960_000_000, Class::Reach);
+            s.groups[0].parameters[0].kind = kind;
+            s
+        };
+        let contract = with(Kind::bounded_text(20));
+        assert_eq!(
+            schema_differs(&contract, &with(Kind::bounded_text(20))),
+            None
+        );
+        assert!(schema_differs(&contract, &with(Kind::bounded_text(32))).is_some());
+        assert!(schema_differs(&contract, &with(Kind::text())).is_some());
     }
 
     /// An application shares the handle across tasks.

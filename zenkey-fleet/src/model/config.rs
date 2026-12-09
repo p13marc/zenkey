@@ -438,7 +438,7 @@ fn as_kind(kind: &Kind, text: &str) -> Json {
             .map_or_else(|_| Json::String(text.to_owned()), Json::from),
         // An enum's value is its name, and a fixed-point value its decimal
         // text: a string either way (config.v2 §2.2).
-        Kind::Text | Kind::Enum { .. } | Kind::Fixed { .. } => Json::String(text.to_owned()),
+        Kind::Text { .. } | Kind::Enum { .. } | Kind::Fixed { .. } => Json::String(text.to_owned()),
     }
 }
 
@@ -1024,6 +1024,19 @@ pub fn set_of(iface: &Interface, group: &str, req: &SetRequest) -> Result<cv2::S
             (cv2::ParamKind::Enum { values }, Json::String(s)) if values.contains(s) => {
                 Value::Text(s.clone())
             }
+            // A text is sent as given, never shortened (config.v2 §2.2). One
+            // past its bound is refused here, with both lengths and not
+            // the text, which may be a sensitive one.
+            (cv2::ParamKind::Text { max_bytes }, Json::String(s)) => {
+                if s.len() > *max_bytes as usize {
+                    return Err(format!(
+                        "{group}.{name} is a text of at most {max_bytes} bytes of UTF-8: this one \
+                         is {}; nothing was sent (config.v2 §2.2)",
+                        s.len()
+                    ));
+                }
+                Value::Text(s.clone())
+            }
             // An owner rounds a fixed-point value to its code (config.v2
             // §2.2). A person's value off the grid is refused here, in
             // words that name the nearest one, and nothing is sent.
@@ -1070,6 +1083,8 @@ pub fn set_of(iface: &Interface, group: &str, req: &SetRequest) -> Result<cv2::S
                             maximum,
                             resolution,
                         } => format!("a fixed from {minimum} to {maximum} by {resolution}"),
+                        cv2::ParamKind::Text { max_bytes } =>
+                            format!("a text of at most {max_bytes} bytes"),
                     }
                 ));
             }
