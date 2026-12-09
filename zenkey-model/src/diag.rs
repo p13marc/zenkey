@@ -261,7 +261,7 @@ pub const CODES: &[(&str, &str)] = &[
     ),
     (
         "E041",
-        "a packed field's width is not 1 to 64 bits, or an enum's `width` holds fewer codes than it needs",
+        "a packed field's width is not 1 to 64 bits, an enum's `width` holds fewer codes than it needs, or a text's `max_bytes` is not 1 to 255",
     ),
     (
         "E042",
@@ -285,7 +285,7 @@ pub const CODES: &[(&str, &str)] = &[
     ),
     (
         "E047",
-        "a frame resource's type is not packed, or is a packed type with an extension marker",
+        "a frame resource's type is not packed, or is a packed type with an extension marker or a text field",
     ),
     ("E048", "a `frame` value outside core §7.7's table"),
     (

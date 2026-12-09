@@ -894,7 +894,7 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 | [§7.6](core.md#76-packed-records) | An implementation MUST compute a fixed-point code, and the value it reads back, in exact decimal arithmetic, never in binary floating point. | `[F: packed/vectors.json]` |
 | [§7.6](core.md#76-packed-records) | An implementation that writes a record MUST write the type's tag in CH's tag bits (§7.5). | `[F: packed/vectors.json]` |
 | [§7.6](core.md#76-packed-records) | An implementation that writes a record MUST write the bits above for its value, then the pad. | `[F: packed/vectors.json]` |
-| [§7.6](core.md#76-packed-records) | **Writing.** … An implementation MUST NOT write a record for a value that has no code: a value outside its range, a name that is not declared, or an instant outside the epoch's 2^32 seconds. | `[F: packed/vectors.json]` |
+| [§7.6](core.md#76-packed-records) | **Writing.** … An implementation MUST NOT write a record for a value that has no code: a value outside its range, a name that is not declared, an instant outside the epoch's 2^32 seconds, or a text longer than its `max_bytes`. | `[F: packed/vectors.json]` |
 | [§7.6](core.md#76-packed-records) | **Writing.** … An implementation MUST NOT write a record for an object that holds a member its type does not have, or lacks a field that is not optional. | `[F: packed/vectors.json]` |
 | [§7.6](core.md#76-packed-records) | An implementation that reads a record of a packed type MUST refuse it, naming the refusal, for the first of these that applies, in this order: (5 items) | `[F: packed/vectors.json]` |
 | [§7.6](core.md#76-packed-records) | **A later revision's fields.** … That rest MUST hold at least one bit (`length`). | `[F: packed/vectors.json]` |
@@ -1057,7 +1057,7 @@ MAY, and a row with no keyword, are listed here alone.
 | [E038](core.md#92-the-lints) | implementation | core §9.2 The lints | a packed file outside §7.6's shape … |
 | [E039](core.md#92-the-lints) | implementation | core §9.2 The lints | an empty packed declaration … |
 | [E040](core.md#92-the-lints) | implementation | core §9.2 The lints | a fixed-point field whose `minimum`, `maximum` or `resolution` is not a decimal string, or … |
-| [E041](core.md#92-the-lints) | implementation | core §9.2 The lints | a packed field whose width is not from 1 to 64 bits, or an … |
+| [E041](core.md#92-the-lints) | implementation | core §9.2 The lints | a packed field whose width is not from 1 to 64 bits, a `text` … |
 | [E042](core.md#92-the-lints) | implementation | core §9.2 The lints | a name repeated in a packed file … |
 | [E043](core.md#92-the-lints) | implementation | core §9.2 The lints | a packed field whose `type` names no field type of §7.6 |
 | [E044](core.md#92-the-lints) | implementation | core §9.2 The lints | a packed type with no CH to carry its tag … |

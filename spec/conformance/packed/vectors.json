@@ -389,6 +389,93 @@
           }
         ],
         "description": "Sensor with battery's maximum moved one bit wider, its tag equal to Sensor's"
+      },
+      "Name": {
+        "description": "One text of at most 8 bytes: 4 bits of length and 64 of text, 68 bits, past a 64-bit code",
+        "fields": [
+          {
+            "name": "name",
+            "type": "text",
+            "max_bytes": 8
+          }
+        ]
+      },
+      "Apn": {
+        "description": "A text of at most 20 bytes between two fields: it starts at bit 3, on no byte boundary",
+        "fields": [
+          {
+            "name": "slot",
+            "type": "int",
+            "minimum": 0,
+            "maximum": 5
+          },
+          {
+            "name": "apn",
+            "type": "text",
+            "max_bytes": 20
+          },
+          {
+            "name": "roaming",
+            "type": "bool"
+          }
+        ]
+      },
+      "Note": {
+        "description": "An optional text of at most 4 bytes, and a marker: absent and empty are two values",
+        "fields": [
+          {
+            "name": "seq",
+            "type": "counter",
+            "width": 8
+          },
+          {
+            "name": "note",
+            "type": "text",
+            "max_bytes": 4,
+            "optional": true
+          },
+          "..."
+        ]
+      },
+      "One": {
+        "description": "A text of at most 1 byte: a length of 1 bit, 9 bits",
+        "fields": [
+          {
+            "name": "c",
+            "type": "text",
+            "max_bytes": 1
+          }
+        ]
+      },
+      "Seven": {
+        "description": "A text of at most 7 bytes: every code of its 3-bit length is a length, and its 59 bits would fit a 64-bit code",
+        "fields": [
+          {
+            "name": "s",
+            "type": "text",
+            "max_bytes": 7
+          }
+        ]
+      },
+      "Full": {
+        "description": "The widest text, 255 bytes: 8 bits of length and 2,040 of text, a record of 256 bytes",
+        "fields": [
+          {
+            "name": "body",
+            "type": "text",
+            "max_bytes": 255
+          }
+        ]
+      },
+      "NameRenamed": {
+        "description": "Name with its field renamed: the same layout form and tag",
+        "fields": [
+          {
+            "name": "title",
+            "type": "text",
+            "max_bytes": 8
+          }
+        ]
       }
     }
   },
@@ -1222,6 +1309,222 @@
         ],
         "min_bits": 41,
         "max_bits": 41
+      }
+    },
+    {
+      "type": "Name",
+      "expect": {
+        "form": [
+          {
+            "type": "text",
+            "width": 68,
+            "optional": false,
+            "max_bytes": 8
+          }
+        ],
+        "sha256": "091c5488846c95945e58f0aa2f271915b068ade6c2b8af8066fb0e6e690de109",
+        "tag": 9,
+        "items": [
+          {
+            "name": "name",
+            "width": 68,
+            "optional": false,
+            "offset": 0
+          }
+        ],
+        "min_bits": 68,
+        "max_bits": 68
+      }
+    },
+    {
+      "type": "Apn",
+      "expect": {
+        "form": [
+          {
+            "type": "int",
+            "width": 3,
+            "optional": false,
+            "minimum": 0,
+            "maximum": 5,
+            "reserved": []
+          },
+          {
+            "type": "text",
+            "width": 165,
+            "optional": false,
+            "max_bytes": 20
+          },
+          {
+            "type": "bool",
+            "width": 1,
+            "optional": false
+          }
+        ],
+        "sha256": "cc2ef521fc6aa0a65c1b27adad6dfe669e18fbb2a1c244d7f433f095f8bda6b4",
+        "tag": 4,
+        "items": [
+          {
+            "name": "slot",
+            "width": 3,
+            "optional": false,
+            "offset": 0
+          },
+          {
+            "name": "apn",
+            "width": 165,
+            "optional": false,
+            "offset": 3
+          },
+          {
+            "name": "roaming",
+            "width": 1,
+            "optional": false,
+            "offset": 168
+          }
+        ],
+        "min_bits": 169,
+        "max_bits": 169
+      }
+    },
+    {
+      "type": "Note",
+      "expect": {
+        "form": [
+          {
+            "type": "counter",
+            "width": 8,
+            "optional": false
+          },
+          {
+            "type": "text",
+            "width": 35,
+            "optional": true,
+            "max_bytes": 4
+          },
+          "..."
+        ],
+        "sha256": "85ce4c64af5f9a4464ca1abea0f43ffbd68fc29c3d1faab1621da99a381da22b",
+        "tag": 11,
+        "items": [
+          {
+            "name": "seq",
+            "width": 8,
+            "optional": false,
+            "offset": 0
+          },
+          {
+            "name": "note",
+            "width": 35,
+            "optional": true,
+            "offset": 8
+          },
+          {
+            "marker": true,
+            "offset": null
+          }
+        ],
+        "min_bits": 10,
+        "max_bits": 45
+      }
+    },
+    {
+      "type": "One",
+      "expect": {
+        "form": [
+          {
+            "type": "text",
+            "width": 9,
+            "optional": false,
+            "max_bytes": 1
+          }
+        ],
+        "sha256": "ffdad4c24fc3bea74a160804c127be2c2eb0e3733b3f0479e1ef893a01e607aa",
+        "tag": 10,
+        "items": [
+          {
+            "name": "c",
+            "width": 9,
+            "optional": false,
+            "offset": 0
+          }
+        ],
+        "min_bits": 9,
+        "max_bits": 9
+      }
+    },
+    {
+      "type": "Seven",
+      "expect": {
+        "form": [
+          {
+            "type": "text",
+            "width": 59,
+            "optional": false,
+            "max_bytes": 7
+          }
+        ],
+        "sha256": "fa9b6305b595913ed092bc1019b9235b9740dbe543fddf6400567b98b2776c3d",
+        "tag": 13,
+        "items": [
+          {
+            "name": "s",
+            "width": 59,
+            "optional": false,
+            "offset": 0
+          }
+        ],
+        "min_bits": 59,
+        "max_bits": 59
+      }
+    },
+    {
+      "type": "Full",
+      "expect": {
+        "form": [
+          {
+            "type": "text",
+            "width": 2048,
+            "optional": false,
+            "max_bytes": 255
+          }
+        ],
+        "sha256": "92b0c6bfd452d42446ad6637c73021d138c31e688918b08d2d76117271bac6fe",
+        "tag": 14,
+        "items": [
+          {
+            "name": "body",
+            "width": 2048,
+            "optional": false,
+            "offset": 0
+          }
+        ],
+        "min_bits": 2048,
+        "max_bits": 2048
+      }
+    },
+    {
+      "type": "NameRenamed",
+      "expect": {
+        "form": [
+          {
+            "type": "text",
+            "width": 68,
+            "optional": false,
+            "max_bytes": 8
+          }
+        ],
+        "sha256": "091c5488846c95945e58f0aa2f271915b068ade6c2b8af8066fb0e6e690de109",
+        "tag": 9,
+        "items": [
+          {
+            "name": "title",
+            "width": 68,
+            "optional": false,
+            "offset": 0
+          }
+        ],
+        "min_bits": 68,
+        "max_bits": 68
       }
     }
   ],
@@ -2181,6 +2484,420 @@
         "r_pressure": "1013.2",
         "r_battery": "3.7"
       }
+    },
+    {
+      "note": "a text: its length in bytes, 3 in 4 bits, its bytes, then zero bits to its 8 bytes; 68 bits and a pad of 4",
+      "type": "Name",
+      "value": {
+        "name": "abc"
+      },
+      "expect": {
+        "hex": "361626300000000000",
+        "bits": "00110110000101100010011000110000000000000000000000000000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "the empty text: a length of 0 and 64 zero bits",
+      "type": "Name",
+      "value": {
+        "name": ""
+      },
+      "expect": {
+        "hex": "000000000000000000",
+        "bits": "00000000000000000000000000000000000000000000000000000000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "a text of exactly its bound, 8 bytes: no zero bit after it",
+      "type": "Name",
+      "value": {
+        "name": "abcdefgh"
+      },
+      "expect": {
+        "hex": "861626364656667680",
+        "bits": "10000110000101100010011000110110010001100101011001100110011101101000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "the length counts bytes, not characters: 5 characters, one of them 2 bytes of UTF-8, are 6",
+      "type": "Name",
+      "value": {
+        "name": "héllo"
+      },
+      "expect": {
+        "hex": "668c3a96c6c6f00000",
+        "bits": "01100110100011000011101010010110110001101100011011110000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "two characters of 3 bytes each: a length of 6",
+      "type": "Name",
+      "value": {
+        "name": "日本"
+      },
+      "expect": {
+        "hex": "6e697a5e69cac00000",
+        "bits": "01101110011010010111101001011110011010011100101011000000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "two characters of 4 bytes each fill the bound: a length of 8",
+      "type": "Name",
+      "value": {
+        "name": "😀😀"
+      },
+      "expect": {
+        "hex": "8f09f9880f09f98800",
+        "bits": "10001111000010011111100110001000000011110000100111111001100010000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "U+0000 is a character like another, inside a text and at its end: the length says where the text ends, not a zero byte",
+      "type": "Name",
+      "value": {
+        "name": "a\u0000b\u0000"
+      },
+      "expect": {
+        "hex": "461006200000000000",
+        "bits": "01000110000100000000011000100000000000000000000000000000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "no normalisation: U+00E9 is 2 bytes",
+      "type": "Name",
+      "value": {
+        "name": "é"
+      },
+      "expect": {
+        "hex": "2c3a90000000000000",
+        "bits": "00101100001110101001000000000000000000000000000000000000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "no normalisation: e and U+0301 are 3 bytes, another text",
+      "type": "Name",
+      "value": {
+        "name": "é"
+      },
+      "expect": {
+        "hex": "365cc8100000000000",
+        "bits": "00110110010111001100100000010000000000000000000000000000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "a text one byte over its bound: refused, never shortened",
+      "type": "Name",
+      "value": {
+        "name": "abcdefghi"
+      },
+      "expect": {
+        "refused": "range"
+      }
+    },
+    {
+      "note": "three characters of 3 bytes each are 9 bytes, over a bound of 8: the bound counts bytes",
+      "type": "Name",
+      "value": {
+        "name": "日本語"
+      },
+      "expect": {
+        "refused": "range"
+      }
+    },
+    {
+      "note": "a text field given a number",
+      "type": "Name",
+      "value": {
+        "name": 5
+      },
+      "expect": {
+        "refused": "value"
+      }
+    },
+    {
+      "note": "a text field given null: a text is a string",
+      "type": "Name",
+      "value": {
+        "name": null
+      },
+      "expect": {
+        "refused": "value"
+      }
+    },
+    {
+      "note": "a text field given a boolean",
+      "type": "Name",
+      "value": {
+        "name": true
+      },
+      "expect": {
+        "refused": "value"
+      }
+    },
+    {
+      "note": "a text field given an array",
+      "type": "Name",
+      "value": {
+        "name": [
+          "a"
+        ]
+      },
+      "expect": {
+        "refused": "value"
+      }
+    },
+    {
+      "note": "the renamed type writes Name's bytes",
+      "type": "NameRenamed",
+      "value": {
+        "title": "abc"
+      },
+      "expect": {
+        "hex": "361626300000000000",
+        "bits": "00110110000101100010011000110000000000000000000000000000000000000000",
+        "pad": 4
+      }
+    },
+    {
+      "note": "a text between two fields, starting at bit 3: 3 + 165 + 1 bits and a pad of 7",
+      "type": "Apn",
+      "value": {
+        "slot": 3,
+        "apn": "internet",
+        "roaming": true
+      },
+      "expect": {
+        "hex": "68696e7465726e657400000000000000000000000080",
+        "bits": "0110100001101001011011100111010001100101011100100110111001100101011101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+        "pad": 7
+      }
+    },
+    {
+      "note": "an empty text keeps its width: the field after it stays at bit 168",
+      "type": "Apn",
+      "value": {
+        "slot": 5,
+        "apn": "",
+        "roaming": true
+      },
+      "expect": {
+        "hex": "a0000000000000000000000000000000000000000080",
+        "bits": "1010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+        "pad": 7
+      }
+    },
+    {
+      "note": "a text of exactly 20 bytes",
+      "type": "Apn",
+      "value": {
+        "slot": 0,
+        "apn": "a123456789b123456789",
+        "roaming": false
+      },
+      "expect": {
+        "hex": "14613132333435363738396231323334353637383900",
+        "bits": "0001010001100001001100010011001000110011001101000011010100110110001101110011100000111001011000100011000100110010001100110011010000110101001101100011011100111000001110010",
+        "pad": 7
+      }
+    },
+    {
+      "note": "a text field declares no reserved code: not_available is a text of 13 bytes",
+      "type": "Apn",
+      "value": {
+        "slot": 1,
+        "apn": "not_available",
+        "roaming": false
+      },
+      "expect": {
+        "hex": "2d6e6f745f617661696c61626c650000000000000000",
+        "bits": "0010110101101110011011110111010001011111011000010111011001100001011010010110110001100001011000100110110001100101000000000000000000000000000000000000000000000000000000000",
+        "pad": 7
+      }
+    },
+    {
+      "note": "a text of 21 bytes over a bound of 20",
+      "type": "Apn",
+      "value": {
+        "slot": 0,
+        "apn": "a123456789b123456789c",
+        "roaming": false
+      },
+      "expect": {
+        "refused": "range"
+      }
+    },
+    {
+      "note": "an optional text absent: its presence bit 0 and none of its 35 bits",
+      "type": "Note",
+      "value": {
+        "seq": 1
+      },
+      "expect": {
+        "hex": "0100",
+        "bits": "0000000100",
+        "pad": 6
+      }
+    },
+    {
+      "note": "an optional text present and empty: its presence bit 1, then 35 zero bits; another value than absent",
+      "type": "Note",
+      "value": {
+        "seq": 1,
+        "note": ""
+      },
+      "expect": {
+        "hex": "018000000000",
+        "bits": "000000011000000000000000000000000000000000000",
+        "pad": 3
+      }
+    },
+    {
+      "note": "an optional text present",
+      "type": "Note",
+      "value": {
+        "seq": 200,
+        "note": "ok"
+      },
+      "expect": {
+        "hex": "c8a6f6b00000",
+        "bits": "110010001010011011110110101100000000000000000",
+        "pad": 3
+      }
+    },
+    {
+      "note": "an optional text over its bound",
+      "type": "Note",
+      "value": {
+        "seq": 1,
+        "note": "hello"
+      },
+      "expect": {
+        "refused": "range"
+      }
+    },
+    {
+      "note": "an optional text given null: an absent field has no member",
+      "type": "Note",
+      "value": {
+        "seq": 1,
+        "note": null
+      },
+      "expect": {
+        "refused": "value"
+      }
+    },
+    {
+      "note": "a bound of 1: a length of 1 bit, 0 for the empty text",
+      "type": "One",
+      "value": {
+        "c": ""
+      },
+      "expect": {
+        "hex": "0000",
+        "bits": "000000000",
+        "pad": 7
+      }
+    },
+    {
+      "note": "a bound of 1: one byte",
+      "type": "One",
+      "value": {
+        "c": "a"
+      },
+      "expect": {
+        "hex": "b080",
+        "bits": "101100001",
+        "pad": 7
+      }
+    },
+    {
+      "note": "a bound of 1 holds no character of 2 bytes",
+      "type": "One",
+      "value": {
+        "c": "é"
+      },
+      "expect": {
+        "refused": "range"
+      }
+    },
+    {
+      "note": "a bound of 7: the length code of all ones is the length 7",
+      "type": "Seven",
+      "value": {
+        "s": "1234567"
+      },
+      "expect": {
+        "hex": "e626466686a6c6e0",
+        "bits": "11100110001001100100011001100110100001101010011011000110111",
+        "pad": 5
+      }
+    },
+    {
+      "note": "a bound of 7: the empty text, 59 zero bits",
+      "type": "Seven",
+      "value": {
+        "s": ""
+      },
+      "expect": {
+        "hex": "0000000000000000",
+        "bits": "00000000000000000000000000000000000000000000000000000000000",
+        "pad": 5
+      }
+    },
+    {
+      "note": "a bound of 255, filled: a length of 255 in 8 bits, a record of 256 bytes and no pad",
+      "type": "Full",
+      "value": {
+        "body": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234"
+      },
+      "expect": {
+        "hex": "ff303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+        "bits": "11111111001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100001101010011011000110111001110000011100100110000001100010011001000110011001101000011010100110110001101110011100000111001001100000011000100110010001100110011010000110101001101100011011100111000001110010011000000110001001100100011001100110100",
+        "pad": 0
+      }
+    },
+    {
+      "note": "a bound of 255 filled by 85 characters of 3 bytes",
+      "type": "Full",
+      "value": {
+        "body": "€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€"
+      },
+      "expect": {
+        "hex": "ffe282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ac",
+        "bits": "11111111111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100111000101000001010101100",
+        "pad": 0
+      }
+    },
+    {
+      "note": "a short text in a wide field is as long as a full one: 3 bytes, then 252 zero bytes",
+      "type": "Full",
+      "value": {
+        "body": "zk2"
+      },
+      "expect": {
+        "hex": "037a6b32000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "bits": "00000011011110100110101100110010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "pad": 0
+      }
+    },
+    {
+      "note": "a text of 256 bytes over a bound of 255",
+      "type": "Full",
+      "value": {
+        "body": "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345"
+      },
+      "expect": {
+        "refused": "range"
+      }
     }
   ],
   "reads": [
@@ -2657,6 +3374,539 @@
       "hex": "41",
       "expect": {
         "refused": "pad"
+      }
+    },
+    {
+      "note": "a text of 3 bytes",
+      "type": "Name",
+      "tag": 9,
+      "hex": "361626300000000000",
+      "expect": {
+        "value": {
+          "name": "abc"
+        }
+      }
+    },
+    {
+      "note": "the empty text",
+      "type": "Name",
+      "tag": 9,
+      "hex": "000000000000000000",
+      "expect": {
+        "value": {
+          "name": ""
+        }
+      }
+    },
+    {
+      "note": "a text of exactly its bound",
+      "type": "Name",
+      "tag": 9,
+      "hex": "861626364656667680",
+      "expect": {
+        "value": {
+          "name": "abcdefgh"
+        }
+      }
+    },
+    {
+      "note": "a character of 2 bytes",
+      "type": "Name",
+      "tag": 9,
+      "hex": "668c3a96c6c6f00000",
+      "expect": {
+        "value": {
+          "name": "héllo"
+        }
+      }
+    },
+    {
+      "note": "characters of 3 bytes",
+      "type": "Name",
+      "tag": 9,
+      "hex": "6e697a5e69cac00000",
+      "expect": {
+        "value": {
+          "name": "日本"
+        }
+      }
+    },
+    {
+      "note": "characters of 4 bytes",
+      "type": "Name",
+      "tag": 9,
+      "hex": "8f09f9880f09f98800",
+      "expect": {
+        "value": {
+          "name": "😀😀"
+        }
+      }
+    },
+    {
+      "note": "U+0000 inside the text and at its end, within its length",
+      "type": "Name",
+      "tag": 9,
+      "hex": "461006200000000000",
+      "expect": {
+        "value": {
+          "name": "a\u0000b\u0000"
+        }
+      }
+    },
+    {
+      "note": "U+00E9 reads as written",
+      "type": "Name",
+      "tag": 9,
+      "hex": "2c3a90000000000000",
+      "expect": {
+        "value": {
+          "name": "é"
+        }
+      }
+    },
+    {
+      "note": "e and U+0301 read as written, not composed",
+      "type": "Name",
+      "tag": 9,
+      "hex": "365cc8100000000000",
+      "expect": {
+        "value": {
+          "name": "é"
+        }
+      }
+    },
+    {
+      "note": "a renamed type reads Name's record under Name's tag",
+      "type": "NameRenamed",
+      "tag": 9,
+      "hex": "361626300000000000",
+      "expect": {
+        "value": {
+          "title": "abc"
+        }
+      }
+    },
+    {
+      "note": "a text under another tag",
+      "type": "Name",
+      "tag": 10,
+      "hex": "361626300000000000",
+      "expect": {
+        "refused": "tag"
+      }
+    },
+    {
+      "note": "a length of 9 over a bound of 8, every byte zero: unused",
+      "type": "Name",
+      "tag": 9,
+      "hex": "900000000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a length of 15, the top code of its 4 bits: unused",
+      "type": "Name",
+      "tag": 9,
+      "hex": "f61626364656667680",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a length of 3 and a fourth byte that is not zero: a bit set after the text",
+      "type": "Name",
+      "tag": 9,
+      "hex": "361626301000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a length of 3 and the field's last bit set",
+      "type": "Name",
+      "tag": 9,
+      "hex": "361626300000000010",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a length of 0 and a byte that is not zero",
+      "type": "Name",
+      "tag": 9,
+      "hex": "061000000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: the byte FF",
+      "type": "Name",
+      "tag": 9,
+      "hex": "1ff000000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: a lone continuation byte, 80",
+      "type": "Name",
+      "tag": 9,
+      "hex": "180000000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: a lead byte C3 with nothing after it",
+      "type": "Name",
+      "tag": 9,
+      "hex": "1c3000000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: a lead byte C3 followed by an ASCII byte",
+      "type": "Name",
+      "tag": 9,
+      "hex": "2c3610000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: C0 80, an overlong U+0000",
+      "type": "Name",
+      "tag": 9,
+      "hex": "2c0800000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: E0 80 80, an overlong form of 3 bytes",
+      "type": "Name",
+      "tag": 9,
+      "hex": "3e0808000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: ED A0 80, the surrogate U+D800",
+      "type": "Name",
+      "tag": 9,
+      "hex": "3eda08000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: F4 90 80 80, past U+10FFFF",
+      "type": "Name",
+      "tag": 9,
+      "hex": "4f4908080000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "ill-formed UTF-8: a length of 2 that ends inside a character of 3 bytes, the rest zero",
+      "type": "Name",
+      "tag": 9,
+      "hex": "2e2820000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "the last character the encoding holds, U+10FFFF: F4 8F BF BF",
+      "type": "Name",
+      "tag": 9,
+      "hex": "4f48fbfbf000000000",
+      "expect": {
+        "value": {
+          "name": "􏿿"
+        }
+      }
+    },
+    {
+      "note": "a record of 8 bytes ends inside the text's 68 bits: length, though its length code of 15 is unused",
+      "type": "Name",
+      "tag": 9,
+      "hex": "f616263646566676",
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "a record that holds the length and its 3 bytes, and ends before the field's last bit: length; a text is as wide as its bound",
+      "type": "Name",
+      "tag": 9,
+      "hex": "36162630",
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "a text, then a byte after the pad",
+      "type": "Name",
+      "tag": 9,
+      "hex": "36162630000000000000",
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "a text, then a pad bit set",
+      "type": "Name",
+      "tag": 9,
+      "hex": "361626300000000001",
+      "expect": {
+        "refused": "pad"
+      }
+    },
+    {
+      "note": "a text between two fields",
+      "type": "Apn",
+      "tag": 4,
+      "hex": "68696e7465726e657400000000000000000000000080",
+      "expect": {
+        "value": {
+          "slot": 3,
+          "apn": "internet",
+          "roaming": true
+        }
+      }
+    },
+    {
+      "note": "an empty text between two fields",
+      "type": "Apn",
+      "tag": 4,
+      "hex": "a0000000000000000000000000000000000000000080",
+      "expect": {
+        "value": {
+          "slot": 5,
+          "apn": "",
+          "roaming": true
+        }
+      }
+    },
+    {
+      "note": "a text of exactly 20 bytes between two fields",
+      "type": "Apn",
+      "tag": 4,
+      "hex": "14613132333435363738396231323334353637383900",
+      "expect": {
+        "value": {
+          "slot": 0,
+          "apn": "a123456789b123456789",
+          "roaming": false
+        }
+      }
+    },
+    {
+      "note": "ill-formed UTF-8 in a text that starts at bit 3",
+      "type": "Apn",
+      "tag": 4,
+      "hex": "69696e746572ff6e6574000000000000000000000080",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a length of 21 over a bound of 20",
+      "type": "Apn",
+      "tag": 4,
+      "hex": "75696e7465726e657400000000000000000000000080",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a record of 21 bytes holds the text and ends before the field after it: length",
+      "type": "Apn",
+      "tag": 4,
+      "hex": "68696e7465726e6574000000000000000000000000",
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "an unused text is refused before the short record after it: the fields are read in order",
+      "type": "Apn",
+      "tag": 4,
+      "hex": "7f696e7465726e6574000000000000000000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "an optional text absent",
+      "type": "Note",
+      "tag": 11,
+      "hex": "0100",
+      "expect": {
+        "value": {
+          "seq": 1
+        }
+      }
+    },
+    {
+      "note": "an optional text present and empty",
+      "type": "Note",
+      "tag": 11,
+      "hex": "018000000000",
+      "expect": {
+        "value": {
+          "seq": 1,
+          "note": ""
+        }
+      }
+    },
+    {
+      "note": "an optional text present",
+      "type": "Note",
+      "tag": 11,
+      "hex": "c8a6f6b00000",
+      "expect": {
+        "value": {
+          "seq": 200,
+          "note": "ok"
+        }
+      }
+    },
+    {
+      "note": "an optional text present with a length of 5 over a bound of 4",
+      "type": "Note",
+      "tag": 11,
+      "hex": "01d000000000",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "an optional text present, and the record ends inside it: length",
+      "type": "Note",
+      "tag": 11,
+      "hex": "01a6f6b000",
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "a bound of 1: the empty text",
+      "type": "One",
+      "tag": 10,
+      "hex": "0000",
+      "expect": {
+        "value": {
+          "c": ""
+        }
+      }
+    },
+    {
+      "note": "a bound of 1: one byte",
+      "type": "One",
+      "tag": 10,
+      "hex": "b080",
+      "expect": {
+        "value": {
+          "c": "a"
+        }
+      }
+    },
+    {
+      "note": "a bound of 1: a length of 0 and a byte that is not zero",
+      "type": "One",
+      "tag": 10,
+      "hex": "3080",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a bound of 1: a length of 1 and a byte that is no character alone",
+      "type": "One",
+      "tag": 10,
+      "hex": "e180",
+      "expect": {
+        "refused": "code"
+      }
+    },
+    {
+      "note": "a bound of 7: the length code of all ones",
+      "type": "Seven",
+      "tag": 13,
+      "hex": "e626466686a6c6e0",
+      "expect": {
+        "value": {
+          "s": "1234567"
+        }
+      }
+    },
+    {
+      "note": "a bound of 7: the empty text",
+      "type": "Seven",
+      "tag": 13,
+      "hex": "0000000000000000",
+      "expect": {
+        "value": {
+          "s": ""
+        }
+      }
+    },
+    {
+      "note": "a bound of 255, filled",
+      "type": "Full",
+      "tag": 14,
+      "hex": "ff303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "expect": {
+        "value": {
+          "body": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234"
+        }
+      }
+    },
+    {
+      "note": "a bound of 255 filled by characters of 3 bytes",
+      "type": "Full",
+      "tag": 14,
+      "hex": "ffe282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ace282ac",
+      "expect": {
+        "value": {
+          "body": "€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€"
+        }
+      }
+    },
+    {
+      "note": "a short text in a wide field",
+      "type": "Full",
+      "tag": 14,
+      "hex": "037a6b32000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "expect": {
+        "value": {
+          "body": "zk2"
+        }
+      }
+    },
+    {
+      "note": "a bound of 255: a record of 255 bytes is one byte short",
+      "type": "Full",
+      "tag": 14,
+      "hex": "ff3031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233",
+      "expect": {
+        "refused": "length"
+      }
+    },
+    {
+      "note": "a bound of 255: a length of 254 and a last byte that is not zero",
+      "type": "Full",
+      "tag": 14,
+      "hex": "fe303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "expect": {
+        "refused": "code"
       }
     }
   ]

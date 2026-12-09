@@ -5,8 +5,8 @@
 //! contract is: its fields' order, widths, presence bits, markers, unused
 //! codes and reserved codes. So the encoder and decoder are written out a
 //! statement per field, in the layout's order, each a call to one of
-//! `zenkey::packed`'s helpers (the bits, exact fixed point, a time's code),
-//! which are the model's own. A reader of the generated file sees the
+//! `zenkey::packed`'s helpers (the bits, exact fixed point, a time's code,
+//! a text's length and bytes), which are the model's own. A reader of the generated file sees the
 //! record's wire, and a record costs no JSON value and no layout walked at
 //! run time. The alternative, a table handed to the model's interpreted
 //! codec through `serde_json::Value`, would make the vectors check the
@@ -225,6 +225,7 @@ impl Slot<'_> {
             FieldKind::Fixed { .. } => "::zenkey::packed::Decimal".to_owned(),
             FieldKind::Bool => "bool".to_owned(),
             FieldKind::Counter => "u64".to_owned(),
+            FieldKind::Text { .. } => "::std::string::String".to_owned(),
             FieldKind::Enum { escape, .. } => {
                 let e = format!("{module}::{}", self.enum_name.as_deref().unwrap_or("E"));
                 if *escape {
@@ -277,6 +278,10 @@ impl Slot<'_> {
                     "as whole seconds"
                 }
             ),
+            FieldKind::Text { max_bytes } => format!(
+                "`text`, up to {max_bytes} {} of UTF-8, as wide whatever its length",
+                if *max_bytes == 1 { "byte" } else { "bytes" }
+            ),
         };
         let bits = if f.width == 1 { "bit" } else { "bits" };
         let mut s = format!("`{}`: {what}, {} {bits}", f.name, f.width);
@@ -292,8 +297,30 @@ impl Slot<'_> {
         s
     }
 
+    /// The statements that write `v`, a reference to the field's value (not
+    /// its `Option`), each on its own line at `pad`: the presence bit where
+    /// `present`, and the field's bits. A scalar is its code pushed in its
+    /// width; a `text` is `BitWriter::text`'s, since it has no `u64` code.
+    fn write(&self, v: &str, present: bool, pad: &str) -> String {
+        let mut s = String::new();
+        if let FieldKind::Text { max_bytes } = self.f.kind {
+            if present {
+                let _ = writeln!(s, "{pad}w.bit(true);");
+            }
+            let _ = writeln!(s, "{pad}w.text({v}, {max_bytes})?;");
+            return s;
+        }
+        let _ = writeln!(s, "{pad}let c = {};", self.code(v));
+        if present {
+            let _ = writeln!(s, "{pad}w.bit(true);");
+        }
+        let _ = writeln!(s, "{pad}w.push(c, {});", self.f.width);
+        s
+    }
+
     /// The code of `v`, a reference to the field's value (not its
-    /// `Option`), as an expression that may `?`.
+    /// `Option`), as an expression that may `?`. A scalar's alone: a `text`
+    /// field is [`Slot::write`]'s.
     fn code(&self, v: &str) -> String {
         let f = self.f;
         let value = |x: &str| -> String {
@@ -315,6 +342,7 @@ impl Slot<'_> {
                 FieldKind::Time { ms } => {
                     format!("::zenkey::packed::time_code(i128::from(*{x}), epoch, {ms})?")
                 }
+                FieldKind::Text { .. } => unreachable!("a text has no code: Slot::write"),
             }
         };
         let declared = reserved_of(&f.kind);
@@ -343,9 +371,13 @@ impl Slot<'_> {
     }
 
     /// The field's value read from its code `c`, as an expression that may
-    /// `?`.
+    /// `?`. A `text` is read whole by `BitReader::text`: its length check,
+    /// then its unused codes.
     fn read(&self) -> String {
         let f = self.f;
+        if let FieldKind::Text { max_bytes } = f.kind {
+            return format!("r.text({max_bytes})?");
+        }
         let value = |c: &str| -> String {
             match &f.kind {
                 FieldKind::Int {
@@ -363,6 +395,7 @@ impl Slot<'_> {
                 FieldKind::Bool => format!("{c} == 1"),
                 FieldKind::Counter => c.to_owned(),
                 FieldKind::Time { ms } => format!("::zenkey::packed::time_ms({c}, epoch, {ms})?"),
+                FieldKind::Text { .. } => unreachable!("a text is read whole, above"),
             }
         };
         let declared = reserved_of(&f.kind);
@@ -394,6 +427,7 @@ impl Slot<'_> {
                     format!("::zenkey::packed::Json::String({x}.to_string())")
                 }
                 FieldKind::Bool => format!("::zenkey::packed::Json::Bool(*{x})"),
+                FieldKind::Text { .. } => format!("::zenkey::packed::Json::String({x}.clone())"),
                 FieldKind::Enum { escape: true, .. } => format!(
                     "match {x} {{ ::zenkey::packed::Open::Known(e) => ::zenkey::packed::Json::from(e.name()), ::zenkey::packed::Open::Escape => ::zenkey::packed::Json::Null }}"
                 ),
@@ -420,6 +454,7 @@ impl Slot<'_> {
             FieldKind::Fixed { .. } => "::zenkey::packed::json_decimal".to_owned(),
             FieldKind::Bool => "::zenkey::packed::json_bool".to_owned(),
             FieldKind::Counter => "::zenkey::packed::json_u64".to_owned(),
+            FieldKind::Text { .. } => "::zenkey::packed::json_text".to_owned(),
             FieldKind::Enum { escape, .. } => {
                 let e = self.enum_name.as_deref().unwrap_or("E");
                 if *escape {
@@ -808,22 +843,21 @@ fn emit_encode(s: &mut String, slots: &[Option<Slot<'_>>], from: usize, depth: u
     for (i, slot) in slots.iter().enumerate().skip(from) {
         match slot {
             Some(f) => {
-                let width = f.f.width;
                 if f.optional {
                     let _ = writeln!(
                         s,
-                        "{pad}// {}\n{pad}match &self.{} {{\n{pad}    ::std::option::Option::None => w.bit(false),\n{pad}    ::std::option::Option::Some(v) => {{\n{pad}        let c = {};\n{pad}        w.bit(true);\n{pad}        w.push(c, {width});\n{pad}    }}\n{pad}}}",
+                        "{pad}// {}\n{pad}match &self.{} {{\n{pad}    ::std::option::Option::None => w.bit(false),\n{pad}    ::std::option::Option::Some(v) => {{\n{}{pad}    }}\n{pad}}}",
                         f.f.name,
                         f.ident,
-                        f.code("v")
+                        f.write("v", true, &format!("{pad}        "))
                     );
                 } else {
                     let _ = writeln!(
                         s,
-                        "{pad}// {}\n{pad}{{\n{pad}    let v = &self.{};\n{pad}    let c = {};\n{pad}    w.push(c, {width});\n{pad}}}",
+                        "{pad}// {}\n{pad}{{\n{pad}    let v = &self.{};\n{}{pad}}}",
                         f.f.name,
                         f.ident,
-                        f.code("v")
+                        f.write("v", false, &format!("{pad}    "))
                     );
                 }
             }

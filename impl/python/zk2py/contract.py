@@ -608,7 +608,9 @@ class _Loader:
     def check_frame(self, text: str, spec: dict[str, Any], resolved: dict[str, Any]) -> None:
         """Core §7.7 and §9.2's E047 to E050 on a frame resource, in cascade
         8's order (core 0.83, #981 K1): E047 and E049 read the record type,
-        waiting for one that resolves, and E047's marker half and E049 for a
+        waiting for one that resolves, and E047's marker and text halves
+        (core 0.124: "or a packed type with an extension marker or a `text`
+        field", once per resource) and E049 for a
         packed declaration with no finding (core 0.118: "(E038 to E043,
         E045). An attachment's E044 does not stop them"); E050 waits for the
         values it
@@ -671,6 +673,7 @@ class _Loader:
         # E047, E049: the record type.
         t = resolved.get("type")
         rec = None
+        has_text = False
         if t is not None:
             if t["kind"] != PACKED:
                 self.diag("E047", f"{text}: a frame's type is packed, not {t['kind']}", text)
@@ -679,6 +682,11 @@ class _Loader:
                 if rec is not None and packed.MARKER in rec.items:
                     self.diag("E047", f"{text}: packed:{t['name']} holds an extension marker", text)
                     rec = None
+                elif rec is not None and any(isinstance(f, packed.Field) and f.type == "text" for f in rec.items):
+                    # E049 still reads the record: a text field takes no
+                    # deadband either.
+                    self.diag("E047", f"{text}: packed:{t['name']} holds a text field", text)
+                    has_text = True
         e049 = 0
         if rec is not None and isinstance(deadband, dict):
             for name in deadband:
@@ -727,7 +735,7 @@ class _Loader:
             if interval is not None and h.horizon == "within" and 2 * interval > h.ttl_s * 1000:
                 self.diag("W108", f"{text}: an interval of {interval} ms above half the horizon of {h.ttl_s} s, "
                                   "so its owner, which puts a frame at least every ttl/2, cannot keep it", text)
-        if n == 0 and e049 == 0 and rec is not None and len(good_db) == len(deadband or {}):
+        if n == 0 and e049 == 0 and rec is not None and not has_text and len(good_db) == len(deadband or {}):
             self.frames[text] = frame.declaration(table)
 
     def request_fields(self, req: dict[str, Any]) -> list[str]:

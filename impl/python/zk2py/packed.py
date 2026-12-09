@@ -15,6 +15,15 @@ plus its reserved codes, a ``fixed``'s ``(maximum − minimum) / resolution +
 ``escape``, or its own ``width``), a ``bool``'s 1, a ``counter``'s ``width``,
 a ``time``'s 32 or 42 with ``ms``.
 
+**A text** (core 0.124, #1236) is the one field past 64 bits: "a length of
+⌈log₂(`max_bytes` + 1)⌉ bits, then `max_bytes` bytes", so its code is ``(n <<
+8 × max_bytes) | bytes``, the text's UTF-8 bytes first and zero bits after
+them. Python's integers hold it whole, so the writer and the reader take it
+as any other code; :func:`encode` and :func:`decode` alone know it. Its
+unused codes are a length above ``max_bytes``, a bit set after the text's
+last byte, and bytes that are not well-formed UTF-8. A text longer than its
+``max_bytes`` is ``range``, "never shortened".
+
 **Exact arithmetic** (§7.6's MUST): every decimal is a
 :class:`fractions.Fraction`, read from its string; a code is rounded with a
 tie to the even integer, and a value read back is ``minimum + code ×
@@ -58,7 +67,9 @@ from typing import Any
 from . import jcs
 
 MARKER = "..."
-FIELD_TYPES = ("int", "fixed", "enum", "bool", "counter", "time")
+FIELD_TYPES = ("int", "fixed", "enum", "bool", "counter", "time", "text")
+#: §7.6 "Bounds" (0.124): "A `text`'s `max_bytes` is from 1 to 255".
+TEXT_MAX_BYTES = 255
 #: §7.6 "Reserved codes": they take the top codes, from all ones down, "in
 #: that order".
 RESERVED = ("not_available", "error", "out_of_range")
@@ -83,6 +94,7 @@ _MEMBERS = {
     "bool": (set(), set()),
     "counter": ({"width"}, set()),
     "time": (set(), {"ms"}),
+    "text": ({"max_bytes"}, set()),
 }
 
 
@@ -148,6 +160,8 @@ class Field:
     enum_width: int | None = None
     counter_width: int | None = None
     ms: bool = False
+    #: text: the most bytes of UTF-8 it holds.
+    max_bytes: int | None = None
 
     @property
     def values_count(self) -> int:
@@ -171,6 +185,9 @@ class Field:
         if self.type == "counter":
             assert self.counter_width is not None
             return self.counter_width
+        if self.type == "text":
+            assert self.max_bytes is not None
+            return bits_for(self.max_bytes + 1) + 8 * self.max_bytes
         return 42 if self.ms else 32
 
     def reserved_codes(self) -> dict[str, int]:
@@ -194,6 +211,8 @@ class Field:
                 out["values"] = len(self.values)
         elif self.type == "time":
             out["ms"] = self.ms
+        elif self.type == "text":
+            out["max_bytes"] = self.max_bytes
         return out
 
 
@@ -418,6 +437,20 @@ def encode(f: Field, v: Any, epoch: int | None) -> int:
         if not 0 <= v < 1 << 64:
             raise Refused("range", f"{f.name}: a count from 0 to 2^64 − 1")
         return v % (1 << f.width)
+    if f.type == "text":
+        assert f.max_bytes is not None
+        if not isinstance(v, str):
+            raise Refused("value", f"{f.name}: a text's value is a string")
+        try:
+            raw = v.encode("utf-8")
+        except UnicodeEncodeError:
+            # A lone surrogate is no Unicode scalar value, so it has no UTF-8.
+            raise Refused("value", f"{f.name}: a text is Unicode scalar values") from None
+        if len(raw) > f.max_bytes:
+            # "A writer never shortens one."
+            raise Refused("range", f"{f.name}: {len(raw)} bytes of UTF-8, past max_bytes {f.max_bytes}")
+        # The length, then the bytes in order, then zero bits to max_bytes.
+        return (len(raw) << (8 * f.max_bytes)) | (int.from_bytes(raw, "big") << (8 * (f.max_bytes - len(raw))))
     # time: core 0.80 §7.6, no epoch given is E = 0 (F-435).
     _integer_input(f, v, "a time is an integer of Unix milliseconds")
     epoch = deployment_epoch(epoch)
@@ -489,6 +522,18 @@ def decode(f: Field, code: int, epoch: int | None) -> Any:
         return code == 1
     if f.type == "counter":
         return code
+    if f.type == "text":
+        assert f.max_bytes is not None
+        n = code >> (8 * f.max_bytes)
+        raw = (code & ((1 << (8 * f.max_bytes)) - 1)).to_bytes(f.max_bytes, "big")
+        if n > f.max_bytes:
+            raise Refused("code", f"{f.name}: a length of {n}, past max_bytes {f.max_bytes}")
+        if any(raw[n:]):
+            raise Refused("code", f"{f.name}: a bit set after the text's {n} bytes")
+        try:
+            return raw[:n].decode("utf-8")
+        except UnicodeDecodeError:
+            raise Refused("code", f"{f.name}: its bytes are not well-formed UTF-8") from None
     seconds, ms = (code >> 10, code & 0x3FF) if f.ms else (code, 0)
     if ms >= 1000:
         raise Refused("code", f"{f.name}: a millisecond code of {ms}")
@@ -601,7 +646,7 @@ class Linted:
 
 def _shape_problem(item: dict[str, Any]) -> str | None:
     """Why a field is outside §7.6's shape (E038), or None. Its ``type`` is
-    one of §7.6's six."""
+    one of §7.6's seven."""
     t = item["type"]
     needed, taken = _MEMBERS[t]
     for m in item:
@@ -636,6 +681,8 @@ def _shape_problem(item: dict[str, Any]) -> str | None:
         return "width is not an integer"
     if t == "time" and "ms" in item and not isinstance(item["ms"], bool):
         return "ms is not a boolean"
+    if t == "text" and not jcs.is_json_integer(item["max_bytes"]):
+        return "max_bytes is not an integer"
     return None
 
 
@@ -667,6 +714,8 @@ def field_of(item: dict[str, Any]) -> Field:
         f.counter_width = item["width"]
     elif t == "time":
         f.ms = item.get("ms", False)
+    elif t == "text":
+        f.max_bytes = item["max_bytes"]
     return f
 
 
@@ -695,6 +744,11 @@ def _declaration_problem(item: dict[str, Any]) -> tuple[str, str] | None:
             if not 1 <= w <= 64 or (1 << w) < need:
                 return "E041", f"width {w} does not hold {need} codes, or is not from 1 to 64"
             return None
+    if t == "text":
+        # "A `text`'s `max_bytes` is from 1 to 255", its width aside.
+        if not 1 <= item["max_bytes"] <= TEXT_MAX_BYTES:
+            return "E041", f"max_bytes {item['max_bytes']} is not from 1 to {TEXT_MAX_BYTES}"
+        return None
     w = field_of(item).width
     if not 1 <= w <= 64:
         return "E041", f"a width of {w} bits"

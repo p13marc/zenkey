@@ -649,6 +649,9 @@ def _packed_field(a: Any, b: Any) -> Verdict:
             v.add(BREAKING, "reserved_changed", f"{list(a.reserved)} → {list(b.reserved)}")
     if a.type in ("counter", "enum", "time") and a.width != b.width:
         v.add(BREAKING, "width_changed", f"{a.width} → {b.width} bits")
+    if a.type == "text" and a.max_bytes != b.max_bytes:
+        # core 0.124: "a `text`'s `max_bytes` changed (`bound_changed`)".
+        v.add(BREAKING, "bound_changed", f"max_bytes {a.max_bytes} → {b.max_bytes}")
     if a.type == "enum":
         _packed_enum(v, a, b)
     return v

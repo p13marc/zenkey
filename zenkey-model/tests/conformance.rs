@@ -3141,7 +3141,8 @@ fn heartbeat_time_vectors() {
 /// the writer's refusal; a tag and bytes → the JSON reading, or the
 /// reader's refusal, the first in §7.6's order. Every accepted write reads
 /// back. Written by an independent reading of the text, checked, never
-/// blessed.
+/// blessed. Since core 0.124 (#1236) seven of its types hold a `text`
+/// field: one past 64 bits, one on no byte boundary, an optional one.
 #[test]
 fn packed_vectors() {
     use zenkey_model::packed::PackedDoc;
@@ -3207,7 +3208,18 @@ fn packed_vectors() {
         let l = layout(&case["type"]);
         let tag = u8::try_from(case["tag"].as_u64().expect("tag")).expect("a 4-bit tag");
         let bytes = unhex(case["hex"].as_str().expect("hex"));
-        let got = match l.read(tag, &bytes, epoch(case)) {
+        let read = l.read(tag, &bytes, epoch(case));
+        // The admission check, which makes no value, refuses the same
+        // records with the same token. It needs no epoch, so a record
+        // that only the epoch refuses is one it admits.
+        let admitted = l.check(tag, &bytes).err();
+        match read.as_ref().err().copied() {
+            Some(zenkey_model::packed::ReadRefusal::Epoch) => {
+                assert_eq!(admitted, None, "check: {note}");
+            }
+            refused => assert_eq!(admitted, refused, "check: {note}"),
+        }
+        let got = match read {
             Ok(v) => json!({"value": v}),
             Err(e) => {
                 refused.insert(e.token());

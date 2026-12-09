@@ -457,6 +457,9 @@
         "E038",
         "E038",
         "E038",
+        "E038",
+        "E038",
+        "E038",
         "E038"
       ],
       "fingerprint": null
@@ -483,6 +486,8 @@
     },
     "e041-packed-width": {
       "codes": [
+        "E041",
+        "E041",
         "E041",
         "E041",
         "E041",
@@ -532,6 +537,15 @@
         "E046",
         "E046",
         "E046"
+      ],
+      "fingerprint": null
+    },
+    "e047-frame-text": {
+      "codes": [
+        "E047",
+        "E047",
+        "E047",
+        "E049"
       ],
       "fingerprint": null
     },
@@ -661,6 +675,10 @@
     "ok-packed-operation": {
       "codes": [],
       "fingerprint": "sha256:ff269f4b021a32f312e810f13b6a1d314b362a562ec858f39c920c2a8e15fc13"
+    },
+    "ok-packed-text": {
+      "codes": [],
+      "fingerprint": "sha256:3a52e50126e579da43599409ead8fb5bc9704f1d9c499364640077a96e475c9c"
     },
     "ok-profile-without-vocabulary": {
       "codes": [],

@@ -55,6 +55,26 @@
           "name": "h",
           "type": "counter",
           "width": 64
+        },
+        {
+          "name": "i",
+          "type": "text",
+          "max_bytes": 0
+        },
+        {
+          "name": "j",
+          "type": "text",
+          "max_bytes": 256
+        },
+        {
+          "name": "k",
+          "type": "text",
+          "max_bytes": 1
+        },
+        {
+          "name": "l",
+          "type": "text",
+          "max_bytes": 255
         }
       ]
     }

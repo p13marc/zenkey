@@ -373,6 +373,93 @@
         }
       ],
       "description": "Sensor with battery's maximum moved one bit wider, its tag equal to Sensor's"
+    },
+    "Name": {
+      "description": "One text of at most 8 bytes: 4 bits of length and 64 of text, 68 bits, past a 64-bit code",
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "max_bytes": 8
+        }
+      ]
+    },
+    "Apn": {
+      "description": "A text of at most 20 bytes between two fields: it starts at bit 3, on no byte boundary",
+      "fields": [
+        {
+          "name": "slot",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 5
+        },
+        {
+          "name": "apn",
+          "type": "text",
+          "max_bytes": 20
+        },
+        {
+          "name": "roaming",
+          "type": "bool"
+        }
+      ]
+    },
+    "Note": {
+      "description": "An optional text of at most 4 bytes, and a marker: absent and empty are two values",
+      "fields": [
+        {
+          "name": "seq",
+          "type": "counter",
+          "width": 8
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "max_bytes": 4,
+          "optional": true
+        },
+        "..."
+      ]
+    },
+    "One": {
+      "description": "A text of at most 1 byte: a length of 1 bit, 9 bits",
+      "fields": [
+        {
+          "name": "c",
+          "type": "text",
+          "max_bytes": 1
+        }
+      ]
+    },
+    "Seven": {
+      "description": "A text of at most 7 bytes: every code of its 3-bit length is a length, and its 59 bits would fit a 64-bit code",
+      "fields": [
+        {
+          "name": "s",
+          "type": "text",
+          "max_bytes": 7
+        }
+      ]
+    },
+    "Full": {
+      "description": "The widest text, 255 bytes: 8 bits of length and 2,040 of text, a record of 256 bytes",
+      "fields": [
+        {
+          "name": "body",
+          "type": "text",
+          "max_bytes": 255
+        }
+      ]
+    },
+    "NameRenamed": {
+      "description": "Name with its field renamed: the same layout form and tag",
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "max_bytes": 8
+        }
+      ]
     }
   }
 }

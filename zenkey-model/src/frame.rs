@@ -290,9 +290,9 @@ impl Layout {
     /// The layout of a frame of `record`'s type under `params`.
     ///
     /// # Errors
-    /// Why there is none: the record type has an extension marker (E047),
-    /// or a deadband names no field of it, or one that is not an `int`,
-    /// `fixed` or `counter` (E049).
+    /// Why there is none: the record type has an extension marker or a
+    /// `text` field (E047), or a deadband names no field of it, or one that
+    /// is not an `int`, `fixed` or `counter` (E049).
     pub fn of(record: &packed::Layout, params: &FrameParams) -> Result<Self, String> {
         let mut fields = Vec::new();
         for it in &record.items {
@@ -302,6 +302,14 @@ impl Layout {
                         "the record type has an extension marker, which a frame's type never has"
                             .to_owned(),
                     );
+                }
+                // A frame's field is one code of at most 64 bits, which a
+                // text never is.
+                Item::Field(f) if matches!(f.kind, FieldKind::Text { .. }) => {
+                    return Err(format!(
+                        "the record type's {:?} is a text field, which a frame's type never has",
+                        f.name
+                    ));
                 }
                 Item::Field(f) => fields.push(f.clone()),
             }
@@ -1771,6 +1779,20 @@ mod tests {
 
     fn one() -> FrameParams {
         FrameParams::resolve(&FrameSpec::default()).expect("the defaults")
+    }
+
+    /// A frame's type holds no `text` field (core 0.124 §7.7, E047): a
+    /// frame's field is one code of at most 64 bits, and a text is none,
+    /// even one whose 59 bits would fit.
+    #[test]
+    fn a_text_field_has_no_frame() {
+        let doc = json!({"types": {"Named": {"fields": [
+            {"name": "level", "type": "int", "minimum": 0, "maximum": 100},
+            {"name": "label", "type": "text", "max_bytes": 7}
+        ]}}});
+        let named = packed::layout_in(&doc, "Named").expect("a layout");
+        let why = Layout::of(&named, &one()).expect_err("no frame layout");
+        assert!(why.contains("\"label\" is a text field"), "{why}");
     }
 
     /// zenoh-modem's four link readings, one record a frame (#981's §3):

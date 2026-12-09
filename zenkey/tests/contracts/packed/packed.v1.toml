@@ -67,6 +67,36 @@ type = "packed:SensorWide"
 kind = "stream"
 type = "packed:SensorCollide"
 
+# core 0.124's `text` field (#1236): a text past 64 bits, one on no byte
+# boundary, an optional one, and bounds of 1, 7 and 255 bytes.
+[resources.name]
+kind = "stream"
+type = "packed:Name"
+
+[resources.apn]
+kind = "stream"
+type = "packed:Apn"
+
+[resources.note]
+kind = "stream"
+type = "packed:Note"
+
+[resources.one]
+kind = "stream"
+type = "packed:One"
+
+[resources.seven]
+kind = "stream"
+type = "packed:Seven"
+
+[resources.full]
+kind = "stream"
+type = "packed:Full"
+
+[resources.name_renamed]
+kind = "stream"
+type = "packed:NameRenamed"
+
 [resources."reading/{unit}"]      # a state, by member
 kind        = "state"
 type        = "packed:Sensor"

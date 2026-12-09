@@ -261,7 +261,15 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   profile derives (§7.6, config.v2 0.6 §3, F-619: the reference and zk2py
   tell one by §3's comparison, a §3 resource names it in a derived role
   and its fields equal the derivation; `derive.json` case 2's contract
-  loads);
+  loads); since core 0.124 (#1236) a seventh field type, `text`: a
+  `max_bytes` from 1 to 255 (E038 its shape, E041 its bound), a length of
+  ⌈log₂(`max_bytes` + 1)⌉ bits then `max_bytes` bytes, the text's UTF-8
+  then zeros, so a record is as wide whatever the text; a longer text is
+  the writer's `range`, never shortened; a length over the bound, a
+  non-zero bit after the text and ill-formed UTF-8 are `code`, after the
+  field's `length`; no frame type has one (§7.7, E047, once a resource);
+  a moved `max_bytes` is §9.8's `bound_changed`; config.v2 derives none
+  (a group's field is an `int` or a `bool`);
   §9.8 classifies it by layout (growth behind a marker compatible);
   `spec/conformance/packed/vectors.json` is its evidence, written by an
   independent Python reading of the text, kept out of the repo so zk2py
