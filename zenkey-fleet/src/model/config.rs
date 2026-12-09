@@ -988,6 +988,21 @@ fn number<T: TryFrom<u64>>(what: &str, text: &str, bits: u32, cite: &str) -> Res
         })
 }
 
+/// Why a text past its bound is not sent (config.v2 §2.2): the bound,
+/// and the text's length in bytes unless the parameter is sensitive, whose
+/// length is not said either (§2.15). Never the text.
+fn text_too_long(group: &str, name: &str, max_bytes: u32, len: usize, sensitive: bool) -> String {
+    let length = if sensitive {
+        "this one is longer".to_owned()
+    } else {
+        format!("this one is {len}")
+    };
+    format!(
+        "{group}.{name} is a text of at most {max_bytes} bytes of UTF-8: {length}; nothing \
+         was sent (config.v2 §2.2)"
+    )
+}
+
 /// A `set`'s request, typed and checked as `config.v1`'s ([`type_values`],
 /// [`precheck`]), as `group`'s `Set<T>` (v2 §2.5): each value the group
 /// declares at its kind, a token as 48 bits, an expected revision and an
@@ -1025,15 +1040,11 @@ pub fn set_of(iface: &Interface, group: &str, req: &SetRequest) -> Result<cv2::S
                 Value::Text(s.clone())
             }
             // A text is sent as given, never shortened (config.v2 §2.2). One
-            // past its bound is refused here, with both lengths and not
-            // the text, which may be a sensitive one.
+            // past its bound is refused here, never with the text. A
+            // sensitive one's length is not said either (§2.15).
             (cv2::ParamKind::Text { max_bytes }, Json::String(s)) => {
                 if s.len() > *max_bytes as usize {
-                    return Err(format!(
-                        "{group}.{name} is a text of at most {max_bytes} bytes of UTF-8: this one \
-                         is {}; nothing was sent (config.v2 §2.2)",
-                        s.len()
-                    ));
+                    return Err(text_too_long(group, name, *max_bytes, s.len(), p.sensitive));
                 }
                 Value::Text(s.clone())
             }
@@ -1543,6 +1554,21 @@ mod tests {
         let tag = t.interface.derived.record().tag();
         assert_eq!(t.read(tag, &bytes).unwrap(), s);
         assert!(t.read(tag ^ 1, &bytes).unwrap_err().contains("tag"));
+    }
+
+    /// A text past its bound is refused with the bound and its own length,
+    /// and a sensitive one with the bound alone (v2 §2.15): the length of
+    /// a secret is not put in an error a log may keep.
+    #[test]
+    fn a_refused_text_says_its_length_unless_it_is_sensitive() {
+        let plain = text_too_long("bearer", "apn", 20, 23, false);
+        assert!(plain.contains("at most 20 bytes"), "{plain}");
+        assert!(plain.contains("this one is 23"), "{plain}");
+        assert!(plain.contains("nothing was sent"), "{plain}");
+        let secret = text_too_long("station", "passphrase", 12, 23, true);
+        assert!(secret.contains("at most 12 bytes"), "{secret}");
+        assert!(secret.contains("this one is longer"), "{secret}");
+        assert!(!secret.contains("23"), "{secret}");
     }
 
     /// A tool's request as `config.v2` writes it (v2 §2.5, §2.10): values
