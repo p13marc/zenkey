@@ -279,8 +279,16 @@ pub enum Kind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         unit: Option<String>,
     },
-    /// Any string.
-    Text,
+    /// A string. `config.v1`'s text is any string, and its wire names no
+    /// bound.
+    Text {
+        /// The most bytes its UTF-8 may hold: `config.v2`'s `text`
+        /// parameter, a packed field of that width (its §2.2, core §7.6).
+        /// `None` is any string. Never on `config.v1`'s wire, written or
+        /// read, and a `config.v1` owner does not serve a bounded text.
+        #[serde(skip)]
+        max_bytes: Option<u32>,
+    },
     /// One of `values`, by its name: `config.v2`'s `enum` parameter (its
     /// §2.2). `config.v1`'s wire names no such kind, so none is read from
     /// it, and a `config.v1` owner does not serve one.
@@ -322,16 +330,33 @@ pub enum Misfit {
     /// A decimal that rounds to no code of a fixed-point kind: past half a
     /// resolution beyond a bound (core §7.6).
     NoCode,
+    /// A text whose UTF-8 holds more bytes than the bound, which is given
+    /// (`config.v2` §2.2). It is never shortened.
+    TooLong(u32),
 }
 
 impl Kind {
+    /// `config.v1`'s text: any string.
+    #[must_use]
+    pub fn text() -> Self {
+        Self::Text { max_bytes: None }
+    }
+
+    /// `config.v2`'s text: a string of at most `max_bytes` bytes of UTF-8.
+    #[must_use]
+    pub fn bounded_text(max_bytes: u32) -> Self {
+        Self::Text {
+            max_bytes: Some(max_bytes),
+        }
+    }
+
     /// The kind's name on the wire.
     #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Bool => "bool",
             Self::Integer { .. } => "integer",
-            Self::Text => "text",
+            Self::Text { .. } => "text",
             Self::Enum { .. } => "enum",
             Self::Fixed { .. } => "fixed",
         }
@@ -339,11 +364,15 @@ impl Kind {
 
     /// Whether the kind declares values at all: an integer's bounds do not
     /// cross, an enum names a value and none twice, a fixed-point kind's
-    /// resolution is above 0 and divides its bounds' difference.
+    /// resolution is above 0 and divides its bounds' difference, a text's
+    /// bound is one a packed field holds (core §7.6).
     #[must_use]
     pub fn declared(&self) -> bool {
         match self {
-            Self::Bool | Self::Text => true,
+            Self::Bool => true,
+            Self::Text { max_bytes } => {
+                max_bytes.is_none_or(|n| (1..=packed::TEXT_MAX_BYTES).contains(&n))
+            }
             Self::Integer { min, max, .. } => !matches!((min, max), (Some(a), Some(b)) if a > b),
             Self::Enum { values } => {
                 !values.is_empty()
@@ -371,13 +400,20 @@ impl Kind {
     /// in its shortest form (`config.v2` §2.2). Two values are equal when
     /// what this returns for them is.
     ///
+    /// A text is a JSON string, taken as given: nothing normalises it. One
+    /// longer than its bound, in bytes of UTF-8, is refused, never
+    /// shortened.
+    ///
     /// # Errors
     ///
     /// The [`Misfit`].
     pub fn check(&self, v: &Json) -> Result<Value, Misfit> {
         match (self, v) {
             (Self::Bool, Json::Bool(b)) => Ok(Value::Bool(*b)),
-            (Self::Text, Json::String(s)) => Ok(Value::Text(s.clone())),
+            (Self::Text { max_bytes }, Json::String(s)) => match max_bytes {
+                Some(n) if s.len() > *n as usize => Err(Misfit::TooLong(*n)),
+                _ => Ok(Value::Text(s.clone())),
+            },
             (Self::Enum { values }, Json::String(s)) if values.contains(s) => {
                 Ok(Value::Text(s.clone()))
             }
@@ -1484,6 +1520,11 @@ fn misfit_message(p: &ParamDecl, why: Misfit, v: &Json) -> String {
         Misfit::Below(m) => format!("{}: below the minimum of {m}{unit}{shown}", p.name),
         Misfit::Above(m) => format!("{}: above the maximum of {m}{unit}{shown}", p.name),
         Misfit::Range => format!("{}: beyond the signed 64-bit range{shown}", p.name),
+        // A text's length is not said for a sensitive one.
+        Misfit::TooLong(n) => format!(
+            "{}: longer than its {n} bytes of UTF-8, and a text is never shortened{shown}",
+            p.name
+        ),
         Misfit::NoCode => match &p.kind {
             Kind::Fixed {
                 min,
@@ -3372,7 +3413,33 @@ mod tests {
         assert_eq!(int.check(&serde_json::json!(2.0)), Err(Misfit::Kind));
         assert_eq!(int.check(&serde_json::json!(u64::MAX)), Err(Misfit::Range));
         assert_eq!(Kind::Bool.check(&serde_json::json!(1)), Err(Misfit::Kind));
-        assert_eq!(Kind::Text.check(&Json::Null), Err(Misfit::Kind));
+        assert_eq!(Kind::text().check(&Json::Null), Err(Misfit::Kind));
+        // A bound counts bytes of UTF-8, and is never on config.v1's wire.
+        let name = Kind::bounded_text(8);
+        assert_eq!(
+            name.check(&serde_json::json!("Zürichs")),
+            Ok(Value::Text("Zürichs".into()))
+        );
+        assert_eq!(
+            name.check(&serde_json::json!("Zürichse")),
+            Err(Misfit::TooLong(8))
+        );
+        assert_eq!(
+            name.check(&serde_json::json!("")),
+            Ok(Value::Text(String::new()))
+        );
+        assert_eq!(name.check(&serde_json::json!(7)), Err(Misfit::Kind));
+        assert_eq!(
+            serde_json::to_value(&name).unwrap(),
+            serde_json::json!({"kind": "text"})
+        );
+        assert_eq!(
+            serde_json::from_value::<Kind>(serde_json::json!({"kind": "text", "max_bytes": 8}))
+                .unwrap(),
+            Kind::text()
+        );
+        assert!(name.declared() && Kind::text().declared());
+        assert!(!Kind::bounded_text(0).declared() && !Kind::bounded_text(256).declared());
     }
 
     /// config.v2 §2.2, "What a writer takes": an enum's value is one of
@@ -3462,7 +3529,7 @@ mod tests {
         assert_eq!(serde_json::from_value::<Parameter>(j).unwrap(), p);
         let decl: ParamDecl = serde_json::from_value(serde_json::json!({"name": "pin", "kind": "text", "description": "", "sensitive": true, "value": "x"})).unwrap();
         assert!(decl.sensitive);
-        assert_eq!(decl.kind, Kind::Text);
+        assert_eq!(decl.kind, Kind::text());
     }
 
     /// scenarios.md's `rf`, reduced: `duty` and `sim` hot, `radio` reach.
@@ -3497,7 +3564,7 @@ mod tests {
                     Class::Reach,
                     param("frequency_hz", int(0, 1_000_000_000), false),
                 ),
-                group("sim", Class::Hot, param("pin", Kind::Text, true)),
+                group("sim", Class::Hot, param("pin", Kind::text(), true)),
                 group("tx", Class::Hot, param("power", int(0, 30), false)),
             ],
         };

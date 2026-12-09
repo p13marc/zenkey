@@ -375,7 +375,9 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   config.v2 0.7, #1235, a device's schema names an enum or a fixed-point
   parameter as `Kind::Enum` or `Kind::Fixed`, its values a `Value::Text`
   holding the name or the decimal, and `config_v1` refuses a schema that
-  holds either kind); it wraps
+  holds either kind; since config.v2 0.8, #1236, a text parameter's
+  device schema states its bound, `Kind::bounded_text(n)`, compared like
+  an int's, and `config_v1` refuses a text with a bound); it wraps
   `zenkey_model::config::v2::Owner` over a `Mint` of the service's
   `Minter` (`Minter::mint_seq`, `new_run`; each run's counter start drawn
   once, `Configuration::simulate_counter_start` a test's), and writes each

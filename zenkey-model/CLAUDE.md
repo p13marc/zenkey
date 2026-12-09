@@ -473,6 +473,17 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   `Mint` stamps, which the runtime implements over its minter (G2).
   `restart` takes a new run; `restart_in`, a re-mint's, the run the new
   instance took already (#1064); `restart_plan` is config.v1's.
+  Since text 0.8 (#1236) a parameter may be `ParamKind::Text { max_bytes
+  }`, core 0.124's `text` field: `ParamKind::v1` maps it to `config::Kind::
+  Text { max_bytes: Some(n) }`, whose bound is `#[serde(skip)]` (config.v1's
+  wire states none, so `{"kind":"text"}` is written and read as before, and
+  `Kind::text()` is config.v1's any string); `Kind::check` refuses a longer
+  text, `Misfit::TooLong`, never shortening it, and takes any other string
+  as given; a text needs the standard schema's second revision
+  (`spelt_as_string`), has no unit, and a sensitive one is in `Set<T>` at
+  its fixed width and not in `Record`. `records.json`, `validation.json`,
+  `lifecycle.json` and `redaction.json` each hold a `text` section on
+  `derive.json`'s last case, and the `kinds` sections read its case 56.
   Since text 0.7 (#1235) a parameter is `ParamKind::{Int, Bool, Enum,
   Fixed}`: `group_type` refuses an enum with an escape or a `width`
   member, and `Groups::schema` maps each through `ParamKind::v1` to

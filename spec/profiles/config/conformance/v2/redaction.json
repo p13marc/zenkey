@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.15: what the record, a reply, the change event, the error form and a log line carry for a sensitive value, on the test contract `contracts/rfcfg.v1.toml`, whose group sim holds pin, sensitive, beside attempts. Written by an independent reading of the text (Python, standard library), checked, never blessed. A case gives the owner's setup as lifecycle.json writes it, and one call on sim: `fields`, a SetSim or a Control, `hex` its payload, and device_words, what the device says refusing it (or null). expect.sim is sim's part of the Record as the reply, or else the owner's state, carries it: each field of the Record whose name begins `sim__`, by its JSON reading (pin has a source and nothing more: no differs and no value field exist); expect.reply the reply as lifecycle.json writes one; expect.edits the change event's edits, or null when there is no event; expect.log the request as the owner logs it, its JSON reading with each sensitive value written \"<redacted>\". `same_bytes` pairs two setting different PINs, whose records are equal byte for byte: no bit of the record depends on the value.",
+  "description": "config.v2 §2.15: what the record, a reply, the change event, the error form and a log line carry for a sensitive value, on the test contract `contracts/rfcfg.v1.toml`, whose group sim holds pin, sensitive, beside attempts. Written by an independent reading of the text (Python, standard library), checked, never blessed. A case gives the owner's setup as lifecycle.json writes it, and one call on sim: `fields`, a SetSim or a Control, `hex` its payload, and device_words, what the device says refusing it (or null). expect.sim is sim's part of the Record as the reply, or else the owner's state, carries it: each field of the Record whose name begins `sim__`, by its JSON reading (pin has a source and nothing more: no differs and no value field exist); expect.reply the reply as lifecycle.json writes one; expect.edits the change event's edits, or null when there is no event; expect.log the request as the owner logs it, its JSON reading with each sensitive value written \"<redacted>\". `same_bytes` pairs two setting different PINs, whose records are equal byte for byte: no bit of the record depends on the value. `text`: a declaration of text parameters, `groups` as derive.json declares it (its last case), whose group `group` holds a sensitive text beside a plain one; `cases` as above, on an owner of that declaration, expect's member named for the group in place of `sim`; and `same_bytes`, as above, each with `request`, its payload: two passphrases of 1 byte and of 12 make records equal byte for byte and requests of one length, since a Set<T> carries a text at its fixed width.",
   "contract": "contracts/rfcfg.v1.toml",
   "cases": [
     {
@@ -1352,5 +1352,718 @@
       },
       "hex": "0912340000010000123400000001000908000091a5000825409c4220e0f8e56acd56209101be262231d500"
     }
-  ]
+  ],
+  "text": {
+    "groups": [
+      {
+        "name": "station",
+        "class": "hot",
+        "type": "Station",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "name",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 8,
+            "width": 68,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "passphrase",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 12,
+            "width": 100,
+            "unit": null,
+            "sensitive": true
+          },
+          {
+            "name": "beacon",
+            "kind": "bool",
+            "minimum": null,
+            "maximum": null,
+            "width": 1,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      },
+      {
+        "name": "bearer",
+        "class": "reach",
+        "type": "Bearer",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "apn",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 20,
+            "width": 165,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      }
+    ],
+    "group": "station",
+    "cases": [
+      {
+        "note": "a sensitive text set: its source moves to runtime, and no bit carries the text; the edit is redacted; the log writes <redacted>",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "before": [],
+        "op": "set",
+        "fields": {
+          "passphrase": "correcthorse",
+          "dry_run": false
+        },
+        "hex": "41718dbdc9c9958dd1a1bdc9cd9400",
+        "device_words": null,
+        "expect": {
+          "station": {
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": true,
+            "station__name__source": "file",
+            "station__name__differs": false,
+            "station__name": "base-1",
+            "station__passphrase__source": "runtime",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false
+          },
+          "reply": {
+            "value": {
+              "run": 4660,
+              "seq": 1,
+              "record": {
+                "instance": 4660,
+                "revision": 1,
+                "floor_s": 10,
+                "would_be": false,
+                "pending": null,
+                "last": {
+                  "token": 305438721,
+                  "groups": [
+                    "station"
+                  ]
+                },
+                "desired": null,
+                "groups": {
+                  "station": {
+                    "writable": true,
+                    "params": {
+                      "name": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "base-1"
+                      },
+                      "passphrase": {
+                        "source": "runtime"
+                      },
+                      "beacon": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "bearer": {
+                    "writable": true,
+                    "params": {
+                      "apn": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "internet"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "4412340000010000123400000001000908000091a500082d598985cd94b4c40003c52a8696e7465726e65740000000000000000000000000"
+            }
+          },
+          "edits": [
+            {
+              "group": "station",
+              "parameter": "passphrase",
+              "redacted": true
+            }
+          ],
+          "log": {
+            "passphrase": "<redacted>",
+            "dry_run": false
+          }
+        }
+      },
+      {
+        "note": "a sensitive and a plain text in one set: the plain edit carries old and new, in the contract's order",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "before": [],
+        "op": "set",
+        "fields": {
+          "name": "relay",
+          "passphrase": "s3cret",
+          "dry_run": false
+        },
+        "hex": "41ab932b630bc80000059cccd8dc995d00000000000000",
+        "device_words": null,
+        "expect": {
+          "station": {
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": true,
+            "station__name__source": "runtime",
+            "station__name__differs": true,
+            "station__name": "relay",
+            "station__passphrase__source": "runtime",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false
+          },
+          "reply": {
+            "value": {
+              "run": 4660,
+              "seq": 1,
+              "record": {
+                "instance": 4660,
+                "revision": 1,
+                "floor_s": 10,
+                "would_be": false,
+                "pending": null,
+                "last": {
+                  "token": 305438721,
+                  "groups": [
+                    "station"
+                  ]
+                },
+                "desired": null,
+                "groups": {
+                  "station": {
+                    "writable": true,
+                    "params": {
+                      "name": {
+                        "source": "runtime",
+                        "differs": true,
+                        "value": "relay"
+                      },
+                      "passphrase": {
+                        "source": "runtime"
+                      },
+                      "beacon": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "bearer": {
+                    "writable": true,
+                    "params": {
+                      "apn": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "internet"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "4412340000010000123400000001000908000091a500082fd5c995b185e4000003c52a8696e7465726e65740000000000000000000000000"
+            }
+          },
+          "edits": [
+            {
+              "group": "station",
+              "parameter": "name",
+              "old": "base-1",
+              "new": "relay"
+            },
+            {
+              "group": "station",
+              "parameter": "passphrase",
+              "redacted": true
+            }
+          ],
+          "log": {
+            "name": "relay",
+            "passphrase": "<redacted>",
+            "dry_run": false
+          }
+        }
+      },
+      {
+        "note": "a dry run of a sensitive text: the would-be record shows the source alone, and no event",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "before": [],
+        "op": "set",
+        "fields": {
+          "passphrase": "correcthorse",
+          "dry_run": true
+        },
+        "hex": "41718dbdc9c9958dd1a1bdc9cd9410",
+        "device_words": null,
+        "expect": {
+          "station": {
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "file",
+            "station__name__differs": false,
+            "station__name": "base-1",
+            "station__passphrase__source": "runtime",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false
+          },
+          "reply": {
+            "value": {
+              "run": 4660,
+              "seq": 0,
+              "record": {
+                "instance": 4660,
+                "revision": 0,
+                "floor_s": 10,
+                "would_be": true,
+                "pending": null,
+                "last": null,
+                "desired": null,
+                "groups": {
+                  "station": {
+                    "writable": true,
+                    "params": {
+                      "name": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "base-1"
+                      },
+                      "passphrase": {
+                        "source": "runtime"
+                      },
+                      "beacon": {
+                        "source": "default",
+                        "differs": false,
+                        "value": false
+                      }
+                    }
+                  },
+                  "bearer": {
+                    "writable": true,
+                    "params": {
+                      "apn": {
+                        "source": "file",
+                        "differs": false,
+                        "value": "internet"
+                      }
+                    }
+                  }
+                }
+              },
+              "hex": "441234000000000012340000000000098025598985cd94b4c40003c52a8696e7465726e65740000000000000000000000000"
+            }
+          },
+          "edits": null,
+          "log": {
+            "passphrase": "<redacted>",
+            "dry_run": true
+          }
+        }
+      },
+      {
+        "note": "the device refuses a change carrying a sensitive text, in words that repeat it: no message",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "before": [],
+        "op": "set",
+        "fields": {
+          "passphrase": "correcthorse",
+          "dry_run": false
+        },
+        "hex": "41718dbdc9c9958dd1a1bdc9cd9400",
+        "device_words": "passphrase correcthorse rejected by the net",
+        "expect": {
+          "station": {
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "file",
+            "station__name__differs": false,
+            "station__name": "base-1",
+            "station__passphrase__source": "file",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false
+          },
+          "reply": {
+            "error": {
+              "run": 4660,
+              "seq": 0,
+              "code": "app",
+              "cause": null,
+              "app": "device_refused",
+              "message": null,
+              "hex": "6d1234000000e400"
+            }
+          },
+          "edits": null,
+          "log": {
+            "passphrase": "<redacted>",
+            "dry_run": false
+          }
+        }
+      },
+      {
+        "note": "the device refuses a change of the name alone: its words are the message",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "before": [],
+        "op": "set",
+        "fields": {
+          "name": "relay",
+          "dry_run": false
+        },
+        "hex": "41ab932b630bc800000000",
+        "device_words": "name already taken on this net",
+        "expect": {
+          "station": {
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "file",
+            "station__name__differs": false,
+            "station__name": "base-1",
+            "station__passphrase__source": "file",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false
+          },
+          "reply": {
+            "error": {
+              "run": 4660,
+              "seq": 0,
+              "code": "app",
+              "cause": null,
+              "app": "device_refused",
+              "message": "name already taken on this net",
+              "hex": "6d1234000000e61e6e616d6520616c72656164792074616b656e206f6e2074686973206e657400"
+            }
+          },
+          "edits": null,
+          "log": {
+            "name": "relay",
+            "dry_run": false
+          }
+        }
+      },
+      {
+        "note": "a passphrase whose length is above its bound is an unused code: invalid_request, and the error names no value, since it carries no message",
+        "setup": {
+          "service": "lab/rf0",
+          "epoch": 0,
+          "runs": [
+            {
+              "width": 16,
+              "run": 4660
+            }
+          ],
+          "counters": [
+            40961
+          ],
+          "startup": {
+            "station": {
+              "name": {
+                "value": "base-1",
+                "source": "file"
+              },
+              "passphrase": {
+                "value": "hunter2",
+                "source": "file"
+              },
+              "beacon": {
+                "value": false,
+                "source": "default"
+              }
+            },
+            "bearer": {
+              "apn": {
+                "value": "internet",
+                "source": "file"
+              }
+            }
+          },
+          "overlay": {},
+          "floor_s": 10,
+          "apply_after_ms": 1000,
+          "persist": true,
+          "writable": [
+            "station",
+            "bearer"
+          ]
+        },
+        "before": [],
+        "op": "set",
+        "fields": null,
+        "hex": "41758dbdc9c9958dd1a1bdc9cd9400",
+        "device_words": null,
+        "expect": {
+          "station": {
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "file",
+            "station__name__differs": false,
+            "station__name": "base-1",
+            "station__passphrase__source": "file",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false
+          },
+          "reply": {
+            "error": {
+              "run": 4660,
+              "seq": 0,
+              "code": "invalid_request",
+              "cause": null,
+              "app": null,
+              "message": null,
+              "hex": "6d123400000000"
+            }
+          },
+          "edits": null,
+          "log": null
+        }
+      }
+    ],
+    "same_bytes": [
+      {
+        "fields": {
+          "passphrase": "a",
+          "dry_run": false
+        },
+        "request": "414584000000000000000000000000",
+        "hex": "0412340000010000123400000001000908000091a500082d598985cd94b4c40003c52a8696e7465726e65740000000000000000000000000"
+      },
+      {
+        "fields": {
+          "passphrase": "correcthorse",
+          "dry_run": false
+        },
+        "request": "41718dbdc9c9958dd1a1bdc9cd9400",
+        "hex": "0412340000010000123400000001000908000091a500082d598985cd94b4c40003c52a8696e7465726e65740000000000000000000000000"
+      }
+    ]
+  }
 }

@@ -1,5 +1,5 @@
 {
-  "description": "config.v2 §2.3, §3: the record of the test contract `contracts/rfcfg.v1.toml`, whose derived Record derive.json gives. Written by an independent reading of the text (Python, standard library), checked, never blessed. `layout` is the Record's tag, the sha256 of its layout form's JCS bytes, and its shortest and longest record in bits. `writes`: an owner's `state`, as config.v2 reads a record, and the deployment `epoch` in seconds -> `fields`, the Record's JSON reading (core §7.6: a time in milliseconds since the Unix epoch, an absent optional field no member), `bits` before the pad, `hex` the record's bytes, `mutation` the put's payload under `stamp` {run_width, run, seq} (core §7.5, form 0), and `value` a reply's payload under the same stamp (form 2). A state is: instance (the instance's first run), revision, floor_s, would_be; pending, null or {token, groups (the contract's order), apply_at (null when no reach group waits), deadline, applied (true when apply_at is null)}; last, null or {token, groups}; desired, null or {outcome, observed_revision, refusal: null or {code, group (null for one the contract does not declare), parameter (null for a group's own check, or one the group does not declare)}}; groups, each {writable (a hot or reach group alone), params: each {source (null when the value is unknown), differs and value (null when unknown), both left out for a sensitive parameter}}. Instants are milliseconds since the Unix epoch, whole seconds. Every write reads back to its state. `reads`: a record's bytes, its CH tag and the epoch -> {state} or {refused: token}: first core §7.6's refusals (tag, length, code, extension, length, pad), then config.v2's, the first that applies: group (a group behind a marker whose writable, pending and last bits are not all present, or whose parameter has a value field and no differs bit; a group with none of its fields is absent, a writer of an earlier revision's), pending (pending_token and pending_deadline not both present or both absent; pending_apply_at, or a group's pending bit, with no pending_token; a pending_token with no group's pending bit), last (last_token with no group's last bit, or a last bit with no last_token), desired (desired_revision, desired_code, desired_group or desired_parameter without desired; desired without desired_revision; desired_code absent for refused or failed, or present for converged; desired_group without desired_code; desired_parameter without desired_group; an index the contract's groups, or that group's parameters, do not reach), parameter (a non-sensitive parameter's value without its source, its source without its value, or differs set with no value). `growth` reads two revisions of one contract: `groups` as derive.json declares each, `records` each revision writes, read by each, and `reads` of the later revision's records, read by it. `kinds` reads a declaration of the four kinds, an int, a bool, an enum and a fixed-point parameter: `groups` as derive.json declares it (its last case), `layout` its Record's, and `writes` and `reads` as above, under it. A value is spelt as core §7.6's JSON reading spells its field: an enum's is its name, and a fixed-point one its decimal string in its shortest form.",
+  "description": "config.v2 §2.3, §3: the record of the test contract `contracts/rfcfg.v1.toml`, whose derived Record derive.json gives. Written by an independent reading of the text (Python, standard library), checked, never blessed. `layout` is the Record's tag, the sha256 of its layout form's JCS bytes, and its shortest and longest record in bits. `writes`: an owner's `state`, as config.v2 reads a record, and the deployment `epoch` in seconds -> `fields`, the Record's JSON reading (core §7.6: a time in milliseconds since the Unix epoch, an absent optional field no member), `bits` before the pad, `hex` the record's bytes, `mutation` the put's payload under `stamp` {run_width, run, seq} (core §7.5, form 0), and `value` a reply's payload under the same stamp (form 2). A state is: instance (the instance's first run), revision, floor_s, would_be; pending, null or {token, groups (the contract's order), apply_at (null when no reach group waits), deadline, applied (true when apply_at is null)}; last, null or {token, groups}; desired, null or {outcome, observed_revision, refusal: null or {code, group (null for one the contract does not declare), parameter (null for a group's own check, or one the group does not declare)}}; groups, each {writable (a hot or reach group alone), params: each {source (null when the value is unknown), differs and value (null when unknown), both left out for a sensitive parameter}}. Instants are milliseconds since the Unix epoch, whole seconds. Every write reads back to its state. `reads`: a record's bytes, its CH tag and the epoch -> {state} or {refused: token}: first core §7.6's refusals (tag, length, code, extension, length, pad), then config.v2's, the first that applies: group (a group behind a marker whose writable, pending and last bits are not all present, or whose parameter has a value field and no differs bit; a group with none of its fields is absent, a writer of an earlier revision's), pending (pending_token and pending_deadline not both present or both absent; pending_apply_at, or a group's pending bit, with no pending_token; a pending_token with no group's pending bit), last (last_token with no group's last bit, or a last bit with no last_token), desired (desired_revision, desired_code, desired_group or desired_parameter without desired; desired without desired_revision; desired_code absent for refused or failed, or present for converged; desired_group without desired_code; desired_parameter without desired_group; an index the contract's groups, or that group's parameters, do not reach), parameter (a non-sensitive parameter's value without its source, its source without its value, or differs set with no value). `growth` reads two revisions of one contract: `groups` as derive.json declares each, `records` each revision writes, read by each, and `reads` of the later revision's records, read by it. `kinds` reads a declaration of the four kinds, an int, a bool, an enum and a fixed-point parameter: `groups` as derive.json declares it (its case of the four kinds), `layout` its Record's, and `writes` and `reads` as above, under it. A value is spelt as core §7.6's JSON reading spells its field: an enum's is its name, and a fixed-point one its decimal string in its shortest form. `text` reads a declaration of text parameters: `groups` as derive.json declares it (its last case), `layout` its Record's, and `writes` and `reads` as above, under it. A text's value is a JSON string, its characters as given; its field is as wide as its bound whatever its length, so every record of the declaration that carries the same fields has one length. A sensitive text has a source and no other field.",
   "contract": "contracts/rfcfg.v1.toml",
   "layout": {
     "tag": 9,
@@ -3983,6 +3983,606 @@
         "tag": 13,
         "epoch": 0,
         "hex": "000012340000000000090021be3d5452acc0",
+        "expect": {
+          "refused": "code"
+        }
+      }
+    ]
+  },
+  "text": {
+    "groups": [
+      {
+        "name": "station",
+        "class": "hot",
+        "type": "Station",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "name",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 8,
+            "width": 68,
+            "unit": null,
+            "sensitive": false
+          },
+          {
+            "name": "passphrase",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 12,
+            "width": 100,
+            "unit": null,
+            "sensitive": true
+          },
+          {
+            "name": "beacon",
+            "kind": "bool",
+            "minimum": null,
+            "maximum": null,
+            "width": 1,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      },
+      {
+        "name": "bearer",
+        "class": "reach",
+        "type": "Bearer",
+        "settable": true,
+        "parameters": [
+          {
+            "name": "apn",
+            "kind": "text",
+            "minimum": null,
+            "maximum": null,
+            "max_bytes": 20,
+            "width": 165,
+            "unit": null,
+            "sensitive": false
+          }
+        ]
+      }
+    ],
+    "layout": {
+      "tag": 4,
+      "sha256": "b8856486a67dfa6ac5a74c8cfd12536f1ddfa6f0a8083e6e4ec4374f3d3b06f4",
+      "min_bits": 107,
+      "max_bits": 555
+    },
+    "writes": [
+      {
+        "note": "an owner at its start: a text's value is its string, 6 bytes of a bound of 8, and the sensitive text has a source and no value",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 0,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": null,
+          "desired": null,
+          "groups": {
+            "station": {
+              "writable": true,
+              "params": {
+                "name": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "base-1"
+                },
+                "passphrase": {
+                  "source": "file"
+                },
+                "beacon": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "bearer": {
+              "writable": true,
+              "params": {
+                "apn": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "internet"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 0,
+            "floor_s": 10,
+            "would_be": false,
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "file",
+            "station__name__differs": false,
+            "station__name": "base-1",
+            "station__passphrase__source": "file",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false,
+            "bearer__writable": true,
+            "bearer__pending": false,
+            "bearer__last": false,
+            "bearer__apn__source": "file",
+            "bearer__apn__differs": false,
+            "bearer__apn": "internet"
+          },
+          "bits": "0000000000000000000100100011010000000000000000000000000000000000000000000000100100000000001001010101100110001001100001011100110110010100101101001100010000000000000000101100010100101010100001101001011011100111010001100101011100100110111001100101011101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "hex": "000012340000000000090025598985cd94b4c40002c52a8696e7465726e65740000000000000000000000000",
+          "bytes": 44,
+          "mutation": "041234000029000012340000000000090025598985cd94b4c40002c52a8696e7465726e65740000000000000000000000000",
+          "value": "441234000029000012340000000000090025598985cd94b4c40002c52a8696e7465726e65740000000000000000000000000"
+        }
+      },
+      {
+        "note": "a text at its bound, 8 bytes in 7 characters, since ü is two; an access point's name at its 20; and the sensitive text set, which moves its source and no other bit",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 2,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": {
+            "token": 305438722,
+            "groups": [
+              "station",
+              "bearer"
+            ]
+          },
+          "desired": null,
+          "groups": {
+            "station": {
+              "writable": true,
+              "params": {
+                "name": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "Zürichs"
+                },
+                "passphrase": {
+                  "source": "runtime"
+                },
+                "beacon": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "bearer": {
+              "writable": true,
+              "params": {
+                "apn": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "iot.eu-west.example1"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 2,
+            "floor_s": 10,
+            "would_be": false,
+            "last_token": 305438722,
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": true,
+            "station__name__source": "runtime",
+            "station__name__differs": true,
+            "station__name": "Zürichs",
+            "station__passphrase__source": "runtime",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false,
+            "bearer__writable": true,
+            "bearer__pending": false,
+            "bearer__last": true,
+            "bearer__apn__source": "runtime",
+            "bearer__apn__differs": true,
+            "bearer__apn": "iot.eu-west.example1"
+          },
+          "bits": "0000000000000000000100100011010000000000000000000000000000000010000000000000100100001000000000000000000010010001101001010000000000010000001011111110000101101011000011101111000111001001101001011000110110100001110011111100010101111111010001101001011011110111010000101110011001010111010100101101011101110110010101110011011101000010111001100101011110000110000101101101011100000110110001100101001100010",
+          "hex": "0000123400000002000908000091a500102fe16b0ef1c9a58da1cfc57f4696f742e65752d776573742e6578616d706c65310",
+          "bytes": 50,
+          "mutation": "0412340000290000123400000002000908000091a500102fe16b0ef1c9a58da1cfc57f4696f742e65752d776573742e6578616d706c65310",
+          "value": "4412340000290000123400000002000908000091a500102fe16b0ef1c9a58da1cfc57f4696f742e65752d776573742e6578616d706c65310"
+        }
+      },
+      {
+        "note": "the empty text is a value, with its source, and not the absent one; a text whose value is unknown has no source and no value",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 3,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": null,
+          "desired": null,
+          "groups": {
+            "station": {
+              "writable": true,
+              "params": {
+                "name": {
+                  "source": "overlay",
+                  "differs": false,
+                  "value": ""
+                },
+                "passphrase": {
+                  "source": "file"
+                },
+                "beacon": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "bearer": {
+              "writable": true,
+              "params": {
+                "apn": {
+                  "source": null,
+                  "differs": false,
+                  "value": null
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 3,
+            "floor_s": 10,
+            "would_be": false,
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "overlay",
+            "station__name__differs": false,
+            "station__name": "",
+            "station__passphrase__source": "file",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false,
+            "bearer__writable": true,
+            "bearer__pending": false,
+            "bearer__last": false,
+            "bearer__apn__differs": false
+          },
+          "bits": "00000000000000000001001000110100000000000000000000000000000000110000000000001001000000000010011001000000000000000000000000000000000000000000000000000000000000000000001011000101000000",
+          "hex": "000012340000000300090026400000000000000002c500",
+          "bytes": 23,
+          "mutation": "041234000029000012340000000300090026400000000000000002c500",
+          "value": "441234000029000012340000000300090026400000000000000002c500"
+        }
+      },
+      {
+        "note": "a character of four bytes, and a reach change of a text pending",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 4,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": {
+            "token": 305438722,
+            "groups": [
+              "bearer"
+            ],
+            "apply_at": 2000,
+            "deadline": 31000,
+            "applied": false
+          },
+          "last": null,
+          "desired": null,
+          "groups": {
+            "station": {
+              "writable": true,
+              "params": {
+                "name": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "ok😀x"
+                },
+                "passphrase": {
+                  "source": "file"
+                },
+                "beacon": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "bearer": {
+              "writable": true,
+              "params": {
+                "apn": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "internet"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 4,
+            "floor_s": 10,
+            "would_be": false,
+            "pending_token": 305438722,
+            "pending_apply_at": 2000,
+            "pending_deadline": 31000,
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "runtime",
+            "station__name__differs": true,
+            "station__name": "ok😀x",
+            "station__passphrase__source": "file",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false,
+            "bearer__writable": true,
+            "bearer__pending": true,
+            "bearer__last": false,
+            "bearer__apn__source": "file",
+            "bearer__apn__differs": false,
+            "bearer__apn": "internet"
+          },
+          "bits": "00000000000000000001001000110100000000000000000000000000000001000000000000001001010000000000000000000100100011010010100000000000101000000000000000000000000000000101000000000000000000000000000111110000001001111101110110111101101011111100001001111110011000100000000111100000000000101100010110101010100001101001011011100111010001100101011100100110111001100101011101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "hex": "000012340000000400094000048d2800a000000050000001f027ddbdafc27e6201e002c5aa8696e7465726e65740000000000000000000000000",
+          "bytes": 58,
+          "mutation": "041234000029000012340000000400094000048d2800a000000050000001f027ddbdafc27e6201e002c5aa8696e7465726e65740000000000000000000000000",
+          "value": "441234000029000012340000000400094000048d2800a000000050000001f027ddbdafc27e6201e002c5aa8696e7465726e65740000000000000000000000000"
+        }
+      },
+      {
+        "note": "U+0000 is a character like another: the length says where a text ends; and a desired document refused for a text's value, the parameter by its index",
+        "epoch": 0,
+        "state": {
+          "instance": 4660,
+          "revision": 5,
+          "floor_s": 10,
+          "would_be": false,
+          "pending": null,
+          "last": null,
+          "desired": {
+            "outcome": "refused",
+            "observed_revision": 7,
+            "refusal": {
+              "code": "invalid_request",
+              "group": "station",
+              "parameter": "name"
+            }
+          },
+          "groups": {
+            "station": {
+              "writable": true,
+              "params": {
+                "name": {
+                  "source": "runtime",
+                  "differs": true,
+                  "value": "a\u0000b"
+                },
+                "passphrase": {
+                  "source": "file"
+                },
+                "beacon": {
+                  "source": "default",
+                  "differs": false,
+                  "value": false
+                }
+              }
+            },
+            "bearer": {
+              "writable": true,
+              "params": {
+                "apn": {
+                  "source": "file",
+                  "differs": false,
+                  "value": "internet"
+                }
+              }
+            }
+          }
+        },
+        "stamp": {
+          "run_width": 16,
+          "run": 4660,
+          "seq": 41
+        },
+        "expect": {
+          "fields": {
+            "instance": 4660,
+            "revision": 5,
+            "floor_s": 10,
+            "would_be": false,
+            "desired": "refused",
+            "desired_revision": 7,
+            "desired_code": "invalid_request",
+            "desired_group": 0,
+            "desired_parameter": 0,
+            "station__writable": true,
+            "station__pending": false,
+            "station__last": false,
+            "station__name__source": "runtime",
+            "station__name__differs": true,
+            "station__name": "a\u0000b",
+            "station__passphrase__source": "file",
+            "station__beacon__source": "default",
+            "station__beacon__differs": false,
+            "station__beacon": false,
+            "bearer__writable": true,
+            "bearer__pending": false,
+            "bearer__last": false,
+            "bearer__apn__source": "file",
+            "bearer__apn__differs": false,
+            "bearer__apn": "internet"
+          },
+          "bits": "00000000000000000001001000110100000000000000000000000000000001010000000000001001000001011000000000000000000000000000001111010010000100001001111100110110000100000000011000100000000000000000000000000000000000000000101100010100101010100001101001011011100111010001100101011100100110111001100101011101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "hex": "000012340000000500090580000003d2109f36100620000000000b14aa1a5b9d195c9b995d00000000000000000000000000",
+          "bytes": 50,
+          "mutation": "041234000029000012340000000500090580000003d2109f36100620000000000b14aa1a5b9d195c9b995d00000000000000000000000000",
+          "value": "441234000029000012340000000500090580000003d2109f36100620000000000b14aa1a5b9d195c9b995d00000000000000000000000000"
+        }
+      }
+    ],
+    "reads": [
+      {
+        "note": "name's length 9, above its bound of 8: an unused code",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "000012340000000000090025658985cd94b4c40002c52a8696e7465726e65740000000000000000000000000",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "a bit set after the text's sixth byte: an unused code, since a text has one encoding",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "000012340000000000090025598985cd94b4c40006c52a8696e7465726e65740000000000000000000000000",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "a byte that begins no UTF-8 sequence",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "0000123400000000000900254a0184000000000002c52a8696e7465726e65740000000000000000000000000",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "an overlong form of `/`",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "0000123400000000000900254b02bc000000000002c52a8696e7465726e65740000000000000000000000000",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "a surrogate, U+D800, in three bytes",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "0000123400000000000900254fb682000000000002c52a8696e7465726e65740000000000000000000000000",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "a sequence cut short by the text's length: two bytes of the three of U+20AC",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "0000123400000000000900254b8a08000000000002c52a8696e7465726e65740000000000000000000000000",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "the record's last byte missing",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "000012340000000000090025598985cd94b4c40002c52a8696e7465726e657400000000000000000000000",
+        "expect": {
+          "refused": "length"
+        }
+      },
+      {
+        "note": "a field is read whole: a record that ends inside name, after its length and its first byte, is length, though that length is above its bound",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "0000123400000000000900256589",
+        "expect": {
+          "refused": "length"
+        }
+      },
+      {
+        "note": "the fields in order: name's length above its bound, in a record whose last byte is missing: code, since name is read before the record ends",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "000012340000000000090025658985cd94b4c40002c52a8696e7465726e657400000000000000000000000",
+        "expect": {
+          "refused": "code"
+        }
+      },
+      {
+        "note": "a text's value with no source",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "0000123400000000000900216626173652d310000b14aa1a5b9d195c9b995d00000000000000000000000000",
+        "expect": {
+          "refused": "parameter"
+        }
+      },
+      {
+        "note": "a text's source with no value",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "000012340000000000090025598985cd94b4c40002c528",
+        "expect": {
+          "refused": "parameter"
+        }
+      },
+      {
+        "note": "differs set for a text that is absent",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "000012340000000000090025598985cd94b4c40002c510",
+        "expect": {
+          "refused": "parameter"
+        }
+      },
+      {
+        "note": "core §7.6's refusal first: an ill-formed name, in a record whose apn has no source",
+        "tag": 4,
+        "epoch": 0,
+        "hex": "00001234000000000009002547fc00000000000002c50a1a5b9d195c9b995d00000000000000000000000000",
         "expect": {
           "refused": "code"
         }

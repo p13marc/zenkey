@@ -82,12 +82,13 @@ REDACTED = v1.REDACTED
 @dataclass(frozen=True)
 class Param:
     """One parameter: a field of its group's type, ``int``, ``bool``,
-    ``enum`` or ``fixed`` (§2.2, text 0.7)."""
+    ``enum``, ``fixed`` (§2.2, text 0.7) or ``text`` (text 0.8)."""
 
     name: str
-    kind: str                 # "int", "bool", "enum" or "fixed"
+    kind: str                 # "int", "bool", "enum", "fixed" or "text"
     #: An int's bounds, integers; a fixed's, decimal strings in their
-    #: shortest form (§3 "The parameter's field"); None for a bool, an enum.
+    #: shortest form (§3 "The parameter's field"); None for a bool, an enum
+    #: and a text.
     minimum: Any
     maximum: Any
     unit: str | None = None
@@ -97,6 +98,8 @@ class Param:
     resolution: str | None = None
     #: An enum's names, in order.
     values: tuple[str, ...] = ()
+    #: A text's bound, in bytes of UTF-8.
+    max_bytes: int | None = None
 
     @classmethod
     def of_field(cls, f: dict[str, Any]) -> "Param":
@@ -109,6 +112,8 @@ class Param:
                        description=f.get("description"), resolution=packed.shortest(pf.resolution))
         if kind == "enum":
             return cls(f["name"], kind, None, None, description=f.get("description"), values=tuple(f["values"]))
+        if kind == "text":
+            return cls(f["name"], kind, None, None, description=f.get("description"), max_bytes=f["max_bytes"])
         return cls(f["name"], kind, f.get("minimum"), f.get("maximum"), description=f.get("description"))
 
     def packed_field(self) -> packed.Field:
@@ -120,7 +125,8 @@ class Param:
 
     def field(self, optional: bool) -> dict[str, Any]:
         """The parameter's field as the derived types carry it: its type and
-        its bounds, its resolution or its values, no description."""
+        its bounds, its resolution, its values or its bound in bytes, no
+        description."""
         out: dict[str, Any] = {"name": self.name, "type": self.kind}
         if self.kind == "int":
             out.update(minimum=self.minimum, maximum=self.maximum)
@@ -128,6 +134,8 @@ class Param:
             out.update(minimum=self.minimum, maximum=self.maximum, resolution=self.resolution)
         elif self.kind == "enum":
             out["values"] = list(self.values)
+        elif self.kind == "text":
+            out["max_bytes"] = self.max_bytes
         if optional:
             out["optional"] = True
         return out
@@ -140,6 +148,8 @@ class Param:
             out["resolution"] = self.resolution
         elif self.kind == "enum":
             out["values"] = list(self.values)
+        elif self.kind == "text":
+            out["max_bytes"] = self.max_bytes
         out.update(width=self.width, unit=self.unit, sensitive=self.sensitive)
         return out
 
@@ -149,7 +159,8 @@ class Param:
         :class:`packed.Refused` for no value, or one with no code. An int is
         a JSON integer with no fraction or exponent, a bool true or false,
         an enum one of its names, a fixed a JSON number or its text, rounded
-        to its code."""
+        to its code, a text a string of at most its bound's bytes of UTF-8,
+        as given and never shortened."""
         if self.kind == "bool":
             if type(v) is not bool:
                 raise packed.Refused("value", f"{self.name}: a bool's value is true or false")
@@ -202,7 +213,8 @@ class Group:
         """A group as ``derive.json`` (or ``records.json``'s growth) writes it."""
         return cls(d["name"], d["class"], d["type"],
                    tuple(Param(p["name"], p["kind"], p["minimum"], p["maximum"], p["unit"], p["sensitive"],
-                               resolution=p.get("resolution"), values=tuple(p.get("values", ())))
+                               resolution=p.get("resolution"), values=tuple(p.get("values", ())),
+                               max_bytes=p.get("max_bytes"))
                          for p in d["parameters"]))
 
 
@@ -299,8 +311,8 @@ def _type_problem(raw: Any) -> str | None:
             return "an item that is no field"
         if f.get("optional"):
             return f"{f.get('name')!r} optional"
-        if f.get("type") not in ("int", "bool", "enum", "fixed"):
-            return f"{f.get('name')!r} of type {f.get('type')!r}: int, bool, enum and fixed alone"
+        if f.get("type") not in ("int", "bool", "enum", "fixed", "text"):
+            return f"{f.get('name')!r} of type {f.get('type')!r}: int, bool, enum, fixed and text alone"
         if "reserved" in f:
             return f"{f.get('name')!r} with a reserved code"
         if f.get("escape"):
@@ -515,6 +527,8 @@ def _normal(item: Any) -> Any:
         assert f.resolution is not None
         out.update(minimum=packed.shortest(f.minimum), maximum=packed.shortest(f.maximum),
                    resolution=packed.shortest(f.resolution), reserved=list(f.reserved))
+    elif t == "text":
+        out["max_bytes"] = item.get("max_bytes")
     return out
 
 
@@ -570,9 +584,9 @@ def lint(resources: dict[str, dict[str, Any]], uses: list[str], docs: Docs,
         return [{"at": "config", "reason": "groups_invalid"}]
     derived = derive(decl)
     settable = [g for g in decl.groups if g.settable]
-    # §2.2: an enum or a fixed parameter's value is a string, which the
-    # standard schema's first revision does not hold (§3).
-    strings = any(p.kind in ("enum", "fixed") for g in decl.groups for p in g.params)
+    # §2.2: an enum, a fixed or a text parameter's value is a string, which
+    # the standard schema's first revision does not hold (§3).
+    strings = any(p.kind in ("enum", "fixed", "text") for g in decl.groups for p in g.params)
     std = (last,) if strings else (STANDARD_SCHEMA_FIRST, last)
 
     def packed_of(ref: Any) -> list[Any] | None:

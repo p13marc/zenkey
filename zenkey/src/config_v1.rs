@@ -240,7 +240,20 @@ impl Startup {
         }
         // config.v1's wire names three kinds (§2.2). An enum and a
         // fixed-point kind are config.v2's, whose record carries them.
+        // So is a text with a bound: config.v1's text is any string, and
+        // its view would not state a bound this owner held a caller to.
         for g in &self.schema.groups {
+            if let Some(p) = g
+                .parameters
+                .iter()
+                .find(|p| matches!(p.kind, Kind::Text { max_bytes: Some(_) }))
+            {
+                return Err(Error::Contract(format!(
+                    "config.v1: {}.{} is a text with a bound, which config.v1 does not state \
+                     (§2.2); config.v2 serves one",
+                    g.name, p.name
+                )));
+            }
             if let Some(p) = g
                 .parameters
                 .iter()

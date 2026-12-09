@@ -615,6 +615,10 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   and `OperationReport::request_epoch_assumed` says an assumed one;
   `render`'s `own_encoding` reads a form's record, request and detail on
   its own resource's `encoding`, never another sharing its type (F-478).
+  Since config.v2 0.8 (#1236) a v2 owner's text parameter is
+  `Kind::Text { max_bytes: Some(n) }`: `set_of` refuses a text past its
+  bound in words that give both lengths and not the text, sending nothing,
+  since the owner never shortens one.
   Since config.v2 0.7 (#1235) a v2 owner's view may hold `Kind::Enum` and
   `Kind::Fixed` parameters, their values a `Value::Text` (the name, the
   decimal): `as_kind` sends either as a string, and `set_of` refuses a

@@ -41,6 +41,91 @@ reads `config.v1` by the one revision of it in `--contracts`, as it
 already read `config.v2`'s config interface. The tests run §1 and §14 on
 the copy, and §1 on the standard contract in the slow tier.
 
+## config.v2 0.8 — 2026-12-09: a parameter may be a text of a declared bound, carried at its fixed width and never shortened (#1236)
+
+0.7 had no text parameter: no packed field carried one. An access
+point's name, an interface's name and an equipment identifier with
+letters stayed on `config.v1`. Core 0.124 added the `text` field, a
+string of at most `max_bytes` bytes of UTF-8, as wide as its bound.
+
+**Changed: §2.2, a parameter's types.** A parameter is a field of type
+`int`, `bool`, `enum`, `fixed` or `text`. A text's value is a string of
+at most its `max_bytes` bytes of UTF-8. `units` still names an `int` or
+a `fixed` parameter, so a unit for a text is `group_units`.
+
+**Added: §2.2, "What a text costs".** A text field is as wide as its
+bound in the record and in each `Set<T>` that sets it. A contract SHOULD
+bound a text at the longest its device takes, and no longer.
+
+**Changed: §2.2, "A value's spelling", "What a writer takes".**
+- A text is spelt as its string, in the record's reading, a request's
+  reading and the change event's edits.
+- A text is taken as given: nothing trims or normalises it. Its bound
+  counts bytes of UTF-8, not characters.
+- A text longer than its bound is no value, and an owner MUST NOT shorten
+  it (a new MUST NOT). So is a number, a boolean or `null` for a text.
+- A text has one code, so two texts are equal when their characters are.
+
+**Changed: §2.2, "A bound is the wire".** So is a text's `max_bytes`
+(core §9.8).
+
+**Changed: §2.5.** A text longer than its bound has no code. A request
+whose text holds an unused code does not parse, `invalid_request`: a
+length above the bound, a bit set after the text's last byte, or
+ill-formed UTF-8.
+
+**Added: §2.15, "A sensitive text".** `Set<T>` carries it at its fixed
+width, so a request's length does not follow the text's. The record
+holds no bit of it, as of any sensitive value.
+
+**Changed: §2.2's lint and §3, the standard schema.** A contract with a
+`text` parameter lists the standard schema's second revision, as one
+with an `enum` or a `fixed` parameter does: `resource_shape` at `change`
+otherwise. `config.v2.json` is unchanged, byte for byte: its `ParamValue`
+already holds a string.
+
+**Changed: §3, §4, Appendix A, Appendix B.** A parameter's field keeps
+its `max_bytes`. The vocabulary's kinds are `bool`, `int`, `enum`,
+`fixed` and `text`. Appendix B's three backends that waited for a text
+can now be declared, and its last column says which contract is
+written: the SX1262's alone.
+
+**Fixtures.**
+- `derive.json`: 57 cases to 62, 39 contracts to 42. New cases: a text
+  parameter; a unit for a text; an optional text; a sensitive text; and
+  a declaration of two groups, `station` and `bearer`. New contracts: a
+  group with two texts on the second revision; the same on the first;
+  and a `Set<T>` whose text has another bound.
+- `records.json`, `validation.json`, `lifecycle.json` and
+  `redaction.json` each gain a `text` section on that declaration: 5
+  writes and 13 reads; 10 requests and 12 desired documents; 2 sequences
+  of 8 steps; 6 calls and a pair. They hold a text at its bound in
+  multi-byte characters, one a byte over, the empty text, U+0000, a
+  character of four bytes, each unused code, and `length` before `code`.
+- `redaction.json`'s pair sets a passphrase of 1 byte and one of 12.
+  Their records are equal byte for byte, and their requests have one
+  length.
+- The `kinds` sections read `derive.json`'s case of the four kinds,
+  which is no longer its last. Their descriptions say so.
+- Every case that was there reads as it did. No count of 0.7 moves but
+  `derive.json`'s two.
+
+**Deliberately not changed.**
+- **No variable width.** A record whose length followed its texts would
+  give up the length check, the tag and the one encoding of each value
+  (core §7.6). The contract that declares a text pays its width.
+- **No alphabet.** A digit string is better an `int`, and a closed set of
+  names an `enum`. A text is any Unicode scalar values.
+- **No list, no nesting.** A parameter holds one value.
+- **`config.v1`.** Its `text` is any string, with no bound on its wire. A
+  `config.v1` owner does not serve a text with a bound.
+- **`Record`'s derivation,** the rows of §2.5 and the desired report.
+- **The standard schema.** No third revision.
+
+**The header** is now written against core 0.124, the first whose §7.6
+defines the `text` field. This entry read §2.2, §2.5, §2.15, §2.18 and
+§3 against it. The rest of the text cites the core as it did at 0.99.
+
 ## config.v2 0.7 — 2026-12-08: a parameter may be an enum or a fixed-point field, its value spelt as core §7.6's JSON reading spells it; the standard schema's second revision (#1235)
 
 0.6 took `int` and `bool` parameters alone. A setting of a few named

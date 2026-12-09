@@ -601,6 +601,9 @@ fn interface_of_groups(groups: &Value) -> Interface {
             if p["kind"] == "enum" {
                 f["values"] = p["values"].clone();
             }
+            if p["kind"] == "text" {
+                f["max_bytes"] = p["max_bytes"].clone();
+            }
             fields.push(f);
             if let Some(u) = p["unit"].as_str() {
                 units.insert(p["name"].as_str().expect("name").into(), json!(u));
@@ -645,6 +648,9 @@ fn config_v2_records() {
     // Text 0.7: a declaration of the four kinds.
     let kinds = &doc["kinds"];
     records_section(&interface_of_groups(&kinds["groups"]), kinds);
+    // Text 0.8: a declaration of text parameters.
+    let text = &doc["text"];
+    records_section(&interface_of_groups(&text["groups"]), text);
     growth_section(&doc["growth"]);
 }
 
@@ -754,6 +760,9 @@ fn config_v2_validation() {
     // Text 0.7: a declaration of the four kinds.
     let kinds = &doc["kinds"];
     validation_section(&interface_of_groups(&kinds["groups"]), &doc, kinds);
+    // Text 0.8: a declaration of text parameters.
+    let text = &doc["text"];
+    validation_section(&interface_of_groups(&text["groups"]), &doc, text);
 }
 
 /// A section's `cases` and `desired` under the interface `i`, with the
@@ -937,10 +946,6 @@ impl Mint for Runs {
     fn counter_start(&mut self) -> u16 {
         self.runs[self.at].1
     }
-}
-
-fn owner_of(setup: &Value, runs: &mut Runs) -> (v2::Owner, Output) {
-    owner_under(rfcfg_interface(), setup, runs)
 }
 
 fn owner_under(iface: Interface, setup: &Value, runs: &mut Runs) -> (v2::Owner, Output) {
@@ -1176,6 +1181,9 @@ fn config_v2_lifecycle() {
     // Text 0.7: a declaration of the four kinds.
     let kinds = &doc["kinds"];
     lifecycle_section(&interface_of_groups(&kinds["groups"]), kinds);
+    // Text 0.8: a declaration of text parameters.
+    let text = &doc["text"];
+    lifecycle_section(&interface_of_groups(&text["groups"]), text);
 }
 
 /// A section's `cases`, each on one owner of the interface `i`.
@@ -1202,11 +1210,25 @@ fn lifecycle_section(i: &Interface, doc: &Value) {
 #[test]
 fn config_v2_redaction() {
     let doc = read_json(&dir().join("v2/redaction.json"));
-    let i = rfcfg_interface();
+    redaction_section(&rfcfg_interface(), &doc, "sim");
+    // Text 0.8: a declaration of text parameters, one of them sensitive.
+    let text = &doc["text"];
+    redaction_section(
+        &interface_of_groups(&text["groups"]),
+        text,
+        text["group"].as_str().expect("group"),
+    );
+}
+
+/// A section's `cases` and `same_bytes`, on owners of the interface `i`,
+/// each call on `group`, which holds the sensitive parameter.
+fn redaction_section(i: &Interface, doc: &Value, group: &str) {
+    let prefix = format!("{group}__");
+    assert!(!doc["cases"].as_array().expect("cases").is_empty());
     for case in doc["cases"].as_array().expect("cases") {
         let note = case["note"].as_str().expect("note");
         let mut runs = Runs::of(&case["setup"]);
-        let (mut owner, _) = owner_of(&case["setup"], &mut runs);
+        let (mut owner, _) = owner_under(i.clone(), &case["setup"], &mut runs);
         for (k, step) in case["before"]
             .as_array()
             .expect("before")
@@ -1226,10 +1248,13 @@ fn config_v2_redaction() {
                     .map(|w| json!({ "refused": w }))
                     .into_iter()
                     .collect();
-                let s = owner.set(now, "sim", &payload, &Call::default(), &mut runs);
+                let s = owner.set(now, group, &payload, &Call::default(), &mut runs);
                 drive(&mut owner, now, s, &mut device, &mut runs, &mut wrote);
-                match i.decode_set("sim", &payload).expect("sim is settable") {
-                    Ok((_, fields)) => i.log_set("sim", &fields),
+                match i
+                    .decode_set(group, &payload)
+                    .expect("the group is settable")
+                {
+                    Ok((_, fields)) => i.log_set(group, &fields),
                     Err(_) => Value::Null,
                 }
             }
@@ -1250,16 +1275,16 @@ fn config_v2_redaction() {
             Some(Answer::Value { state, .. }) => (**state).clone(),
             _ => owner.state(),
         };
-        let sim: serde_json::Map<String, Value> = i
+        let part: serde_json::Map<String, Value> = i
             .fields(&state)
             .as_object()
             .expect("fields")
             .iter()
-            .filter(|(k, _)| k.starts_with("sim__"))
+            .filter(|(k, _)| k.starts_with(&prefix))
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         let got = json!({
-            "sim": sim,
+            group: part,
             "reply": wrote.out.reply.as_ref().map_or(Value::Null, reply_json),
             "edits": wrote.out.events.first().map_or(Value::Null, |e| json!(e.event.edits)),
             "log": log,
@@ -1269,16 +1294,23 @@ fn config_v2_redaction() {
     // No bit of the record depends on a sensitive value.
     let setup = &doc["cases"][0]["setup"];
     let mut puts = Vec::new();
+    let mut requests = Vec::new();
     for pair in doc["same_bytes"].as_array().expect("same_bytes") {
         let mut runs = Runs::of(setup);
-        let (mut owner, _) = owner_of(setup, &mut runs);
+        let (mut owner, _) = owner_under(i.clone(), setup, &mut runs);
         let payload = i
-            .encode_set("sim", &set_of(&i, &pair["fields"]))
-            .expect("a SetSim");
+            .encode_set(group, &set_of(i, group, &pair["fields"]))
+            .expect("a Set<T>");
+        // Text 0.8: a request's payload, where the section gives it. Its
+        // length does not follow a text's (§2.15).
+        if let Some(request) = pair["request"].as_str() {
+            assert_eq!(request, hex(&payload), "same_bytes {}", pair["fields"]);
+            requests.push(payload.len());
+        }
         let mut wrote = Wrote::default();
         let s = owner.set(
             Time::from_millis(0),
-            "sim",
+            group,
             &payload,
             &Call::default(),
             &mut runs,
@@ -1296,17 +1328,18 @@ fn config_v2_redaction() {
         puts.push(put);
     }
     assert!(puts.windows(2).all(|w| w[0] == w[1]), "equal byte for byte");
+    assert!(requests.windows(2).all(|w| w[0] == w[1]), "one length");
 }
 
-/// A `SetSim` from its JSON reading.
-fn set_of(i: &Interface, fields: &Value) -> v2::Set {
+/// A group's `Set<T>` from its JSON reading.
+fn set_of(i: &Interface, group: &str, fields: &Value) -> v2::Set {
     let payload = {
-        let layout = i.derived.set("sim").expect("SetSim").1;
-        let rec = layout.write(fields, None).expect("a SetSim");
+        let layout = i.derived.set(group).expect("a Set<T>").1;
+        let rec = layout.write(fields, None).expect("a Set<T>");
         zenkey_model::wire::Request::new(Tag::new(layout.tag()).expect("a tag"), &rec.bytes).write()
     };
-    i.decode_set("sim", &payload)
-        .expect("sim is settable")
+    i.decode_set(group, &payload)
+        .expect("the group is settable")
         .expect("parses")
         .0
 }

@@ -640,7 +640,9 @@ pub fn instant(t: SystemTime) -> String {
 pub fn kind_words(kind: &Kind) -> String {
     match kind {
         Kind::Bool => "bool".to_owned(),
-        Kind::Text => "text".to_owned(),
+        Kind::Text { max_bytes: None } => "text".to_owned(),
+        // config.v2's: its bound counts bytes of UTF-8, not characters.
+        Kind::Text { max_bytes: Some(n) } => format!("text ≤ {n} bytes"),
         Kind::Integer { min, max, unit } => {
             let bounds = match (min, max) {
                 (Some(a), Some(b)) => format!(" {a}…{b}"),
@@ -865,6 +867,8 @@ mod tests {
         };
         assert_eq!(kind_words(&k), "integer ≥ 0");
         assert_eq!(kind_words(&Kind::Bool), "bool");
+        assert_eq!(kind_words(&Kind::Text { max_bytes: None }), "text");
+        assert_eq!(kind_words(&Kind::bounded_text(20)), "text ≤ 20 bytes");
         let k = Kind::Enum {
             values: vec!["lora".into(), "fsk".into()],
         };
