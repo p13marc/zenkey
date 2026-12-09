@@ -47,7 +47,8 @@ sections, so they reach both.
 
 **Reading the tables.** "yes" means the class reads the section. "if"
 means it reads it only in the case the last column names. A dash means
-the section is not that class's.
+the section is not that class's. A profile's table has one column,
+"Who". It names the class: "consumer", "caller" or "both".
 
 ## The core
 
@@ -390,8 +391,8 @@ under [`scenarios/`](scenarios/) and in each profile's `scenarios.md` or
 `scenarios-v2.md`. `RULES.md` names the scenario of each rule of the two
 classes, in its evidence column.
 
-Nothing under `spec/` runs a scenario for another implementation. It
-writes each one as a test of its own. The Python implementation runs
+Nothing under `spec/` runs a scenario for another implementation. That
+implementation writes each as a test of its own. The Python implementation runs
 some of them against the reference's example owner, used as a black box.
 
 ## Reporting a finding
