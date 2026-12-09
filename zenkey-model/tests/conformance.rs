@@ -3210,12 +3210,15 @@ fn packed_vectors() {
         let bytes = unhex(case["hex"].as_str().expect("hex"));
         let read = l.read(tag, &bytes, epoch(case));
         // The admission check, which makes no value, refuses the same
-        // records with the same token.
-        assert_eq!(
-            l.check(tag, &bytes).err(),
-            read.as_ref().err().copied(),
-            "check: {note}"
-        );
+        // records with the same token. It needs no epoch, so a record
+        // that only the epoch refuses is one it admits.
+        let admitted = l.check(tag, &bytes).err();
+        match read.as_ref().err().copied() {
+            Some(zenkey_model::packed::ReadRefusal::Epoch) => {
+                assert_eq!(admitted, None, "check: {note}");
+            }
+            refused => assert_eq!(admitted, refused, "check: {note}"),
+        }
         let got = match read {
             Ok(v) => json!({"value": v}),
             Err(e) => {

@@ -639,14 +639,17 @@ fn field_of(m: &Map<String, Value>, ty: &str) -> Result<Field, (&'static str, St
             (FieldKind::Time { ms }, if ms { 42 } else { 32 })
         }
         "text" => {
-            let n = m["max_bytes"].as_i64().unwrap_or(0);
-            let max_bytes = u32::try_from(n)
-                .ok()
+            // The number as the contract wrote it: one past an `i64` is
+            // said as it is, and not as 0.
+            let written = &m["max_bytes"];
+            let max_bytes = written
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
                 .filter(|n| (1..=TEXT_MAX_BYTES).contains(n))
                 .ok_or_else(|| {
                     (
                         "E041",
-                        format!("a text's `max_bytes` {n} is not 1 to {TEXT_MAX_BYTES}"),
+                        format!("a text's `max_bytes` {written} is not 1 to {TEXT_MAX_BYTES}"),
                     )
                 })?;
             (FieldKind::Text { max_bytes }, text_width(max_bytes))
