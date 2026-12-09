@@ -4,6 +4,15 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
+## 0.28.0 (2026-12-09)
+
+Released with zenkey 0.28.0 at the `0.28.0` tag, on its libraries.
+
+| Before | Now | Notes |
+|---|---|---|
+| the configure pane has a switch for a bool and a box for an integer or a text | an enum parameter shows its names, one lit, and a fixed-point one a box that takes a decimal | `config.v2` 0.7, #1235 |
+| a text parameter of `config.v2` could not be declared | a box, as `config.v1`'s text has. A text past its bound is refused before it is sent | `config.v2` 0.8, #1236 |
+
 ## 0.27.0 (2026-12-08)
 
 Released with zenkey 0.27.0 at the `0.27.0` tag, on its libraries. One

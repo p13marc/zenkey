@@ -39,6 +39,34 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.27
+
+- **`text`, a seventh packed field type** (core 0.124 §7.6,
+  [#1236](https://git.marcpardo.eu/marcpardo/zenkey/issues/1236)):
+  `{"type": "text", "max_bytes": N}`, N from 1 to 255. It is a length and
+  then N bytes, so a record keeps one length whatever the text's.
+  - `packed::FieldKind::Text { max_bytes }`. `Layout::read` and `write`
+    carry it as a JSON string. A longer text is refused `range`, never
+    shortened. A length past the bound, a bit set after the text or
+    ill-formed UTF-8 is `code`.
+  - Never in a frame's type (E047). A changed `max_bytes` is a breaking
+    revision.
+  - **Breaking:** `FieldKind` gains a variant, and `Field::code`, `value`
+    and `check_code` refuse a text, which has no `u64` code. Walk a layout
+    with `Field::put`, `take` and `skim`.
+- **`config.v2` takes an enum, a fixed-point and a text parameter**
+  (`config.v2` 0.7 and 0.8,
+  [#1235](https://git.marcpardo.eu/marcpardo/zenkey/issues/1235), #1236).
+  A value is spelt as core §7.6's JSON reading spells its field: an
+  enum's name, a fixed-point value's shortest decimal, a text's string.
+  - `config::v2::ParamKind` gains `Enum`, `Fixed` and `Text`.
+  - **Breaking:** `ParamKind` is no longer `Copy` or `Hash`.
+  - **Breaking:** the shared `config::Kind` gains `Enum` and `Fixed`, and
+    `Kind::Text` becomes `Kind::Text { max_bytes }`. Write `Kind::text()`
+    for `config.v1`'s any string, and `Kind::bounded_text(n)` for
+    `config.v2`'s. None of the three reaches `config.v1`'s wire.
+  - `config::Misfit` gains `NoCode` and `TooLong`.
+
 ## Changes since 0.26
 
 - **A put with no time across a face** (`freshness.v2` 0.16 §2.5,
@@ -223,11 +251,11 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.27 does not promise
+## What 0.28 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.27, and a 0.28 may break them:
+finished. These are still moving under 0.28, and a 0.29 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -243,10 +271,10 @@ finished. These are still moving under 0.27, and a 0.28 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.27 may need editing under 0.28,
+  over. A contract that lints under 0.28 may need editing under 0.29,
   and its fingerprint may change.
 
-A 0.27.x patch release changes none of them. The rules are the spec's
+A 0.28.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

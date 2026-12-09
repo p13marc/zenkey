@@ -31,10 +31,10 @@ contracts it:
 
 ```toml
 [dependencies]
-zenkey = "0.27"
+zenkey = "0.28"
 
 [build-dependencies]
-zenkey-build = "0.27"
+zenkey-build = "0.28"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code names
@@ -63,6 +63,16 @@ builder with its generated `Server::declare`, and starts
 example). `Config::contract_crate(true)` puts every runtime item behind a
 `zenoh` feature, for a crate of contracts whose default build has no
 zenoh dependency (`zenkey` with `default-features = false`).
+
+## Changes since 0.27
+
+- **A `text` field is a `String`** (core 0.124,
+  [#1236](https://git.marcpardo.eu/marcpardo/zenkey/issues/1236)). The
+  generated writer refuses one longer than its `max_bytes`, and never
+  shortens it.
+- **A `config.v2` contract may declare an enum, a fixed-point and a text
+  parameter** (`config.v2` 0.7 and 0.8). Its `Set<T>` and its view carry
+  each as its field's type.
 
 ## Changes since 0.26
 
@@ -131,11 +141,11 @@ zenoh dependency (`zenkey` with `default-features = false`).
   contract that builds under 0.22 builds under 0.23, at the same
   fingerprint, unless one of the checks above refuses it.
 
-## What 0.27 does not promise
+## What 0.28 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.27, and a 0.28 may break them:
+finished. These are still moving under 0.28, and a 0.29 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -151,12 +161,12 @@ finished. These are still moving under 0.27, and a 0.28 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.27 may need editing under 0.28,
+  over. A contract that builds under 0.28 may need editing under 0.29,
   and its fingerprint may change.
 - **The generated API.** What a generated module names, and what its
   types derive, may still change.
 
-A 0.27.x patch release changes none of them. The rules are the spec's
+A 0.28.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.
