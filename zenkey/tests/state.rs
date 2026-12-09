@@ -1548,13 +1548,31 @@ async fn s7_the_run_changes_before_the_seq_wraps() {
     // is put, since the run changes, and the descriptor is put, before the
     // third's stamp is handed out.
     assert_eq!(described_run(&mgr), third.stamp.run.hex());
-    eventually("the descriptor stating the new run arrives", || async {
-        descriptors.lock().unwrap().iter().any(|d| {
-            serde_json::from_slice::<serde_json::Value>(&d.payload().to_bytes())
-                .is_ok_and(|v| v["run"] == third.stamp.run.hex())
-        })
-    })
-    .await;
+    // Said with what was heard, so a failure tells a put that never came
+    // from one that came and stated another run (#1244).
+    let deadline = tokio::time::Instant::now() + common::SETTLE;
+    loop {
+        let heard: Vec<String> = descriptors
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|d| {
+                serde_json::from_slice::<serde_json::Value>(&d.payload().to_bytes())
+                    .ok()
+                    .and_then(|v| v["run"].as_str().map(str::to_owned))
+                    .unwrap_or_else(|| "?".into())
+            })
+            .collect();
+        if heard.contains(&third.stamp.run.hex()) {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "never: the descriptor stating the new run {} arrives; heard {heard:?}",
+            third.stamp.run.hex()
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     for (v, accepted) in [(first, true), (second, true), (third, true)] {
         assert_eq!(
             order.accept_mark(ORIGIN, Mark::InBand(v.stamp)),
