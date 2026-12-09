@@ -6,6 +6,17 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## 0.28.0 (2026-12-09)
+
+Released with zenkey 0.28.0 at the `0.28.0` tag. One change of its own,
+and one that comes through the libraries. No flag is spelled differently,
+and no exit code means something else.
+- **Its own: `config` shows an enum's name and a fixed-point value as
+  they are** (`config.v2` 0.7, #1235): `sf9`, `14.5 dBm`. Neither is in
+  quotes, and a fixed-point value has its unit.
+- **Through the libraries: a packed record with a `text` field is read**
+  (core 0.124, #1236).
+
 ## 0.27.0 (2026-12-08)
 
 Released with zenkey 0.27.0 at the `0.27.0` tag. Six changes, each with

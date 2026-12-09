@@ -28,12 +28,12 @@ default `zenoh` feature, this crate builds with no zenoh crate but
 
 ```toml
 [dependencies]
-zenkey = "0.27"
+zenkey = "0.28"
 zenoh = "1.10"
 tokio = { version = "1", features = ["full"] }
 
 [build-dependencies]
-zenkey-build = "0.27"
+zenkey-build = "0.28"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code is
@@ -89,6 +89,23 @@ The walkthrough is the worked example: its contracts are in
 [`examples/zk2/walkthrough/`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/examples/zk2/walkthrough),
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
+
+## Changes since 0.27
+
+- **A packed type may hold a text** (core 0.124,
+  [#1236](https://git.marcpardo.eu/marcpardo/zenkey/issues/1236)). A
+  generated struct carries it as a `String`. `zenkey-model`'s README,
+  "Changes since 0.27", has the format and its refusals.
+- **A `config.v2` owner serves enum, fixed-point and text parameters**
+  (`config.v2` 0.7 and 0.8,
+  [#1235](https://git.marcpardo.eu/marcpardo/zenkey/issues/1235), #1236).
+  It rounds a fixed-point value to its code, and refuses a text longer
+  than its bound `invalid_request`. A sensitive text has no bits in the
+  record.
+  - A `config.v1` owner refuses to start with an enum, a fixed-point or a
+    bounded text parameter: its wire names none of them.
+  - **Breaking:** `config::Kind::Text` is now `Kind::Text { max_bytes }`.
+    A `config.v1` schema writes `Kind::text()`.
 
 ## Changes since 0.26
 
@@ -291,11 +308,11 @@ its standard input.
   - `archive::LastKnown` gains `unresolved`.
 - **A subscription across a face that re-declaring cannot repair is repaired** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)). Where another reader of the key shares the far router, a re-declaration sends nothing across. The consumer declares a repair subscription on a key new at that router, the last literal chunk with `$*`, at most three for a subscription's life, and filters its samples locally. An event's subscription is re-declared with the others. `Subscription::repaired()` counts them.
 
-## What 0.27 does not promise
+## What 0.28 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.27, and a 0.28 may break them:
+finished. These are still moving under 0.28, and a 0.29 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -311,10 +328,10 @@ finished. These are still moving under 0.27, and a 0.28 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.27 may need editing under 0.28,
+  over. A contract that builds under 0.28 may need editing under 0.29,
   and its fingerprint may change.
 
-A 0.27.x patch release changes none of them. The rules are the spec's
+A 0.28.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

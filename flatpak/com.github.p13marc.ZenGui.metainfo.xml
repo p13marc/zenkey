@@ -53,6 +53,11 @@
     <keyword>iced</keyword>
   </keywords>
   <releases>
+    <release version="0.28.0" date="2026-12-09">
+      <description>
+        <p>zengui 0.28.0, built on zenkey 0.28.0's libraries. The configure pane shows an enum parameter's names and takes a fixed-point value and a bounded text.</p>
+      </description>
+    </release>
     <release version="0.27.0" date="2026-12-08">
       <description>
         <p>zengui 0.27.0, built on zenkey 0.27.0's libraries. Across a face whose policy states clocks_agree, the freshness views read a heartbeat's time, and show a late one as confirming nothing. A face policy may describe a link router and refuse arriving calls.</p>

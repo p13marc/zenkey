@@ -7,15 +7,56 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own |
+
+---
+
+## 0.28.0 — a text in a packed record, and three more kinds of parameter in config.v2 (2026-12-09)
+
+**Release commit** on 2026-12-09, with the `0.28.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.28.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.28.0.
+
+This release is about what a device's configuration can say when it is packed. `config.v2` had
+`int` and `bool` alone, so a backend with a name, a level in decibels or a mode stayed on
+`config.v1` and its JSON.
+- **`text`, a seventh packed field type** (core 0.124 §7.6, [#1236](https://git.marcpardo.eu/marcpardo/zenkey/issues/1236)):
+  `{"type": "text", "max_bytes": N}`, N from 1 to 255. A length, then N bytes: the text's UTF-8,
+  then zeros. A record keeps one length, so the tag, the length check and byte equality hold.
+  - A text is as wide as its bound in every record that carries it. A contract bounds it tightly.
+  - A writer refuses a longer text and never shortens one. A reader refuses a length past the
+    bound, a bit set after the text, and ill-formed UTF-8.
+  - Never in a frame's type. A changed `max_bytes` is a breaking revision.
+- **`config.v2` takes an enum and a fixed-point parameter** (0.7, [#1235](https://git.marcpardo.eu/marcpardo/zenkey/issues/1235)). A value is
+  spelt as core §7.6 reads its field: the enum's name, the decimal in its shortest form. An owner
+  rounds a fixed-point value to its code.
+- **`config.v2` takes a text parameter** (0.8, #1236). A sensitive text has no bits in the
+  record, and a set carries it at its fixed width, so a request's size says nothing of its length.
+- **A reading list for a consumer and a caller in another language**
+  ([#1237](https://git.marcpardo.eu/marcpardo/zenkey/issues/1237)): `spec/implementing-a-consumer-and-caller.md`. The sections those two
+  classes bind, the fixture families they need, which expectations were written independently of
+  the Rust runner, and where a third implementation's findings go.
+- **A presence test waits for its tokens at the router** ([#1028](https://git.marcpardo.eu/marcpardo/zenkey/issues/1028)).
+
+**Breaking from 0.27: the API of the two libraries. No byte of an existing contract's wire
+moved.** A 0.27 service and a 0.28 one understand each other. A 0.27 reader refuses a contract
+that declares a `text` field, or a `config.v2` contract with an enum, a fixed-point or a text
+parameter.
+- **`zenkey_model::config::Kind::Text`** is now `Kind::Text { max_bytes }`. Write `Kind::text()`
+  for `config.v1`'s any string. `Kind` also gains `Enum` and `Fixed`.
+- **`zenkey_model::config::v2::ParamKind`** gains `Enum`, `Fixed` and `Text`, and is no longer
+  `Copy` or `Hash`.
+- **`zenkey_model::packed::FieldKind`** gains `Text`. `Field::code`, `value` and `check_code`
+  refuse a text: walk a layout with `Field::put`, `take` and `skim`.
+- **`config::Misfit`** gains `NoCode` and `TooLong`.
 
 ---
 
