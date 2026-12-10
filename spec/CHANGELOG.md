@@ -3,6 +3,48 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.125 — 2026-12-10: §9.3, §9.2: E053, an annotation on a defaults table of a contract with no resource (#1246)
+
+A default is resolved onto each resource, and a contract's canonical form
+holds its resources' resolved annotations. So a contract that declares no
+resource and writes an annotation on `[defaults]` lost it without a word.
+It linted clean and had a fingerprint.
+
+That is how a service lost its alarm rules. A part of a device that has
+nothing of its own to declare, and states what is wrong with itself,
+writes `alarms.rules` on `[defaults]` and no resource. `alarms.v2` §4
+reads the table from the contract's resources, finds none, and the
+service writes every alarm by words. `health.v2`'s three tables go the
+same way.
+
+**What changed.**
+- **§9.2, E053.** An annotation on `[defaults]` or `[defaults.<kind>]` in
+  a contract that declares no resource. Once per key, in each table that
+  writes it.
+- **§9.3** says a default reaches resources only, and names the tables a
+  profile reads from them.
+- **Appendix D**'s notes on `alarms.v2` and `health.v2` point to it.
+
+**Deliberately not changed.**
+- **The canonical form.** A table stays its resources' annotation, so no
+  fingerprint moves. Carrying a table at the contract's level would let
+  such a contract declare no resource at all. It moves the canonical form
+  of every contract that declares a table, and waits for a revision that
+  moves fingerprints anyway (#1246).
+- **A defaultable field that is no annotation** (`priority`, `history`)
+  draws nothing in such a contract: it says nothing a reader would miss.
+- **A `[defaults.<kind>]` annotation in a contract with resources of
+  other kinds only.** It reaches nothing either, and may be written ahead
+  of a resource to come. Not a finding.
+- **A contract with no resource** stays legal.
+- **No rule is added.** RULES.md lists 324 rules still, and 89 rule ids
+  with E053.
+
+**Evidence.** `contracts/e053-defaults-no-resource`: `alarms.rules` and
+`freshness.ttl_s` on `[defaults]`, `freshness.ttl_s` on
+`[defaults.state]`, a `priority` beside them, and no resource: E053
+three times.
+
 ## 0.124 — 2026-12-08: §7.6: `text`, a seventh packed field type: a bounded text of fixed width (#1236)
 
 A packed type had six field types, and none was a text. So a contract

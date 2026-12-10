@@ -58,7 +58,7 @@ The owner, consumer and caller sections each point to them.
 | [Observer: the tool role, and a reader](#observer-the-tool-role-and-a-reader) | 93, 31 of them a reader's |
 | [Implementation: the static rules](#implementation-the-static-rules) | 87 |
 | Every rule, once | 324 |
-| [Rule ids](#rule-ids) | 88 |
+| [Rule ids](#rule-ids) | 89 |
 
 ## Owner
 
@@ -1069,6 +1069,7 @@ MAY, and a row with no keyword, are listed here alone.
 | [E050](core.md#92-the-lints) | implementation | core §9.2 The lints | timing a frame resource cannot keep (`timing.v1` §2.3) … |
 | [E051](core.md#92-the-lints) | implementation | core §9.2 The lints | a packed type whose layout tag is 0 (§7.6), the tag a record of … |
 | [E052](core.md#92-the-lints) | implementation | core §9.2 The lints | an operation's `expires_ms` not from 1 to 2^32 − 1 (§5.1) |
+| [E053](core.md#92-the-lints) | implementation | core §9.2 The lints | an annotation on `[defaults]` or `[defaults.<kind>]` in a contract that declares no resource (§9.3) |
 | [W101](core.md#92-the-lints) | implementation | core §9.2 The lints | two resolved resources under one token whose templates overlap, with different types (the payload … |
 | [W102](core.md#92-the-lints) | implementation | core §9.2 The lints | an operation's request type has a top-level field named like a template parameter |
 | [W103](core.md#92-the-lints) | implementation | core §9.2 The lints | `encoding` or `attachment_encoding` written on a resource where no JSON Schema type takes it … |

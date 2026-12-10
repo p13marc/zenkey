@@ -866,7 +866,10 @@ reads, every refusal; every accepted read writes back).
   `InvalidRequest`). The JSON form's `not_after` counts from the Unix
   epoch, so it needs no catalog. `contract::Operation::expires_ms`
   (`EXPIRES_MS_MAX`, E052; canonical only when declared; `compat`'s
-  `expiry_added`, `expiry_removed`, `expiry_changed`).
+  `expiry_added`, `expiry_removed`, `expiry_changed`). `contract::load`
+  reports E053 (core 0.125, #1246) for each annotation a defaults table
+  writes in a file with no `[resources]`: read on the file as written,
+  before any resource resolves.
   `envelope::Code::Expired` is the ninth code: the error byte's bit 0 is
   the code's high bit, a code from 9 to 15 is `wire::Refusal::Code`, and
   `Refusal::Extension` is gone. `tests/conformance.rs` runs

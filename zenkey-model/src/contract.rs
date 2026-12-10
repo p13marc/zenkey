@@ -384,6 +384,32 @@ fn resolve(
         minor: i.minor,
     };
     check_defaults(&mut cx);
+    // Core §9.3, E053: a default is resolved onto resources, and this
+    // contract declares none, so an annotation it writes on a defaults
+    // table reaches nothing. Read on the file as written, whatever its
+    // resources would resolve to.
+    if file.resources.is_empty() {
+        let base = std::iter::once(("defaults".to_owned(), &cx.base.annotations));
+        let kinds = [Kind::Stream, Kind::State, Kind::Event, Kind::Operation]
+            .into_iter()
+            .filter_map(|kind| {
+                let block = cx.defaults.for_kind(kind)?;
+                Some((format!("defaults.{}", kind.as_str()), &block.annotations))
+            });
+        for (at, annotations) in base.chain(kinds) {
+            for key in annotations.keys() {
+                cx.report.push(Diagnostic::error(
+                    "E053",
+                    at.clone(),
+                    format!(
+                        "annotation {key:?} reaches nothing: a default is resolved onto each \
+                         resource, and this contract declares none. Declare a resource to \
+                         carry it, or remove the key"
+                    ),
+                ));
+            }
+        }
+    }
 
     let mut resources = Vec::new();
     for (raw, spec) in &file.resources {
