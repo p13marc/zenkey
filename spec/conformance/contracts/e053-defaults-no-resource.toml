@@ -1,0 +1,25 @@
+# A default is resolved onto each resource (core §9.3). This contract
+# declares none, so the three annotations its defaults tables write reach
+# nothing: E053, once per key. The first is `alarms.v2`'s table (§4): no
+# service that implements this contract would hold it. `priority` is a
+# default too and no annotation: it draws nothing.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+uses  = ["alarms.v2", "freshness.v1"]
+
+[defaults]
+priority = "data_low"
+
+[defaults.annotations]
+"freshness.ttl_s" = 30
+
+[[defaults.annotations."alarms.rules"]]
+name     = "overheat"
+category = "environmental"
+summary  = "The unit is at {argument} C"
+argument = { minimum = "-40", resolution = "0.5" }
+
+[defaults.state.annotations]
+"freshness.ttl_s" = 10

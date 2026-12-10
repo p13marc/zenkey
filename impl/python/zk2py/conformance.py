@@ -4521,8 +4521,60 @@ def family_readings(root: Path) -> list[Result]:
         + _round123_readings(root) + _round124_readings(root) + _round125_readings(root) \
         + _round126_readings(root) + _round127_readings(root) + _round127b_readings(root) \
         + _round127c_readings(root) \
-        + _round128_readings(root) + _round128b_readings(root) + _text_field_readings(root)
+        + _round128_readings(root) + _round128b_readings(root) + _text_field_readings(root) \
+        + _defaults_reach_readings(root)
     return out + [_check(note, got, want) for note, got, want in computed]
+
+
+def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
+    """Core 0.125 (#1246): E053, an annotation on a defaults table of a
+    contract that declares no resource. The sentences zk2py's lint quotes,
+    read where they are stated, and what no fixture holds: the same
+    contract with one resource draws nothing, and its resource carries
+    every key. No session is opened."""
+    import re
+    import tempfile
+
+    from .contract import load_contract
+
+    spec = root.parent
+    flat = lambda rel: " ".join((spec / rel).read_text(encoding="utf-8").split())  # noqa: E731
+
+    def missing(text: str, *sentences: str) -> list[str]:
+        return [x for x in sentences if " ".join(x.split()) not in text]
+
+    core, rules = flat("core.md"), flat("RULES.md")
+    at = re.search(r"\*\*Version (\d+\.\d+)\*\*", core)
+    log = (spec / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
+    out: list[tuple[str, Any, Any]] = []
+    out.append(("core 0.125 or later, with its entry: E053, an annotation on a defaults table of a contract with no "
+                "resource; §9.3's paragraph and the lint's row as they read, the index's 324 rules as before",
+                [at is not None and _at_least(at.group(1), "0.125"),
+                 any(line.startswith("## 0.125 ") and "E053" in line and "#1246" in line for line in log),
+                 int(once.group(1)) if once else None]
+                + missing(core, "**A default reaches resources only.** A contract that declares no resource has "
+                                "nothing for one to reach, and nothing of its defaults tables is in its canonical "
+                                "form (§9.5). An annotation written on one of them there is **E053**",
+                          "A defaultable field that is no annotation draws nothing there.",
+                          "| E053 | an annotation on `[defaults]` or `[defaults.<kind>]` in a contract that "
+                          "declares no resource (§9.3) | per key, in each table that writes it |"),
+                [True, True, 324]))
+
+    fixture = root / "contracts" / "e053-defaults-no-resource.toml"
+    bare = load_contract(fixture, spec_dir=spec)
+    with tempfile.TemporaryDirectory() as tmp:
+        held = Path(tmp) / "seed.v1.toml"
+        held.write_text(fixture.read_text(encoding="utf-8")
+                        + '\n[resources.a]\nkind = "state"\ntype = { raw = "text/plain" }\n', encoding="utf-8")
+        with_one = load_contract(held, spec_dir=spec)
+    carried = sorted((with_one.canonical or {}).get("resources", [{}])[0].get("annotations", {}))
+    out.append(("contracts/e053-defaults-no-resource: three keys on two defaults tables and no resource draw E053 "
+                "three times and leave no fingerprint; the same file with one state resource draws nothing, and "
+                "that resource carries `alarms.rules` and `freshness.ttl_s`",
+                [bare.codes, bare.fingerprint, with_one.codes, with_one.fingerprint is not None, carried],
+                [["E053"] * 3, None, [], True, ["alarms.rules", "freshness.ttl_s"]]))
+    return out
 
 
 def _text_field_readings(root: Path) -> list[tuple[str, Any, Any]]:

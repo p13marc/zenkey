@@ -469,7 +469,13 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   (`attachments.json`, `deadlines.json`), `errors/forms.json` and
   `envelope/vectors.json` recomputed, each by two readings of the text
   kept out of the repo, never blessed, and by zk2py's `calls` family;
-  `scenarios/operations.md` §10; 324 rules (owner 98, caller 23). Core 0.92 (#985 C4a, for #980): §7.5 defines a call's forms,
+  `scenarios/operations.md` §10; 324 rules (owner 98, caller 23). Core
+  0.125 (#1246): E053, an annotation on `[defaults]` or
+  `[defaults.<kind>]` in a contract that declares no resource, per key
+  (§9.3: a default reaches resources only, so a table a profile reads
+  from them, `alarms.rules` or `health.reasons`, was lost without a
+  word); no fingerprint moves, `contracts/e053-defaults-no-resource`.
+  Core 0.92 (#985 C4a, for #980): §7.5 defines a call's forms,
   a request `CH · record` (`request_run`), a value and an error (the
   error byte, a message of up to 255 bytes cut at a character, a detail;
   `cause`, `detail`, `extension`, `utf8`), adopted by no rule until C4c;

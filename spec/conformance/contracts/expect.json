@@ -620,6 +620,14 @@
       ],
       "fingerprint": null
     },
+    "e053-defaults-no-resource": {
+      "codes": [
+        "E053",
+        "E053",
+        "E053"
+      ],
+      "fingerprint": null
+    },
     "ok-alarms-v2-rules": {
       "codes": [],
       "fingerprint": "sha256:f5f8920ecbec57188db9c0025b0a048ac2eab002c3b7ffc29eacdc7ae84a6584"

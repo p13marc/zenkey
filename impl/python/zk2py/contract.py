@@ -334,6 +334,17 @@ class _Loader:
         self.defaults = doc.get("defaults") or {}
         self.check_defaults()
         resources = doc.get("resources", {})
+        if not resources:
+            # E053 (core 0.125, #1246): "An annotation on `[defaults]` or
+            # `[defaults.<kind>]` in a contract that declares no resource",
+            # "per key, in each table that writes it". §9.3: "A default
+            # reaches resources only." Read on the file as written.
+            tables = [("[defaults]", self.defaults)]
+            tables += [(f"[defaults.{kind}]", self.defaults.get(kind) or {}) for kind in KINDS]
+            for where, table in tables:
+                for key in table.get("annotations") or {}:
+                    self.diag("E053", f"{where}: annotation {key!r} reaches nothing: the contract "
+                                      "declares no resource to carry it")
         self.parsed: dict[str, Template] = {}
         self.tokens: dict[str, str] = {}
         #: core §7.7: each frame resource with no finding, its declaration

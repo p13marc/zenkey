@@ -302,6 +302,10 @@ pub const CODES: &[(&str, &str)] = &[
     ),
     ("E052", "an operation's `expires_ms` not from 1 to 2^32 − 1"),
     (
+        "E053",
+        "an annotation on a defaults table of a contract that declares no resource",
+    ),
+    (
         "W101",
         "overlapping templates under one kind token carry different types",
     ),
