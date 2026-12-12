@@ -3009,22 +3009,45 @@ fn complement(
         if mine.contains(addr.as_str()) {
             continue;
         }
-        let mut states: BTreeMap<(&str, &str), Vec<&String>> = BTreeMap::new();
-        for x in surfaces.as_ref().unwrap_or(own) {
-            for subtree in ["/state/", "/@state/"] {
-                if let Some(at) = x.find(subtree) {
-                    states.entry((&x[..at], subtree)).or_default().push(x);
-                }
-            }
-        }
-        for ((interface, subtree), members) in states {
-            let wide = format!("{interface}{subtree}**");
-            if members.iter().all(|m| deny.contains(m)) && !members.iter().any(|m| **m == wide) {
+        for (wide, members) in state_subtrees(addr, surfaces.as_ref().unwrap_or(own)) {
+            if members.iter().all(|m| deny.contains(m)) && !members.contains(&&wide) {
                 push_unique(&mut deny, wide);
             }
         }
     }
     (deny, partial)
+}
+
+/// The state subtrees of the service at `addr` (`<system>/<service>`)
+/// among its `surfaces`: for each interface, `state/**` and `@state/**`
+/// where a surface lies under it, with those surfaces. The kind is read at
+/// its place in the key, the chunk after the interface's, so a system, a
+/// service or a resource named `state` is not taken for one.
+fn state_subtrees<'a>(addr: &str, surfaces: &'a [String]) -> Vec<(String, Vec<&'a String>)> {
+    let own = format!("zk2/{addr}/");
+    let mut found: BTreeMap<(&str, KindToken), Vec<&String>> = BTreeMap::new();
+    for x in surfaces {
+        let Some(rest) = x.strip_prefix(&own) else {
+            continue;
+        };
+        let mut chunks = rest.split('/');
+        let (Some(iface), Some(kind), Some(_)) = (chunks.next(), chunks.next(), chunks.next())
+        else {
+            continue;
+        };
+        for token in [KindToken::State, KindToken::ExplicitState] {
+            if kind == token.as_str() {
+                found.entry((iface, token)).or_default().push(x);
+            }
+        }
+    }
+    found
+        .into_iter()
+        .map(|((iface, token), members)| {
+            let wide = ["zk2", addr, iface, token.as_str(), "**"].join("/");
+            (wide, members)
+        })
+        .collect()
 }
 
 // ── JSON5 ─────────────────────────────────────────────────────────────────
@@ -5517,6 +5540,80 @@ type = { raw = "text/plain" }
         assert_eq!(
             policy_of(&plan, "tcgui-frontend").rules,
             ["deny-write:tcgui-frontend", DENY_ADMIN_SPACE]
+        );
+    }
+
+    /// #1249, core 0.126: the egress complement holds `declare_queryable`,
+    /// and an interface whose every state a principal may not read has its
+    /// state subtree denied, where the owner's one queryable is.
+    #[test]
+    fn the_allow_posture_keeps_an_unread_queryable_from_being_declared() {
+        let plan = tcgui(AclPermission::Allow);
+        let subtree = "zk2/h-20609002f7b6/tc/tc.netif.v1/state/**".to_owned();
+        let receive = rule_of(&plan, "deny-receive:tc-h-3fa9c2d41b7e");
+        assert!(receive.messages.contains(&AclMessage::DeclareQueryable));
+        assert!(receive.key_exprs.contains(&subtree));
+        let read = rule_of(&plan, "deny-read:tc-h-3fa9c2d41b7e");
+        assert!(read.key_exprs.contains(&subtree));
+        assert!(!read.messages.contains(&AclMessage::DeclareQueryable));
+        // Under a namespace the subtree is found as without one.
+        let plan = plan_acl(
+            &enrollment("tcgui"),
+            &contracts(&["tcgui"]),
+            &AclOptions {
+                namespace: "fleet-a".into(),
+                ..opts(AclPermission::Allow)
+            },
+        )
+        .unwrap();
+        assert!(
+            rule_of(&plan, "deny-receive:tc-h-3fa9c2d41b7e")
+                .key_exprs
+                .contains(&format!("fleet-a/{subtree}"))
+        );
+    }
+
+    /// The kind is read at its place in the key: a system, a service and a
+    /// resource named `state` give no subtree of their own.
+    #[test]
+    fn a_state_subtree_is_found_by_the_kinds_place_in_the_key() {
+        let surfaces: Vec<String> = [
+            "zk2/state/state/radio.v1/state/oper",
+            "zk2/state/state/radio.v1/state/peers/**",
+            "zk2/state/state/radio.v1/@state/raw",
+            "zk2/state/state/radio.v1/stream/state/level",
+            "zk2/state/state/radio.v1/@op/state",
+            "zk2/state/state/state.v1/events/state/*",
+            "zk2/state/state/@zk/**",
+            "zk2/other/state/radio.v1/state/oper",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let found = state_subtrees("state/state", &surfaces);
+        let found: Vec<(&str, Vec<&str>)> = found
+            .iter()
+            .map(|(wide, members)| {
+                (
+                    wide.as_str(),
+                    members.iter().map(|m| m.as_str()).collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (
+                    "zk2/state/state/radio.v1/state/**",
+                    vec![
+                        "zk2/state/state/radio.v1/state/oper",
+                        "zk2/state/state/radio.v1/state/peers/**"
+                    ]
+                ),
+                (
+                    "zk2/state/state/radio.v1/@state/**",
+                    vec!["zk2/state/state/radio.v1/@state/raw"]
+                ),
+            ]
         );
     }
 
