@@ -7,6 +7,14 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
+## 0.29.0 (2026-12-12)
+
+Released with zenkey 0.29.0 at the `0.29.0` tag, on its libraries. No
+file of `zenwatch` moved. Its mail sink is built with `lettre` 0.11.26,
+past RUSTSEC-2026-0665, 0666 and 0667. `zenwatch` uses no file transport
+and is not built for wasm. 0666 could apply to it: the SMTP sink passes
+the message body as a string.
+
 ## 0.28.0 (2026-12-09)
 
 Released with zenkey 0.28.0 at the `0.28.0` tag, on its libraries. No

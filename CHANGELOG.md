@@ -7,15 +7,58 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own | 0.29.0 — no change of its own |
+
+---
+
+## 0.29.0 — under `allow`, a queryable is not declared toward a principal that may not query it (2026-12-12)
+
+**Release commit** on 2026-12-12, with the `0.29.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.29.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.29.0.
+
+A small release: one change to the access control a router is given, one new lint, and a
+dependency of `zenwatch` past three advisories.
+- **Under `allow`, a queryable is not declared toward a principal that may not query it**
+  (core 0.126 §11.2, [#1249](https://git.marcpardo.eu/marcpardo/zenkey/issues/1249)). Each grant compiles to denies of its complement.
+  The egress deny, `deny-receive:<principal>`, held `put`, `delete`, `reply` and
+  `liveliness_token`, and now holds `declare_queryable` too. A far router no longer records
+  queryables it can route nothing to.
+  - An owner serves an interface's states from one queryable over `state/**`, which is in no
+    deny of one state's key. So where a principal may read no state of an interface, the
+    generator also denies that interface's `state/**`, or `@state/**`.
+  - zk2py's generator already denied the message. The Rust one now agrees with it.
+  - On a link between two routers the key's name still crosses (§11.3). Denying it on a link
+    router's trunk as well was measured and not built ([#1251](https://git.marcpardo.eu/marcpardo/zenkey/issues/1251)): the names then
+    cross the other way when the second bearer returns.
+- **E053: an annotation on a defaults table of a contract with no resource** (core 0.125
+  §9.2, [#1246](https://git.marcpardo.eu/marcpardo/zenkey/issues/1246)). A default is resolved onto resources, so `alarms.rules` or a
+  `health.v2` table written on `[defaults]` of a contract that declares no resource was held
+  nowhere, and the contract linted clean. It is now an error, and the message says what to
+  add. No fingerprint moves. Holding a table once, at the contract's level, stays open
+  ([#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)).
+- **`zenwatch` is built with `lettre` 0.11.26**, past RUSTSEC-2026-0665, 0666 and 0667.
+- **The publish job's gate is the CI's test job**, retry included
+  ([#1244](https://git.marcpardo.eu/marcpardo/zenkey/issues/1244)). Why `s7_the_run_changes_before_the_seq_wraps` failed 2 runs in 40
+  on a loaded machine is not found, and the issue stays open.
+
+**Breaking from 0.28: what `zenctl acl gen` writes under `allow`, and one lint. No byte of
+any contract's wire moved, and no library API changed.** A 0.28 service and a 0.29 one
+understand each other.
+- **Regenerate every `allow` block.** `deny-read:<p>` and `deny-receive:<p>` change for
+  every principal with a complement. `zenctl acl gen --check --against <running config>`
+  reports them as `rule_differs` until the new block is loaded. A `deny` block does not
+  change.
+- **A contract with no resource and an annotation on `[defaults]`** is refused, E053, where
+  0.28 loaded it. Add a resource, or remove the annotation: it never had an effect.
 
 ---
 

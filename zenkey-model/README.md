@@ -39,6 +39,18 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.28
+
+- **E053, an annotation on a defaults table of a contract with no
+  resource** (core 0.125 §9.2,
+  [#1246](https://git.marcpardo.eu/marcpardo/zenkey/issues/1246)).
+  A default is resolved onto resources, so `alarms.rules` or one of
+  `health.v2`'s tables on `[defaults]` of such a contract was held
+  nowhere. `contract::load` now refuses the file, and the message says
+  what to add.
+  - **Breaking:** a contract that loaded under 0.28 with such an
+    annotation does not load. Its fingerprint, had it loaded, is the same.
+
 ## Changes since 0.27
 
 - **`text`, a seventh packed field type** (core 0.124 §7.6,
@@ -251,11 +263,11 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.28 does not promise
+## What 0.29 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.28, and a 0.29 may break them:
+finished. These are still moving under 0.29, and a 0.30 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -271,10 +283,10 @@ finished. These are still moving under 0.28, and a 0.29 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.28 may need editing under 0.29,
+  over. A contract that lints under 0.29 may need editing under 0.30,
   and its fingerprint may change.
 
-A 0.28.x patch release changes none of them. The rules are the spec's
+A 0.29.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.
