@@ -6,7 +6,13 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
-## Unreleased
+## 0.29.0 (2026-12-12)
+
+Released with zenkey 0.29.0 at the `0.29.0` tag. One change of its own,
+to what `acl gen` writes, and one that comes through the libraries:
+`lint` reports E053 (core 0.125, #1246), an annotation on a defaults
+table of a contract with no resource. No flag is spelled differently, and
+no exit code means something else.
 
 ### `acl gen` under `allow`: a queryable is not declared toward a principal that may not query it (#1249, core 0.126)
 
