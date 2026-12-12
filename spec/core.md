@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.125** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.126** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -5859,6 +5859,15 @@ The format is the generator's own. The reference reads an enrollment file
   deployment's own keys: each resource the enrolled services' contracts
   declare, each service's `…/@zk/**`, and the contract keys. Keys no
   contract declares stay open under `allow`.
+  - **A queryable's own key.** The egress complement holds
+    `declare_queryable`: no grant's egress row names it for a key the
+    principal may not query. A declaration is checked by inclusion against
+    the queryable's own key expression, and an owner answers an interface's
+    states from one queryable over `state/**` or `@state/**` (S2), which
+    no state's key includes. So where a principal's grants name no state
+    of an interface under one of the two, a generator MAY deny that
+    subtree whole beside its states, and the reference does. A key there
+    that no contract declares is then closed to that principal.
   - **A principal's own keys.** A generator MUST deny, in each principal's policy, on each
     message and flow, the keys of the services it does not run that its
     grants do not name for that message and flow. A Consume grant on

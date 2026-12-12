@@ -46,7 +46,7 @@ use std::time::{Duration, Instant};
 
 use util::zk2::{T, eventually};
 use zenkey_fleet::report::{
-    AclFindingKind, AclPermission, AclPlan, AclPolicy, AclSubject, Enrollment,
+    AclFindingKind, AclMessage, AclPermission, AclPlan, AclPolicy, AclSubject, Enrollment,
 };
 use zenkey_fleet::{
     AclOptions, ContractSet, FaceAsk, RouterConfig, acl_far_json5, acl_plan_json5, check_face,
@@ -395,11 +395,24 @@ impl Drop for Far {
 }
 
 async fn far(n: &Near) -> Far {
+    far_with(n, false).await
+}
+
+/// [`far`], and with `admin` its admin space, to read: what F has learnt
+/// is asked of F itself.
+async fn far_with(n: &Near, admin: bool) -> Far {
     // A router presenting usrpwd credentials checks them on its own links
     // too, so it holds a dictionary: N's, and its client's.
     let dict = scratch("far.txt");
     std::fs::write(&dict, "router:router-pw\nground:ground-pw\n").unwrap();
     let mut c = base("router");
+    if admin {
+        c.insert_json5(
+            "adminspace",
+            "{ enabled: true, permissions: { read: true, write: false } }",
+        )
+        .unwrap();
+    }
     c.insert_json5("region_name", "\"ground\"").unwrap();
     c.insert_json5("listen/endpoints", &format!("[\"{}\"]", util::ANY_PORT))
         .unwrap();
@@ -885,6 +898,137 @@ async fn s2_a_far_router_in_a_south_region() {
     .unwrap_err()
     .to_string();
     assert!(err.contains("router_attach"), "{err}");
+}
+
+/// The queryables F holds, as its admin space lists them: each key
+/// expression, without the admin space's prefix.
+async fn queryables_at(g: &zenoh::Session, f: &Far) -> Vec<String> {
+    let prefix = format!("@/{}/router/queryable/", f._router.zid());
+    let replies = g
+        .get(format!("{prefix}**"))
+        .timeout(Duration::from_secs(2))
+        .await
+        .unwrap();
+    let mut keys = Vec::new();
+    while let Ok(reply) = replies.recv_async().await {
+        if let Ok(sample) = reply.result()
+            && let Some(key) = sample.key_expr().as_str().strip_prefix(&prefix)
+        {
+            keys.push(key.to_owned());
+        }
+    }
+    keys.sort();
+    keys.dedup();
+    keys
+}
+
+/// What F holds of radio-a's states and of radio-b's queryables, with
+/// both owners at N and G asking for both from F's side, under `plan`.
+async fn learnt(plan: &AclPlan) -> (bool, Vec<String>) {
+    const PEERS_B: &str = "zk2/lab/radio-b/radio.v1/state/peers/x";
+    let n = near(plan).await;
+    let _a = owner(&n.tcp, "radio-a").await;
+    let _b = owner(&n.tcp, "radio-b").await;
+    let f = far_with(&n, true).await;
+    let g = client(&f.tcp, "ground").await;
+    let within = Duration::from_secs(4);
+    // G asks for both, so F has every reason to learn of both.
+    assert!(
+        answered(&g, PEERS_X, false, within).await,
+        "radio-a's state"
+    );
+    let _ = answered(&g, PEERS_B, false, Duration::from_secs(1)).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let known = queryables_at(&g, &f).await;
+    (
+        known
+            .iter()
+            .any(|k| k == "zk2/lab/radio-a/radio.v1/state/**"),
+        known
+            .into_iter()
+            .filter(|k| k.starts_with("zk2/lab/radio-b/"))
+            .collect(),
+    )
+}
+
+/// §11.2 under `allow` (#1249): what a far router's principal may not
+/// query is not declared toward it. F learns the queryable over radio-a's
+/// states, which G may read, and none of radio-b, which no grant of G's
+/// names. An owner serves its states from one queryable on `state/**`,
+/// which no deny of one state's key includes: the plan denies radio-b's
+/// `state/**` because it denies every state of it.
+///
+/// The control is the same block without `declare_queryable` in the
+/// egress complement: F then holds radio-b's, and can route nothing to it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s2_under_allow_a_far_router_learns_no_queryable_it_may_not_query() {
+    let text = policy(&[SOUTH[0], SOUTH[1], BOTH_LISTED]);
+    // The example's console reads and calls every radio of the lab. Here
+    // it is granted radio-a alone, so radio-b is in its complement.
+    let narrowed = std::fs::read_to_string(dir().join("radio.enrollment.toml"))
+        .unwrap()
+        .replace("providers = [\"lab/*\"]", "providers = [\"lab/radio-a\"]")
+        .replace("providers  = [\"lab/*\"]", "providers  = [\"lab/radio-a\"]");
+    assert!(!narrowed.contains("lab/*"), "every grant narrowed");
+    let narrowed: Enrollment = toml::from_str(&narrowed).unwrap();
+    let plan = plan_acl(
+        &narrowed,
+        &contracts(),
+        &AclOptions {
+            default_permission: AclPermission::Allow,
+            face_policy: Some(link::parse(&text)),
+            ..AclOptions::default()
+        },
+    )
+    .expect("the narrowed example plans");
+    assert!(plan.refusals.is_empty(), "{:#?}", plan.refusals);
+    let receive = "deny-receive:ground-router";
+    let ids: Vec<&str> = plan.rules.iter().map(|r| r.id.as_str()).collect();
+    let rule = plan
+        .rules
+        .iter()
+        .find(|r| r.id == receive)
+        .unwrap_or_else(|| panic!("{receive} in {ids:?}"));
+    assert!(
+        rule.messages.contains(&AclMessage::DeclareQueryable),
+        "{:?}",
+        rule.messages
+    );
+    for key in [
+        "zk2/lab/radio-b/radio.v1/@op/reset",
+        "zk2/lab/radio-b/radio.v1/state/**",
+    ] {
+        assert!(
+            rule.key_exprs.iter().any(|k| k == key),
+            "{key} in {:?}",
+            rule.key_exprs
+        );
+    }
+    // Radio-a's states are G's to read: no wide deny there.
+    assert!(
+        !rule
+            .key_exprs
+            .iter()
+            .any(|k| k == "zk2/lab/radio-a/radio.v1/state/**"),
+        "{:?}",
+        rule.key_exprs
+    );
+    let mut control = plan.clone();
+    for r in &mut control.rules {
+        if r.id == receive {
+            r.messages.retain(|m| *m != AclMessage::DeclareQueryable);
+        }
+    }
+
+    let (granted, others) = learnt(&plan).await;
+    assert!(granted, "F learns the queryable over what G may read");
+    assert!(others.is_empty(), "F learnt of {others:?}");
+    let (granted, others) = learnt(&control).await;
+    assert!(granted, "the control: F learns what G may read");
+    assert!(
+        !others.is_empty(),
+        "the control: without the rule's message F learns radio-b's queryable"
+    );
 }
 
 /// Each owner's `air/dropped_total` at 20 Hz for 5 s, after the settle;

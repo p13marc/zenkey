@@ -6,6 +6,33 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## Unreleased
+
+### `acl gen` under `allow`: a queryable is not declared toward a principal that may not query it (#1249, core 0.126)
+
+Under `allow`, each grant compiles to denies of its complement. The egress
+rule, `deny-receive:<principal>`, held `put`, `delete`, `reply` and
+`liveliness_token`, and not `declare_queryable`. A router therefore
+declared every queryable of its side toward a far router, whatever that
+router's principal is granted. The far router recorded queryables it can
+route nothing to. On real routers (`zenkey-fleet/tests/link_face.rs`): a
+far router whose principal reads one radio held the other radio's state
+queryable too, and now holds the first one's alone.
+
+| Before | Now | Notes |
+|---|---|---|
+| `deny-receive:<p>` on `put`, `delete`, `reply`, `liveliness_token` | the same and `declare_queryable` | every `allow` block changes |
+| an interface whose every state `<p>` may not read: each state's key denied | the same and the interface's `state/**` (or `@state/**`) | in `deny-read:<p>` and `deny-receive:<p>`; an owner serves its states from one queryable over the subtree, and a deny works by inclusion |
+| an ungranted GET over such a `state/**` got nothing back | it is refused at the router | no reply either way |
+
+**To do:** regenerate every `allow` block (`zenctl acl gen`) and load it;
+`zenctl acl gen --check --against <running config>` reports the two rules
+of each principal as `rule_differs` until then. A principal granted one
+state of an interface is not affected. A `deny` block does not change.
+On a router-to-router link the name of a denied queryable's key still
+crosses (core §11.3): the change is in what the far router records, not
+in the link's bytes.
+
 ## 0.28.0 (2026-12-09)
 
 Released with zenkey 0.28.0 at the `0.28.0` tag. One change of its own,

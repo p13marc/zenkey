@@ -217,11 +217,15 @@ const DENY_READ: [AclMessage; 4] = [
     AclMessage::DeclareLivelinessSubscriber,
     AclMessage::LivelinessQuery,
 ];
-const DENY_RECEIVE: [AclMessage; 4] = [
+const DENY_RECEIVE: [AclMessage; 5] = [
     AclMessage::Put,
     AclMessage::Delete,
     AclMessage::Reply,
     AclMessage::LivelinessToken,
+    // What the principal may not query is not declared toward it either
+    // (#1249): a far router would record a queryable it can route nothing
+    // to. On a router-to-router link the key's name still crosses (§11.3).
+    AclMessage::DeclareQueryable,
 ];
 
 /// One of the four grants a holder reads or calls with: each compiles into
@@ -373,10 +377,12 @@ const CITE_DENY_WRITE: &str = "§11.2 under allow: Own's complement, every other
      through: R6 discards it at the consumer (§11.3)";
 const CITE_DENY_READ: &str = "§11.2 under allow: the surfaces of other services this \
      principal's grants do not name, from the contracts given. Deny works by inclusion \
-     (§11.3): a selector wider than every deny is in none";
+     (§11.3): a selector wider than every deny is in none, so an interface whose every state \
+     is denied has its `state/**` denied too";
 const CITE_DENY_RECEIVE: &str = "§11.2 under allow, egress: the same complement toward this \
      principal. A put, a token and a value reply are checked against their own key, so a \
-     wildcard subscription or GET does not escape it (measured, #612 FJ7)";
+     wildcard subscription or GET does not escape it (measured, #612 FJ7). A queryable over \
+     what the principal may not query is not declared toward it";
 const CITE_DENY_ADMIN_SPACE: &str = "#684 (F-80, spec amendment 0.12): the routers serve the \
      admin space themselves, so no principal has a reason to declare a queryable under `@/**`; \
      one that does can answer a tool's admin-space read, and turn a check from unobservable \
@@ -2991,7 +2997,57 @@ fn complement(
             ));
         }
     }
+    // An owner serves an interface's states from one queryable over
+    // `state/**`, and one over `@state/**` (S2), and a deny works by
+    // inclusion: that declaration is in no deny of one state's key. Where
+    // every state of an interface under one of the two is denied, the
+    // subtree is too (§11.2, core 0.126; §11.3: deny with the widest
+    // pattern), so the queryable is not declared toward a principal that
+    // may read none of them (#1249), and its wildcard GET is refused on
+    // the way in.
+    for (addr, (own, surfaces)) in addresses {
+        if mine.contains(addr.as_str()) {
+            continue;
+        }
+        for (wide, members) in state_subtrees(addr, surfaces.as_ref().unwrap_or(own)) {
+            if members.iter().all(|m| deny.contains(m)) && !members.contains(&&wide) {
+                push_unique(&mut deny, wide);
+            }
+        }
+    }
     (deny, partial)
+}
+
+/// The state subtrees of the service at `addr` (`<system>/<service>`)
+/// among its `surfaces`: for each interface, `state/**` and `@state/**`
+/// where a surface lies under it, with those surfaces. The kind is read at
+/// its place in the key, the chunk after the interface's, so a system, a
+/// service or a resource named `state` is not taken for one.
+fn state_subtrees<'a>(addr: &str, surfaces: &'a [String]) -> Vec<(String, Vec<&'a String>)> {
+    let own = format!("zk2/{addr}/");
+    let mut found: BTreeMap<(&str, KindToken), Vec<&String>> = BTreeMap::new();
+    for x in surfaces {
+        let Some(rest) = x.strip_prefix(&own) else {
+            continue;
+        };
+        let mut chunks = rest.split('/');
+        let (Some(iface), Some(kind), Some(_)) = (chunks.next(), chunks.next(), chunks.next())
+        else {
+            continue;
+        };
+        for token in [KindToken::State, KindToken::ExplicitState] {
+            if kind == token.as_str() {
+                found.entry((iface, token)).or_default().push(x);
+            }
+        }
+    }
+    found
+        .into_iter()
+        .map(|((iface, token), members)| {
+            let wide = ["zk2", addr, iface, token.as_str(), "**"].join("/");
+            (wide, members)
+        })
+        .collect()
 }
 
 // ── JSON5 ─────────────────────────────────────────────────────────────────
@@ -5484,6 +5540,80 @@ type = { raw = "text/plain" }
         assert_eq!(
             policy_of(&plan, "tcgui-frontend").rules,
             ["deny-write:tcgui-frontend", DENY_ADMIN_SPACE]
+        );
+    }
+
+    /// #1249, core 0.126: the egress complement holds `declare_queryable`,
+    /// and an interface whose every state a principal may not read has its
+    /// state subtree denied, where the owner's one queryable is.
+    #[test]
+    fn the_allow_posture_keeps_an_unread_queryable_from_being_declared() {
+        let plan = tcgui(AclPermission::Allow);
+        let subtree = "zk2/h-20609002f7b6/tc/tc.netif.v1/state/**".to_owned();
+        let receive = rule_of(&plan, "deny-receive:tc-h-3fa9c2d41b7e");
+        assert!(receive.messages.contains(&AclMessage::DeclareQueryable));
+        assert!(receive.key_exprs.contains(&subtree));
+        let read = rule_of(&plan, "deny-read:tc-h-3fa9c2d41b7e");
+        assert!(read.key_exprs.contains(&subtree));
+        assert!(!read.messages.contains(&AclMessage::DeclareQueryable));
+        // Under a namespace the subtree is found as without one.
+        let plan = plan_acl(
+            &enrollment("tcgui"),
+            &contracts(&["tcgui"]),
+            &AclOptions {
+                namespace: "fleet-a".into(),
+                ..opts(AclPermission::Allow)
+            },
+        )
+        .unwrap();
+        assert!(
+            rule_of(&plan, "deny-receive:tc-h-3fa9c2d41b7e")
+                .key_exprs
+                .contains(&format!("fleet-a/{subtree}"))
+        );
+    }
+
+    /// The kind is read at its place in the key: a system, a service and a
+    /// resource named `state` give no subtree of their own.
+    #[test]
+    fn a_state_subtree_is_found_by_the_kinds_place_in_the_key() {
+        let surfaces: Vec<String> = [
+            "zk2/state/state/radio.v1/state/oper",
+            "zk2/state/state/radio.v1/state/peers/**",
+            "zk2/state/state/radio.v1/@state/raw",
+            "zk2/state/state/radio.v1/stream/state/level",
+            "zk2/state/state/radio.v1/@op/state",
+            "zk2/state/state/state.v1/events/state/*",
+            "zk2/state/state/@zk/**",
+            "zk2/other/state/radio.v1/state/oper",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let found = state_subtrees("state/state", &surfaces);
+        let found: Vec<(&str, Vec<&str>)> = found
+            .iter()
+            .map(|(wide, members)| {
+                (
+                    wide.as_str(),
+                    members.iter().map(|m| m.as_str()).collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (
+                    "zk2/state/state/radio.v1/state/**",
+                    vec![
+                        "zk2/state/state/radio.v1/state/oper",
+                        "zk2/state/state/radio.v1/state/peers/**"
+                    ]
+                ),
+                (
+                    "zk2/state/state/radio.v1/@state/**",
+                    vec!["zk2/state/state/radio.v1/@state/raw"]
+                ),
+            ]
         );
     }
 

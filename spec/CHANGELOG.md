@@ -3,6 +3,60 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.126 — 2026-12-12: §11.2: under `allow`, a queryable is not declared toward a principal that may not query it (#1249)
+
+Under `allow` each grant compiles to denies of its complement, and §11.2
+already says so for each message and flow that the principal's grants do
+not name. The Rust reference left `declare_queryable` out of the egress
+complement. So a router declared every queryable of its side toward a far
+router, whatever that router's principal may query. The far router
+recorded queryables it can route nothing to. `zk2py`'s generator takes
+the complement on every message and flow, and denied the declaration
+already.
+
+**What changed.**
+- **§11.2, the complement's key set.** It says that the egress complement
+  holds `declare_queryable`, which followed from the rule and was not
+  written.
+- **A state subtree.** An owner answers an interface's states from one
+  queryable over `state/**` or `@state/**`, and a deny works by
+  inclusion, so that declaration is in no deny of one state's key. Where
+  a principal's grants name no state of an interface under one of the
+  two, a generator MAY deny the subtree whole, and the reference does.
+- **The Rust reference** (`zenkey-fleet`'s generator, `zenctl acl gen`)
+  writes both. `zk2py` does not write the subtree. A generated `allow` block changes: `deny-receive:<principal>`
+  gains the message, and `deny-read` and `deny-receive` gain the
+  subtrees.
+
+**Deliberately not changed.**
+- **No rule is added.** The MUST is §11.2's own; the subtree is a MAY.
+  RULES.md lists 324 rules still.
+- **`deny`.** A far router's principal is granted `declare_queryable` on
+  egress over what its side may query (§8.5), as before.
+- **A principal granted one state of an interface** still learns the
+  interface's state queryable, and a GET over the subtree still gets the
+  states it may read alone: each value reply is checked by its own key.
+- **An ungranted wildcard GET.** Over a subtree the block denies whole it
+  is now refused on the way in. Over a wider selector it still gets
+  nothing back (§11.3).
+- **A queryable over a wider key than any deny** (an aggregate a router
+  declares for several owners, a plugin's own) still crosses. Nothing in
+  a contract names it.
+- **A key's name on a router-to-router link** still crosses (§11.3). The
+  deny hides the declaration from the far router, and saves the link
+  nothing of the name.
+- **The trunk of a link router** (`link.v2` §2.23) mirrors its face's
+  denies, not a principal's complement, and does not change.
+
+- **No scenario is added.** `link.v1`'s scenario §2 runs under `deny`,
+  and stays as it is.
+
+**Evidence.** The reference's test on real routers, in the setup of
+`link.v1`'s scenario §2 under `allow`
+(`zenkey-fleet/tests/link_face.rs`). A far router whose principal reads
+one radio holds that radio's state queryable and none of the other's.
+With the message taken out of the rule, it holds both.
+
 ## 0.125 — 2026-12-10: §9.3, §9.2: E053, an annotation on a defaults table of a contract with no resource (#1246)
 
 A default is resolved onto each resource, and a contract's canonical form
