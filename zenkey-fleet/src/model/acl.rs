@@ -217,11 +217,15 @@ const DENY_READ: [AclMessage; 4] = [
     AclMessage::DeclareLivelinessSubscriber,
     AclMessage::LivelinessQuery,
 ];
-const DENY_RECEIVE: [AclMessage; 4] = [
+const DENY_RECEIVE: [AclMessage; 5] = [
     AclMessage::Put,
     AclMessage::Delete,
     AclMessage::Reply,
     AclMessage::LivelinessToken,
+    // What the principal may not query is not declared toward it either
+    // (#1249): a far router would record a queryable it can route nothing
+    // to. On a router-to-router link the key's name still crosses (§11.3).
+    AclMessage::DeclareQueryable,
 ];
 
 /// One of the four grants a holder reads or calls with: each compiles into
@@ -373,10 +377,12 @@ const CITE_DENY_WRITE: &str = "§11.2 under allow: Own's complement, every other
      through: R6 discards it at the consumer (§11.3)";
 const CITE_DENY_READ: &str = "§11.2 under allow: the surfaces of other services this \
      principal's grants do not name, from the contracts given. Deny works by inclusion \
-     (§11.3): a selector wider than every deny is in none";
+     (§11.3): a selector wider than every deny is in none, so an interface whose every state \
+     is denied has its `state/**` denied too";
 const CITE_DENY_RECEIVE: &str = "§11.2 under allow, egress: the same complement toward this \
      principal. A put, a token and a value reply are checked against their own key, so a \
-     wildcard subscription or GET does not escape it (measured, #612 FJ7)";
+     wildcard subscription or GET does not escape it (measured, #612 FJ7). A queryable over \
+     what the principal may not query is not declared toward it";
 const CITE_DENY_ADMIN_SPACE: &str = "#684 (F-80, spec amendment 0.12): the routers serve the \
      admin space themselves, so no principal has a reason to declare a queryable under `@/**`; \
      one that does can answer a tool's admin-space read, and turn a check from unobservable \
@@ -2989,6 +2995,33 @@ fn complement(
                     .collect::<Vec<_>>()
                     .join(", "),
             ));
+        }
+    }
+    // An owner serves an interface's states from one queryable over
+    // `state/**`, and one over `@state/**` (S2), and a deny works by
+    // inclusion: that declaration is in no deny of one state's key. Where
+    // every state of an interface under one of the two is denied, the
+    // subtree is too (§11.2, core 0.126; §11.3: deny with the widest
+    // pattern), so the queryable is not declared toward a principal that
+    // may read none of them (#1249), and its wildcard GET is refused on
+    // the way in.
+    for (addr, (own, surfaces)) in addresses {
+        if mine.contains(addr.as_str()) {
+            continue;
+        }
+        let mut states: BTreeMap<(&str, &str), Vec<&String>> = BTreeMap::new();
+        for x in surfaces.as_ref().unwrap_or(own) {
+            for subtree in ["/state/", "/@state/"] {
+                if let Some(at) = x.find(subtree) {
+                    states.entry((&x[..at], subtree)).or_default().push(x);
+                }
+            }
+        }
+        for ((interface, subtree), members) in states {
+            let wide = format!("{interface}{subtree}**");
+            if members.iter().all(|m| deny.contains(m)) && !members.iter().any(|m| **m == wide) {
+                push_unique(&mut deny, wide);
+            }
         }
     }
     (deny, partial)
