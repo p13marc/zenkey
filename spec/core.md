@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.126** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.127** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -6738,6 +6738,7 @@ section each was written against, whose pointer leads on.
 | `conformance/catalog/` | §8.6 |
 | `conformance/repair/` | §8.5: `keys.json` a repair subscription's key expression, and each later repair's |
 | `conformance/archive/` | §4.4: `attachments.json` an archive reply's attachment, its two forms told by their length, the compact form's bytes and its reading through the archive's catalog and a revision, and every refusal |
+| `conformance/scope/` | `observer.md` §7.5, a tool's scope across a face (its Appendix B), over §8.5's face and `link.v2`'s plan |
 | `scenarios/grammar.md` | §1.3, §1.6 |
 | `scenarios/state.md` | §4; §1 in-band stamps through a router that stamps nothing and one that stamps, and §8.2's session posture; §7 runs, a record's and a random draw's, the run before the seq wraps, and a consumer's and a tool's late joiner across two runs, after their seed and inside it; §8 a replay filtered and ordered by each event's time, against the seqs, an unknown time and a run change among them, and two puts that carry no event; §9 an archive within a run and across two; §10 a late joiner's seed; §11 its merge's open cases; §12 S4's check reads beside a router that is declaring, where its recorder can hear a read that freezes a node; §13 a stream key's seq wrapping, and kept across a takeover; §14 a collection's snapshot in pages, a member read, a page lost, `Latest`'s control, a delete beyond the window and two instances answering; §15 a stray `reply_del`, and an owner on an earlier revision whose state is per key; §16 a conditional read answered by the held stamp alone, and whole after a put, for another stamp, for a payload that is no held stamp, on every other kind of GET, after a delete and across a restart, and a reader's merge of each answer |
 | `scenarios/operations.md` | §5, §6; §9 a call's forms for each kind of type, the as-of mark, an owner's error beside a router's `Timeout`, a querier's and a malformed one, an earlier version's envelope read as the transport's, and a request under another `Encoding` refused; §10 a call's deadline: refused once passed, run within it, required by an expiring operation, in both forms of the attachment, and run by an owner that cannot trust its clock |
@@ -7066,6 +7067,17 @@ brief:
   or the checker's refusal (`succession.json`'s `successions`). The
   catalogs a reader holds, the id an owner names or none, and an index or
   none → the epoch and the entry, or the reader's refusal (`reads`).
+- **`envelope/tags.json`**: a key, its sample, CH's tag and its record's
+  size, the revisions held and the catalog given → the revision a tool
+  reads the sample with and the step that chose it, or why none is left,
+  and what it shows of the record ([`observer.md`](observer.md) §7.3,
+  §7.5). The file's `description` gives every field.
+- **`scope/faces.json`**: the contracts in hand, the addresses read, a
+  face policy and its face or none, a subscription or a GET, and the
+  selectors given → the selectors the tool declares, sorted by their
+  bytes, or the selectors given it refuses, or the plan's refusal
+  ([`observer.md`](observer.md) §7.5). The file's `description` gives
+  every field.
 - **`repair/keys.json`**: a subscription's key expression across a face,
   base-relative or under a namespace → its repair subscriptions' key
   expressions in the order a reader declares them, none where §8.5 gives

@@ -4548,6 +4548,15 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
     log = (spec / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
     out: list[tuple[str, Any, Any]] = []
+    out.append(("core 0.127 or later, with its entry: Appendix C indexes scope/ and Appendix E states scope/faces.json "
+                "and envelope/tags.json; editorial, the index's 324 rules as before",
+                [at is not None and _at_least(at.group(1), "0.127"),
+                 any(line.startswith("## 0.127 ") and "#1240" in line for line in log),
+                 int(once.group(1)) if once else None]
+                + missing(core, "| `conformance/scope/` | `observer.md` §7.5, a tool's scope across a face",
+                          "**`envelope/tags.json`**: a key, its sample, CH's tag and its record's size",
+                          "**`scope/faces.json`**: the contracts in hand, the addresses read, a face policy"),
+                [True, True, 324]))
     out.append(("core 0.125 or later, with its entry: E053, an annotation on a defaults table of a contract with no "
                 "resource; §9.3's paragraph and the lint's row as they read, the index's 324 rules as before",
                 [at is not None and _at_least(at.group(1), "0.125"),
@@ -14557,10 +14566,11 @@ def _mend_after_round94_readings(root: Path) -> list[tuple[str, Any, Any]]:
                        "it has no code.")
          + present(core, "a count c is written as c modulo"), []),
         ("F-431: the glossary's Static rule names §7.6; the 0.75 form gone",
-         # Re-read under core 0.79 (round 95, #980 C1a): §8.6 joins them.
-         missing(readme, "Those are §1's, §7.5's, §7.6's, §8.6's, §9's, the contract rules",
-                 "A rule of any of those sections, §1, §7.5, §7.6, §8.6 and §9 included, that names a role is that "
-                 "role's")
+         # Re-read under core 0.79 (round 95, #980 C1a): §8.6 joins them;
+         # under core 0.127 (#1240) §7.7, as §12 names it.
+         missing(readme, "Those are §1's, §7.5's, §7.6's, §7.7's, §8.6's, §9's, the contract rules",
+                 "A rule of any of those sections, §1, §7.5, §7.6, §7.7, §8.6 and §9 included, that names a role "
+                 "is that role's")
          + present(readme, "Those are §1's, §7.5's, §9's, the contract rules"), []),
         ("F-432: RULES.md's §7.6 reading entry ends its lead-in with a colon and its list's length; the 0.75 form "
          "gone",
@@ -15795,15 +15805,17 @@ def _round92_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  # runs, 0.73 having removed the new epoch's MUST. Under core
                  # 0.75 (round 94, #979 B1) the index lists §7.6's too and
                  # names no section in the sentence; under core 0.79 (round
-                 # 95, #980 C1a) §8.6's too.
-                 "§1's, §7.5's, §7.6's, §8.6's and §9's.",
+                 # 95, #980 C1a) §8.6's too; under core 0.127 (#1240)
+                 # §7.7's, as §12 names it.
+                 "§1's, §7.5's, §7.6's, §7.7's, §8.6's and §9's.",
                  "A rule of those sections that names a role is listed under that role.")
          + missing(readme, "Each new instance writes under a new run",
                    # Re-read under core 0.76 (the mend after round 94):
                    # F-431's glossary names §7.6 too, and under core 0.79
-                   # (round 95, #980 C1a) §8.6.
-                   "A rule of any of those sections, §1, §7.5, §7.6, §8.6 and §9 included, that names a role is "
-                   "that role's")
+                   # (round 95, #980 C1a) §8.6, and under core 0.127
+                   # (#1240) §7.7.
+                   "A rule of any of those sections, §1, §7.5, §7.6, §7.7, §8.6 and §9 included, that names a "
+                   "role is that role's")
          + present(rules, "It is listed only beside a rule it excepts.", "So is one of §1 or §9.")
          + present(readme, "With no record of its last stamp, §4.3 requires a fresh zid"), []),
     ]

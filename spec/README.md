@@ -127,10 +127,10 @@ section number alone is the core's.
   caller or an owner where it reads
   ([observer §0](observer.md#0-conventions)).
 - **Static rule**: a rule that binds every implementation where it does
-  what the rule governs. Those are §1's, §7.5's, §7.6's, §8.6's, §9's, the
-  contract rules of the sections §12 lists, any naming its lint code, and
-  §3.3's checker's. A rule of any of those sections, §1, §7.5, §7.6, §8.6
-  and §9 included, that names a role is that role's
+  what the rule governs. Those are §1's, §7.5's, §7.6's, §7.7's, §8.6's,
+  §9's, the contract rules of the sections §12 lists, any naming its lint
+  code, and §3.3's checker's. A rule of any of those sections, §1, §7.5,
+  §7.6, §7.7, §8.6 and §9 included, that names a role is that role's
   ([§12](core.md#12-conformance-classes)).
 - **Expose**: an instance exposes a resource when it serves it, as its
   descriptor says ([§8.2](core.md#82-start-up-order)). It is **active** on
@@ -230,7 +230,7 @@ section number alone is the core's.
 | [`descriptor.schema.json`](descriptor.schema.json) | JSON Schema of the descriptor record (core §3.3), generated the same way | `zenkey-model/src/descriptor.rs` |
 | [`catalog.schema.json`](catalog.schema.json) | JSON Schema of the deployment catalog (core §8.6), generated the same way. The reading rules it cannot state are §8.6's. | `zenkey-model/src/catalog.rs` |
 | [`core/`](core/) | History, read by no rule: `error.proto` and `error.schema.json`, the error envelope an earlier version of the core had an owner send in JSON, CBOR or protobuf. A failed call is answered in core §7.5's error form (§5.2). | |
-| [`conformance/`](conformance/) | Fixtures: keys, slugs, templates, contract lints, canonical forms, fingerprints, bundles, set checks, history, descriptors, errors, the compatibility matrix, the population budget, a late joiner's merge, the zk2c envelope, heartbeats, snapshots' pages, packed records, frames, deployment catalogs. | `zenkey-model/tests/conformance.rs` |
+| [`conformance/`](conformance/) | Fixtures: keys, slugs, templates, contract lints, canonical forms, fingerprints, bundles, set checks, history, descriptors, errors, the compatibility matrix, the population budget, a late joiner's merge, the zk2c envelope, heartbeats, snapshots' pages, packed records, frames, deployment catalogs, archive attachments, a tool's scope across a face, calls' attachments and deadlines, repair subscriptions. | `zenkey-model/tests/conformance.rs`; `scope/faces.json` and `envelope/tags.json` by `zenkey-fleet/tests/face_scope.rs` and `choice.rs` |
 | [`scenarios/`](scenarios/) | Network rules that a fixture cannot check: setup, steps, expected observations. | the spike's runs |
 | [`profiles/`](profiles/) | The profiles (core §10), one directory each, with its own text version, changelog, fixtures and scenarios. They are listed, each with its text version, status, who uses it and the core version it is written against, in [the index](profiles/README.md#index), those nobody uses yet (`experimental`) in a table of their own, beside the template and the process. | `zenkey-model/tests/profiles.rs` |
 | [`CHANGELOG.md`](CHANGELOG.md) | The amendments to `core.md` since its first accepted version, newest first | |

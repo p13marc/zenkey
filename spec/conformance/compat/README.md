@@ -3,6 +3,12 @@
 Each case is an old/new pair, or a three-revision history, with its
 FULL_TRANSITIVE class in [`expect.json`](expect.json) (`core.md` §9.8).
 
+**Who wrote the classes.** They were written by hand, from the text. The
+payload cases are spike S7's matrix, reclassified under §9.8's wire
+semantics. The other families were written for what they test (#607).
+No runner writes `expect.json`. The reference and zk2py only compare.
+A class changes only by an edit somebody reviews.
+
 | Family | Inputs | How a runner loads them |
 |---|---|---|
 | `payload/protobuf/<case>/` | `old/m.proto`, `new/m.proto` | Each wrapped in a one-resource contract (below), with `type` from `expect.json` |

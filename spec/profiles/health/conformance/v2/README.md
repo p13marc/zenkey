@@ -8,7 +8,8 @@ finished text, and computed each expectation again from the files'
 inputs. The two agree on every case. Both are kept out of the
 repository, and no file here was blessed.
 
-No implementation has run them yet.
+The reference runs them (`zenkey-model/tests/profiles/health_v2.rs`).
+So does zk2py (`health_v2_fixtures`).
 
 | File | Rules | What it pins |
 |---|---|---|
