@@ -1465,9 +1465,15 @@ async fn race_unstalled(
             "a barrier, empty: {complete} {tokens}"
         );
     }
-    let seed = raw_read(tool, key).await.1;
+    // The seed, read until it holds the token (#1244). Under load, beside
+    // the crowd and seven other races, one read came back empty within its
+    // 1 s timeout, the token read just before.
+    common::eventually_some("the seed holds the token", || async {
+        let seed = raw_read(tool, key).await.1;
+        (seed == [key]).then_some(())
+    })
+    .await;
     token.undeclare().await.unwrap();
-    assert_eq!(seed, [key], "the seed holds the token");
     eventually("the token is gone where the tool reads", || async {
         raw_read(tool, key).await.1.is_empty()
     })
@@ -2455,6 +2461,8 @@ const F268_CUTS: usize = 6;
 /// A watch session through a link the test cuts and heals, its three
 /// subscribers without history over three tokens. [`OPEN_ROUNDS`] reopens;
 /// at each, a round trip asked at the open event, then one 100 ms after it.
+/// A reopen whose link moves again before the later round trip stands is
+/// made again, up to three times the rounds in all.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_round_trip_asked_at_the_open_event_can_precede_the_reopen() {
     use std::time::{Duration, Instant};
@@ -2504,14 +2512,24 @@ async fn a_round_trip_asked_at_the_open_event_can_precede_the_reopen() {
         .await
         .unwrap();
     let mut at_once_before = 0;
-    for round in 0..OPEN_ROUNDS {
+    let (mut round, mut reopens, mut moved) = (0, 0, 0);
+    while round < OPEN_ROUNDS {
+        reopens += 1;
+        assert!(
+            reopens <= 3 * OPEN_ROUNDS,
+            "{round} rounds of {OPEN_ROUNDS} in {reopens} reopens: the link moved again in {moved}"
+        );
         link.cut();
         tokio::time::sleep(Duration::from_millis(300)).await;
+        // An open that a move of the last round left behind is not this
+        // round's.
+        while rx.try_recv().is_ok() {}
         let from = told.lock().unwrap().len();
         link.heal();
         let opened = rx.recv_async().await.unwrap();
-        // At once at the open event.
-        assert!(presence::settle_at(&watch, key, T).await.unwrap());
+        // At once at the open event. A round trip that does not stand says
+        // the same as one that stands before the reopen's telling.
+        let stood = presence::settle_at(&watch, key, T).await.unwrap();
         let replied = Instant::now();
         let early = told.lock().unwrap()[from..]
             .iter()
@@ -2519,8 +2537,17 @@ async fn a_round_trip_asked_at_the_open_event_can_precede_the_reopen() {
             .count();
         // 100 ms after it.
         tokio::time::sleep_until((opened + Duration::from_millis(100)).into()).await;
-        assert!(presence::settle_at(&watch, key, T).await.unwrap());
+        let second = presence::settle_at(&watch, key, T).await.unwrap();
         let later = Instant::now();
+        // A round whose link moved again before the later round trip
+        // stood, or whose later round trip did not stand, says nothing of
+        // the open, and is made again (#1244). Under the suite's load the
+        // healed link closed again within 600 ms in about one run in two,
+        // and once both round trips ran to their timeout.
+        if !second || !rx.is_empty() {
+            moved += 1;
+            continue;
+        }
         let after = told.lock().unwrap()[from..]
             .iter()
             .filter(|at| **at <= later)
@@ -2529,14 +2556,15 @@ async fn a_round_trip_asked_at_the_open_event_can_precede_the_reopen() {
             after, 3,
             "round {round}: the reopen's telling before the later reply"
         );
-        if early < 3 {
+        if !stood || early < 3 {
             at_once_before += 1;
         }
+        round += 1;
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
     eprintln!(
         "a round trip asked at the open event stood before the reopen's telling at \
-         {at_once_before} of {OPEN_ROUNDS} reopens"
+         {at_once_before} of {OPEN_ROUNDS} reopens; {moved} more moved again"
     );
 }
 
