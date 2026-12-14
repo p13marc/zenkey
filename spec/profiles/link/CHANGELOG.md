@@ -7,6 +7,41 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.39 — 2026-12-14: §2.6, §2.18: `zk` by its widest spelling, and two things a generator does not plan (#1193)
+
+Three things a project shipping router configurations met (zenoh-modem's
+generated blocks, `shipped_configs.rs` there).
+
+- **§2.6, the widest spelling.** A deny holds a query only when it
+  includes the query's key expression (core §11.2). `link.v1`'s
+  `zk2/**/@zk/**` does not include a query on `**/@zk/**`, which reaches
+  every `@zk` key. So such a query crossed the face, was served, and only
+  its replies were denied: on a paid link, a query billed for nothing. On
+  every face but a device face a generator now writes `zk` as
+  `**/@zk/**`. It includes the old spelling, so §2.15's check reads it as
+  a whole `zk`, and nothing granted is lost: `@zk` is denied whole there.
+  A device face keeps its carve form by form, since a deny over
+  `**/@zk/**` would include the instance keys it lets cross.
+  `v2/plan.json`: 71 whole `zk` denies respelled, no case added; its two
+  `link.v1` policies keep `link.v1`'s. The reference's live
+  `the_widest_zk_holds_a_query_the_narrow_one_lets_cross` measured both
+  spellings on zenoh 1.10.2.
+- **§2.18, no `access_control` for the far end.** `--far-config` writes
+  the far end's transport, routing and timestamping, and no denies. A
+  deployment plans the far router as the near router of a policy of its
+  own, as zenoh-modem does on RF, LoRa and SBD: this policy does not
+  state the far side's enrollment, which its denies would need.
+- **§2.18, calls by address.** A call deny names each listed service's
+  address, as the enrollment states it, never `*` for its system: a
+  wildcard system would include another system's service of that name,
+  and a deny that includes a granted key takes the grant. A deployment of
+  several systems plans a block for each (zenoh-modem's `faces.sh
+  --system`).
+
+Not changed: `adv` keeps `zk2/**/@adv/**`. Zenoh's advanced publication
+writes `@adv` under any application's keys, and the default `allow`
+lets other applications' keys flow.
+
 ## link.v2 0.38 — 2026-12-08: §2.1, §2.3, §2.5, §2.23: a far router in three shapes, and a link router's trunk
 
 `link.v1` refuses a far router that is not in a south region, since a

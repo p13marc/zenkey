@@ -188,6 +188,12 @@ pub const FLOWS: [&str; 2] = ["egress", "ingress"];
 /// The `@zk` deny's key expression, base-relative (§2.6).
 pub const ZK_DENY: &str = "zk2/**/@zk/**";
 
+/// link.v2's `@zk` deny on every face but a device face, base-relative
+/// (v2 §2.6, 0.39, #1193): the widest spelling, which includes a query on
+/// `**/@zk/**` that [`ZK_DENY`] does not, and which would otherwise cross
+/// the face and be refused only in its replies.
+pub const ZK_DENY_V2: &str = "**/@zk/**";
+
 /// The `@adv` deny's key expression, base-relative (§2.6).
 pub const ADV_DENY: &str = "zk2/**/@adv/**";
 
@@ -4339,6 +4345,8 @@ fn plan_face(
     // `admin`.
     let mut deny = if face.attach.is_device() {
         zk_carve()
+    } else if v2 {
+        vec![plane("zk", ZK_DENY_V2)]
     } else {
         vec![plane("zk", ZK_DENY)]
     };

@@ -5694,6 +5694,28 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
     face0 = lambda i: plan[i]["expect"]["faces"][0]  # noqa: E731
     but = lambda f, *keys: {k: v for k, v in f.items() if k not in keys}  # noqa: E731
     south = {"filters": [{"modes": ["peer", "client"]}]}
+    # link.v2 0.39 (#1193): `zk` by its widest spelling on every face but a
+    # device face, and two things a generator does not plan (§2.18).
+    def zk_keys(cases: list[dict[str, Any]]) -> dict[str, int]:
+        seen: dict[str, int] = {}
+        for c in cases:
+            for f in (c["expect"].get("faces") or []):
+                # A link router's trunk holds the face's denies, reversed (§2.23).
+                for d in [*(f.get("deny") or []), *((f.get("trunk") or {}).get("deny") or [])]:
+                    if d["id"] == "zk" and len(d["key_exprs"]) == 1:
+                        seen[d["key_exprs"][0]] = seen.get(d["key_exprs"][0], 0) + 1
+        return seen
+    out.append(("link.v2 0.39 (#1193): every whole zk deny of a link.v2 policy's plan, a trunk's among them, is **/@zk/**, the two link.v1 "
+                "policies' keep zk2/**/@zk/**; §2.6 says why, and §2.18 why the far end's block holds no denies and "
+                "a call deny names no wildcard system",
+                [l2_at is not None and _at_least(l2_at.group(1), "0.39"), zk_keys(plan)]
+                + missing(l2, "- **The widest spelling.** On every face but a device face, a generator MUST write "
+                              "`zk`'s key expression as `**/@zk/**`, in place of `link.v1`'s `zk2/**/@zk/**`.",
+                          "- **No `access_control` for the far end.** The far end's block holds no denies.",
+                          "No deny names `*` in a system's place.")
+                + missing(llog, "## link.v2 0.39 — 2026-12-14: §2.6, §2.18: `zk` by its widest spelling, and two "
+                                "things a generator does not plan (#1193)"),
+                [True, {"**/@zk/**": 71, "zk2/**/@zk/**": 2}]))
     out.append(("link.v2 0.38 (routers across a face): region may be an array on a south-region face, attach takes "
                 "north-region and, in a policy with a trunk, router, and [trunk] states a link router's link to its "
                 "central router; lints.json's cases 101 to 136 are each an earlier case with keys changed, drawing "
