@@ -87,7 +87,7 @@ access_control: {
     { id: "contracts-out", permission: "allow", flows: ["egress"],
       messages: ["query", "reply"],
       key_exprs: ["zk2/@zk/contract/**"] },
-    // face_presence (ground): link.v1 §2.6, §8.5: no `@zk` traffic across a constrained face, never omitted. Bindings resolve statically (R7), bundles are held on each side, and presence never crosses; `**` matches zero chunks, so the contract keys are included
+    // face_presence (ground): link.v1 §2.6, §8.5, in link.v2 §2.6's widest spelling: no `@zk` traffic across a constrained face, never omitted, and no query on `**/@zk/**` crosses to be refused only in its replies. Bindings resolve statically (R7), bundles are held on each side, and presence never crosses
     { id: "face:radio:zk", permission: "deny", flows: ["egress", "ingress"],
       messages: ["put", "delete", "declare_subscriber", "query", "declare_queryable", "reply", "liveliness_token", "declare_liveliness_subscriber", "liveliness_query"],
       key_exprs: ["**/@zk/**"] },

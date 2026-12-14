@@ -401,6 +401,10 @@ const CITE_FACE_CARVE: &str = "link.v2 §2.6: on a device face `zk` is carved, s
 const CITE_FACE_PRESENCE: &str = "link.v1 §2.6, §8.5: no `@zk` traffic across a constrained \
      face, never omitted. Bindings resolve statically (R7), bundles are held on each side, and \
      presence never crosses; `**` matches zero chunks, so the contract keys are included";
+const CITE_FACE_PRESENCE_V2: &str = "link.v1 §2.6, §8.5, in link.v2 §2.6's widest spelling: no \
+     `@zk` traffic across a constrained face, never omitted, and no query on `**/@zk/**` crosses \
+     to be refused only in its replies. Bindings resolve statically (R7), bundles are held on \
+     each side, and presence never crosses";
 const CITE_FACE_ADV: &str = "link.v1 §2.6: across a face an exposed resource is read live, \
      never with history: advanced publication's tokens are presence of publishers, and its \
      replay is bounded by no face's rate";
@@ -2446,6 +2450,9 @@ fn plan_faces(
 fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: &str) -> AclRule {
     let (grant, cite) = match d.id.as_str() {
         "zk" if face_is_device(face) => (AclGrantKind::FacePresence, CITE_FACE_CARVE),
+        "zk" if d.key_exprs.iter().any(|k| k == link::ZK_DENY_V2) => {
+            (AclGrantKind::FacePresence, CITE_FACE_PRESENCE_V2)
+        }
         "zk" => (AclGrantKind::FacePresence, CITE_FACE_PRESENCE),
         "zk:instance:egress" | "zk:instance:ingress" => {
             (AclGrantKind::FacePresence, CITE_FACE_CARVE)

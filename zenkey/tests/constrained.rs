@@ -1494,22 +1494,32 @@ async fn the_widest_zk_holds_a_query_the_narrow_one_lets_cross() {
         .await;
         let replies = far
             .get("**/@zk/**")
-            .timeout(Duration::from_millis(500))
+            .timeout(Duration::from_secs(2))
             .await
             .unwrap();
-        let mut answered = 0;
-        while let Ok(r) = replies.recv_async().await {
-            answered += usize::from(r.result().is_ok());
-        }
-        let asked: Vec<String> = heard.drain().collect();
-        assert_eq!(
-            answered, 0,
-            "{spelling}: a reply under @zk is denied either way"
+        // A query that crosses, after it on the same face. The router routes
+        // the far session's queries in order, and the near session hears
+        // its queries in order: once this one is answered, the near
+        // queryable has been asked the first, if the router routed it. So
+        // neither arm leans on a window of wall time.
+        let control = far.get("zk2/lab/probe-a/ping").await.unwrap();
+        assert!(
+            control.recv_async().await.is_ok_and(|r| r.result().is_ok()),
+            "{spelling}: the control crosses"
         );
+        let asked: Vec<String> = heard.drain().collect();
         assert_eq!(
             !asked.is_empty(),
             crosses,
             "{spelling}: the near queryable was asked {asked:?}"
+        );
+        let mut answered = 0;
+        while let Ok(r) = replies.recv_async().await {
+            answered += usize::from(r.result().is_ok());
+        }
+        assert_eq!(
+            answered, 0,
+            "{spelling}: a reply under @zk is denied either way"
         );
     }
 }
