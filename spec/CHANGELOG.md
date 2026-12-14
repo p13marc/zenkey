@@ -3,6 +3,27 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.127 — 2026-12-14: Appendix C and E index `scope/` and `envelope/tags.json` (#1240)
+
+Editorial: no rule changed, 324 rules. Found while writing the reading
+list for a consumer and a caller (#1237): places where two files of
+`spec/` disagreed, or one was silent.
+
+- Appendix C has a `conformance/scope/` row, and Appendix E a format entry
+  for `scope/faces.json` and for `envelope/tags.json`. Both check
+  `observer.md`, whose Appendix B already listed them.
+- §12's static sections include §7.7 in `RULES.md` and `README.md`, as §12
+  itself does.
+- `conformance/README.md` says which families check `observer.md`, names
+  `descriptors/compact/` and `ok-over-1kb.json`, and cites §9.7 for
+  `compat/`'s `same_revision`. `compat/README.md` says who wrote the
+  classes.
+- `heartbeat/owner.json`'s description says what its commit said: computed
+  twice, by two readings that shared no code.
+- Outside the core: `desired.v1`'s `slices.json` names its origin,
+  `health.v2`'s fixture README no longer says nobody runs them, and
+  `spec/README.md`'s `conformance/` row lists every family and both runners.
+
 ## 0.126 — 2026-12-12: §11.2: under `allow`, a queryable is not declared toward a principal that may not query it (#1249)
 
 Under `allow` each grant compiles to denies of its complement, and §11.2

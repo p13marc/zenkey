@@ -31,12 +31,13 @@ in the rule ids.
 **Conformance by role.** An implementation claims one class for each role it
 plays ([core §12](core.md#12-conformance-classes)). A class holds its role's
 rules and the static rules, listed here under implementation. Those are
-§1's, §7.5's, §7.6's, §8.6's and §9's. So are the contract rules of the
-sections §12 lists, and any rule naming its lint code. §3.3's descriptor
-checker is static too. A rule of those sections that names a role is listed
-under that role. A static rule binds an implementation where it does what
-the rule governs. A class is claimed at the full level or the constrained
-one. A profile is a class of its own, and its rules are in its text.
+§1's, §7.5's, §7.6's, §7.7's, §8.6's and §9's. So are the contract rules of
+the sections §12 lists. So is any rule naming its lint code. §3.3's
+descriptor checker is static too. A rule of those sections that names a role
+is listed under that role. A static rule binds an implementation where it
+does what the rule governs. A class is claimed at the full level or the
+constrained one. A profile is a class of its own, and its rules are in its
+text.
 
 **A stream-only owner's minimum path** is this index filtered to two roles:
 [owner](#owner) and [implementation](#implementation-the-static-rules). A
