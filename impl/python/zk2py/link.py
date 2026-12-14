@@ -1070,6 +1070,10 @@ def plan_face(policy: Policy, face: Face, implements: dict[str, list[str]],
         attach = {"shape": "south-region", ("regions" if several else "region"): face.region,
                   "gateway": {"south": [{"filters": [{"modes": ["peer", "client"]}]},
                                         *({"filters": [{"region_names": [r]}]} for r in regions)]}}
+        if own:
+            # link.v2 §2.3 (0.40): "A face that lists owners has them as
+            # owners, sorted by their bytes."
+            attach["owners"] = sorted(own, key=_bytes)
     members: dict[str, Any] = {}
     if v2 is not None and expose == "link":
         more, members = v2.after(listed, res, crossing_res, beats, owners,

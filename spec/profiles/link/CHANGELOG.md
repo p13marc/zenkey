@@ -7,6 +7,41 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.40 — 2026-12-14: §2.1, §2.3, §2.5, §2.8: a `south-region` face lists far owners (#1230)
+
+A ground router's face toward a vehicle listed the vehicle's owner as a
+device: the only shape that names an owner of another system. But the
+far end there is the vehicle's router, two hops from the owner, and a
+device face cannot state the router's region. zenoh-modem wrote the
+ground's `gateway.south` by hand beside the generated block.
+
+- **`owners`** (§2.1): on a `south-region` face, a non-empty array of
+  addresses, checked as `devices` is, at `owners`. With any other
+  `attach` it is `bad_value`. A link.v1 policy knows no `owners`.
+- **Read as devices are** (§2.5): every rule that reads a device reads
+  each far owner, on every face of the policy. That includes the
+  downsampling exception on its own face (§2.8): its puts arrive there.
+- **None of a device's own rules.** A far owner is not on a first hop.
+  Its face keeps the whole `zk`, with no carve. Neither
+  `presence_required` nor `epoch_on_device` reads it.
+- **The far principal carries them**: the enrollment lists each far
+  owner among its services, or core §11.2 denies their writes. The
+  reference's `a_south_region_face_plans_its_far_owners` plans one both
+  ways.
+- **`device_listed`** reads `owners` beside `devices`, at the key that
+  lists the owner.
+- **The plan** (§2.3): a `south-region` face's `attach` carries
+  `owners`, sorted by their bytes, beside `region` and the `gateway`.
+
+`v2/lints.json` holds 149 cases, 12 new (137 to 148). `v2/plan.json`
+holds 85 cases, 3 new: 82 is case 23 with its device face a
+`south-region` face listing a far owner; 83 and 84 are cases 25 and 26
+the same way, planned with neither refusal nor warning.
+
+Not chosen: `region` on a device face (#1230's first option). A device
+is a client of the near router on a first hop, and a device behind a
+router is neither.
+
 ## link.v2 0.39 — 2026-12-14: §2.6, §2.18: `zk` by its widest spelling, and two things a generator does not plan (#1193)
 
 Three things a project shipping router configurations met (zenoh-modem's

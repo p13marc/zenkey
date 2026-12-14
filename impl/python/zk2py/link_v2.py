@@ -151,8 +151,8 @@ DEFAULTS = {
                      "interests_timeout_ms": 10_000},
 }
 FACE_KEYS = ("far", "attach", "region", "select", "class", "expose", "interval_s", "max_outage_s", "link_bps",
-             "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "opens",
-             "clocks_agree", "refuse_calls")
+             "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "owners",
+             "opens", "clocks_agree", "refuse_calls")
 #: §2.1 (0.15): ``opens``'s two values, and its default.
 OPENS = ("far", "near")
 #: §2.1 (0.3): an entry of ``frames``'s own keys.
@@ -200,6 +200,10 @@ class FaceV2:
     #: ``true`` or ``false``: "A face that states it false has said its
     #: word, and draws none."
     clocks_stated: bool = False
+    #: §2.5 (0.40, #1230): a ``south-region`` face's far owners,
+    #: ``<system>/<service>``, "read as devices are"; None where it lists
+    #: none, and on any other face.
+    owners: list[str] | None = None
 
 
 @dataclass
@@ -362,23 +366,28 @@ def _trunk(trunk: Any, protocols_of: list[str] | None, out: list[dict[str, Any]]
 
 
 def _device_listed(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    """§2.1 (0.7): ``device_listed``, "A device the policy lists elsewhere:
-    among services, as <system>/<service>, or in another face's devices.
-    Each face listing it has the finding. at is devices." Read over the
-    device faces whose ``devices`` is a list of strings."""
+    """§2.1 (0.7; 0.40): ``device_listed``, "A device or far owner the
+    policy lists elsewhere: among services, as <system>/<service>, or in
+    another face's devices or owners. Each face listing it has the finding.
+    at is the key that lists it there." Read over the device faces whose
+    ``devices`` is a list of strings, and the south-region faces whose
+    ``owners`` is one."""
     faces = doc.get("face") if isinstance(doc.get("face"), dict) else {}
     system, services = doc.get("system"), doc.get("services")
     as_service = {f"{system}/{x}" for x in services} if isinstance(services, list) and isinstance(system, str) \
         and all(isinstance(x, str) for x in services) else set()
     lists: dict[str, set[str]] = {}
+    keys: dict[str, str] = {}
     for name, body in faces.items():
-        if isinstance(body, dict) and body.get("attach") == "device" and isinstance(body.get("devices"), list):
-            lists[name] = {d for d in body["devices"] if isinstance(d, str)}
+        key = {"device": "devices", "south-region": "owners"}.get(body.get("attach")) \
+            if isinstance(body, dict) else None
+        if key is not None and isinstance(body.get(key), list):
+            lists[name], keys[name] = {d for d in body[key] if isinstance(d, str)}, key
     out = []
     for name, devs in lists.items():
         others = set().union(*(v for k, v in lists.items() if k != name)) if len(lists) > 1 else set()
         if devs & (as_service | others):
-            out.append(link.finding("device_listed", name, "devices"))
+            out.append(link.finding("device_listed", name, keys[name]))
     return out
 
 
@@ -477,6 +486,16 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
             or any(type(d) is not str or len(d.split("/")) != 2 or not all(is_plain_chunk(c) for c in d.split("/"))
                    for d in devices)):
         bad("devices")
+    # §2.1 (0.40, #1230): "owners is checked as devices is, at owners. It is
+    # also bad_value with any attach but "south-region". It is checked
+    # against attach only when attach is read."
+    owners = body.get("owners")
+    if "owners" in body and (
+            attach in ("client", "device", "north-region") or (attach == "router" and trunk)
+            or type(owners) is not list or not owners or len(set(map(str, owners))) != len(owners)
+            or any(type(d) is not str or len(d.split("/")) != 2 or not all(is_plain_chunk(c) for c in d.split("/"))
+                   for d in owners)):
+        bad("owners")
     # §2.1 (0.15): "opens. A value other than "far" or "near" is bad_value.
     # So is "near" with attach = "client" or "device". ... It is checked
     # against attach only when attach is valid."
@@ -583,7 +602,8 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     f = link.Face(name, far, attach, region, protocols or [], expose, interval if expose == "link" else None,
                   body["max_outage_s"], t["batch_bytes"], bps, t["lease_ms"])
     return FaceV2(f, loss, body["arq"], rt, frames, horizon, list(devices) if attach == "device" else None,
-                  events, opens, clocks_agree, refuse_calls, "clocks_agree" in body), protocols
+                  events, opens, clocks_agree, refuse_calls, "clocks_agree" in body,
+                  sorted(owners, key=link._bytes) if attach == "south-region" and "owners" in body else None), protocols
 
 
 def _refuse_calls_ok(v: Any) -> bool:
@@ -773,7 +793,9 @@ class FaceReading:
         #: §2.5 (0.7): every device of the policy, listed on every face, and
         #: this face's own, whose streams it does not downsample (§2.8)
         self.devices_all = list(devices_all or [])
-        self.own_devices = list(f.devices or [])
+        #: §2.8 (0.40): "A far owner's stream is read the same way, on the
+        #: face that lists it and on every other."
+        self.own_devices = list(f.devices or f.owners or [])
         self.crossed: dict[str, link.Resource] = {}
         self.beats: dict[str, bool] = {}
         self.res: dict[str, list[link.Resource]] = {}
@@ -1055,7 +1077,8 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
     if policy is None:
         return {"refused": findings}
     errors = []
-    devices = sorted({d for f in policy.faces for d in (f.devices or [])}, key=link._bytes)
+    # §2.5 (0.40): a far owner is listed as a device is, by its address.
+    devices = sorted({d for f in policy.faces for d in [*(f.devices or []), *(f.owners or [])]}, key=link._bytes)
     for s in [*policy.services, *devices]:
         # §2.3 (0.7): "A device it names none for is service_unknown, at the
         # device's address."

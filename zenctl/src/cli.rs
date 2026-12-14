@@ -2139,7 +2139,9 @@ pub(crate) enum AclCmd {
     ///   services = ["radio-a"]                 # the services it carries
     ///   [face.radio]
     ///   far          = "ground"                # the far principal: its policy gets the denies
-    ///   attach       = "client"                # or "south-region", with region = "…";
+    ///   attach       = "client"                # or "south-region", with region = "…"
+    ///                                          #   (link.v2: and the far owners behind
+    ///                                          #   its router, owners = ["<system>/<service>", …]);
     ///                                          #   or link.v2's "device", with
     ///                                          #   devices = ["<system>/<service>", …]
     ///   select       = { link_protocols = ["unixsock-stream"] }

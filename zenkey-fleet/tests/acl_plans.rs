@@ -1328,3 +1328,94 @@ fn a_device_face_lets_the_instance_subtree_cross_by_its_own_grant() {
     );
     pinned("link-v2.device.json5", &plan);
 }
+
+/// A `south-region` face listing a far owner (link.v2 §2.5, 0.40, #1230):
+/// the RF medium's face toward `ground-router`, the far router of region
+/// `vessel`, with `lab/radio-a` behind it. The enrollment names the owner
+/// by its address, as it names a device, so its interface is planned: its
+/// crossing resources come in, the face keeps the whole `zk`, its own
+/// streams are not downsampled there, and `gateway.south` lists the region.
+#[test]
+fn a_south_region_face_plans_its_far_owners() {
+    use zenkey_fleet::report::{AclDecision, AclMessage};
+    let rf = media_policy("rf");
+    let policy = rf
+        .replace("services = [\"radio-a\"]", "services = []")
+        .replace(
+            "far              = \"ground\"\nattach           = \"client\"\n",
+            "far              = \"ground-router\"\nattach           = \"south-region\"\n\
+             region           = \"vessel\"\nowners           = [\"lab/radio-a\"]\n",
+        );
+    assert_ne!(policy, rf, "the edit applies");
+    let dir = root().join("examples/zk2/link");
+    let (set, problems) = ContractSet::load_path(&dir.join("radio.v1.toml"));
+    assert!(problems.is_empty(), "{problems:?}");
+    // The far router's principal carries the far owner's traffic, so the
+    // enrollment lists the owner among its services (link.v2 §2.5).
+    let text = std::fs::read_to_string(dir.join("radio.enrollment.toml")).unwrap();
+    let carried = text.replace(
+        "user  = \"ground-router\"\ntools = [\"console\"]",
+        "user     = \"ground-router\"\nservices = [\"lab/radio-a\"]\ntools    = [\"console\"]",
+    );
+    assert_ne!(carried, text, "the edit applies");
+    let enrollment: Enrollment = toml::from_str(&carried).unwrap();
+    for posture in [AclPermission::Deny, AclPermission::Allow] {
+        let plan = plan_acl(
+            &enrollment,
+            &set,
+            &AclOptions {
+                namespace: String::new(),
+                default_permission: posture,
+                face_policy: Some(link::parse(&policy)),
+                catalog: None,
+            },
+        )
+        .expect("a face with a far owner plans");
+        let f = &plan.faces[0];
+        assert!(
+            matches!(&f.attach, link::AttachPlan::SouthRegion { owners, .. } if owners == &["lab/radio-a"]),
+            "{posture:?}: {:?}",
+            f.attach
+        );
+        assert_eq!(f.deny[0].id, "zk", "{posture:?}");
+        assert_eq!(f.deny[0].key_exprs, [link::ZK_DENY_V2], "{posture:?}");
+        assert!(plan.downsampling.is_empty(), "{posture:?}: its own face");
+        let explain = |key: &str, m: AclMessage| {
+            zenkey_fleet::explain_acl(&plan, "ground-router", key, m).unwrap()
+        };
+        let crosses =
+            |d: AclDecision| matches!(d, AclDecision::Allowed | AclDecision::AllowedByDefault);
+        assert!(
+            crosses(
+                explain("zk2/lab/radio-a/radio.v1/state/oper", AclMessage::Put)
+                    .ingress
+                    .decision
+            ),
+            "{posture:?}: the far owner's crossing state comes in"
+        );
+        assert_eq!(
+            explain("zk2/lab/radio-a/radio.v1/state/peers/p1", AclMessage::Put)
+                .ingress
+                .decision,
+            AclDecision::Denied,
+            "{posture:?}: the rest of its interface is denied by name"
+        );
+        assert_eq!(
+            explain(
+                "zk2/lab/radio-a/@zk/instance/0123456789abcdef",
+                AclMessage::LivelinessToken
+            )
+            .ingress
+            .decision,
+            AclDecision::Denied,
+            "{posture:?}: no carve: its instance token stays behind its router"
+        );
+        assert_eq!(
+            self_check(&plan, &policy),
+            (Vec::new(), 0),
+            "{posture:?}: the block passes its own checks"
+        );
+        let block = acl_plan_json5(&plan);
+        assert!(block.contains("region_names: [\"vessel\"]"), "{block}");
+    }
+}
