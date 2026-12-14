@@ -2511,7 +2511,7 @@ async fn a_round_trip_asked_at_the_open_event_can_precede_the_reopen() {
         })
         .await
         .unwrap();
-    let mut at_once_before = 0;
+    let (mut at_once_before, mut timed_out) = (0, 0);
     let (mut round, mut reopens, mut moved) = (0, 0, 0);
     while round < OPEN_ROUNDS {
         reopens += 1;
@@ -2556,7 +2556,9 @@ async fn a_round_trip_asked_at_the_open_event_can_precede_the_reopen() {
             after, 3,
             "round {round}: the reopen's telling before the later reply"
         );
-        if !stood || early < 3 {
+        if !stood {
+            timed_out += 1;
+        } else if early < 3 {
             at_once_before += 1;
         }
         round += 1;
@@ -2564,7 +2566,13 @@ async fn a_round_trip_asked_at_the_open_event_can_precede_the_reopen() {
     }
     eprintln!(
         "a round trip asked at the open event stood before the reopen's telling at \
-         {at_once_before} of {OPEN_ROUNDS} reopens; {moved} more moved again"
+         {at_once_before} of {OPEN_ROUNDS} reopens, and did not stand at {timed_out}; \
+         {moved} more moved again"
+    );
+    // One that never stands would say nothing of the open either.
+    assert!(
+        timed_out < OPEN_ROUNDS,
+        "the round trip asked at the open event stood at none of {OPEN_ROUNDS} reopens"
     );
 }
 

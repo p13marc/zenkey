@@ -1543,6 +1543,8 @@ async fn s7_the_run_changes_before_the_seq_wraps() {
         !descriptors.lock().unwrap().is_empty()
     })
     .await;
+    // A probe still on its way is no descriptor: one that lands after the
+    // clear is dropped by its key below.
     descriptors.lock().unwrap().clear();
     let (mgr, w) = fleet_mgr(&s, None, &["vehicle-01"]).await;
     let w = &w["vehicle-01"];
@@ -1576,6 +1578,7 @@ async fn s7_the_run_changes_before_the_seq_wraps() {
             .lock()
             .unwrap()
             .iter()
+            .filter(|d| !d.key_expr().as_str().ends_with("/routed"))
             .map(|d| {
                 serde_json::from_slice::<serde_json::Value>(&d.payload().to_bytes())
                     .ok()

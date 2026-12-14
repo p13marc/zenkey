@@ -29,27 +29,38 @@ async fn s4_reading_presence_at_scale() {
         );
     }
     // A transport of the reader's that opens again tells its subscriber
-    // every token again (core §8.1, F-239), and under the load a client's
-    // link can close (below). So the subscriber hears each token once a
-    // transport (#1028: one CI run heard more than N, its count unprinted).
+    // every token again (core §8.1, F-239), and one of the holder's
+    // declares them again; under the load a client's link can close
+    // (below). So the subscriber hears each token once a transport of
+    // either (#1028: one CI run heard more than N, its count unprinted).
     let opens = Arc::new(Mutex::new(0usize));
-    let o = Arc::clone(&opens);
-    let _moves = reader
-        .info()
-        .transport_events_listener()
-        .callback(move |ev| {
-            if ev.kind() == zenoh::sample::SampleKind::Put {
-                *o.lock().unwrap() += 1;
-            }
-        })
-        .await
-        .unwrap();
+    let mut moves = Vec::new();
+    for session in [&reader, &holder] {
+        let o = Arc::clone(&opens);
+        moves.push(
+            session
+                .info()
+                .transport_events_listener()
+                .callback(move |ev| {
+                    if ev.kind() == zenoh::sample::SampleKind::Put {
+                        *o.lock().unwrap() += 1;
+                    }
+                })
+                .await
+                .unwrap(),
+        );
+    }
+    // Puts alone: a holder whose link closes has its tokens deleted first.
     let count = Arc::new(Mutex::new(0usize));
     let c = Arc::clone(&count);
     let _sub = reader
         .liveliness()
         .declare_subscriber("zk2/p4/*/@zk/**")
-        .callback(move |_| *c.lock().unwrap() += 1)
+        .callback(move |s| {
+            if s.kind() == zenoh::sample::SampleKind::Put {
+                *c.lock().unwrap() += 1;
+            }
+        })
         .await
         .unwrap();
     // Ten thousand client declarations take tens of seconds to settle on
@@ -81,7 +92,8 @@ async fn s4_reading_presence_at_scale() {
     let (heard, opened) = (*count.lock().unwrap(), *opens.lock().unwrap());
     assert!(
         heard <= N * (1 + opened),
-        "{heard} puts heard of {N} tokens, the transport opened again {opened} times"
+        "{heard} puts heard of {N} tokens, the reader's and the holder's transports \
+         opened again {opened} times"
     );
 }
 
