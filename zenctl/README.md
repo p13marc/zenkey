@@ -80,7 +80,7 @@ The toolchain is **Rust 1.98** (the workspace `rust-version`, pinned by
 
 ```console
 $ zenctl --version
-zenctl 0.29.0 (0.29.0)
+zenctl 0.30.0 (0.30.0)
 ```
 
 The first number is the crate's own version; the parenthesis is `git describe
