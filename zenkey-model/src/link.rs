@@ -2129,7 +2129,8 @@ pub struct Parsed {
     pub policy: Option<FacePolicy>,
     pub findings: Vec<Finding>,
     /// The text the file is read by, as its `profile` asks (v2 §2.1),
-    /// whether or not the policy was refused; `None` when it is no TOML.
+    /// whether or not the policy was refused; `None` when it does not
+    /// parse as TOML.
     /// A `profile` of a wrong value is read as link.v2's, whose key it is.
     pub profile: Option<Profile>,
 }
@@ -2150,18 +2151,15 @@ const TOP_KEYS_V2: &[&str] = &[
 /// no `profile`, a link.v2 one when its `profile` is `"link.v2"` (v2 §2.1).
 #[must_use]
 pub fn parse(text: &str) -> Parsed {
-    let refuse = |f: Finding| Parsed {
+    let refuse = |profile: Option<Profile>| Parsed {
         policy: None,
-        findings: vec![f],
-        profile: None,
+        findings: vec![Finding::new(Code::Toml, None, "")],
+        profile,
     };
     let table: toml::Table = match toml::from_str(text) {
         Ok(t) => t,
-        Err(_) => return refuse(Finding::new(Code::Toml, None, "")),
+        Err(_) => return refuse(None),
     };
-    if crate::toml10::first_beyond_toml10(text).is_some() {
-        return refuse(Finding::new(Code::Toml, None, ""));
-    }
     let mut out = Vec::new();
     // Any other `profile` is a wrong value, and the rest is read as a
     // link.v2 policy, whose key it is (v2 §2.1).
@@ -2173,6 +2171,10 @@ pub fn parse(text: &str) -> Parsed {
             Profile::V2
         }
     };
+    // Beyond TOML 1.0, refused as no TOML is, by the profile it asks for.
+    if crate::toml10::first_beyond_toml10(text).is_some() {
+        return refuse(Some(profile));
+    }
     let top = match profile {
         Profile::V1 => TOP_KEYS_V1,
         Profile::V2 => TOP_KEYS_V2,
@@ -6332,6 +6334,21 @@ mod tests {
         assert!(flaps_at(4, false));
         assert!(!flaps_at(4, true));
         assert!(flaps_at(1, true));
+    }
+
+    /// A refused file keeps the profile it asks for, a file beyond TOML
+    /// 1.0 included, so that its refusal cites that profile (#1258); a file
+    /// that does not parse has none.
+    #[test]
+    fn a_refused_file_keeps_its_profile() {
+        let v2 = "profile = \"link.v2\"\nsystem = \"lab\"\nt = { a = 1, }\n";
+        let p = parse(v2);
+        assert!(p.policy.is_none());
+        assert_eq!(p.profile, Some(Profile::V2));
+        assert!(p.findings.iter().any(|f| f.code == Code::Toml));
+        let p = parse("system = \"lab\"\nt = { a = 1, }\n");
+        assert_eq!(p.profile, Some(Profile::V1));
+        assert_eq!(parse("profile = ").profile, None);
     }
 
     /// A good face beside a `[transport]` that is not one never makes a
