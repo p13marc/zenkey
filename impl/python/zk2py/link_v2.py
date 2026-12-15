@@ -379,8 +379,8 @@ def _device_listed(doc: dict[str, Any]) -> list[dict[str, Any]]:
     lists: dict[str, set[str]] = {}
     keys: dict[str, str] = {}
     for name, body in faces.items():
-        key = {"device": "devices", "south-region": "owners"}.get(body.get("attach")) \
-            if isinstance(body, dict) else None
+        attach = body.get("attach") if isinstance(body, dict) else None
+        key = {"device": "devices", "south-region": "owners"}.get(attach) if isinstance(attach, str) else None
         if key is not None and isinstance(body.get(key), list):
             lists[name], keys[name] = {d for d in body[key] if isinstance(d, str)}, key
     out = []

@@ -7,6 +7,11 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
+## 0.30.0 (2026-12-15)
+
+Released with zenkey 0.30.0 at the `0.30.0` tag, on its libraries. No
+file of `zenwatch` moved.
+
 ## 0.29.0 (2026-12-12)
 
 Released with zenkey 0.29.0 at the `0.29.0` tag, on its libraries. No

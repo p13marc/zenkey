@@ -39,6 +39,24 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.29
+
+- **A `south-region` face lists the far owners behind its router**
+  (link.v2 0.40 §2.1, [#1230](https://git.marcpardo.eu/marcpardo/zenkey/issues/1230)). `owners`, a non-empty array
+  of addresses, is read as `devices` is, at `owners`: `bad_value` with any
+  other `attach`, `unknown_field` in a link.v1 policy. `Face::owners` and
+  `Policy::far_owners` hold them, and every rule that reads a device reads
+  them, but none of a first hop's.
+  - **Breaking, source:** `Face` and the `AttachPlan::SouthRegion` variant
+    gained a public `owners` field, and neither is `#[non_exhaustive]`. A
+    struct literal of `Face` adds `owners`, empty for a face that lists
+    none; a pattern on `AttachPlan::SouthRegion` adds `owners` or `..`.
+- **The spec texts read by the model** are core 0.127 and link.v2 0.40:
+  eleven places where two files disagreed or one was silent
+  ([#1240](https://git.marcpardo.eu/marcpardo/zenkey/issues/1240)), and `zk` denied by its widest spelling (link.v2
+  0.39 §2.6, [#1193](https://git.marcpardo.eu/marcpardo/zenkey/issues/1193)). No rule the model checks moved for the
+  first; the second is `zenkey-fleet`'s plan.
+
 ## Changes since 0.28
 
 - **E053, an annotation on a defaults table of a contract with no
@@ -263,11 +281,11 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.29 does not promise
+## What 0.30 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.29, and a 0.30 may break them:
+finished. These are still moving under 0.30, and a 0.31 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -283,10 +301,10 @@ finished. These are still moving under 0.29, and a 0.30 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.29 may need editing under 0.30,
+  over. A contract that lints under 0.30 may need editing under 0.31,
   and its fingerprint may change.
 
-A 0.29.x patch release changes none of them. The rules are the spec's
+A 0.30.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

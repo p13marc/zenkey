@@ -4,6 +4,11 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
+## 0.30.0 (2026-12-15)
+
+Released with zenkey 0.30.0 at the `0.30.0` tag, on its libraries. No
+change of its own: no file of `zengui` moved.
+
 ## 0.29.0 (2026-12-12)
 
 Released with zenkey 0.29.0 at the `0.29.0` tag, on its libraries. No

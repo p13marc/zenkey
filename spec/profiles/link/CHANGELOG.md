@@ -33,7 +33,9 @@ ground's `gateway.south` by hand beside the generated block.
 - **The plan** (§2.3): a `south-region` face's `attach` carries
   `owners`, sorted by their bytes, beside `region` and the `gateway`.
 
-`v2/lints.json` holds 149 cases, 12 new (137 to 148). `v2/plan.json`
+`v2/lints.json` holds 150 cases, 13 new (137 to 149); 149 is case 0
+with its `attach` an array, `bad_value` alone beside case 0's warning, a
+policy a reader once failed on while it looked for `owners`. `v2/plan.json`
 holds 85 cases, 3 new: 82 is case 23 with its device face a
 `south-region` face listing a far owner; 83 and 84 are cases 25 and 26
 the same way, planned with neither refusal nor warning.

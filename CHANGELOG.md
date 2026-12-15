@@ -7,17 +7,58 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own | 0.29.0 — no change of its own |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
 
 ---
+
+## 0.30.0 — `zk` denied by its widest spelling, far owners on a `south-region` face, and the flaky tests' cause (2026-12-15)
+
+**Release commit** on 2026-12-15, with the `0.30.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.30.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.30.0.
+
+What a project shipping router configurations met (zenoh-modem's generated blocks), and the
+cause of the suite's flaky tests.
+- **`zk` is denied by its widest spelling** (link.v2 0.39 §2.6, [#1193](https://git.marcpardo.eu/marcpardo/zenkey/issues/1193)). A deny holds a query
+  only when it includes the query's key expression. `zk2/**/@zk/**` does not include
+  `**/@zk/**`, so such a query crossed a face, was served, and only its replies were denied:
+  on a paid link, a query billed for nothing. On every face but a device face a generator now
+  writes `zk` as `**/@zk/**`, which includes the old spelling. A device face keeps its carve.
+  A trunk holds the face's denies reversed, so it is respelled too. §2.18 answers #1193's
+  other two items: calls are denied by address, and a far end gets no `access_control` of its
+  own from a plan.
+- **A `south-region` face lists far owners** (link.v2 0.40, [#1230](https://git.marcpardo.eu/marcpardo/zenkey/issues/1230)). A ground router's face
+  toward a vehicle listed the vehicle's owner as a device, which states no region, so the
+  ground's `gateway.south` was written by hand. `owners` on a `south-region` face names the
+  owners behind the far router. Every rule that reads a device reads them, but none of a
+  first hop's: their face keeps the whole `zk`. The enrollment lists each among the far
+  principal's services. `zenctl acl gen` shows them in the attach line.
+- **Eleven places where two spec files disagreed or one was silent** (core 0.127,
+  [#1240](https://git.marcpardo.eu/marcpardo/zenkey/issues/1240)). No rule moved.
+- **The flaky tests' cause** ([#1244](https://git.marcpardo.eu/marcpardo/zenkey/issues/1244), refs [#1028](https://git.marcpardo.eu/marcpardo/zenkey/issues/1028)). `s7` read its descriptors through a
+  subscription declared but not yet routed; the congestion-control hypothesis was refuted by
+  A/B. Five siblings read once after a change, and now wait for what they read. 60 loaded
+  runs of the three binaries, none failed.
+
+**Breaking from 0.29: what `zenctl acl gen` writes, and two of `zenkey-model`'s public types.
+No byte of any contract's wire moved.** A 0.29 service and a 0.30 one understand each other.
+- **`zenkey-model` gained public fields, source-breaking:** `Face::owners`, and `owners` on the
+  `AttachPlan::SouthRegion` variant. Neither type is `#[non_exhaustive]`, so a struct literal of
+  `Face` and an exhaustive pattern or a constructor of `AttachPlan::SouthRegion` no longer
+  compile: add `owners` (empty for a face that lists none), or `..` in a pattern.
+  `Policy::far_owners` is new beside them.
+- **Regenerate every block with a non-device face.** Its `zk` rule's key expression changes,
+  on the face and on a trunk. `zenctl acl gen --check --against <running config>` reports it
+  as `rule_differs` until the new block is loaded. A device face's block does not change.
+- **A policy that writes `owners`** needs link.v2 0.40; 0.29 refuses it as an unknown field.
 
 ## 0.29.0 — under `allow`, a queryable is not declared toward a principal that may not query it (2026-12-12)
 

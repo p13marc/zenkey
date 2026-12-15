@@ -6,6 +6,37 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## 0.30.0 (2026-12-15)
+
+Released with zenkey 0.30.0 at the `0.30.0` tag. Two changes to what
+`acl gen` writes, and one to what it shows. No flag is spelled
+differently, and no exit code means something else.
+
+### `acl gen`: `zk` denied by its widest spelling (#1193, link.v2 0.39 §2.6)
+
+A deny holds a query only when it includes the query's key expression,
+and `zk2/**/@zk/**` does not include `**/@zk/**`: such a query crossed a
+face, was served, and only its replies were denied.
+
+| Before | Now | Notes |
+|---|---|---|
+| a face's `zk` rule on `zk2/**/@zk/**` | on `**/@zk/**` | every face but a device face; a trunk's reversed denies too |
+| its comment cites link.v1 §2.6, §8.5 | and link.v2 §2.6's widest spelling | |
+| a device face's carve | unchanged | |
+
+Regenerate every block with a non-device face. `acl gen --check
+--against <running config>` reports the rule as `rule_differs` until the
+new block is loaded.
+
+### `acl gen`: a `south-region` face's far owners (#1230, link.v2 0.40)
+
+A policy may write `owners = ["<system>/<service>", …]` on a
+`south-region` face. The plan reads them as devices, and the block's
+`gateway.south` is written from `region` as before. A plan's face line
+shows them after the regions: `south-region "<region>", owners <owner>`.
+`acl gen --help` gives the key in its policy example. 0.29 refuses a
+policy that writes it, as an unknown field.
+
 ## 0.29.0 (2026-12-12)
 
 Released with zenkey 0.29.0 at the `0.29.0` tag. One change of its own,
