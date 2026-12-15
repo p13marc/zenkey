@@ -582,8 +582,10 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     lease, ka, batch, seq = t.get("lease_ms"), t.get("keep_alive"), t.get("batch_bytes"), t.get("sequence")
     if bps is not None and lease is not None and batch is not None and batch * 24_000 > lease * bps:
         bad("transport.batch_bytes", "batch_over_lease", "warning")          # §2.10
-    if loss is not None and lease is not None and ka is not None \
-            and 2 * 86_400 * 1_000 * ka * loss ** (ka - 1) > lease * 10 ** (6 * (ka - 1)):
+    # "On a face whose arq is true ... the lint reads no loss" (§2.16, #1259).
+    read = 0 if loss is not None and body.get("arq") is True else loss
+    if read is not None and lease is not None and ka is not None \
+            and 2 * 86_400 * 1_000 * ka * read ** (ka - 1) > lease * 10 ** (6 * (ka - 1)):
         bad("transport.keep_alive", "keep_alive_flaps", "warning")           # §2.16
     if bps is not None and lease is not None and batch is not None and seq is not None \
             and WINDOW[seq] * 8 * batch * 1_000 <= lease * bps:

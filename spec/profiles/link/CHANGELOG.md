@@ -7,6 +7,30 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.41 — 2026-12-15: §2.1, §2.16: the flap lint reads no loss where the medium repairs (#1259)
+
+`keep_alive_flaps` counted a false close as `keep_alive` − 1 keep-alives
+lost in a row at the face's `loss_ppm`, whatever its `arq`. On a face
+whose medium repairs a lost frame below zenoh, a keep-alive is late by a
+repair, not lost. A 2,400 bit/s radio hop of zenoh-modem's, at a 60 s
+lease with 4 keep-alives and 5 % loss, `arq = true`, drew the warning on
+both faces: about 1.4 false closes a day that its arq layer makes
+impossible.
+A frame that layer gives up on ends the link at the far end, on the gap,
+whatever the lease.
+
+- **No loss where `arq` is true** (§2.16): the lint reads `loss_ppm` as 0
+  there. It still warns at a `keep_alive` of 1, which sits on the lease's
+  boundary whatever the loss.
+- **Not added:** a bound on the repair time. The policy states none, so
+  whether a repair fits in the lease stays the medium's. The question row
+  names it as unobservable.
+- **Case 13 states `arq = false`**: LoRa SF7 at 60 s with 2 keep-alives,
+  as the baseline ran it with no arq. It draws `no_arq` beside
+  `keep_alive_flaps`.
+- **Two new cases draw no finding**: 150 is case 13 with `arq = true`, and
+  151 is zenoh-modem's 2,400 bit/s hop with `arq = true`.
+
 ## link.v2 0.40 — 2026-12-14: §2.1, §2.3, §2.5, §2.8: a `south-region` face lists far owners (#1230)
 
 A ground router's face toward a vehicle listed the vehicle's owner as a

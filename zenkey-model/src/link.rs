@@ -3254,8 +3254,10 @@ fn face_lints_v2(
     {
         warn(Code::BatchOverLease, TransportKey::BatchBytes.at());
     }
+    // On a medium that repairs a lost frame, a keep-alive is late by a
+    // repair, not lost: the lint reads no loss there (v2 §2.16, #1259).
     if let (Some(l), Some(k), Some(p)) = (tr.lease_ms, tr.keep_alive, loss_ppm)
-        && flaps(l, k, p)
+        && flaps(l, k, if arq == Some(true) { 0 } else { p })
     {
         warn(Code::KeepAliveFlaps, TransportKey::KeepAlive.at());
     }
@@ -6303,6 +6305,33 @@ mod tests {
         // The bounds, exactly: 255 keep-alives at 99.9999 % delivery.
         assert!(flaps(MAX_U32, MAX_KEEP_ALIVE, MAX_LOSS_PPM - 1));
         assert!(!flaps(MAX_U32, MAX_KEEP_ALIVE, 0));
+    }
+
+    /// On a face whose medium repairs a lost frame, the lint reads no loss
+    /// (v2 §2.16, #1259): zenoh-modem's 2,400 bit/s hop at 60 s with 4
+    /// keep-alives and 5 % loss warns without `arq` and not with it, and
+    /// one keep-alive a lease warns either way.
+    #[test]
+    fn the_keep_alive_lint_reads_no_loss_where_the_medium_repairs() {
+        let policy = |keep_alive: u8, arq: bool| {
+            format!(
+                "profile = \"link.v2\"\nsystem = \"lab\"\nservices = []\n\
+                 binding = \"zenoh-1.10.1\"\n[transport]\nlease_ms = 60000\n\
+                 keep_alive = {keep_alive}\nwait_before_close_ms = 60000\n\
+                 sequence = \"16bit\"\n[face.rf]\nfar = \"ground\"\nattach = \"client\"\n\
+                 select = {{ link_protocols = [\"unixsock-stream\"] }}\n\
+                 class = \"constrained\"\nexpose = \"none\"\nmax_outage_s = 3600\n\
+                 link_bps = 2400\nloss_ppm = 50000\narq = {arq}\nreply_timeout_ms = 15000\n"
+            )
+        };
+        let flaps_at = |keep_alive, arq| {
+            let p = parse(&policy(keep_alive, arq));
+            assert!(p.policy.is_some(), "{:?}", p.findings);
+            p.findings.iter().any(|f| f.code == Code::KeepAliveFlaps)
+        };
+        assert!(flaps_at(4, false));
+        assert!(!flaps_at(4, true));
+        assert!(flaps_at(1, true));
     }
 
     /// A good face beside a `[transport]` that is not one never makes a
