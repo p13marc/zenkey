@@ -925,8 +925,12 @@ def plan_face(policy: Policy, face: Face, implements: dict[str, list[str]],
         warnings += [finding("exposure_disagrees", face.name, r.name, "warning")
                      for i in listed for r in res[i] if r.disagrees]
     overlapped: set[str] = set()
+    # link.v2 0.39 §2.6 (#1193): "On every face but a device face, a
+    # generator MUST write zk's key expression as **/@zk/**, in place of
+    # link.v1's zk2/**/@zk/**."
+    zk = "**/@zk/**" if v2 is not None else "zk2/**/@zk/**"
     deny = [{"id": i, "flows": list(FLOWS), "messages": list(MESSAGES), "key_exprs": [k]}
-            for i, k in (("zk", "zk2/**/@zk/**"), ("adv", "zk2/**/@adv/**"), ("admin", "@/**"))]
+            for i, k in (("zk", zk), ("adv", "zk2/**/@adv/**"), ("admin", "@/**"))]
     if face.attach == "device":
         # link.v2 0.7 §2.6: "On a device face, a generator MUST derive three
         # denies in place of link.v1's zk, in this order, before adv".

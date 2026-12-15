@@ -1442,3 +1442,84 @@ async fn s10_the_whole_zk_hides_a_first_hop_device() {
         "no instance of it is listed"
     );
 }
+
+/// `link.v2` §2.6 (0.39, #1193): `zk` by its widest spelling. A deny holds
+/// a query whose key expression it includes (core §11.2). A far session's
+/// query on `**/@zk/**` is in no deny that `link.v1`'s `zk2/**/@zk/**`
+/// states: it crosses, a near queryable is asked, and only the reply is
+/// denied. `link.v2`'s `**/@zk/**` holds the query at the face.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_widest_zk_holds_a_query_the_narrow_one_lets_cross() {
+    use zenkey::model::link;
+    use zenoh::Wait;
+    for (spelling, crosses) in [(link::ZK_DENY, true), (link::ZK_DENY_V2, false)] {
+        let block = serde_json::json!({
+            "enabled": true,
+            "default_permission": "allow",
+            "rules": [{
+                "id": "zk", "permission": "deny", "flows": link::FLOWS,
+                "messages": link::MESSAGES, "key_exprs": [spelling],
+            }],
+            "subjects": [{"id": "device", "zids": [DEVICE_ZID]}],
+            "policies": [{"rules": ["zk"], "subjects": ["device"]}],
+        })
+        .to_string();
+        let (_r1, ep) = common::router_with(None, &[("access_control", &block)]).await;
+        let near = client(&ep).await;
+        let (asked, heard) = flume::unbounded::<String>();
+        let _zk = near
+            .declare_queryable("zk2/lab/probe-a/@zk/instance/x")
+            .callback(move |q| {
+                let _ = asked.send(q.key_expr().to_string());
+                // On its own key: a reply on the query's `**/@zk/**` would be
+                // in no deny either.
+                let _ = q.reply("zk2/lab/probe-a/@zk/instance/x", "x").wait();
+            })
+            .await
+            .unwrap();
+        // Declared after the first, on the same session: once the far side
+        // is answered on it, the router holds both.
+        let _ping = near
+            .declare_queryable("zk2/lab/probe-a/ping")
+            .callback(|q| {
+                let _ = q.reply(q.key_expr().clone(), "pong").wait();
+            })
+            .await
+            .unwrap();
+        let far = device_session(&ep, DEVICE_ZID).await;
+        eventually("the near queryables are routed", || async {
+            let r = far.get("zk2/lab/probe-a/ping").await.unwrap();
+            r.recv_async().await.is_ok_and(|r| r.result().is_ok())
+        })
+        .await;
+        let replies = far
+            .get("**/@zk/**")
+            .timeout(Duration::from_secs(2))
+            .await
+            .unwrap();
+        // A query that crosses, after it on the same face. The router routes
+        // the far session's queries in order, and the near session hears
+        // its queries in order: once this one is answered, the near
+        // queryable has been asked the first, if the router routed it. So
+        // neither arm leans on a window of wall time.
+        let control = far.get("zk2/lab/probe-a/ping").await.unwrap();
+        assert!(
+            control.recv_async().await.is_ok_and(|r| r.result().is_ok()),
+            "{spelling}: the control crosses"
+        );
+        let asked: Vec<String> = heard.drain().collect();
+        assert_eq!(
+            !asked.is_empty(),
+            crosses,
+            "{spelling}: the near queryable was asked {asked:?}"
+        );
+        let mut answered = 0;
+        while let Ok(r) = replies.recv_async().await {
+            answered += usize::from(r.result().is_ok());
+        }
+        assert_eq!(
+            answered, 0,
+            "{spelling}: a reply under @zk is denied either way"
+        );
+    }
+}
