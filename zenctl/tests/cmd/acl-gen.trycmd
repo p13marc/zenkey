@@ -920,6 +920,17 @@ Error: --catalog needs a link.v2 --face-policy (`profile = "link.v2"`, link.v2 �
 
 ```
 
+A policy the linter refuses is reported as refused whatever else is given,
+`--catalog` too, and before the catalog is read: this one does not exist
+either. The refusal cites the profile the file asks for (#1258).
+
+```console
+$ zenctl acl gen --enrollment ../examples/zk2/link/radio.enrollment.toml --contracts ../examples/zk2/link/radio.v1.toml --face-policy tests/cmd/fixtures/link/refused-v2.face.toml --catalog tests/cmd/fixtures/catalog/no-such-catalog.json
+? 2
+Error: --face-policy: the face policy is refused (link.v2 §2.1): error bad_value [face radio] arq
+
+```
+
 An enrollment may say a service turns its owner heartbeats on
 (`owner_heartbeat`, `freshness.v2` §2.4). No owner heartbeat crosses a
 `link.v1` face, and the face's deny says so: `heartbeats/**` beside the

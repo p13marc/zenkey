@@ -2307,8 +2307,10 @@ pub fn plan_acl(
 
 // ── Faces (link.v1) ───────────────────────────────────────────────────────
 
-/// The policy a linter accepted, or its error findings as a refusal
-/// (`link.v1` §2.1). Router to router says why it is refused (§2.5).
+/// The policy a linter accepted, or its error findings as a refusal, cited
+/// by the profile the file asked for (`link.v1` or `link.v2` §2.1; a file
+/// that is no TOML, by link.v1's). Router to router says why it is refused
+/// (§2.5).
 fn face_policy(parsed: &link::Parsed) -> Result<&FacePolicy> {
     match &parsed.policy {
         Some(p) => Ok(p),
@@ -2316,7 +2318,8 @@ fn face_policy(parsed: &link::Parsed) -> Result<&FacePolicy> {
             let errors: Vec<&link::Finding> =
                 parsed.findings.iter().filter(|f| f.is_error()).collect();
             let mut detail = format!(
-                "the face policy is refused (link.v1 §2.1): {}",
+                "the face policy is refused ({} §2.1): {}",
+                parsed.profile.unwrap_or_default().as_str(),
                 errors
                     .iter()
                     .map(|f| f.to_string())

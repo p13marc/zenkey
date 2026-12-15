@@ -1,0 +1,30 @@
+# A link.v2 face policy the linter refuses (#1258): rf-1102.face.toml with
+# `arq` given a word, where the policy states a boolean. acl-gen.trycmd gives
+# it with `--catalog`, and the refusal is what is reported.
+profile  = "link.v2"
+system   = "lab"
+services = ["radio-a"]
+binding  = "zenoh-1.10.2"
+
+[transport]
+lease_ms             = 240000
+keep_alive           = 4
+wait_before_close_ms = 240000
+sequence             = "16bit"
+batch_bytes          = 222
+open_timeout_ms      = 10000
+accept_timeout_ms    = 10000
+interests_timeout_ms = 10000
+
+[face.radio]
+far              = "ground"
+attach           = "client"
+select           = { link_protocols = ["unixsock-stream"] }
+class            = "constrained"
+expose           = "link"
+interval_s       = 60
+max_outage_s     = 3600
+link_bps         = 2400
+loss_ppm         = 50000
+arq              = "maybe"
+reply_timeout_ms = 15000
