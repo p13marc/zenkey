@@ -296,14 +296,15 @@ pub async fn run(cli: crate::cli::AclGenArgs) -> Result<()> {
         None => None,
         Some(p) => Some(ask(check, load_face_policy(p))?),
     };
+    // A refused policy is reported as refused, whatever else was given
+    // (#1258): the planner reports it, and no catalog is asked for or read
+    // before it does.
+    let refused = face_policy.as_ref().is_some_and(|p| p.policy.is_none());
     // The far side's catalog is a link.v2 face's (link.v2 §2.18): asked
     // before the catalog is read, so a catalog given beside no link.v2
     // policy is refused for that, whatever its file holds.
-    let v2 = face_policy
-        .as_ref()
-        .and_then(|p| p.policy.as_ref())
-        .is_some_and(|p| p.profile == zenkey_model::link::Profile::V2);
-    if !catalogs.is_empty() && !v2 {
+    let v2 = face_policy.as_ref().and_then(|p| p.profile) == Some(zenkey_model::link::Profile::V2);
+    if !catalogs.is_empty() && !v2 && !refused {
         ask(
             check,
             Err::<(), _>(unaskable!(
@@ -312,7 +313,11 @@ pub async fn run(cli: crate::cli::AclGenArgs) -> Result<()> {
             )),
         )?;
     }
-    let catalog = ask(check, far_catalog(&catalogs))?;
+    let catalog = if refused {
+        None
+    } else {
+        ask(check, far_catalog(&catalogs))?
+    };
     let opts = zenkey_fleet::AclOptions {
         namespace: enrollment
             .namespace

@@ -2128,6 +2128,10 @@ pub fn redeclare_owner_heartbeat_horizon(
 pub struct Parsed {
     pub policy: Option<FacePolicy>,
     pub findings: Vec<Finding>,
+    /// The text the file is read by, as its `profile` asks (v2 §2.1),
+    /// whether or not the policy was refused; `None` when it is no TOML.
+    /// A `profile` of a wrong value is read as link.v2's, whose key it is.
+    pub profile: Option<Profile>,
 }
 
 const TOP_KEYS_V1: &[&str] = &["system", "services", "face"];
@@ -2149,6 +2153,7 @@ pub fn parse(text: &str) -> Parsed {
     let refuse = |f: Finding| Parsed {
         policy: None,
         findings: vec![f],
+        profile: None,
     };
     let table: toml::Table = match toml::from_str(text) {
         Ok(t) => t,
@@ -2321,6 +2326,7 @@ pub fn parse(text: &str) -> Parsed {
     Parsed {
         policy,
         findings: out,
+        profile: Some(profile),
     }
 }
 
