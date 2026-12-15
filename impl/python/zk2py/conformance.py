@@ -5530,14 +5530,14 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "zenoh-1.10.0 and draws bad_value alone; 75 is case 21 with its binding moved to zenoh-1.10.2, "
                 "unknown_protocol; 76 is case 22 under zenoh-1.10.2 on unixsock-stream, no finding; 77 cases, 78 "
                 "since link.v2 0.31 (#1191), 85 since 0.33 (#1213), 88 since 0.34 (#1219), 101 since 0.35 (refuse_calls), "
-                "137 since 0.38 (routers across a face), 149 since 0.40 (far owners)",
+                "137 since 0.38 (routers across a face), 150 since 0.40 (far owners)",
                 [len(lints), [x for x in lines(lints[20]["policy"]) if x.startswith("binding")],
                  [f["code"] for f in lints[20]["expect"]], moved(lints[21]["policy"], lints[75]["policy"]),
                  lints[75]["expect"] == lints[21]["expect"], moved(lints[22]["policy"], lints[76]["policy"]),
                  lints[76]["expect"]]
                 + missing(llog, "Case 20 named `zenoh-1.10.2` as the binding v2 does not name. It now names "
                                 "`zenoh-1.10.0`, and still draws `bad_value` alone."),
-                [149, ['binding  = "zenoh-1.10.0"'], ["bad_value"], [stock, two], True,
+                [150, ['binding  = "zenoh-1.10.0"'], ["bad_value"], [stock, two], True,
                  [fork + ['select           = { link_protocols = ["unixsock-dgram"] }'],
                   two + ['select           = { link_protocols = ["unixsock-stream"] }']], []]))
     r2 = ['binding  = "zm-1.10.2-r2"']
@@ -5714,7 +5714,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "face keeps the whole `zk`.")
                 + missing(llog, "## link.v2 0.40 — 2026-12-14: §2.1, §2.3, §2.5, §2.8: a `south-region` face lists "
                                 "far owners (#1230)"),
-                [149, [[], [], ["bad_value owners radio"], ["bad_value owners radio"], ["bad_value owners radio"],
+                [150, [[], [], ["bad_value owners radio"], ["bad_value owners radio"], ["bad_value owners radio"],
                        ["bad_value owners radio"], ["bad_value owners radio"], ["bad_value owners radio"],
                        ["device_listed owners radio"],
                        ["device_listed owners radio", "device_listed devices sat"],
@@ -12501,7 +12501,7 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  and None in c["router"]["timestamping/enabled"].values())]
     out.append(("link.v2 0.15's evidence as zk2py counts it: v2/lints.json 75 cases, 77 since 0.25 (round 122), "
                 "78 since 0.31 (#1191), 85 since 0.33 (#1213), 88 since 0.34 (#1219), 101 since 0.35 "
-                "(refuse_calls), 137 since 0.38 (routers across a face), 149 since 0.40 (far owners), of the first 101 six "
+                "(refuse_calls), 137 since 0.38 (routers across a face), 150 since 0.40 (far owners), of the first 101 six "
                 "with opens (69 to 74, from "
                 "0), three of them drawing bad_value at opens and the link.v1 one unknown_field, and since 0.33 three "
                 "more, case 70 with clocks_agree (79, 82, 83), the last two drawing bad_value at clocks_agree alone, "
@@ -12522,7 +12522,7 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 + missing(sc2, "## §4 The far end opens a face bound by a user name (§2.5, §2.18)")
                 + missing(log, "`v2/lints.json` gains six cases, 75 in all", "`v2/plan.json` gains three, 44 in all",
                           "`v2/transport.json` gains three, 24 in all"),
-                [149, [69, 70, 71, 72, 73, 74, 79, 82, 83, 89, 92, 93, 94, 95, 96, 97, 98, 99],
+                [150, [69, 70, 71, 72, 73, 74, 79, 82, 83, 89, 92, 93, 94, 95, 96, 97, 98, 99],
                  [[], [], ["bad_value"], ["bad_value"], ["bad_value", "bad_value"], ["unknown_field"], [],
                   ["bad_value"], ["bad_value"], []] + [["bad_value"]] * 8,
                  [41, 42, 43, 60], [["near_opens_user opens"], ["binding", "catalog", "faces", "transport"],
