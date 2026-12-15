@@ -1561,6 +1561,10 @@ pub struct Face {
     /// The far principal: a user name or a certificate CN (core §11.1).
     pub far: String,
     pub attach: Attach,
+    /// A `south-region` face's far owners (v2 §2.5, 0.40, #1230): owners
+    /// of the far side behind its router, by address, sorted by their
+    /// bytes. Empty on any other face, and where the face lists none.
+    pub owners: Vec<String>,
     /// `select.link_protocols`, in the policy's order.
     pub link_protocols: Vec<String>,
     pub expose: Expose,
@@ -1806,10 +1810,31 @@ impl FacePolicy {
             .map(|(name, _)| name)
     }
 
+    /// Every far owner a `south-region` face of the policy lists, by
+    /// address, with its face's name (v2 §2.5, 0.40), in the faces' order
+    /// and each face's.
+    pub fn far_owners(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.faces
+            .iter()
+            .flat_map(|(name, f)| f.owners.iter().map(move |d| (name.as_str(), d.as_str())))
+    }
+
+    /// The face that lists the owner at `address` by its address: as a
+    /// device or as a far owner (v2 §2.5). The deployment names each such
+    /// owner by its address (v2 §2.3).
+    #[must_use]
+    pub fn listing_face(&self, address: &str) -> Option<&str> {
+        self.devices()
+            .chain(self.far_owners())
+            .find(|(_, d)| *d == address)
+            .map(|(name, _)| name)
+    }
+
     /// Every listed owner the plan reads (v2 §2.5): each listed service,
-    /// then each device, sorted by address. Each is `(address, the key the
-    /// deployment's `implements` names it by, the face that attaches it
-    /// when it is a device)`.
+    /// then each device and each far owner, sorted by address. Each is
+    /// `(address, the key the deployment's `implements` names it by, the
+    /// face that attaches it when it is a device, the face that lists it
+    /// when it is a far owner)`.
     #[must_use]
     pub fn owners(&self) -> Vec<Owner<'_>> {
         let mut out: Vec<Owner<'_>> = self
@@ -1819,11 +1844,19 @@ impl FacePolicy {
                 address: self.address(s),
                 key: s.as_str(),
                 device_face: None,
+                far_face: None,
             })
             .chain(self.devices().map(|(face, d)| Owner {
                 address: d.to_owned(),
                 key: d,
                 device_face: Some(face),
+                far_face: None,
+            }))
+            .chain(self.far_owners().map(|(face, d)| Owner {
+                address: d.to_owned(),
+                key: d,
+                device_face: None,
+                far_face: Some(face),
             }))
             .collect();
         out.sort_by(|a, b| a.address.cmp(&b.address));
@@ -1844,6 +1877,18 @@ pub struct Owner<'a> {
     pub key: &'a str,
     /// The face that attaches it, for a device.
     pub device_face: Option<&'a str>,
+    /// The `south-region` face that lists it, for a far owner (v2 §2.5,
+    /// 0.40): read as a device, on a face that keeps the whole `zk`.
+    pub far_face: Option<&'a str>,
+}
+
+impl Owner<'_> {
+    /// The face that lists it: a device's or a far owner's (v2 §2.5). A
+    /// stream of its is never downsampled there (v2 §2.8).
+    #[must_use]
+    pub fn own_face(&self) -> Option<&str> {
+        self.device_face.or(self.far_face)
+    }
 }
 
 impl FacePolicy {
@@ -2591,6 +2636,7 @@ const FACE_KEYS_V2: &[&str] = &[
     "frames",
     "events",
     "devices",
+    "owners",
     "opens",
     "clocks_agree",
     "refuse_calls",
@@ -2874,6 +2920,29 @@ fn parse_face(
     if attach == Some(AttachKind::Device) && !t.contains_key("devices") {
         bad(out, Code::MissingField, "devices");
     }
+    // `owners` (v2 §2.1, §2.5, 0.40): read as `devices` is, and refused
+    // with any `attach` but `south-region`, checked against `attach` only
+    // when `attach` is valid. A link.v1 face's is `unknown_field`, above.
+    let owners = match t.get("owners") {
+        Some(v) if v2 => {
+            let l = device_list(v);
+            if l.is_none()
+                || matches!(
+                    attach,
+                    Some(
+                        AttachKind::Client
+                            | AttachKind::Device
+                            | AttachKind::North
+                            | AttachKind::Router
+                    )
+                )
+            {
+                bad(out, Code::BadValue, "owners");
+            }
+            l
+        }
+        _ => None,
+    };
     // `opens` (v2 §2.1, §2.5): `"near"` only where the far side is a
     // router (`south-region`, `north-region`, `router`), checked
     // against `attach` only when `attach` is valid. A link.v1 face's is
@@ -3083,6 +3152,11 @@ fn parse_face(
                 (AttachKind::Router, _) => Attach::Router,
                 (AttachKind::Device, _) => Attach::Device { devices: devices? },
             },
+            owners: if t.contains_key("owners") {
+                owners?
+            } else {
+                Vec::new()
+            },
             link_protocols: link_protocols?,
             expose: expose?,
             interval_s,
@@ -3129,6 +3203,7 @@ fn parse_face(
             // `router_attach`, above.
             _ => return None,
         },
+        owners: Vec::new(),
         link_protocols: link_protocols?,
         expose: expose?,
         interval_s,
@@ -3261,9 +3336,10 @@ fn shared_far(table: &toml::Table, out: &mut Vec<Finding>) {
 }
 
 /// `device_listed` (v2 §2.1, §2.5), over every device face whose
-/// `devices` is one, whatever else the policy holds: a device listed among
+/// `devices` is one and every `south-region` face whose `owners` is one
+/// (0.40), whatever else the policy holds: an owner listed among
 /// `services`, as `<system>/<service>`, or on another face. Each face
-/// listing it has the finding, at `devices`.
+/// listing it has the finding, at the key that lists it.
 fn device_listed(
     table: &toml::Table,
     system: Option<&str>,
@@ -3273,25 +3349,31 @@ fn device_listed(
     let Some(toml::Value::Table(faces)) = table.get("face") else {
         return;
     };
-    let lists: Vec<(&String, Vec<String>)> = faces
+    let lists: Vec<(&String, &str, Vec<String>)> = faces
         .iter()
-        .filter(|(_, v)| v.get("attach").and_then(toml::Value::as_str) == Some("device"))
-        .filter_map(|(name, v)| Some((name, device_list(v.get("devices")?)?)))
+        .filter_map(|(name, v)| {
+            let key = match v.get("attach").and_then(toml::Value::as_str) {
+                Some("device") => "devices",
+                Some("south-region") => "owners",
+                _ => return None,
+            };
+            Some((name, key, device_list(v.get(key)?)?))
+        })
         .collect();
     let listed: BTreeSet<String> = match (system, services) {
         (Some(sys), Some(services)) => services.iter().map(|s| format!("{sys}/{s}")).collect(),
         _ => BTreeSet::new(),
     };
-    for (i, (name, l)) in lists.iter().enumerate() {
+    for (i, (name, key, l)) in lists.iter().enumerate() {
         let elsewhere = l.iter().any(|d| {
             listed.contains(d)
                 || lists
                     .iter()
                     .enumerate()
-                    .any(|(j, (_, m))| i != j && m.contains(d))
+                    .any(|(j, (_, _, m))| i != j && m.contains(d))
         });
         if elsewhere {
-            out.push(Finding::new(Code::DeviceListed, Some(name), "devices"));
+            out.push(Finding::new(Code::DeviceListed, Some(name), *key));
         }
     }
 }
@@ -3885,6 +3967,10 @@ pub enum AttachPlan {
         /// The regions, where the policy gives an array (v2 §2.5).
         #[serde(skip_serializing_if = "Option::is_none")]
         regions: Option<Vec<String>>,
+        /// The far owners, sorted by their bytes, where the face lists
+        /// them (v2 §2.3, 0.40).
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        owners: Vec<String>,
         gateway: Gateway,
     },
     /// The near router is in `region`, which the far router holds south
@@ -4514,7 +4600,7 @@ fn plan_face(
     // arrive (v2 §2.8).
     let mut rules = Vec::new();
     if let Some(freq) = face.freq() {
-        for s in services.iter().filter(|s| s.device_face != Some(name)) {
+        for s in services.iter().filter(|s| s.own_face() != Some(name)) {
             for iface in &deployment.implements[s.key] {
                 for r in resources_of(iface) {
                     // A frame is never downsampled (§2.8).
@@ -4824,11 +4910,13 @@ fn plan_face(
             Attach::SouthRegion { region } => AttachPlan::SouthRegion {
                 region: Some(region.clone()),
                 regions: None,
+                owners: face.owners.clone(),
                 gateway: gateway(region),
             },
             Attach::SouthRegions { regions } => AttachPlan::SouthRegion {
                 region: None,
                 regions: Some(regions.clone()),
+                owners: face.owners.clone(),
                 gateway: gateway_of(regions),
             },
             Attach::NorthRegion { region } => AttachPlan::NorthRegion {
@@ -6107,6 +6195,7 @@ mod tests {
         Face {
             far: far.to_owned(),
             attach: Attach::Client,
+            owners: Vec::new(),
             link_protocols: protocols.iter().map(|p| (*p).to_owned()).collect(),
             expose: Expose::Link,
             interval_s: Some(1),

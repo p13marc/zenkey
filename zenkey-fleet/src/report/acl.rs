@@ -1307,6 +1307,7 @@ history   = true
             attach: zenkey_model::link::AttachPlan::SouthRegion {
                 region: Some("ground".into()),
                 regions: None,
+                owners: Vec::new(),
                 gateway: gateway.clone(),
             },
             deny: vec![zenkey_model::link::Deny {

@@ -485,9 +485,15 @@ fn transport_table(
 fn attach_word(a: &AttachPlan) -> String {
     match a {
         AttachPlan::Client => "client".to_owned(),
-        AttachPlan::SouthRegion { .. } => {
+        AttachPlan::SouthRegion { owners, .. } => {
             let regions: Vec<String> = a.south_regions().iter().map(|r| format!("{r:?}")).collect();
-            format!("south-region {}", regions.join(", "))
+            // A face's far owners (link.v2 §2.5, 0.40).
+            let owners = if owners.is_empty() {
+                String::new()
+            } else {
+                format!(", owners {}", owners.join(", "))
+            };
+            format!("south-region {}{owners}", regions.join(", "))
         }
         AttachPlan::NorthRegion { region } => format!("north-region {region:?}"),
         AttachPlan::Router => "router".to_owned(),

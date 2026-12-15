@@ -2378,8 +2378,9 @@ fn plan_faces(
                 dep.owner_heartbeats.insert(a.service.to_string());
             }
         }
-        // A device is named by its address (link.v2 §2.3).
-        if policy.device_face(&s.address).is_some() {
+        // A device, or a far owner, is named by its address (link.v2 §2.3,
+        // §2.5).
+        if policy.listing_face(&s.address).is_some() {
             dep.implements
                 .entry(s.address.clone())
                 .or_default()
