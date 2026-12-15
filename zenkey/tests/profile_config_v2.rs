@@ -102,6 +102,24 @@ fn at_ms(ms: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_millis(u64::try_from(ms).unwrap())
 }
 
+/// Whether `deadline` is a window's (§2.8) for a receipt between `asked`
+/// and `answered`: the receipt plus `window`, rounded up to the second.
+/// A bound that holds at any latency (#1028): a call made 850 ms into a
+/// second and received 150 ms later rounds up one second further, which
+/// the suite's load did on both tries of a CI run.
+fn rounded_from(
+    deadline: SystemTime,
+    asked: SystemTime,
+    answered: SystemTime,
+    window: Duration,
+) -> bool {
+    let up = |t: SystemTime| {
+        let d = t.duration_since(UNIX_EPOCH).unwrap();
+        UNIX_EPOCH + Duration::from_secs(d.as_secs() + u64::from(d.subsec_nanos() > 0))
+    };
+    up(asked + window) <= deadline && deadline <= up(answered + window)
+}
+
 /// `|a − b|`.
 fn apart(a: SystemTime, b: SystemTime) -> Duration {
     a.duration_since(b)
@@ -1143,8 +1161,9 @@ async fn s6_an_extend() {
 
     // 1. A hot change under a 10 s window, the floor. Its deadline and the
     // extend's are rounded up to the second (§2.8), so the call is made
-    // 850 ms into a second: rounded up, they fall 10.15 s and 16.15 s after
-    // it, within the scenarios' jitter of their 10 s and 16 s.
+    // 850 ms into a second: received within 150 ms, they fall 10.15 s and
+    // 16.15 s after it, the scenario's 10 s and 16 s. Each is checked
+    // against its own call's round trip, which holds at any latency.
     into_a_second(850).await;
     let step1 = (SystemTime::now(), Instant::now());
     let r = set(
@@ -1155,23 +1174,43 @@ async fn s6_an_extend() {
         "r1",
     )
     .await;
+    let answered = SystemTime::now();
     let p = record(&r).pending.expect("pending");
     assert!(p.applied, "a hot group, applied");
-    assert!(apart(at_ms(p.deadline), step1.0 + Duration::from_secs(10)) <= JITTER);
+    assert!(
+        rounded_from(
+            at_ms(p.deadline),
+            step1.0,
+            answered,
+            Duration::from_secs(10)
+        ),
+        "{:?} after the call, answered {:?} after it",
+        at_ms(p.deadline).duration_since(step1.0),
+        answered.duration_since(step1.0)
+    );
 
     // 2. 5.4 s later: the extend's receipt plus 10 s, rounded up, 16 s
     // after step 1's call.
     tokio::time::sleep(Duration::from_millis(5_400).saturating_sub(step1.1.elapsed())).await;
+    let asked = SystemTime::now();
     let r = control(&bus.c, RF0, config_v2::EXTEND, p.token, Some(10), "r2").await;
+    let answered = SystemTime::now();
     let extended = record(&r).pending.expect("still pending");
     assert!(
-        apart(at_ms(extended.deadline), step1.0 + Duration::from_secs(16)) <= JITTER,
-        "{:?}",
+        rounded_from(
+            at_ms(extended.deadline),
+            asked,
+            answered,
+            Duration::from_secs(10)
+        ),
+        "{:?} after step 1's call",
         at_ms(extended.deadline).duration_since(step1.0)
     );
+    let deadline = at_ms(extended.deadline).duration_since(step1.0).unwrap();
     assert!(s.events().is_empty(), "no event");
 
-    // 3. The undo at the new deadline, not the first: 16 s after step 1.
+    // 3. The undo at the new deadline, not the first: about 16 s after
+    // step 1, and wherever the new deadline fell.
     tokio::time::sleep(Duration::from_secs(14).saturating_sub(step1.1.elapsed())).await;
     assert!(s.events().is_empty(), "not at the first deadline");
     s.until("the rolled-back event", |s| !s.events().is_empty())
@@ -1179,8 +1218,8 @@ async fn s6_an_extend() {
     let (at, _, e) = s.events()[0].clone();
     let after = at.duration_since(step1.1);
     assert!(
-        after >= Duration::from_secs(16) - JITTER && after <= Duration::from_secs(16) + JITTER,
-        "{after:?}"
+        after >= deadline.saturating_sub(JITTER) && after <= deadline + JITTER,
+        "{after:?}, the deadline {deadline:?}"
     );
     assert_eq!(e.outcome, Ending::RolledBack);
     rf0.svc.close().await.unwrap();

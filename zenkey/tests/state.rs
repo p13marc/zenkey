@@ -898,7 +898,10 @@ async fn s2_a_reply_del_carries_the_delete_envelope() {
     const A: &str = "zk2/ground/fleet-mgr/mission_plan.v1/state/plans/a";
     const B: &str = "zk2/ground/fleet-mgr/mission_plan.v1/state/plans/b";
 
-    let b = raw_get(&tool, B).await;
+    // Asked again until the owner answers (#1028): the tool's session is
+    // new, and under load its first GET found no queryable and came back
+    // empty (`left: 0`, once in 59 loaded runs of this binary).
+    let b = raw_get_answered(&tool, B).await;
     assert_eq!(b.len(), 1, "{b:?}");
     assert_eq!(delete_stamp(&b[0]), del.stamp, "the delete's envelope");
     assert_eq!(b[0].timestamp(), None);
@@ -1524,6 +1527,25 @@ async fn s7_the_run_changes_before_the_seq_wraps() {
     let s = client(&ep).await;
     let tool = client(&ep).await;
     let (_desc, descriptors) = capture(&tool, "zk2/ground/fleet-mgr/@zk/instance/*").await;
+    // The subscription routed before the owner starts (#1244). A declared
+    // subscription is not yet the router's: a put the router routes before
+    // it holds the declaration reaches nobody, and Zenoh keeps nothing for
+    // a subscriber that comes late. Under load the owner was up and had put
+    // both its descriptors 2.5 ms after this capture, while the first put
+    // from its session reached the tool after 23 ms. The descriptor has no
+    // writer whose matching the test could wait for, as the others do, so
+    // a put from the owner's session on a key the capture holds stands in.
+    eventually("the descriptors' subscription is routed", || async {
+        s.put("zk2/ground/fleet-mgr/@zk/instance/routed", "")
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        !descriptors.lock().unwrap().is_empty()
+    })
+    .await;
+    // A probe still on its way is no descriptor: one that lands after the
+    // clear is dropped by its key below.
+    descriptors.lock().unwrap().clear();
     let (mgr, w) = fleet_mgr(&s, None, &["vehicle-01"]).await;
     let w = &w["vehicle-01"];
     let n = mgr.minter().run();
@@ -1556,6 +1578,7 @@ async fn s7_the_run_changes_before_the_seq_wraps() {
             .lock()
             .unwrap()
             .iter()
+            .filter(|d| !d.key_expr().as_str().ends_with("/routed"))
             .map(|d| {
                 serde_json::from_slice::<serde_json::Value>(&d.payload().to_bytes())
                     .ok()
@@ -2261,7 +2284,8 @@ async fn the_session_posture_is_read_from_its_config() {
     let put = w["vehicle-01"].put("v1").await.unwrap();
     let t = put.time.expect("every write given the owner's timestamp");
     assert_eq!(t.get_id().to_string(), on.zid().to_string());
-    let reply = raw_get(&tool, ORIGIN).await;
+    // A new session's first GET, as s2's: asked again until answered.
+    let reply = raw_get_answered(&tool, ORIGIN).await;
     assert_eq!(reply.len(), 1);
     assert_eq!(reply[0].timestamp(), None, "S2: a snapshot's entry");
     assert_eq!(common::inband(&reply[0]), Some(put.stamp));
