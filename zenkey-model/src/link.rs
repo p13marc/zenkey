@@ -2129,7 +2129,8 @@ pub struct Parsed {
     pub policy: Option<FacePolicy>,
     pub findings: Vec<Finding>,
     /// The text the file is read by, as its `profile` asks (v2 §2.1),
-    /// whether or not the policy was refused; `None` when it is no TOML.
+    /// whether or not the policy was refused; `None` when it does not
+    /// parse as TOML.
     /// A `profile` of a wrong value is read as link.v2's, whose key it is.
     pub profile: Option<Profile>,
 }
@@ -2150,18 +2151,15 @@ const TOP_KEYS_V2: &[&str] = &[
 /// no `profile`, a link.v2 one when its `profile` is `"link.v2"` (v2 §2.1).
 #[must_use]
 pub fn parse(text: &str) -> Parsed {
-    let refuse = |f: Finding| Parsed {
+    let refuse = |profile: Option<Profile>| Parsed {
         policy: None,
-        findings: vec![f],
-        profile: None,
+        findings: vec![Finding::new(Code::Toml, None, "")],
+        profile,
     };
     let table: toml::Table = match toml::from_str(text) {
         Ok(t) => t,
-        Err(_) => return refuse(Finding::new(Code::Toml, None, "")),
+        Err(_) => return refuse(None),
     };
-    if crate::toml10::first_beyond_toml10(text).is_some() {
-        return refuse(Finding::new(Code::Toml, None, ""));
-    }
     let mut out = Vec::new();
     // Any other `profile` is a wrong value, and the rest is read as a
     // link.v2 policy, whose key it is (v2 §2.1).
@@ -2173,6 +2171,10 @@ pub fn parse(text: &str) -> Parsed {
             Profile::V2
         }
     };
+    // Beyond TOML 1.0, refused as no TOML is, by the profile it asks for.
+    if crate::toml10::first_beyond_toml10(text).is_some() {
+        return refuse(Some(profile));
+    }
     let top = match profile {
         Profile::V1 => TOP_KEYS_V1,
         Profile::V2 => TOP_KEYS_V2,
@@ -3254,8 +3256,10 @@ fn face_lints_v2(
     {
         warn(Code::BatchOverLease, TransportKey::BatchBytes.at());
     }
+    // On a medium that repairs a lost frame, a keep-alive is late by a
+    // repair, not lost: the lint reads no loss there (v2 §2.16, #1259).
     if let (Some(l), Some(k), Some(p)) = (tr.lease_ms, tr.keep_alive, loss_ppm)
-        && flaps(l, k, p)
+        && flaps(l, k, if arq == Some(true) { 0 } else { p })
     {
         warn(Code::KeepAliveFlaps, TransportKey::KeepAlive.at());
     }
@@ -6303,6 +6307,48 @@ mod tests {
         // The bounds, exactly: 255 keep-alives at 99.9999 % delivery.
         assert!(flaps(MAX_U32, MAX_KEEP_ALIVE, MAX_LOSS_PPM - 1));
         assert!(!flaps(MAX_U32, MAX_KEEP_ALIVE, 0));
+    }
+
+    /// On a face whose medium repairs a lost frame, the lint reads no loss
+    /// (v2 §2.16, #1259): zenoh-modem's 2,400 bit/s hop at 60 s with 4
+    /// keep-alives and 5 % loss warns without `arq` and not with it, and
+    /// one keep-alive a lease warns either way.
+    #[test]
+    fn the_keep_alive_lint_reads_no_loss_where_the_medium_repairs() {
+        let policy = |keep_alive: u8, arq: bool| {
+            format!(
+                "profile = \"link.v2\"\nsystem = \"lab\"\nservices = []\n\
+                 binding = \"zenoh-1.10.1\"\n[transport]\nlease_ms = 60000\n\
+                 keep_alive = {keep_alive}\nwait_before_close_ms = 60000\n\
+                 sequence = \"16bit\"\n[face.rf]\nfar = \"ground\"\nattach = \"client\"\n\
+                 select = {{ link_protocols = [\"unixsock-stream\"] }}\n\
+                 class = \"constrained\"\nexpose = \"none\"\nmax_outage_s = 3600\n\
+                 link_bps = 2400\nloss_ppm = 50000\narq = {arq}\nreply_timeout_ms = 15000\n"
+            )
+        };
+        let flaps_at = |keep_alive, arq| {
+            let p = parse(&policy(keep_alive, arq));
+            assert!(p.policy.is_some(), "{:?}", p.findings);
+            p.findings.iter().any(|f| f.code == Code::KeepAliveFlaps)
+        };
+        assert!(flaps_at(4, false));
+        assert!(!flaps_at(4, true));
+        assert!(flaps_at(1, true));
+    }
+
+    /// A refused file keeps the profile it asks for, a file beyond TOML
+    /// 1.0 included, so that its refusal cites that profile (#1258); a file
+    /// that does not parse has none.
+    #[test]
+    fn a_refused_file_keeps_its_profile() {
+        let v2 = "profile = \"link.v2\"\nsystem = \"lab\"\nt = { a = 1, }\n";
+        let p = parse(v2);
+        assert!(p.policy.is_none());
+        assert_eq!(p.profile, Some(Profile::V2));
+        assert!(p.findings.iter().any(|f| f.code == Code::Toml));
+        let p = parse("system = \"lab\"\nt = { a = 1, }\n");
+        assert_eq!(p.profile, Some(Profile::V1));
+        assert_eq!(parse("profile = ").profile, None);
     }
 
     /// A good face beside a `[transport]` that is not one never makes a
