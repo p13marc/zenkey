@@ -1083,7 +1083,10 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   not adopted: it misread §2.5's "A put with no time" (a state put) and
   would leave a clockless owner's members stale for good. Evidence:
   `heartbeat/times.json`'s writes under `untrusted` (18 writes, 4 under
-  the guard, 2 untrusted), `scenarios-v2.md` §11.
+  the guard, 2 untrusted), `scenarios-v2.md` §11. `health.v2` 0.4,
+  editorial: §2.5's `time_unknown` and `v2/clock.json`'s note name both
+  causes of the unknown time, its header still at core 0.113 and
+  `freshness.v2` 0.12.
 - **A put with no time across a face** (#1213's rest; `freshness.v2`
   0.16, `freshness.v1` 0.8, `alarms.v1` 0.15, `alarms.v2` 0.3): it
   reverses 0.15's "confirms at its arrival" for a reader across a

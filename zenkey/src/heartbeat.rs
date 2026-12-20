@@ -34,8 +34,8 @@
 //!   ahead time while the guard holds, on a heartbeat and on an owner
 //!   heartbeat, whatever the clock reads (v2 0.12, core 0.113; #986's Q0):
 //!   the owner's clock is ahead, and the time is its word of it. It is
-//!   never the unknown time, which says only that the clock reads no
-//!   instant the epoch codes.
+//!   never the unknown time, which says the clock reads no instant the
+//!   epoch codes, or that its owner does not trust it (v2 §2.4).
 //! - **The owner heartbeat** (v2 §2.4, text 0.9; #1110's H3), behind
 //!   [`crate::ServiceConfig::owner_heartbeat()`], off unless the deployment
 //!   sets it: one put per class of exposure on
@@ -57,7 +57,8 @@
 //!   frames and packed records count from, else 0 (Unix seconds). An
 //!   instant with no code under it, before the epoch or 2^32 s or more
 //!   after it, is written as the unknown time, all ones, while the guard
-//!   does not hold.
+//!   does not hold; and so is any instant while the application says its
+//!   clock is unknown ([`Minter::set_clock_unknown`], v2 §2.4).
 
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;

@@ -4586,6 +4586,24 @@ def _untrusted_clock_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "An owner that does not trust its clock writes the unknown time (§2.4), so none of its "
                           "heartbeats is late."),
                 [2, 1, None, None, None, "ahead"]))
+    h2, hlog = flat("profiles/health/v2.md"), flat("profiles/health/CHANGELOG.md")
+    h2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", h2)
+    clock = json.loads((spec / "profiles" / "health" / "conformance" / "v2" / "clock.json").read_text(encoding="utf-8"))
+    out.append(("health.v2 0.4 or later, editorial (#1272): §2.5's unknown time, and clock.json's note on it, name an "
+                "owner that does not trust its clock beside one whose clock the epoch cannot code; the verdict is "
+                "unchanged, unobservable, time_unknown",
+                [h2_at is not None and _at_least(h2_at.group(1), "0.4"),
+                 [c["expect"].get("reason") for c in clock["cases"]
+                  if c["note"].startswith("a heartbeat whose time is unknown:")],
+                 [c["note"] for c in clock["cases"] if c["note"].startswith("a heartbeat whose time is unknown:")]]
+                + missing(h2, "its time is unknown: **unobservable**, `time_unknown`. The owner's clock reads no "
+                              "instant the epoch codes, or the owner does not trust it (`freshness.v2` §2.4). "
+                              "Neither says anything of ahead;")
+                + missing(hlog, "## health.v2 0.4 — 2026-12-20: editorial: an unknown heartbeat time also says the "
+                                "owner does not trust its clock, no rule changed (#1272)"),
+                [True, ["time_unknown"],
+                 ["a heartbeat whose time is unknown: the owner's clock reads no instant the epoch codes, or the "
+                  "owner does not trust it, and neither says anything of ahead"]]))
     return out
 
 
@@ -7423,7 +7441,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     v2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", v2t)
     out.append(("health.v2 at text 0.2 or later, still written against core 0.113 and freshness.v2 0.12, its entry "
                 "editorial: no rule, no fixture; the index's row says 0.2, experimental, used by none; 0.3 since "
-                "round 125, its row 0.3",
+                "round 125, its row 0.3; 0.4 since #1272, its row 0.4",
                 [v2_at is not None and _at_least(v2_at.group(1), "0.2")]
                 + missing(v2t, "| **Written against** | core 0.113 ([`../../core.md`](../../core.md)) |",
                           "[`freshness.v2`](../freshness/v2.md), text 0.12")
@@ -7431,7 +7449,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "found wrong, and who runs the scenarios, no rule changed (#986)",
                           "- **No rule** of `v2.md`, and no fixture of `conformance/v2/`.",
                           "- **The header** is still written against core 0.113 and `freshness.v2` 0.12.")
-                + missing(idx, "| [`health.v2`](health/v2.md) | 0.3 | experimental | none | 0.113 |"),
+                + missing(idx, "| [`health.v2`](health/v2.md) | 0.4 | experimental | none | 0.113 |"),
                 [True]))
     # The fixtures and the contract: the bytes round 120 read at 08f3600a.
     held = {"conformance/v2/clock.json": "01c3a3c5", "conformance/v2/judgements.json": "43d81c8b",
@@ -7441,9 +7459,12 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     here = spec / "profiles" / "health"
     # health.v2 0.3 (round 125) adds judgements.json's case 60 and tables.json's instance 9 (F-599).
     held = {**held, "conformance/v2/judgements.json": "c89c2659", "conformance/v2/tables.json": "f9d12f06"}
+    # health.v2 0.4 (#1272, editorial) rewords clock.json's note on an unknown time; no case moves.
+    held = {**held, "conformance/v2/clock.json": "0e4ed4c3"}
     out.append(("health.v2 0.2's \"no fixture of conformance/v2/\": every file of it, the packed schema and the "
                 "standard contract are the bytes round 120 read at 08f3600a, and no file was added; since 0.3 (round "
-                "125) judgements.json and tables.json hold one case more each, and the six others are those bytes",
+                "125) judgements.json and tables.json hold one case more each, since 0.4 (#1272) clock.json one "
+                "note reworded, and the five others are those bytes",
                 [{k: hashlib.sha256((here / k).read_bytes()).hexdigest()[:8] for k in held},
                  sorted(p.name for p in (here / "conformance" / "v2").glob("*.json"))],
                 [held, sorted(k.rsplit("/", 1)[1] for k in held if k.startswith("conformance/"))]))

@@ -15,8 +15,10 @@
 //!   sent.
 //! - **Record 0's time** is the owner's wall clock when it was measured,
 //!   from the deployment epoch (core §7.6, §8.6), and unknown while the
-//!   clock guard holds. A later record's is its offset on the monotonic
-//!   clock, or scheduled within `jitter_ms`.
+//!   clock guard holds and while the application says its clock is
+//!   unknown ([`crate::state::Minter::set_clock_unknown`], core §7.7). A
+//!   later record's is its offset on the monotonic clock, or scheduled
+//!   within `jitter_ms`.
 //! - **Never a mutation.** A plain writer of a frame resource is refused
 //!   ([`crate::writer::Writer`]), so no mutation reaches its key.
 //! - **No Zenoh timestamp**: a frame resource is on no row of core §4.3's
