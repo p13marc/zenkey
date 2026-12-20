@@ -6,6 +6,14 @@ reading of the text, in Python with the standard library, and checked,
 never blessed. A second reader, written apart, read every record and
 request back.
 
+**But for two sequences.** `lifecycle.json`'s last two cases, text 0.9's
+(#1277), were computed by zk2py's owner (`Core` in
+[`impl/python/zk2py/config_v2.py`](../../../../../impl/python/zk2py/config_v2.py)),
+and read back by the reference unchanged. Their check, §2.5's row 15,
+was written in zk2py and in the reference in the same change, by one
+author. The two readers agree on those cases, but are not independent
+there.
+
 | File | Rules | What it pins |
 |---|---|---|
 | [`derive.json`](derive.json) | §2.2, §3 | `config.groups` read: the declared groups, the derived types with their tags, or the reasons in order; and the contract's lint, its findings in order |

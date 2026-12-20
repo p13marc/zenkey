@@ -30,7 +30,7 @@
 //! | §2.3 the record put before §8.2 step 4, on every change, never re-put, never deleted | put when [`ServiceBuilder::config_v2`] declares it, and wherever an [`Output`] carries a put; the contract uses `freshness.v2`, so the heartbeat covering the config interface vouches for it |
 //! | §2.5 the order of refusals | the core's first (O2's `fanout_forbidden`, O3's `unavailable`, a request §7.5 or `Set<T>`'s layout refuses), then the model's rows |
 //! | §2.6 tokens | the model's, over [`Mint`]: the run and seq the service's [`Minter`]'s, shared with every state key and event; a new run before the counter passes 65,535; each run's counter start drawn at random once |
-//! | §2.8 times | the owner's clock (this host's, shifted by [`Configuration::simulate_offset`]); the deployment epoch the service's catalog's, else 0 |
+//! | §2.8 times | the owner's clock (this host's, shifted by [`Configuration::simulate_offset`]); the deployment epoch the service's catalog's, else 0; a change whose deadline or `apply_at` that epoch does not code, a clock before it say, refused `unavailable` by the model before the device sees it, its reason in the refusal's log line (the model's note, never sent) and a warning at a start under such a clock (#1277) |
 //! | §2.9 put first, then the reply; the as-of mark | each [`Output`] written in order by one flush, the reply sent from it in the value or the error form, as stamped |
 //! | §2.14 the first answer, byte for byte | the model's: a retry gets the bytes it held |
 //! | §2.15 sensitive values | the model's record, replies and events; each request logged through [`Interface::log_set`], the device's words through `config::device_words` |
@@ -559,6 +559,17 @@ impl Configuration {
                 .map_err(|e| Error::Contract(format!("config.v2: {e}")))?
         };
         let instance = owner.instance();
+        let epoch = owner.epoch();
+        let clock = crate::config_v1::time_of(SystemTime::now());
+        if !v2::coded(clock, epoch) {
+            tracing::warn!(
+                service = %addr, instance,
+                epoch,
+                clock_ms = clock.millis(),
+                "config.v2: started with the owner's clock outside the deployment epoch's 32 \
+                 bits: until it is set, a change with a window is refused `unavailable` (§2.8)"
+            );
+        }
         let (_, _, _, closed) = b.state_parts();
         let (_, _, _, closing) = b.state_parts();
         let inner = Arc::new(Inner {
@@ -1033,11 +1044,24 @@ impl Inner {
                     }
                 }
                 Write::Reply(call, r) => {
-                    if let Answer::Error { code, cause, .. } = &r.answer {
+                    if let Answer::Error {
+                        code,
+                        cause,
+                        message,
+                        ..
+                    } = &r.answer
+                    {
+                        // The words sent, else the model's note, which
+                        // says why where the error form carries no
+                        // message: a time with no code (§2.8) among them.
                         tracing::info!(
                             service = %self.service, instance = self.instance(),
                             code = code.as_str(),
                             cause = cause.map(|c| c.as_str()).unwrap_or("-"),
+                            why = message
+                                .as_deref()
+                                .or(r.note.as_deref().map(String::as_str))
+                                .unwrap_or("-"),
                             "config.v2: refused"
                         );
                     }

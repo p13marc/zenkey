@@ -982,6 +982,19 @@ def time_code(ms: int, epoch: int) -> int:
     return (ms - 1000 * epoch) // 1000
 
 
+def coded(ms: int, epoch: int) -> bool:
+    """config.v2 0.9 §2.8, "A time with no code": a time before the
+    deployment epoch, or 2^32 seconds or more after it, has none (core
+    §7.6's 32 bits)."""
+    return 0 <= time_code(ms, epoch) < 1 << 32
+
+
+def uncoded(*times_ms: int, epoch: int) -> "Refusal | None":
+    """§2.5's row 15 (config.v2 0.9): ``unavailable``, cause ``config``, for
+    a change that would state a deadline or an ``apply_at`` with no code."""
+    return None if all(coded(t, epoch) for t in times_ms) else Refusal("unavailable", cause="config")
+
+
 # -- §2.5 validating a request -------------------------------------------------------------
 
 @dataclass
@@ -1032,7 +1045,8 @@ def parse_request(layout: Layout, op: str, group: str | None, payload: bytes) ->
 
 def check_set(layout: Layout, group: str, req: dict[str, Any], f: Facts) -> Refusal | None:
     """§2.5's rows 1, 4 to 7, 9 and 10, after the parse; row 2 reads the
-    keys held, and rows 12 to 14 the owner's rate, deadline and device:
+    keys held, and rows 12 to 15 the owner's rate, deadline, device and
+    clock (row 15, a time with no code, config.v2 0.9, before row 14):
     :class:`Core`'s."""
     g = layout.decl.group(group)
     assert g is not None and g.settable
@@ -1588,8 +1602,9 @@ class Core:
     # -- the calls ---------------------------------------------------------------------------
 
     def set(self, group: str, payload: bytes, now: int, call: dict[str, Any] | None = None) -> Step:
-        """``@op/set/<group>``: the parse, row 1, row 2, then rows 4 to 14,
-        then a dry run, a join or a new change."""
+        """``@op/set/<group>``: the parse, row 1, row 2, then rows 4 to 13,
+        row 15 (a time with no code, config.v2 0.9), then row 14, a dry run
+        coming before rows 12, 13 and 15, then a join or a new change."""
         step = Step()
         try:
             req = parse_request(self.layout, "set", group, payload)
@@ -1643,10 +1658,20 @@ class Core:
                     self._reply_refusal(step, Refusal("busy"))
                     keep()
                     return step
+                r = uncoded(apply_at, epoch=self.epoch)
+                if r is not None:
+                    self._reply_refusal(step, r)
+                    keep()
+                    return step
                 change = self.pending
             else:
-                change = Change(self._mint_token(), set(), deadline_ms(now, req["confirm_s"], self.floor_s),
-                                _meta(call))
+                dl = deadline_ms(now, req["confirm_s"], self.floor_s)
+                r = uncoded(apply_at, dl, epoch=self.epoch)
+                if r is not None:
+                    self._reply_refusal(step, r)
+                    keep()
+                    return step
+                change = Change(self._mint_token(), set(), dl, _meta(call))
                 self.pending = change
             self._record_change(change, group, values)
             change.waits.append(Wait(group, dict(values), apply_at))
@@ -1654,6 +1679,12 @@ class Core:
             self._reply_record(step)
             keep()
             return step
+        if not joining and "confirm_s" in req:
+            r = uncoded(deadline_ms(now, req["confirm_s"], self.floor_s), epoch=self.epoch)
+            if r is not None:
+                self._reply_refusal(step, r)
+                keep()
+                return step
         step.acts.append("apply")
         result = self.device(("apply", group, dict(values)))
         if isinstance(result, dict) and "refused" in result:
@@ -1705,7 +1736,12 @@ class Core:
         change = self.pending
         if op == "extend":
             assert change is not None
-            change.deadline = deadline_ms(now, req["confirm_s"], self.floor_s)
+            dl = deadline_ms(now, req["confirm_s"], self.floor_s)
+            r = uncoded(dl, epoch=self.epoch)
+            if r is not None:
+                self._reply_refusal(step, r)
+                return step
+            change.deadline = dl
             self._put(step)
             self._reply_record(step)
             return step

@@ -1915,11 +1915,20 @@ pub enum Answer {
     },
 }
 
-/// A reply: what it answered, and its payload's bytes.
+/// A reply: what it answered, its payload's bytes, and the owner's note
+/// for its own log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
     pub answer: Answer,
     pub payload: Vec<u8>,
+    /// Why the owner refused, in the model's words, for the owner's log
+    /// alone and never sent: set on a refusal whose error form carries no
+    /// message, every one but `app` (§2.5: the fixtures' bytes send a
+    /// message with `device_refused` alone). Those words never carry a
+    /// sensitive value (§2.15). `None` on a value, on `app`, and on
+    /// `internal`, whose message is sent. Behind one thin pointer, so an
+    /// [`Output`] stays under clippy's `result_large_err` bound.
+    pub note: Option<Box<String>>,
 }
 
 impl Interface {
@@ -1942,6 +1951,7 @@ impl Interface {
                 state: Box::new(state.clone()),
             },
             payload,
+            note: None,
         })
     }
 
@@ -1992,6 +2002,36 @@ impl Interface {
                 message,
             },
             payload,
+            note: (!app).then(|| Box::new(r.message.clone())),
+        }
+    }
+
+    /// `internal` in the error form, under the as-of mark, with `message`
+    /// for a person: what an owner answers when it cannot write its own
+    /// record (core §5.2), which [`Owner`] never does for a change it took.
+    #[must_use]
+    pub fn internal(&self, message: &str, stamp: Stamp) -> Reply {
+        let message = crate::envelope::cut(message).to_owned();
+        let code = ErrorCode::Internal;
+        let form = ErrorForm {
+            tag: tag_of(self.derived.error()),
+            stamp,
+            code,
+            cause: None,
+            message: Some(&message),
+            detail: None,
+        };
+        let payload = form.write().expect("no cause, no detail");
+        Reply {
+            answer: Answer::Error {
+                stamp,
+                code,
+                cause: None,
+                app: false,
+                message: Some(message),
+            },
+            payload,
+            note: None,
         }
     }
 }
@@ -2010,6 +2050,14 @@ pub fn deadline(received: Time, confirm_s: u16, floor_s: u16) -> Time {
 #[must_use]
 pub fn apply_at(device: Time) -> Time {
     device.ceil_second()
+}
+
+/// Whether the instant `t` has a code under the deployment epoch `epoch`,
+/// in seconds (§2.8, core §7.6): from the epoch to 2^32 s after it. An
+/// owner refuses a change whose deadline or `apply_at` has none.
+#[must_use]
+pub fn coded(t: Time, epoch: i64) -> bool {
+    packed::time_code(t.millis().into(), Some(epoch), false).is_ok()
 }
 
 // --- validation (§2.5, §2.10, §2.13, §2.18) ---------------------------------------------
@@ -2071,8 +2119,9 @@ fn with_v1<T>(facts: &Facts, f: impl FnOnce(&super::Facts<'_>) -> T) -> T {
 
 /// Checks a `set/<group>`'s request as §2.5 orders it: the payload's parse
 /// (`invalid_request`), then config.v1's rows without rows 3, 8 and 11.
-/// Rows 2 and 12 to 14 need the owner's keys, rate, deadline and device:
-/// [`Owner::set`] adds them. `None` for a group with no `set`.
+/// Rows 2 and 12 to 15 need the owner's keys, rate, deadline, device and
+/// clock (row 15, a time with no code, before 14): [`Owner::set`] adds
+/// them. `None` for a group with no `set`.
 ///
 /// # Errors
 ///
@@ -2346,7 +2395,8 @@ impl Owner {
             persist: s.persist,
             events: s.events,
         })?
-        .whole_seconds();
+        .whole_seconds()
+        .coded_from(s.epoch);
         let mut owner = Self {
             iface,
             inner,
@@ -2575,11 +2625,26 @@ impl Owner {
         }
     }
 
-    fn record_bytes(&self, state: &State) -> Vec<u8> {
-        self.iface
-            .write_record(state, self.epoch)
-            .expect("an owner's record is its Record type's: its times within 32 bits of the epoch")
-            .bytes
+    /// The record's bytes, or the writer's refusal: a time with no code
+    /// under the epoch, which [`super::Owner::coded_from`] keeps out of
+    /// every change it takes (§2.8), so never for a change this owner
+    /// took. Its callers put nothing then, and answer `internal`.
+    fn record_bytes(&self, state: &State) -> Result<Vec<u8>, packed::WriteRefusal> {
+        Ok(self.iface.write_record(state, self.epoch)?.bytes)
+    }
+
+    /// The `internal` answer for a record that `why` keeps from being
+    /// written: nothing put (core §5.2).
+    fn unwritten(&self, why: packed::WriteRefusal, stamp: Stamp) -> Reply {
+        self.iface.internal(
+            &format!(
+                "config.v2: the record cannot be written under the deployment epoch {} s ({}), so \
+                 nothing was put (§2.8)",
+                self.epoch,
+                why.token()
+            ),
+            stamp,
+        )
     }
 
     /// Ends a step config.v1 answered: numbers its new tokens, puts the
@@ -2603,17 +2668,19 @@ impl Owner {
         let events: Vec<ChangeEvent> = done.events.iter().map(|e| self.event(e)).collect();
         let mut out = Output::default();
         let state = self.render(&view, false);
-        let bytes = self.record_bytes(&state);
-        if self.last_put.as_deref() != Some(bytes.as_slice()) {
+        let written = self.record_bytes(&state);
+        if let Ok(bytes) = &written
+            && self.last_put.as_deref() != Some(bytes.as_slice())
+        {
             let stamp = mint.stamp();
             let payload =
-                Envelope::mutation(tag_of(self.iface.derived.record()), stamp, &bytes).write();
+                Envelope::mutation(tag_of(self.iface.derived.record()), stamp, bytes).write();
             out.puts.push(Put {
                 stamp,
                 state: state.clone(),
                 payload,
             });
-            self.last_put = Some(bytes);
+            self.last_put = Some(bytes.clone());
         }
         let keep: Vec<String> = view
             .pending
@@ -2629,12 +2696,15 @@ impl Owner {
                     let would_be = self.render(&v, true);
                     self.iface
                         .value(&would_be, stamp, self.epoch)
-                        .expect("a would-be record is its Record type's")
+                        .unwrap_or_else(|why| self.unwritten(why, stamp))
                 }
-                Ok(_) => self
-                    .iface
-                    .value(&state, stamp, self.epoch)
-                    .expect("the record was just written"),
+                Ok(_) => match written {
+                    Ok(_) => self
+                        .iface
+                        .value(&state, stamp, self.epoch)
+                        .unwrap_or_else(|why| self.unwritten(why, stamp)),
+                    Err(why) => self.unwritten(why, stamp),
+                },
                 Err(e) => self.iface.error(&e, stamp),
             });
         }
@@ -3329,5 +3399,113 @@ mod tests {
         assert_eq!(t(-1).ceil_second(), t(0));
         assert_eq!(deadline(t(300), 5, 10), t(11_000));
         assert_eq!(apply_at(t(1300)), t(2000));
+    }
+
+    /// A 16-bit run that never moves, for the owner tests.
+    struct OneRun(u32);
+
+    impl Mint for OneRun {
+        fn run(&self) -> Run {
+            Run::U16(0x1234)
+        }
+        fn last_seq(&self) -> Option<Seq> {
+            self.0.checked_sub(1).and_then(Seq::new)
+        }
+        fn stamp(&mut self) -> Stamp {
+            self.0 += 1;
+            Stamp {
+                run: self.run(),
+                seq: Seq::new(self.0 - 1).expect("a seq"),
+            }
+        }
+        fn next_run(&mut self) {
+            unreachable!("one run")
+        }
+        fn counter_start(&mut self) -> u16 {
+            7
+        }
+    }
+
+    /// #1277: a record the owner cannot write is never a panic. Here its
+    /// epoch is moved past a pending change's deadline behind its back, as
+    /// no deployment can: the extend's record has no code, so nothing is
+    /// put and the call is answered `internal`, and the owner goes on, its
+    /// undo at the deadline and its record put once it writes again.
+    #[test]
+    fn a_record_that_cannot_be_written_answers_internal() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../spec/profiles/config/conformance/contracts/rfcfg.v1.toml");
+        let contract = crate::contract::load_path(&path)
+            .contract
+            .expect("rfcfg.v1 loads");
+        let iface = Interface::of(&contract).expect("rfcfg.v1 declares its groups");
+        let mut mint = OneRun(0);
+        let (mut owner, out) = Owner::start(
+            iface.clone(),
+            Start {
+                service: "lab/rf0".into(),
+                startup: BTreeMap::new(),
+                overlay: BTreeMap::new(),
+                floor_s: 10,
+                apply_after: Duration::from_secs(1),
+                persist: false,
+                writable: ["duty".to_owned()].into(),
+                events: Vec::new(),
+                epoch: 0,
+            },
+            &mut mint,
+        )
+        .expect("a valid start");
+        assert_eq!(out.puts.len(), 1);
+        let call = Call::default();
+        let now = Time::from_millis(1_000_000);
+        let set = Set {
+            values: [("fraction_ppm".to_owned(), Value::Integer(20_000))].into(),
+            confirm_s: Some(10),
+            ..Set::default()
+        };
+        let payload = iface.encode_set("duty", &set).expect("a Set<T>");
+        let Step::Act(_) = owner.set(now, "duty", &payload, &call, &mut mint) else {
+            panic!("a hot set acts")
+        };
+        let Step::Done(out) = owner.finish(now, DeviceResult::Ok, &mut mint) else {
+            panic!("answered")
+        };
+        assert!(matches!(
+            out.reply.expect("a reply").answer,
+            Answer::Value { .. }
+        ));
+        let pending = owner.state().pending.expect("pending");
+        owner.epoch = 2_000;
+        let extend = iface
+            .encode_control(&Control {
+                token: pending.token,
+                confirm_s: Some(20),
+            })
+            .expect("a Control");
+        let Step::Done(out) = owner.extend(now, &extend, &call, &mut mint) else {
+            panic!("an extend is answered now")
+        };
+        assert!(out.puts.is_empty(), "nothing put");
+        let reply = out.reply.expect("a reply");
+        let Answer::Error { code, cause, .. } = reply.answer else {
+            panic!("an error, not {:?}", reply.answer)
+        };
+        assert_eq!((code, cause), (ErrorCode::Internal, None));
+        assert_eq!(
+            ErrorForm::read(wire::ENCODING, &reply.payload)
+                .expect("the error form")
+                .code,
+            ErrorCode::Internal
+        );
+        let deadline = owner.next_due().expect("the undo is due");
+        let Some(Step::Act(_)) = owner.due(deadline, &mut mint) else {
+            panic!("the undo")
+        };
+        let Step::Done(out) = owner.finish(deadline, DeviceResult::Ok, &mut mint) else {
+            panic!("ended")
+        };
+        assert_eq!(out.puts.len(), 1, "nothing pending: the record is put");
+        assert!(owner.state().pending.is_none());
     }
 }

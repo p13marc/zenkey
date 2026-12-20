@@ -1343,3 +1343,231 @@ fn set_of(i: &Interface, group: &str, fields: &Value) -> v2::Set {
         .expect("parses")
         .0
 }
+
+/// One call on `owner` at `t_ms`, driven to its answer, the device saying
+/// "ok" to every act.
+fn call_at(
+    owner: &mut v2::Owner,
+    runs: &mut Runs,
+    t_ms: i64,
+    op: &str,
+    group: &str,
+    fields: &Value,
+) -> Wrote {
+    let i = owner.interface().clone();
+    let now = Time::from_millis(t_ms);
+    let call = Call::default();
+    let step = match op {
+        "set" => {
+            let payload = i
+                .encode_set(group, &set_of(&i, group, fields))
+                .expect("a Set<T>");
+            owner.set(now, group, &payload, &call, runs)
+        }
+        "extend" => {
+            let c = v2::Control {
+                token: fields["token"].as_u64().expect("token"),
+                confirm_s: fields["confirm_s"]
+                    .as_u64()
+                    .map(|s| u16::try_from(s).expect("16 bits")),
+            };
+            let payload = i.encode_control(&c).expect("a Control");
+            owner.extend(now, &payload, &call, runs)
+        }
+        other => panic!("op {other:?}"),
+    };
+    let mut wrote = Wrote::default();
+    drive(owner, now, step, &mut VecDeque::new(), runs, &mut wrote);
+    wrote
+}
+
+/// The code and cause of an error reply, or `("value", None)`.
+fn answered(w: &Wrote) -> (String, Option<String>) {
+    let r = reply_json(w.out.reply.as_ref().expect("a reply"));
+    match r.get("error") {
+        Some(e) => (
+            e["code"].as_str().expect("code").to_owned(),
+            e["cause"].as_str().map(str::to_owned),
+        ),
+        None => ("value".to_owned(), None),
+    }
+}
+
+/// #1277, config.v2 §2.8 "A time with no code": an owner whose clock reads
+/// before the deployment epoch refuses a `set` that would state a deadline
+/// or an `apply_at`, `unavailable` with cause `config`, before the device
+/// sees it, and takes nothing; a dry run and a `set` without a window are
+/// taken, and a windowed `set` once the clock reads past the epoch.
+#[test]
+fn a_clock_before_the_epoch_refuses_a_window_and_takes_the_rest() {
+    let doc = read_json(&dir().join("v2/lifecycle.json"));
+    let mut setup = doc["cases"][0]["setup"].clone();
+    let epoch: i64 = 1_767_225_600;
+    setup["epoch"] = json!(epoch);
+    let mut runs = Runs::of(&setup);
+    let (mut owner, start) = owner_under(rfcfg_interface(), &setup, &mut runs);
+    assert_eq!(
+        start.puts.len(),
+        1,
+        "the first record has no time: it is put"
+    );
+    let before = (epoch - 86_400) * 1000;
+    let unavailable = (String::from("unavailable"), Some(String::from("config")));
+
+    // A hot set with a window: no act, no put, no event.
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        before,
+        "set",
+        "duty",
+        &json!({"fraction_ppm": 20000, "confirm_s": 10, "dry_run": false}),
+    );
+    assert_eq!(answered(&w), unavailable, "a hot set with a window");
+    assert!(w.acts.is_empty() && w.out.puts.is_empty() && w.out.events.is_empty());
+    // The error form carries no message (§2.5); the owner's log has the
+    // reason, in the reply's note.
+    let reply = w.out.reply.as_ref().expect("a reply");
+    let Answer::Error { message, .. } = &reply.answer else {
+        panic!("an error")
+    };
+    assert_eq!(message, &None, "no message sent");
+    assert!(
+        reply.note.as_deref().is_some_and(
+            |n| n.contains("deadline") && n.contains("no code under the deployment epoch")
+        ),
+        "{:?}",
+        reply.note
+    );
+    // A reach set: its apply_at and its deadline have no code.
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        before,
+        "set",
+        "radio",
+        &json!({"frequency_hz": 869_525_000, "confirm_s": 120, "dry_run": false}),
+    );
+    assert_eq!(answered(&w), unavailable, "a reach set");
+    assert!(w.acts.is_empty() && w.out.puts.is_empty() && w.out.events.is_empty());
+    assert!(owner.state().pending.is_none(), "nothing pending");
+    // A dry run takes no change, so it states no time.
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        before,
+        "set",
+        "duty",
+        &json!({"fraction_ppm": 20000, "confirm_s": 10, "dry_run": true}),
+    );
+    assert_eq!(answered(&w).0, "value", "a dry run");
+    // A set without a window is taken.
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        before,
+        "set",
+        "duty",
+        &json!({"fraction_ppm": 20000, "dry_run": false}),
+    );
+    assert_eq!(answered(&w).0, "value", "a set without a window");
+    assert_eq!(
+        (w.acts.len(), w.out.puts.len(), w.out.events.len()),
+        (1, 1, 1)
+    );
+    // The clock set: a window is taken, never busy.
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        (epoch + 60) * 1000,
+        "set",
+        "duty",
+        &json!({"fraction_ppm": 30000, "confirm_s": 10, "dry_run": false}),
+    );
+    assert_eq!(
+        answered(&w).0,
+        "value",
+        "a window once the clock reads past the epoch"
+    );
+    assert!(owner.state().pending.is_some());
+}
+
+/// #1277, the far end: a deadline 2^32 s or more after the epoch has no
+/// code. The last second the epoch codes is taken; one past it is
+/// refused, a `set` and an `extend` alike, and an `extend` refused leaves
+/// the deadline where it was, the undo coming at it.
+#[test]
+fn a_deadline_past_the_epochs_32_bits_is_refused_set_and_extend() {
+    let doc = read_json(&dir().join("v2/lifecycle.json"));
+    let setup = doc["cases"][0]["setup"].clone();
+    assert_eq!(setup["epoch"], json!(0));
+    let last = i64::from(u32::MAX);
+    let unavailable = (String::from("unavailable"), Some(String::from("config")));
+
+    // A deadline at 2^32 s: refused.
+    let mut runs = Runs::of(&setup);
+    let (mut owner, _) = owner_under(rfcfg_interface(), &setup, &mut runs);
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        (last - 9) * 1000,
+        "set",
+        "duty",
+        &json!({"fraction_ppm": 20000, "confirm_s": 10, "dry_run": false}),
+    );
+    assert_eq!(answered(&w), unavailable, "a deadline at 2^32 s");
+    assert!(w.acts.is_empty() && w.out.puts.is_empty());
+    // At 2^32 - 1 s: the last second coded, taken.
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        (last - 10) * 1000,
+        "set",
+        "duty",
+        &json!({"fraction_ppm": 20000, "confirm_s": 10, "dry_run": false}),
+    );
+    assert_eq!(answered(&w).0, "value", "a deadline at 2^32 - 1 s");
+    let p = owner.state().pending.expect("pending");
+    assert_eq!(p.deadline, last * 1000);
+
+    // An extend past the end: refused, the deadline kept, the undo at it.
+    let mut runs = Runs::of(&setup);
+    let (mut owner, _) = owner_under(rfcfg_interface(), &setup, &mut runs);
+    let t = (last - 100) * 1000;
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        t,
+        "set",
+        "duty",
+        &json!({"fraction_ppm": 20000, "confirm_s": 10, "dry_run": false}),
+    );
+    assert_eq!(answered(&w).0, "value");
+    let p = owner.state().pending.expect("pending");
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        t + 1000,
+        "extend",
+        "",
+        &json!({"token": p.token, "confirm_s": 200}),
+    );
+    assert_eq!(answered(&w), unavailable, "an extend past 2^32 s");
+    assert!(w.out.puts.is_empty());
+    assert_eq!(owner.state().pending.expect("pending").deadline, p.deadline);
+    let deadline = Time::from_millis(p.deadline);
+    assert_eq!(owner.next_due(), Some(deadline));
+    let mut wrote = Wrote::default();
+    let s = owner.due(deadline, &mut runs).expect("the undo is due");
+    drive(
+        &mut owner,
+        deadline,
+        s,
+        &mut VecDeque::new(),
+        &mut runs,
+        &mut wrote,
+    );
+    assert_eq!(wrote.acts, ["undo"]);
+    assert_eq!(wrote.out.puts.len(), 1, "the record put, nothing pending");
+    assert!(owner.state().pending.is_none());
+}

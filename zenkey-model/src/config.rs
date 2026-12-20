@@ -1649,7 +1649,8 @@ fn check_rows(
 /// Checks a `set` as §2.5 orders it: the request's own type (row 0), an act
 /// in flight (row 1), then rows 3 to 11. Row 2, an idempotency key the owner
 /// holds, needs the keys, and rows 12 to 14 the rate, the deadline and the
-/// device: [`Owner::set`] adds them. A tool runs this against a view before
+/// device, and `config.v2`'s row 15, before 14, the owner's clock (a time
+/// with no code, under [`Owner::coded_from`]): [`Owner::set`] adds them. A tool runs this against a view before
 /// it sends (§2.5, "A caller that checks first").
 ///
 /// # Errors
@@ -2173,6 +2174,9 @@ pub struct Owner {
     flight: Option<Flight>,
     desired: Option<DesiredReport>,
     whole_seconds: bool,
+    /// The deployment epoch, in seconds, under which every deadline and
+    /// `apply_at` this owner states must have a code ([`Owner::coded_from`]).
+    coded_from: Option<i64>,
 }
 
 fn key(g: &str, p: &str) -> Key {
@@ -2331,6 +2335,7 @@ impl Owner {
             flight: None,
             desired: None,
             whole_seconds: false,
+            coded_from: None,
         })
     }
 
@@ -2342,6 +2347,39 @@ impl Owner {
     pub fn whole_seconds(mut self) -> Self {
         self.whole_seconds = true;
         self
+    }
+
+    /// The owner refusing a change whose deadline or `apply_at` would have
+    /// no code under the deployment epoch `epoch`, in seconds (core §7.6:
+    /// before the epoch, or 2^32 s or more after it): `unavailable`, cause
+    /// `config`, before the device sees anything and with nothing taken
+    /// (`config.v2` §2.8, "A time with no code", and §2.5's row 15). A
+    /// `set` without a window states no time, and is taken, unless it
+    /// joins a change on a `reach` group: a join states its `apply_at`.
+    /// [`v2::Owner`] runs this owner under its epoch. `config.v1`'s times are
+    /// RFC 3339 text, which bounds none.
+    #[must_use]
+    pub fn coded_from(mut self, epoch: i64) -> Self {
+        self.coded_from = Some(epoch);
+        self
+    }
+
+    /// `unavailable` for a time `t` this owner would state as `what`, when
+    /// it has no code under [`Owner::coded_from`]'s epoch.
+    fn uncoded(&self, t: Time, what: &str) -> Option<Refusal> {
+        let epoch = self.coded_from?;
+        (!v2::coded(t, epoch)).then(|| {
+            Refusal::new(
+                Code::Unavailable,
+                None,
+                format!(
+                    "the owner's clock leaves this change's {what} ({} ms since the Unix \
+                     epoch) with no code under the deployment epoch {epoch} s: a change with a \
+                     window, or a join on a reach group, is refused until the clock is set",
+                    t.millis()
+                ),
+            )
+        })
     }
 
     /// An instant this owner states: rounded up under
@@ -2389,6 +2427,7 @@ impl Owner {
         })
         .expect("a start that succeeded once succeeds again");
         next.whole_seconds = self.whole_seconds;
+        next.coded_from = self.coded_from;
         next
     }
 
@@ -2945,6 +2984,14 @@ impl Owner {
         }
         match a.class {
             Class::Hot => {
+                if let Some(cs) = req.confirm_s
+                    && let Some(r) = self.uncoded(
+                        self.stated(deadline(now, window(cs, self.floor_s))),
+                        "deadline",
+                    )
+                {
+                    return refuse(r);
+                }
                 self.flight = Some(Flight::Set {
                     group: group.to_owned(),
                     request: req.clone(),
@@ -2965,6 +3012,9 @@ impl Owner {
                         return refuse(Refusal::busy(
                             "this group could not apply before the pending change's deadline; extend the change first",
                         ));
+                    }
+                    if let Some(r) = self.uncoded(apply_at, "apply_at") {
+                        return refuse(r);
                     }
                     let mut ch = self.pending.take().expect("a join has a pending change");
                     self.record(&mut ch.edits, group, &a.values, false);
@@ -2988,8 +3038,14 @@ impl Owner {
                     })
                 } else {
                     let w = window(req.confirm_s.expect("row 10: a window"), self.floor_s);
-                    let token = self.mint();
                     let deadline = self.stated(deadline(now, w));
+                    if let Some(r) = self
+                        .uncoded(apply_at, "apply_at")
+                        .or_else(|| self.uncoded(deadline, "deadline"))
+                    {
+                        return refuse(r);
+                    }
+                    let token = self.mint();
                     let mut edits = BTreeMap::new();
                     self.record(&mut edits, group, &a.values, false);
                     self.pending = Some(Change {
@@ -3047,6 +3103,12 @@ impl Owner {
         }
         let w = window(req.confirm_s.expect("validated: a window"), self.floor_s);
         let at = self.stated(deadline(now, w));
+        if let Some(r) = self.uncoded(at, "deadline") {
+            return Step::Done(Done {
+                reply: Some(Err(r)),
+                events: Vec::new(),
+            });
+        }
         if let Some(ch) = self.pending.as_mut() {
             ch.deadline = at;
         }
