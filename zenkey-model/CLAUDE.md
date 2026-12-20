@@ -493,9 +493,13 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   stated, `now` plus the wall clock's lead set before each call
   (`set_wall_offset`, carried by `restart`; `v2::Owner::set_wall_offset`
   forwards it), rounded up under `whole_seconds` and acted on at that
-  instant less the lead. `deadline()` and `apply_at()` are the stated
+  instant less the lead. A pending change states every instant under the
+  lead it started with (`Change::offset`): a join's `apply_at` and an
+  extend's deadline too, so a reply never mixes two clocks and a jitter
+  of the lead moves nothing. `deadline()` and `apply_at()` are the stated
   ones. The lead is 0 unless set, so the fixtures, which read one clock,
-  run as before; `a_step_of_the_wall_clock_moves_no_window` pins it.
+  run as before; `a_step_of_the_wall_clock_moves_no_window` and
+  `a_change_states_every_instant_on_one_clock` pin it.
   Since text 0.8 (#1236) a parameter may be `ParamKind::Text { max_bytes
   }`, core 0.124's `text` field: `ParamKind::v1` maps it to `config::Kind::
   Text { max_bytes: Some(n) }`, whose bound is `#[serde(skip)]` (config.v1's

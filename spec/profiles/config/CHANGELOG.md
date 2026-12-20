@@ -67,8 +67,12 @@ its clock.
 window, the 300 s a key is held and the hour of the rate as time
 elapsed, on a clock that a step of its time does not move. After a step,
 the owner acts when the window has elapsed, not at the instant it
-stated. A time stated before the step is off by the step; one stated
-after it is on the stepped clock. `config.v1` 0.15 §2.8 says the same.
+stated. An owner MUST state every time of a pending change on its clock
+as it read when the change started, a join's `apply_at` and an extend's
+deadline too, so each is off by a step while the change is pending. A
+change started after the step is on the stepped clock. A join's
+`apply_at` stated on the stepped clock would follow a step forward, past
+the deadline beside it. `config.v1` 0.15 §2.8 says the same.
 
 **Deliberately not changed.**
 - **No unknown time.** The record's `time` fields have no unknown code,
@@ -93,7 +97,9 @@ after it is on the stepped clock. `config.v1` 0.15 §2.8 says the same.
 the owner started, and gives the model the wall clock's lead before each
 call (`v2::Owner::set_wall_offset`). `Configuration::simulate_step` steps
 the wall clock alone, and `zenkey/tests/profile_config_v2.rs` steps it an
-hour forward and an hour back across a pending change.
+hour forward and an hour back across a pending change. The model's
+`a_change_states_every_instant_on_one_clock` joins and extends across a
+step.
 
 ## 0.15 — 2026-12-20: a step of the owner's clock moves no window (#1278)
 
@@ -112,9 +118,14 @@ After a step back by X, it undid a change that cut the only link X late.
 - **The 300 s a key is held (§2.14) and the hour of the rate (§2.17)**
   are counted so too. A step would otherwise forget a key at once, or
   hold one for an hour.
-- **What a stated instant means after a step.** A `deadline` or an
-  `apply_at` stated before the step is off by the step. One stated
-  after it is on the stepped clock.
+- **An owner MUST state every instant of a pending change on its clock
+  as it read when the change started.** That holds for the `apply_at` of
+  a reach group that joins it (§2.7), and for a deadline an `extend`
+  moves (§2.10). So each is off by a step while the change is pending,
+  and a reply states an `apply_at` before the deadline beside it, as
+  §2.9 requires. A join's `apply_at` stated on the stepped clock would
+  follow a step forward, past the deadline beside it. A change started
+  after the step is stated on the stepped clock.
 - **A caller** that counts its margin from the reply's arrival, as "A
   caller on another clock" says, is not misled.
 
@@ -128,12 +139,15 @@ After a step back by X, it undid a change that cut the only link X late.
 
 **The reference.** `zenkey_model::config::Owner` keeps each deadline and
 `apply_at` twice: on the clock its `now` reads, which it acts on, and as
-stated, `now` plus the wall clock's lead (`Owner::set_wall_offset`).
+stated, `now` plus the wall clock's lead when the change started
+(`Owner::set_wall_offset`).
 `zenkey::config_v1` counts `now` on the time elapsed since the owner
 started and sets the lead before each call.
 `Configuration::simulate_step` steps the wall clock alone, and
 `zenkey/tests/profile_config.rs` steps it an hour forward and an hour
-back across a pending change.
+back across a pending change. The model's
+`a_change_states_every_instant_on_one_clock` joins and extends across a
+step.
 
 ## Scenarios — 2026-11-28: editorial: §6 at the floor, and a copy of the contract with a short horizon for §1 and §14, no keyword changed (#1151)
 

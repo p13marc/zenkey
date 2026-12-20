@@ -13968,25 +13968,32 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
     # An owner's clocks are a runtime's, so no fixture moved: the pin is the
     # texts' sentences and the window fixtures' counts, unchanged.
     out.append(("config.v1 0.15 and config.v2 0.9 §2.8 (#1278): an owner counts each window, a key's 300 s and "
-                "the rate's hour as time elapsed, so a step of its clock moves none, and an instant stated before "
-                "the step is off by it; no fixture of its own: v2/window.json 15 cases, v2/lifecycle.json 19 "
-                "sequences (#1277's two among them)",
+                "the rate's hour as time elapsed, so a step of its clock moves none, and states every instant of a "
+                "pending change, a join's apply_at and an extend's deadline too, on its clock as it read when the "
+                "change started; no fixture of its own: v2/window.json 15 cases, v2/lifecycle.json 19 sequences "
+                "(#1277's two among them)",
                 [len(win["cases"]), len(life["cases"])]
                 + missing(v1t, "- **A step of the owner's clock.** A node that sets its time after it starts, from "
                                "GPS, NTP or its network, steps its clock. An owner MUST count each window as time "
                                "elapsed, on a clock that such a step does not move.",
-                          "The 300 s a key is held (§2.14) and the hour of the rate (§2.17) are counted so too. A "
-                          "`deadline` or an `apply_at` stated before the step is off by the step. One stated after "
-                          "it is on the stepped clock.")
+                          "The 300 s a key is held (§2.14) and the hour of the rate (§2.17) are counted so too. An "
+                          "owner MUST state every instant of a pending change on its clock as it read when the "
+                          "change started. That holds for the `apply_at` of a reach group that joins it (§2.7) and "
+                          "for a deadline an `extend` moves (§2.10).",
+                          "A change started after the step is stated on the stepped clock.")
                 + missing(v2, "- **A step of the owner's clock.** An owner MUST count each window, the 300 s a key "
                               "is held and the hour of the rate as time elapsed, on a clock that a step of its time "
                               "does not move.",
-                          "A time stated before the step is off by the step. One stated after it is on the stepped "
+                          "An owner MUST state every time of a pending change on its clock as it read when the "
+                          "change started, a join's `apply_at` and an extend's deadline too. So each is off by a "
+                          "step while the change is pending. A change started after the step is on the stepped "
                           "clock.")
                 + missing(log, "## config.v2 0.9 — 2026-12-20: a change whose deadline or `apply_at` the epoch "
                                "cannot code is refused `unavailable` (#1277), and a step of the owner's clock moves "
                                "no window (#1278)",
-                          "## 0.15 — 2026-12-20: a step of the owner's clock moves no window (#1278)"),
+                          "## 0.15 — 2026-12-20: a step of the owner's clock moves no window (#1278)",
+                          "- **An owner MUST state every instant of a pending change on its clock as it read when "
+                          "the change started.**"),
                 [15, 19]))
     return out
 
