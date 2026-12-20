@@ -35,13 +35,20 @@ its members.
   said "the later of".
 - **S2**'s snapshot time is read as a last confirmation is, where it
   said minted.
+- **A per-key reply** of a member with a horizon carries its mutation's
+  Zenoh timestamp, as S2 already said, never its last confirmation. The
+  text says so beside the last confirmation. Such a member is a state
+  of a contract that uses `freshness.v2` and `redundancy.v1`, or a
+  metric resource (§4.2). The reference had carried the confirmation
+  there. Read from the clock, it would give a reply after a step back
+  an earlier timestamp than one before, under the same id.
 - **On a session with timestamping**, `Session::new_timestamp()` is the
   HLC, which never goes back either. The text says so.
 
 **Deliberately not changed.**
 - **What a sample carries as a Zenoh timestamp** is still minted, the
-  monotone rule unchanged. A frame's time and an event's were the
-  clock's already.
+  monotone rule unchanged, a per-key reply's among them. A frame's time
+  and an event's were the clock's already.
 - **No format.** A time has the same bits, and no fixture moves.
 - **No rule is added.** RULES.md lists 324 rules still.
 
@@ -50,7 +57,11 @@ its members.
 steps back an hour. Its next heartbeat's time, a GET's snapshot time and
 the member's last confirmation, from a heartbeat and from a put, each
 read an hour behind the wall clock. Before, the heartbeat's time read
-the wall clock.
+the wall clock. Its
+`a_per_key_reply_carries_its_mutations_timestamp_across_a_step_back`: a
+governed member's per-key reply after the step, and after a put, carries
+its put's Zenoh timestamp, later than the reply's before the step. With
+the confirmation as its timestamp, it read an hour earlier.
 
 ## 0.127 — 2026-12-14: Appendix C and E index `scope/` and `envelope/tags.json` (#1240)
 

@@ -4555,7 +4555,7 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
     fv2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", fv2)
     out.append(("core 0.128 or later, with its entry, and freshness.v2 0.17 or later: a collection's times are the "
                 "owner's clock as it reads it, not minted, so a step back of its clock reads behind the time before; "
-                "a reader orders heartbeats by seq; no rule added, the index's 324 as before",
+                "a reader orders heartbeats by seq; a per-key reply carries its mutation's timestamp; no rule added, the index's 324 as before",
                 [at is not None and _at_least(at.group(1), "0.128"),
                  any(line.startswith("## 0.128 ") and "#1279" in line for line in log),
                  fv2_at is not None and _at_least(fv2_at.group(1), "0.17"),
@@ -4564,7 +4564,9 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                 "then, `Session::new_timestamp()`, and no sample carries one as a Zenoh timestamp.",
                           "A reader orders two heartbeats on one key by their seqs (\"Streams\", above), never by "
                           "their times.",
-                          "More recent is by when the owner made them, whatever their times read.")
+                          "More recent is by when the owner made them, whatever their times read.",
+                          "**A per-key reply** of such a member carries its mutation's Zenoh timestamp, minted "
+                          "(S2), never its last confirmation.")
                 + missing(fv2, "It is the clock's reading then, to the millisecond, and is not minted (core §4.3, "
                                "\"A collection's times\")."),
                 [True, True, True, 324]))

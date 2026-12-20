@@ -842,20 +842,15 @@ struct Entry {
     at: Instant,
     /// A `freshness.v2` member's last confirmation (v2 §2.4): the more
     /// recent of its last mutation and the last heartbeat that vouched for
-    /// it, which its replies carry in place of the mutation's Zenoh
-    /// timestamp (S2, core §4.3's table). `None` for any other. Beside the
-    /// clock's reading, the instant it was made: more recent is by when
-    /// the owner made it, whatever the clock read (core §4.3, "A
-    /// collection's times", #1279), so a clock stepped back confirms
-    /// behind the last confirmation.
+    /// it, which a snapshot's entry carries as its conf (core §7.5). `None`
+    /// for any other. Beside the clock's reading, the instant it was made:
+    /// more recent is by when the owner made it, whatever the clock read
+    /// (core §4.3, "A collection's times", #1279), so a clock stepped back
+    /// confirms behind the last confirmation. No reply carries it as a
+    /// Zenoh timestamp: a per-key reply carries the mutation's, minted
+    /// (S2). Read from the clock, it would order a reply after a step back
+    /// before one from earlier.
     confirmed: Option<(Timestamp, Instant)>,
-}
-
-impl Entry {
-    /// The Zenoh timestamp its replies carry (S2).
-    fn reply_time(&self) -> Option<Timestamp> {
-        self.confirmed.map(|(t, _)| t).or(self.stamped.time)
-    }
 }
 
 /// One covered interface's collections, as its heartbeats read them
@@ -1144,8 +1139,9 @@ impl Store {
 
     /// A heartbeat put at `at`, its time read at the instant `read`,
     /// vouched for `vouched`: each member still holding the stamp it was
-    /// vouched for at is confirmed then, and its replies carry `at`
-    /// (`freshness.v2` §2.4, S2), unless a put confirmed it after `read`.
+    /// vouched for at is confirmed then, and its snapshot entries carry
+    /// `at` as their conf (`freshness.v2` §2.4, core §7.5), unless a put
+    /// confirmed it after `read`.
     /// `at` replaces a confirmation that reads later: the owner's clock
     /// stepped back (core §4.3, "A collection's times", #1279).
     pub(crate) fn confirm(&self, vouched: &Vouched, at: Timestamp, read: Instant) {
@@ -1420,12 +1416,12 @@ impl Store {
                     .reply(key.clone(), bytes.clone())
                     .encoding(enc.clone())
                     .attachment(e.attachment.clone())
-                    .timestamp(e.reply_time())
+                    .timestamp(e.stamped.time)
                     .wait(),
                 None => q
                     .reply_del(key.clone())
                     .attachment(e.stamped.delete_attachment())
-                    .timestamp(e.reply_time())
+                    .timestamp(e.stamped.time)
                     .wait(),
             };
         }
@@ -1905,11 +1901,12 @@ impl StateWriter {
         minted
     }
 
-    /// The Zenoh timestamp a covered member's replies carry from a
-    /// mutation stamped so (`freshness.v2` §2.4, S2): the mutation's own
-    /// where it set one, else the owner's clock now, as it reads it, not
-    /// minted (core §4.3, "A collection's times", #1279). `None` for a
-    /// member no heartbeat covers, whose replies carry the mutation's.
+    /// A covered member's last confirmation from a mutation stamped so
+    /// (`freshness.v2` §2.4): the mutation's own Zenoh timestamp where it
+    /// set one, else the owner's clock now, as it reads it, not minted
+    /// (core §4.3, "A collection's times", #1279). `None` for a member no
+    /// heartbeat covers. Its snapshot entries carry it, never a reply's
+    /// Zenoh timestamp, which is the mutation's (S2).
     fn confirmed_at(&self, stamped: &Stamped) -> Option<Timestamp> {
         self.covered
             .then(|| stamped.time.unwrap_or_else(|| self.minter.now()))

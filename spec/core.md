@@ -1814,6 +1814,11 @@ time a profile reads (the table below).
       - **The last confirmation** is the more recent of the member's
         last put and the last heartbeat that vouched for it. More recent
         is by when the owner made them, whatever their times read.
+      - **A per-key reply** of such a member carries its mutation's
+        Zenoh timestamp, minted (S2), never its last confirmation. Read
+        from the clock, a reply after a step back would order before one
+        from earlier, and a storage that orders by it would keep the
+        older value.
       - **On a session with timestamping** (§8.2),
         `Session::new_timestamp()` is the session's HLC, which never goes
         back either. There a step back holds these times until the clock

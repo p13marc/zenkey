@@ -1295,6 +1295,109 @@ async fn a_collections_times_follow_the_owners_clock_back() {
     o.svc.close().await.unwrap();
 }
 
+/// #1279's review (core S2, §4.3's "A collection's times"): a per-key
+/// reply carries its mutation's Zenoh timestamp, minted, never the
+/// member's last confirmation, which is the owner's clock as it reads it.
+/// `beacon-governed.v2`'s `status` is a per-key resource with a horizon
+/// (core §4.2: its contract uses `redundancy.v1`). Its owner's clock steps
+/// back an hour, and it puts again, the heartbeats vouching for the new
+/// value at their times, an hour back. A GET's reply then carries a Zenoh
+/// timestamp later than the one before the step: a consumer or a storage
+/// that orders by it keeps the newer value.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_per_key_reply_carries_its_mutations_timestamp_across_a_step_back() {
+    use zenoh::query::{ConsolidationMode, QueryTarget, Reply};
+    const KEY: &str = "zk2/lab/candidate/freshness.v2/stream/heartbeat/beacon.v2";
+    const STATUS_OF: &str = "zk2/lab/candidate/beacon.v2/state/status";
+    let (_r1, ep) = router(None).await;
+    let hs = client(&ep).await;
+    let gs = client(&ep).await;
+    let governed = contract("beacon-governed.v2");
+    let (_h, beats) = heartbeats_of(&hs, KEY, Layout::of(&governed)).await;
+    let (claim, watch, read) = (
+        stamping(&ep).await,
+        stamping(&ep).await,
+        stamping(&ep).await,
+    );
+    let mut b = ServiceBuilder::new(&claim, config("lab/candidate"));
+    b.implement(zenkey::Implementation::new(governed)).unwrap();
+    let status = b
+        .declare_state_writer(&beacon(), STATUS, &Bindings::new())
+        .await
+        .unwrap();
+    let red = b
+        .redundancy(RedundancyStartup::new(read).with_watch(watch))
+        .unwrap();
+    let svc = b.start().await.unwrap();
+    tokio::time::timeout(SETTLE, red.until(&beacon(), Role::Serving))
+        .await
+        .expect("the candidate serves");
+    // The one reply on `status`, and its Zenoh timestamp.
+    let reply_time = || async {
+        let rx = gs
+            .get(STATUS_OF)
+            .target(QueryTarget::All)
+            .consolidation(ConsolidationMode::None)
+            .timeout(T)
+            .with(flume::unbounded::<Reply>())
+            .await
+            .unwrap();
+        let mut got = Vec::new();
+        while let Ok(r) = rx.recv_async().await {
+            if let Ok(s) = r.result() {
+                got.push(*s.timestamp().expect("a per-key reply's Zenoh timestamp"));
+            }
+        }
+        assert_eq!(got.len(), 1, "one reply per key: {got:?}");
+        got[0]
+    };
+    let section = |b: &Beat| b.hb.sections[0].clone().expect("status's section");
+    let vouched_for = |put: Instant, stamp: Stamp| {
+        let beats = Arc::clone(&beats);
+        async move {
+            beats_after(&beats, put + JITTER)
+                .iter()
+                .filter(|b| {
+                    let s = section(b);
+                    s.members == (Members::One { vouched: true })
+                        && s.digest == Digest::of([(STATUS_OF, stamp)])
+                })
+                .count()
+                >= 2
+        }
+    };
+
+    // `up`, vouched for by two heartbeats, then its reply.
+    let put = Instant::now();
+    let up = status.put("up").await.unwrap();
+    eventually("two heartbeats vouch for `up`", || {
+        vouched_for(put, up.stamp)
+    })
+    .await;
+    let before = reply_time().await;
+
+    // The step back; `down`, vouched for by two heartbeats at their times,
+    // an hour behind the confirmations before the step.
+    svc.minter().simulate_offset(-3_600_000);
+    let put = Instant::now();
+    let down = status.put("down").await.unwrap();
+    eventually("two heartbeats vouch for `down`", || {
+        vouched_for(put, down.stamp)
+    })
+    .await;
+    let after = reply_time().await;
+    assert!(
+        after.get_time() > before.get_time(),
+        "a reply after the step, {after}, carries a Zenoh timestamp later than one before it, {before}"
+    );
+    assert_eq!(
+        Some(after),
+        down.time,
+        "the reply carries its mutation's Zenoh timestamp (S2)"
+    );
+    svc.close().await.unwrap();
+}
+
 // --- §8: an owner heartbeat (#1110's H3) ------------------------------------
 
 use zenkey::consumer::{HeartbeatRead, HeartbeatSection};
