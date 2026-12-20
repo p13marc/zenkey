@@ -2067,3 +2067,169 @@ async fn s15_a_clock_before_the_epoch() {
         clock[0]
     );
 }
+
+/// #1277 with #1278: a unit that boots before its catalog's epoch and is
+/// then stepped past it, by GPS say, takes a window at once. Row 15 reads
+/// the time the owner would state, on the wall clock, not the time elapsed
+/// since the start, which the step does not move. The step is
+/// [`Configuration::simulate_step`], which moves the wall clock alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_clock_stepped_past_the_epoch_takes_a_window() {
+    use zenkey::model::catalog::Catalog;
+    let bus = bus().await;
+    let host = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let e = i64::try_from(host.as_secs()).unwrap() + 86_400;
+    let startup = rf(true);
+    let device = Arc::new(SimDevice::new_v2(&startup));
+    let mut b = ServiceBuilder::new(&bus.owner, config(RF0));
+    b.catalog(Catalog::new(e).unwrap()).unwrap();
+    b.implement(Implementation::new((*contract()).clone()))
+        .unwrap();
+    let cfg = b
+        .config_v2(startup, Arc::clone(&device) as Arc<dyn config_v2::Device>)
+        .await
+        .unwrap();
+    let svc = b.start().await.unwrap();
+    present(&bus.c, RF0).await;
+
+    let window = json!({"fraction_ppm": 20000, "confirm_s": 10});
+    let q = set(&bus.c, RF0, "duty", window.clone(), "r1").await;
+    assert_eq!(refusal(&q).code, "unavailable", "before the step");
+
+    let shift = Duration::from_secs(2 * 86_400);
+    cfg.simulate_step(i64::try_from(shift.as_millis()).unwrap());
+    let asked = SystemTime::now() + shift;
+    let r = set(&bus.c, RF0, "duty", window, "r2").await;
+    let answered = SystemTime::now() + shift;
+    let p = record(&r)
+        .pending
+        .expect("a window, once the clock is stepped");
+    assert!(p.applied, "a hot group, applied");
+    // The reply was read under 0: its deadline counts from E.
+    assert!(
+        rounded_from(
+            at_ms(p.deadline + e * 1000),
+            asked,
+            answered,
+            Duration::from_secs(10)
+        ),
+        "the deadline is stated on the stepped clock"
+    );
+    svc.close().await.unwrap();
+}
+
+/// An hour's step of a clock: the owner's wall clock, in milliseconds.
+const HOUR: i64 = 3_600_000;
+
+/// A forward step of the owner's wall clock moves no window (config.v2
+/// §2.8, #1278), as on a node that sets its time from GPS, NTP or its
+/// network after it starts. The owner is stepped an hour forward while a
+/// reach change waits for its `apply_at`: the retry is still answered from
+/// the key held, the change applies and is confirmed, and its deadline
+/// stays as stated, off by the step. A change made after the step states
+/// its deadline on the stepped clock.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_forward_clock_step_moves_no_window() {
+    let bus = bus().await;
+    let s = recorder(&bus.s, RF0).await;
+    let rf0 = rf_fresh(&bus.owner, RF0, true).await;
+    present(&bus.c, RF0).await;
+
+    // 1. The step, while radio waits for its apply_at.
+    let body = json!({"frequency_hz": 869525000, "confirm_s": 30, "idempotency_key": 1278});
+    let first = set(&bus.c, RF0, "radio", body.clone(), "r1").await;
+    let armed = record(&first).pending.expect("pending");
+    rf0.cfg.simulate_step(HOUR);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let ended: Vec<Ending> = s.events().iter().map(|e| e.2.outcome).collect();
+    assert!(ended.is_empty(), "no change ended by the step: {ended:?}");
+    let again = set(&bus.c, RF0, "radio", body, "r1b").await;
+    assert_eq!(value(&again).1, value(&first).1, "the key is still held");
+
+    // 2. Applied at its apply_at, and confirmed.
+    s.until("the applied record", |s| {
+        s.last()
+            .is_some_and(|r| r.pending.as_ref().is_some_and(|p| p.applied))
+    })
+    .await;
+    let applied = s.last().unwrap().pending.unwrap();
+    assert_eq!(
+        (applied.token, applied.deadline),
+        (armed.token, armed.deadline),
+        "the deadline as it was stated"
+    );
+    let ok = control(&bus.c, RF0, config_v2::CONFIRM, armed.token, None, "r2").await;
+    assert_eq!(record(&ok).pending, None);
+    s.until("the confirmed event", |s| !s.events().is_empty())
+        .await;
+    assert_eq!(s.events()[0].2.outcome, Ending::Confirmed);
+
+    // 3. A change after the step states its deadline on the stepped clock.
+    let stepped = |t: SystemTime| t + Duration::from_millis(HOUR.unsigned_abs());
+    let asked = SystemTime::now();
+    let r = set(
+        &bus.c,
+        RF0,
+        "duty",
+        json!({"fraction_ppm": 30000, "confirm_s": 20}),
+        "r3",
+    )
+    .await;
+    let answered = SystemTime::now();
+    let p = record(&r).pending.expect("a hot change with a window");
+    assert!(
+        rounded_from(
+            at_ms(p.deadline),
+            stepped(asked),
+            stepped(answered),
+            Duration::from_secs(20)
+        ),
+        "{} on the stepped clock",
+        p.deadline
+    );
+    rf0.svc.close().await.unwrap();
+}
+
+/// A backward step of the owner's wall clock moves no window (config.v2
+/// §2.8, #1278): the owner is stepped an hour back with a hot change
+/// applied, and undoes it once its window has passed, not an hour later.
+/// The window passing is [`Configuration::simulate_offset`], which moves
+/// the time counted as well as the wall clock.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_backward_clock_step_moves_no_window() {
+    let bus = bus().await;
+    let s = recorder(&bus.s, RF0).await;
+    let rf0 = rf_fresh(&bus.owner, RF0, true).await;
+    present(&bus.c, RF0).await;
+    let r = set(
+        &bus.c,
+        RF0,
+        "duty",
+        json!({"fraction_ppm": 30000, "confirm_s": 10}),
+        "r1",
+    )
+    .await;
+    let p = record(&r).pending.expect("a hot change with a window");
+    rf0.cfg.simulate_step(-HOUR);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(s.events().is_empty(), "nothing ended by the step");
+    rf0.cfg.simulate_offset(11_000);
+    s.until("the rolled-back event", |s| !s.events().is_empty())
+        .await;
+    let events = s.events();
+    assert_eq!(
+        (events.len(), events[0].2.outcome, events[0].2.token),
+        (1, Ending::RolledBack, p.token)
+    );
+    assert_eq!(rf0.device.holds("duty", "fraction_ppm"), int(10_000));
+    let stated: Vec<i64> = s
+        .records()
+        .iter()
+        .filter_map(|r| r.state.pending.as_ref().map(|p| p.deadline))
+        .collect();
+    assert!(
+        !stated.is_empty() && stated.iter().all(|d| *d == p.deadline),
+        "every record states the deadline as it was stated: {stated:?}"
+    );
+    rf0.svc.close().await.unwrap();
+}

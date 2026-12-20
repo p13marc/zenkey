@@ -1571,3 +1571,58 @@ fn a_deadline_past_the_epochs_32_bits_is_refused_set_and_extend() {
     assert_eq!(wrote.out.puts.len(), 1, "the record put, nothing pending");
     assert!(owner.state().pending.is_none());
 }
+
+/// #1277 with #1278: row 15 asks whether the time the owner would state
+/// has a code, and the owner states its times on the wall clock, its
+/// `now` plus the wall offset (`v2::Owner::set_wall_offset`). A unit that
+/// boots a day before the epoch and is stepped past it by GPS keeps
+/// counting `now` from its boot, so a window is taken once the wall clock
+/// is past the epoch, whatever `now` reads; stepped back before it, a
+/// window is refused though `now` reads past it.
+#[test]
+fn row_15_reads_the_time_stated_on_the_wall_clock() {
+    let doc = read_json(&dir().join("v2/lifecycle.json"));
+    let mut setup = doc["cases"][0]["setup"].clone();
+    let epoch: i64 = 1_767_225_600;
+    setup["epoch"] = json!(epoch);
+    let day = 86_400_000;
+    let unavailable = (String::from("unavailable"), Some(String::from("config")));
+    let hot = json!({"fraction_ppm": 20000, "confirm_s": 10, "dry_run": false});
+    let reach = json!({"frequency_hz": 869_525_000, "confirm_s": 120, "dry_run": false});
+
+    // Booted a day before the epoch, then stepped two days on.
+    let mut runs = Runs::of(&setup);
+    let (mut owner, _) = owner_under(rfcfg_interface(), &setup, &mut runs);
+    let before = (epoch - 86_400) * 1000;
+    let w = call_at(&mut owner, &mut runs, before, "set", "duty", &hot);
+    assert_eq!(answered(&w), unavailable, "before the step");
+    owner.set_wall_offset(2 * day);
+    let w = call_at(&mut owner, &mut runs, before + 1000, "set", "duty", &hot);
+    assert_eq!(answered(&w).0, "value", "a hot window after the step");
+    let p = owner.state().pending.expect("pending");
+    assert_eq!(
+        p.deadline,
+        before + 1000 + 2 * day + 10_000,
+        "stated on the stepped clock"
+    );
+    // A reach set, on an owner stepped so before its first call.
+    let mut runs = Runs::of(&setup);
+    let (mut owner, _) = owner_under(rfcfg_interface(), &setup, &mut runs);
+    owner.set_wall_offset(2 * day);
+    let w = call_at(&mut owner, &mut runs, before, "set", "radio", &reach);
+    assert_eq!(answered(&w).0, "value", "a reach window after the step");
+    assert!(owner.state().pending.is_some_and(|p| p.apply_at.is_some()));
+
+    // Booted a day after the epoch, then stepped two days back.
+    let mut runs = Runs::of(&setup);
+    let (mut owner, _) = owner_under(rfcfg_interface(), &setup, &mut runs);
+    let after = (epoch + 86_400) * 1000;
+    owner.set_wall_offset(-2 * day);
+    let w = call_at(&mut owner, &mut runs, after, "set", "duty", &hot);
+    assert_eq!(
+        answered(&w),
+        unavailable,
+        "a window stepped before the epoch"
+    );
+    assert!(w.acts.is_empty() && w.out.puts.is_empty());
+}

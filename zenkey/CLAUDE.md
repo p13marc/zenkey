@@ -355,7 +355,14 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `Device` (apply, undo, persist; async, fallible, run on a task of its
   own), serves the five operations, puts the view and the status before
   the tokens and after every step that moves them, runs the deadline timer
-  at `Owner::next_due`, and converges desired state; a restart is a new
+  at `Owner::next_due`, and converges desired state; its clock
+  (`config_v1::OwnerClock`, `config_v2`'s too) counts every window on the
+  time elapsed since the start and sets the model's wall offset before
+  each call, so a step of the system clock moves no window (#1278):
+  `simulate_offset` moves both clocks, as time passing would,
+  `simulate_step` the wall clock alone, and both suites'
+  `a_{forward,backward}_clock_step_moves_no_window` step it across a
+  pending change; a restart is a new
   service from `Startup`, and `new_epoch` restarts it in place (§2.12,
   #1055): `Configuration::restarting` cancels a pending change, sends
   `Owner::restart_plan` to `Device::restore_startup` (by default refused)

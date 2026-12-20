@@ -603,6 +603,13 @@ impl Time {
         )
     }
 
+    /// This instant plus `ms` milliseconds (negative: earlier),
+    /// saturating.
+    #[must_use]
+    pub fn shifted(self, ms: i64) -> Self {
+        Self(self.0.saturating_add(ms))
+    }
+
     /// This instant plus `secs` seconds, saturating.
     #[must_use]
     pub fn plus_secs(self, secs: u64) -> Self {
@@ -2077,14 +2084,25 @@ struct EditRec {
 struct Wait {
     group: String,
     values: BTreeMap<String, Value>,
+    /// On the clock `now` reads, which counts the wait.
     apply_at: Time,
+    /// On the change's clock ([`Change::offset`]), as stated.
+    stated: Time,
 }
 
 #[derive(Debug, Clone)]
 struct Change {
     token: String,
     groups: Vec<String>,
+    /// On the clock `now` reads, which counts the window.
     deadline: Time,
+    /// On the change's clock ([`Change::offset`]), as stated.
+    stated: Time,
+    /// The wall offset when the change started ([`Owner::set_wall_offset`]):
+    /// every instant of the change is stated under it, a join's `apply_at`
+    /// and an extend's deadline too, so one reply states all of them on
+    /// one clock, and a step while it is pending moves none (§2.8).
+    offset: i64,
     call: Call,
     edits: BTreeMap<Key, EditRec>,
     waiting: Vec<Wait>,
@@ -2177,6 +2195,7 @@ pub struct Owner {
     /// The deployment epoch, in seconds, under which every deadline and
     /// `apply_at` this owner states must have a code ([`Owner::coded_from`]).
     coded_from: Option<i64>,
+    wall_offset: i64,
 }
 
 fn key(g: &str, p: &str) -> Key {
@@ -2336,6 +2355,7 @@ impl Owner {
             desired: None,
             whole_seconds: false,
             coded_from: None,
+            wall_offset: 0,
         })
     }
 
@@ -2392,6 +2412,48 @@ impl Owner {
         }
     }
 
+    /// The instant `t` on the clock `now` reads, as this owner acts on it
+    /// and as it states it: the stated one is `t` on the wall clock
+    /// ([`Owner::set_wall_offset`]), rounded up under
+    /// [`Owner::whole_seconds`], and the one acted on is the stated one
+    /// back on `now`'s clock, so the wait is never shorter than asked.
+    fn instant(&self, t: Time) -> (Time, Time) {
+        self.instant_under(t, self.wall_offset)
+    }
+
+    /// [`Owner::instant`] under the wall offset `offset`: a pending
+    /// change's ([`Change::offset`]).
+    fn instant_under(&self, t: Time, offset: i64) -> (Time, Time) {
+        let stated = self.stated(t.shifted(offset));
+        (stated.shifted(-offset), stated)
+    }
+
+    /// Sets how far the wall clock reads ahead of the clock the instants
+    /// given to this owner read (`now`), in milliseconds; negative when
+    /// behind. 0 at the start: the two are one clock.
+    ///
+    /// Every window is counted on `now`'s clock: a pending change's
+    /// deadline, a reach `apply_at`, the 300 s a key is held (§2.14) and
+    /// the hour of the event's rate (§2.17). Only the instants this owner
+    /// states are on the wall clock: a deadline and an `apply_at` are
+    /// stated at `now` plus their wait, plus the offset at that call. A
+    /// runtime counts `now` on a clock that a step of the wall clock does
+    /// not move, and sets the offset before each call, so a step moves no
+    /// window. A pending change states every instant under the offset it
+    /// started with, a join's `apply_at` and an extend's deadline too, so
+    /// each is off by a step since, and one reply never mixes two clocks
+    /// (§2.8).
+    pub fn set_wall_offset(&mut self, ms: i64) {
+        self.wall_offset = ms;
+    }
+
+    /// How far the wall clock reads ahead of `now`'s, in milliseconds
+    /// ([`Owner::set_wall_offset`]).
+    #[must_use]
+    pub fn wall_offset(&self) -> i64 {
+        self.wall_offset
+    }
+
     /// The owner after a restart, as a new instance (§2.12): its startup
     /// values and persisted layer, revision 0, nothing pending, no last
     /// change, no key held. The persisted layer and the published events
@@ -2428,6 +2490,7 @@ impl Owner {
         .expect("a start that succeeded once succeeds again");
         next.whole_seconds = self.whole_seconds;
         next.coded_from = self.coded_from;
+        next.wall_offset = self.wall_offset;
         next
     }
 
@@ -2456,7 +2519,7 @@ impl Owner {
     }
 
     /// The next instant [`Owner::due`] has something to do: the earliest
-    /// reach `apply_at`, or the deadline.
+    /// reach `apply_at`, or the deadline, on the clock `now` reads.
     #[must_use]
     pub fn next_due(&self) -> Option<Time> {
         let ch = self.pending.as_ref()?;
@@ -2464,18 +2527,28 @@ impl Owner {
         Some(apply.map_or(ch.deadline, |a| a.min(ch.deadline)))
     }
 
-    /// The pending change's deadline, if a change is pending.
+    /// The pending change's deadline as it was stated, on the wall clock
+    /// as it read when the change started, if a change is pending.
     #[must_use]
     pub fn deadline(&self) -> Option<Time> {
+        self.pending.as_ref().map(|c| c.stated)
+    }
+
+    /// The instant the pending change's undo is due, on the clock `now`
+    /// reads, if a change is pending: [`Owner::deadline`] less the wall
+    /// offset it was stated under.
+    #[must_use]
+    pub fn undo_due(&self) -> Option<Time> {
         self.pending.as_ref().map(|c| c.deadline)
     }
 
     /// The `apply_at` of the last reach group to join the pending change
-    /// that has not applied yet, if one waits: `None` when the change is
-    /// applied, or when none is pending (`config.v2` §2.9).
+    /// that has not applied yet, as it was stated, if one waits: `None`
+    /// when the change is applied, or when none is pending (`config.v2`
+    /// §2.9).
     #[must_use]
     pub fn apply_at(&self) -> Option<Time> {
-        self.pending.as_ref()?.waiting.last().map(|w| w.apply_at)
+        self.pending.as_ref()?.waiting.last().map(|w| w.stated)
     }
 
     /// Sets the desired report the view and the status carry (§2.18).
@@ -2706,7 +2779,7 @@ impl Owner {
             pending: self.pending.as_ref().map(|c| Pending {
                 token: c.token.clone(),
                 groups: c.groups.clone(),
-                deadline: c.deadline.rfc3339(),
+                deadline: c.stated.rfc3339(),
                 applied: c.waiting.is_empty(),
             }),
             last_change: self.last.as_ref().map(|l| LastChange {
@@ -2986,7 +3059,7 @@ impl Owner {
             Class::Hot => {
                 if let Some(cs) = req.confirm_s
                     && let Some(r) = self.uncoded(
-                        self.stated(deadline(now, window(cs, self.floor_s))),
+                        self.instant(deadline(now, window(cs, self.floor_s))).1,
                         "deadline",
                     )
                 {
@@ -3005,15 +3078,20 @@ impl Owner {
                 })
             }
             Class::Reach => {
-                let apply_at = self.stated(now.plus(self.apply_after));
                 if a.joins {
-                    let deadline = self.pending.as_ref().map_or(now, |c| c.deadline);
+                    // On the change's clock, as its deadline is (§2.8).
+                    let (deadline, offset) = self
+                        .pending
+                        .as_ref()
+                        .map_or((now, self.wall_offset), |c| (c.deadline, c.offset));
+                    let (apply_at, apply_stated) =
+                        self.instant_under(now.plus(self.apply_after), offset);
                     if apply_at >= deadline {
                         return refuse(Refusal::busy(
                             "this group could not apply before the pending change's deadline; extend the change first",
                         ));
                     }
-                    if let Some(r) = self.uncoded(apply_at, "apply_at") {
+                    if let Some(r) = self.uncoded(apply_stated, "apply_at") {
                         return refuse(r);
                     }
                     let mut ch = self.pending.take().expect("a join has a pending change");
@@ -3025,11 +3103,12 @@ impl Owner {
                         group: group.to_owned(),
                         values: a.values,
                         apply_at,
+                        stated: apply_stated,
                     });
                     let reply = PendingReply {
                         token: ch.token.clone(),
-                        apply_at: apply_at.rfc3339(),
-                        deadline: ch.deadline.rfc3339(),
+                        apply_at: apply_stated.rfc3339(),
+                        deadline: ch.stated.rfc3339(),
                     };
                     self.pending = Some(ch);
                     Step::Done(Done {
@@ -3037,11 +3116,12 @@ impl Owner {
                         events: Vec::new(),
                     })
                 } else {
+                    let (apply_at, apply_stated) = self.instant(now.plus(self.apply_after));
                     let w = window(req.confirm_s.expect("row 10: a window"), self.floor_s);
-                    let deadline = self.stated(deadline(now, w));
+                    let (deadline, stated) = self.instant(deadline(now, w));
                     if let Some(r) = self
-                        .uncoded(apply_at, "apply_at")
-                        .or_else(|| self.uncoded(deadline, "deadline"))
+                        .uncoded(apply_stated, "apply_at")
+                        .or_else(|| self.uncoded(stated, "deadline"))
                     {
                         return refuse(r);
                     }
@@ -3052,19 +3132,22 @@ impl Owner {
                         token: token.clone(),
                         groups: vec![group.to_owned()],
                         deadline,
+                        stated,
+                        offset: self.wall_offset,
                         call: call.clone(),
                         edits,
                         waiting: vec![Wait {
                             group: group.to_owned(),
                             values: a.values,
                             apply_at,
+                            stated: apply_stated,
                         }],
                     });
                     Step::Done(Done {
                         reply: Some(Ok(Reply::Set(SetReply::Pending(PendingReply {
                             token,
-                            apply_at: apply_at.rfc3339(),
-                            deadline: deadline.rfc3339(),
+                            apply_at: apply_stated.rfc3339(),
+                            deadline: stated.rfc3339(),
                         })))),
                         events: Vec::new(),
                     })
@@ -3102,15 +3185,17 @@ impl Owner {
             });
         }
         let w = window(req.confirm_s.expect("validated: a window"), self.floor_s);
-        let at = self.stated(deadline(now, w));
-        if let Some(r) = self.uncoded(at, "deadline") {
-            return Step::Done(Done {
-                reply: Some(Err(r)),
-                events: Vec::new(),
-            });
-        }
-        if let Some(ch) = self.pending.as_mut() {
+        if let Some(offset) = self.pending.as_ref().map(|c| c.offset) {
+            let (at, stated) = self.instant_under(deadline(now, w), offset);
+            if let Some(r) = self.uncoded(stated, "deadline") {
+                return Step::Done(Done {
+                    reply: Some(Err(r)),
+                    events: Vec::new(),
+                });
+            }
+            let ch = self.pending.as_mut().expect("a change is pending");
             ch.deadline = at;
+            ch.stated = stated;
         }
         Step::Done(Done {
             reply: Some(Ok(self.control_reply(req.answer.unwrap_or_default()))),
@@ -3411,10 +3496,13 @@ impl Owner {
             let token = self.mint();
             let groups = vec![group.to_owned()];
             if let Some(cs) = request.confirm_s {
+                let (deadline, stated) = self.instant(deadline(received, window(cs, self.floor_s)));
                 self.pending = Some(Change {
                     token,
                     groups,
-                    deadline: self.stated(deadline(received, window(cs, self.floor_s))),
+                    deadline,
+                    stated,
+                    offset: self.wall_offset,
                     call: call.clone(),
                     edits,
                     waiting: Vec::new(),
@@ -3769,6 +3857,205 @@ mod tests {
         let later = Time::from_millis(3_600_000);
         assert_eq!(o.published(later), vec![t], "an hour on, the first is out");
         assert_eq!(o.restart("i2").published(later), vec![t]);
+    }
+
+    /// §2.8, #1278: a window is counted on the clock `now` reads, and the
+    /// instants the owner states are on the wall clock, `now`'s plus the
+    /// offset set before the call. A step of the wall clock after a change
+    /// is stated moves neither its apply, its undo nor a key held, and the
+    /// instants it stated stay, off by the step.
+    #[test]
+    fn a_step_of_the_wall_clock_moves_no_window() {
+        let t = Time::from_millis;
+        let reach = SetRequest {
+            values: BTreeMap::from([("frequency_hz".into(), 869_525_000.into())]),
+            confirm_s: Some(30),
+            idempotency_key: Some("k".into()),
+            ..SetRequest::default()
+        };
+        let pending = |s: Step| match s {
+            Step::Done(Done {
+                reply: Some(Ok(Reply::Set(SetReply::Pending(p)))),
+                ..
+            }) => p,
+            other => panic!("a pending reply, not {other:?}"),
+        };
+        let mut o = rf();
+        o.set_wall_offset(500);
+        let p = pending(o.set(t(10_000), "radio", &reach, &Call::default()));
+        assert_eq!(
+            (p.apply_at.as_str(), p.deadline.as_str()),
+            (t(11_500).rfc3339().as_str(), t(40_500).rfc3339().as_str()),
+            "on the wall clock"
+        );
+
+        // An hour forward: the apply at 11 s and the undo at 40 s on now's.
+        o.set_wall_offset(3_600_000);
+        assert_eq!(
+            (o.deadline(), o.apply_at()),
+            (Some(t(40_500)), Some(t(11_500)))
+        );
+        assert_eq!(o.view().pending.map(|p| p.deadline), Some(p.deadline));
+        assert_eq!(
+            (o.next_due(), o.undo_due()),
+            (Some(t(11_000)), Some(t(40_000)))
+        );
+        assert!(o.replays(t(12_000), "radio", &reach), "the key is held");
+        assert!(o.due(t(10_999)).is_none());
+        assert!(matches!(
+            o.due(t(11_000)),
+            Some(Step::Act(Act::Apply { .. }))
+        ));
+        let _ = o.finish(t(11_100), DeviceResult::Ok);
+        assert!(o.due(t(39_999)).is_none(), "the window keeps its length");
+        assert!(!o.facts(t(39_999)).pending.unwrap().deadline_passed);
+
+        // An extend after the step states its deadline on the change's
+        // clock, as the change's other instants are.
+        let extend = ControlRequest {
+            token: p.token.clone(),
+            confirm_s: Some(20),
+            answer: None,
+        };
+        let _ = o.extend(t(20_000), &extend, &Call::default());
+        assert_eq!(
+            (o.deadline(), o.undo_due()),
+            (Some(t(40_500)), Some(t(40_000)))
+        );
+
+        // An hour back: the undo still at 40 s on now's clock.
+        o.set_wall_offset(-3_600_000);
+        assert!(o.due(t(39_999)).is_none());
+        assert!(matches!(
+            o.due(t(40_000)),
+            Some(Step::Act(Act::Undo { .. }))
+        ));
+
+        // config.v2's whole seconds: rounded up on the wall clock, acted on
+        // at that instant on now's.
+        let mut o = rf().whole_seconds();
+        o.set_wall_offset(300);
+        let p = pending(o.set(t(10_000), "radio", &reach, &Call::default()));
+        assert_eq!(p.deadline, t(41_000).rfc3339());
+        assert_eq!(
+            (o.undo_due(), o.next_due()),
+            (Some(t(40_700)), Some(t(11_700)))
+        );
+        assert_eq!(
+            o.restart("i2").wall_offset(),
+            300,
+            "a restart keeps the offset"
+        );
+    }
+
+    /// §2.8, §2.9, #1278: every instant of a pending change is stated on
+    /// the wall clock as it read when the change started. A reach join
+    /// after a step states its `apply_at` before the deadline beside it
+    /// (§2.9), and an extend states its deadline after the `apply_at` of a
+    /// group still waiting; a jitter of the offset moves nothing, and a
+    /// change started after the step is stated on the stepped clock.
+    #[test]
+    fn a_change_states_every_instant_on_one_clock() {
+        let t = Time::from_millis;
+        let reach = |token: Option<String>| SetRequest {
+            values: BTreeMap::from([("frequency_hz".into(), 869_525_000.into())]),
+            confirm_s: token.is_none().then_some(60),
+            token,
+            ..SetRequest::default()
+        };
+        let pending = |s: Step| match s {
+            Step::Done(Done {
+                reply: Some(Ok(Reply::Set(SetReply::Pending(p)))),
+                ..
+            }) => p,
+            other => panic!("a pending reply, not {other:?}"),
+        };
+        let finish = |o: &mut Owner, at: Time| {
+            assert!(matches!(o.due(at), Some(Step::Act(_))), "due at {at:?}");
+            let _ = o.finish(at, DeviceResult::Ok);
+        };
+
+        // An hour forward between a change and a reach join.
+        let mut o = rf();
+        let p = pending(o.set(t(10_000), "radio", &reach(None), &Call::default()));
+        assert_eq!(p.deadline, t(70_000).rfc3339());
+        finish(&mut o, t(11_000));
+        o.set_wall_offset(3_600_000);
+        let j = pending(o.set(t(20_000), "radio", &reach(Some(p.token)), &Call::default()));
+        assert_eq!(
+            (j.apply_at.as_str(), j.deadline.as_str()),
+            (t(21_000).rfc3339().as_str(), t(70_000).rfc3339().as_str()),
+            "the join's apply_at on the change's clock, before its deadline"
+        );
+        assert_eq!(
+            (o.apply_at(), o.deadline()),
+            (Some(t(21_000)), Some(t(70_000)))
+        );
+        assert_eq!(
+            (o.next_due(), o.undo_due()),
+            (Some(t(21_000)), Some(t(70_000)))
+        );
+        finish(&mut o, t(21_000));
+        finish(&mut o, t(70_000));
+
+        // A change started after the step is on the stepped clock.
+        let p = pending(o.set(t(80_000), "radio", &reach(None), &Call::default()));
+        assert_eq!(
+            (p.apply_at.as_str(), p.deadline.as_str()),
+            (
+                t(3_681_000).rfc3339().as_str(),
+                t(3_740_000).rfc3339().as_str()
+            )
+        );
+
+        // config.v2's whole seconds, a step off the second: the join's
+        // apply_at rounded up on the change's clock, acted on there.
+        let mut o = rf().whole_seconds();
+        o.set_wall_offset(300);
+        let p = pending(o.set(t(10_000), "radio", &reach(None), &Call::default()));
+        assert_eq!(o.undo_due(), Some(t(70_700)));
+        finish(&mut o, t(11_700));
+        o.set_wall_offset(3_600_250);
+        let j = pending(o.set(t(20_000), "radio", &reach(Some(p.token)), &Call::default()));
+        assert_eq!(
+            (j.apply_at.as_str(), j.deadline.as_str()),
+            (t(22_000).rfc3339().as_str(), p.deadline.as_str())
+        );
+        assert_eq!(
+            (o.next_due(), o.undo_due()),
+            (Some(t(21_700)), Some(t(70_700)))
+        );
+
+        // An hour back between a change and an extend, a group waiting.
+        let mut o = rf();
+        o.set_wall_offset(7_200_000);
+        let p = pending(o.set(t(10_000), "radio", &reach(None), &Call::default()));
+        o.set_wall_offset(3_600_000);
+        let extend = ControlRequest {
+            token: p.token,
+            confirm_s: Some(20),
+            answer: None,
+        };
+        let _ = o.extend(t(10_500), &extend, &Call::default());
+        assert_eq!(
+            (o.apply_at(), o.deadline()),
+            (Some(t(7_211_000)), Some(t(7_230_500))),
+            "the extend's deadline on the change's clock, after the apply"
+        );
+        assert_eq!(
+            (o.next_due(), o.undo_due()),
+            (Some(t(11_000)), Some(t(30_500)))
+        );
+
+        // A jitter of the offset, as a runtime reads it: a join keeps the
+        // deadline as it was stated, to the millisecond.
+        let mut o = rf();
+        o.set_wall_offset(300);
+        let p = pending(o.set(t(10_000), "radio", &reach(None), &Call::default()));
+        finish(&mut o, t(11_000));
+        o.set_wall_offset(301);
+        let j = pending(o.set(t(20_000), "radio", &reach(Some(p.token)), &Call::default()));
+        assert_eq!(j.deadline, p.deadline);
     }
 
     /// §2.12: a re-mint returns the device to its startup values first,
