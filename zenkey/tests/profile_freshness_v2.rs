@@ -1193,6 +1193,108 @@ async fn a_heartbeats_time_counts_from_the_catalogs_epoch() {
     svc.close().await.unwrap();
 }
 
+/// #1279 (core §4.3, "A collection's times"; v2 §2.4): a collection's
+/// times are the owner's clock as it reads it, not minted above the last.
+/// The owner's clock steps back an hour, as a time daemon steps a box that
+/// booted on local time: its next heartbeats' time, a GET's snapshot time
+/// and a member's last confirmation, from a heartbeat and from a put, are
+/// each the clock's reading, an hour behind the wall clock, never the time
+/// before the step crawling on a tick at a time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_collections_times_follow_the_owners_clock_back() {
+    use zenkey::model::collection::Confirmation as Conf;
+    const STEP_MS: i128 = 3_600_000;
+    let unix_ms = |t: SystemTime| {
+        i128::try_from(
+            t.duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_millis(),
+        )
+        .unwrap()
+    };
+    // The wall clock an hour back, within a second either side.
+    let stepped =
+        |before: i128| before - STEP_MS - 1_000..=unix_ms(SystemTime::now()) - STEP_MS + 1_000;
+
+    let (_r1, ep) = router(None).await;
+    let os = client(&ep).await;
+    let rs = client(&ep).await;
+    let hs = client(&ep).await;
+    let (_h, beats) = heartbeats(&hs, HB_KEY).await;
+    let o = owner(&os, "lab/beacon", &[], 0, None).await;
+    o.status.put("up").await.unwrap();
+    let t0 = Instant::now();
+    eventually("two heartbeats on the clock as it was", || async {
+        beats_after(&beats, t0).len() >= 2
+    })
+    .await;
+
+    // The step back. A heartbeat whose time was read before it can still
+    // arrive after: the second one heard after the step is read.
+    let before = unix_ms(SystemTime::now());
+    o.svc.minter().simulate_offset(-3_600_000);
+    let t1 = Instant::now();
+    eventually("two heartbeats after the step", || async {
+        beats_after(&beats, t1).len() >= 2
+    })
+    .await;
+    let heard = beats_after(&beats, t1);
+    let at = heard[1].hb.time.unix_ms(0).expect("an instant");
+    let wall = stepped(before);
+    assert!(
+        wall.contains(&at),
+        "the heartbeat's time, {at} ms, is the clock's reading an hour back, {wall:?}"
+    );
+
+    // A GET's snapshot time, the status vouched for now.
+    let c = reader(&rs, "lab/beacon");
+    let answer = c.get_answer(STATUS, None, T).await.unwrap();
+    let key = answer.current[0].key().to_owned();
+    let got = answer.confirmations.get(&key).expect("a snapshot's entry");
+    assert_eq!(got.confirmation, Conf::AtTime, "vouched for now");
+    let snap = got.time.unix_ms(0).expect("an instant");
+    let wall = stepped(before);
+    assert!(
+        wall.contains(&snap),
+        "the snapshot's time, {snap} ms, is the clock's reading an hour back, {wall:?}"
+    );
+
+    // Its last confirmation, from the last heartbeat that vouched for it:
+    // the heartbeats after the step confirmed it at their times, though
+    // those read behind the confirmations before the step.
+    o.status.set_vouched(false);
+    let t2 = Instant::now();
+    eventually("a heartbeat that no longer vouches", || async {
+        beats_after(&beats, t2).len() >= 2
+    })
+    .await;
+    let answer = c.get_answer(STATUS, None, T).await.unwrap();
+    let got = answer.confirmations.get(&key).expect("a snapshot's entry");
+    assert!(
+        matches!(got.confirmation, Conf::At(_)),
+        "{got:?}: not vouched for now"
+    );
+    let conf = got.at().and_then(|t| t.unix_ms(0)).expect("an instant");
+    let wall = stepped(before);
+    assert!(
+        wall.contains(&conf),
+        "the last heartbeat's confirmation, {conf} ms, is the clock's reading an hour back, {wall:?}"
+    );
+
+    // And from a put, no heartbeat vouching since.
+    let put = unix_ms(SystemTime::now());
+    o.status.put("down").await.unwrap();
+    let answer = c.get_answer(STATUS, None, T).await.unwrap();
+    let got = answer.confirmations.get(&key).expect("a snapshot's entry");
+    let conf = got.at().and_then(|t| t.unix_ms(0)).expect("an instant");
+    let wall = stepped(put);
+    assert!(
+        wall.contains(&conf),
+        "the put's confirmation, {conf} ms, is the clock's reading an hour back, {wall:?}"
+    );
+    o.svc.close().await.unwrap();
+}
+
 // --- §8: an owner heartbeat (#1110's H3) ------------------------------------
 
 use zenkey::consumer::{HeartbeatRead, HeartbeatSection};

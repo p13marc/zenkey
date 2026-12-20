@@ -1001,6 +1001,14 @@ class Owner:
             self._last = ts
             return ts
 
+    def clock_now(self) -> zenoh.Timestamp:
+        """A collection's time (core §4.3, 0.128, #1279): "Each is the
+        owner's clock as it reads it then, `Session::new_timestamp()`", not
+        minted: a heartbeat's time, a snapshot's and a last confirmation,
+        so a clock stepped back reads behind the time before."""
+        assert self.session is not None
+        return self.clock() if self.clock is not None else self.session.new_timestamp()
+
     def catch_up(self, ntp: zenoh.NTP64) -> None:
         """§4.3's catch-up from a record: every stamp minted after this is
         above ``ntp`` (a restarted owner's last stamp, read from its record)."""
@@ -1891,8 +1899,8 @@ class Owner:
             if self._covered(key):
                 # core 0.82 §4.3's table: the put carries no Zenoh timestamp;
                 # its time is the member's confirmation until a heartbeat
-                # vouches for it later.
-                held.confirm = self.mint()
+                # vouches for it later. Read, not minted (core 0.128).
+                held.confirm = self.clock_now()
             self._held[key] = held
             if key in self.closed_writers or key in self._guard_unvouched:
                 # a new writer's put: a writer closed had cleared its bit; or
@@ -1944,8 +1952,9 @@ class Owner:
             if self._covered(key):
                 # core §4.3 "Minting" (0.85): "An owner mints one at each
                 # mutation of such a member, though its put carries none": a
-                # delete's reply_del carries it, its last confirmation (S2)
-                held.confirm = self.mint()
+                # delete's reply_del carries it, its last confirmation (S2);
+                # read, not minted (core 0.128)
+                held.confirm = self.clock_now()
             self._held[key] = held
             return stamp if stamp is not None else ib
 
@@ -2316,7 +2325,7 @@ class Owner:
                 return
             if key not in self._publishers:
                 self._member_publisher(key)
-            now = self.mint()
+            now = self.clock_now()  # core 0.128: the clock's reading, not minted
             written, values, time_value = [], {}, None
             for iface, index, lo, mine in groups:
                 value = self.heartbeat_body(iface, now)
@@ -2382,17 +2391,16 @@ class Owner:
                 return
             if key not in self._publishers:
                 self._member_publisher(key)
-            now = self.mint()
+            now = self.clock_now()  # core 0.128: the clock's reading, not minted
             value = self.heartbeat_body(iface, now)
             ib = self._next_stream_inband(key)
             self._publishers[key].put(zk2c.heartbeat(ib, hbeat.write(lo, value), lo.tag),
                                       encoding=zk2c.ENCODING)
             self.heartbeats_sent.append((iface, ib, value))
-            # core §4.3 "Minting" (0.88): "The heartbeat still mints that
-            # timestamp" while the guard holds, so each member it vouches
-            # for is confirmed at it, from the clock ahead (freshness.v2
-            # §2.10: "Its replies carry a last confirmation minted from the
-            # clock ahead").
+            # core §4.3 (0.88): the heartbeat still takes its time while
+            # the guard holds, so each member it vouches for is confirmed
+            # at it, from the clock ahead (freshness.v2 §2.10); since core
+            # 0.128 (#1279) that time is the clock's reading, not minted.
             prefix = f"zk2/{self.system}/{self.service}/{iface}/"
             for k, h in self._held.items():
                 if k.startswith(prefix) and h.payload is not None and k not in self.unvouched \
@@ -2955,8 +2963,9 @@ class Owner:
         the writes' lock, which its caller holds, so the last seq minted is
         such a seq; "A run that has minted none takes one for its first
         snapshot, as an occurrence does". "Its time is the owner's clock as
-        it builds the snapshot, minted as a last confirmation is", counted
-        from the deployment epoch (the unknown time outside 32 bits)."""
+        it builds the snapshot, read as a last confirmation is" (0.128),
+        counted from the deployment epoch (the unknown time outside 32
+        bits)."""
         with self._seq_lock:
             if self.run is None:
                 self.take_run()
@@ -2964,7 +2973,7 @@ class Owner:
         if minted is None:
             minted = self._next_inband().seq
         assert self.run is not None
-        return {"run_width": self.run[0], "run": self.run[1], "asof": minted, "time": self._time(self.mint())}
+        return {"run_width": self.run[0], "run": self.run[1], "asof": minted, "time": self._time(self.clock_now())}
 
     def _time(self, ts: zenoh.Timestamp | None) -> dict[str, int] | None:
         """A timestamp's instant as a snapshot carries it: "to the

@@ -664,6 +664,10 @@ impl Minter {
 
     /// The next Zenoh timestamp of §4.3's table: the greater of the clock
     /// now and the last issued plus one tick. Never held by the guard.
+    /// Never a collection's time (a heartbeat's, a snapshot's, a last
+    /// confirmation's), which is the clock's reading, [`Minter::now`]: a
+    /// minted one would stay ahead of true time for as long as a step
+    /// back of the clock (core §4.3, "A collection's times", #1279).
     pub(crate) fn time(&self) -> Timestamp {
         let mut t = self.now();
         let mut last = self.last.lock().expect("not poisoned");
@@ -836,17 +840,21 @@ struct Entry {
     /// (S2).
     stamped: Stamped,
     at: Instant,
-    /// A `freshness.v2` member's last confirmation (v2 §2.4): the later of
-    /// its last mutation and the last heartbeat that vouched for it, which
-    /// its replies carry in place of the mutation's Zenoh timestamp (S2,
-    /// core §4.3's table). `None` for any other.
-    confirmed: Option<Timestamp>,
+    /// A `freshness.v2` member's last confirmation (v2 §2.4): the more
+    /// recent of its last mutation and the last heartbeat that vouched for
+    /// it, which its replies carry in place of the mutation's Zenoh
+    /// timestamp (S2, core §4.3's table). `None` for any other. Beside the
+    /// clock's reading, the instant it was made: more recent is by when
+    /// the owner made it, whatever the clock read (core §4.3, "A
+    /// collection's times", #1279), so a clock stepped back confirms
+    /// behind the last confirmation.
+    confirmed: Option<(Timestamp, Instant)>,
 }
 
 impl Entry {
     /// The Zenoh timestamp its replies carry (S2).
     fn reply_time(&self) -> Option<Timestamp> {
-        self.confirmed.or(self.stamped.time)
+        self.confirmed.map(|(t, _)| t).or(self.stamped.time)
     }
 }
 
@@ -1134,10 +1142,13 @@ impl Store {
         Some((Heartbeat { time, sections }, vouched))
     }
 
-    /// A heartbeat put at `at` vouched for `vouched`: each member still
-    /// holding the stamp it was vouched for at is confirmed then, and its
-    /// replies carry `at` (`freshness.v2` §2.4, S2).
-    pub(crate) fn confirm(&self, vouched: &Vouched, at: Timestamp) {
+    /// A heartbeat put at `at`, its time read at the instant `read`,
+    /// vouched for `vouched`: each member still holding the stamp it was
+    /// vouched for at is confirmed then, and its replies carry `at`
+    /// (`freshness.v2` §2.4, S2), unless a put confirmed it after `read`.
+    /// `at` replaces a confirmation that reads later: the owner's clock
+    /// stepped back (core §4.3, "A collection's times", #1279).
+    pub(crate) fn confirm(&self, vouched: &Vouched, at: Timestamp, read: Instant) {
         let mut map = self.map.lock().expect("not poisoned");
         for (key, stamp) in vouched {
             let Ok(k) = OwnedKeyExpr::try_from(key.as_str()) else {
@@ -1146,9 +1157,9 @@ impl Store {
             if let Some(e) = map.get_mut(&k)
                 && e.value.is_some()
                 && e.stamped.stamp == *stamp
-                && e.confirmed.is_none_or(|c| c < at)
+                && e.confirmed.is_none_or(|(_, made)| made <= read)
             {
-                e.confirmed = Some(at);
+                e.confirmed = Some((at, read));
             }
         }
     }
@@ -1212,6 +1223,7 @@ impl Store {
         vouched: bool,
         confirmed: Option<Timestamp>,
     ) {
+        let now = Instant::now();
         let mut map = self.map.lock().expect("not poisoned");
         let old = map.insert(
             key.clone(),
@@ -1219,8 +1231,8 @@ impl Store {
                 value: Some((bytes, encoding)),
                 attachment,
                 stamped,
-                at: Instant::now(),
-                confirmed,
+                at: now,
+                confirmed: confirmed.map(|t| (t, now)),
             },
         );
         let old = old.and_then(|e| e.value.is_some().then_some(e.stamped.stamp));
@@ -1553,7 +1565,7 @@ impl Store {
                             Confirmation::At(
                                 e.confirmed
                                     .as_ref()
-                                    .map_or(zenkey_model::collection::Time::Unknown, |t| {
+                                    .map_or(zenkey_model::collection::Time::Unknown, |(t, _)| {
                                         snapshot_time(t, c.epoch)
                                     }),
                             )
@@ -1582,7 +1594,7 @@ impl Store {
             tag: c.tag,
             run: mark.run,
             asof: mark.seq,
-            time: snapshot_time(&minter.time(), c.epoch),
+            time: snapshot_time(&minter.now(), c.epoch),
             coll: c.coll,
             live,
             tombs,
@@ -1895,11 +1907,12 @@ impl StateWriter {
 
     /// The Zenoh timestamp a covered member's replies carry from a
     /// mutation stamped so (`freshness.v2` §2.4, S2): the mutation's own
-    /// where it set one, else the owner's clock now. `None` for a member no
-    /// heartbeat covers, whose replies carry the mutation's.
+    /// where it set one, else the owner's clock now, as it reads it, not
+    /// minted (core §4.3, "A collection's times", #1279). `None` for a
+    /// member no heartbeat covers, whose replies carry the mutation's.
     fn confirmed_at(&self, stamped: &Stamped) -> Option<Timestamp> {
         self.covered
-            .then(|| stamped.time.unwrap_or_else(|| self.minter.time()))
+            .then(|| stamped.time.unwrap_or_else(|| self.minter.now()))
     }
 
     /// The member's key expression.

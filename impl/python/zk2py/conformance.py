@@ -4551,6 +4551,23 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
     log = (spec / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
     once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
     out: list[tuple[str, Any, Any]] = []
+    fv2 = flat("profiles/freshness/v2.md")
+    fv2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", fv2)
+    out.append(("core 0.128 or later, with its entry, and freshness.v2 0.17 or later: a collection's times are the "
+                "owner's clock as it reads it, not minted, so a step back of its clock reads behind the time before; "
+                "a reader orders heartbeats by seq; no rule added, the index's 324 as before",
+                [at is not None and _at_least(at.group(1), "0.128"),
+                 any(line.startswith("## 0.128 ") and "#1279" in line for line in log),
+                 fv2_at is not None and _at_least(fv2_at.group(1), "0.17"),
+                 int(once.group(1)) if once else None]
+                + missing(core, "**A collection's times** are not minted. Each is the owner's clock as it reads it "
+                                "then, `Session::new_timestamp()`, and no sample carries one as a Zenoh timestamp.",
+                          "A reader orders two heartbeats on one key by their seqs (\"Streams\", above), never by "
+                          "their times.",
+                          "More recent is by when the owner made them, whatever their times read.")
+                + missing(fv2, "It is the clock's reading then, to the millisecond, and is not minted (core §4.3, "
+                               "\"A collection's times\")."),
+                [True, True, True, 324]))
     out.append(("core 0.127 or later, with its entry: Appendix C indexes scope/ and Appendix E states scope/faces.json "
                 "and envelope/tags.json; editorial, the index's 324 rules as before",
                 [at is not None and _at_least(at.group(1), "0.127"),
@@ -13009,10 +13026,12 @@ def _round107_readings(root: Path) -> list[tuple[str, Any, Any]]:
                    in c["note"]], [36]))
     out.append(("F-515 answered (freshness.v2 0.8): §2.4 mints the times at each put, and §0's last confirmation is "
                 "the later of the last put and the last heartbeat",
-                missing(fv2, "The times** are minted at each put of the member, at each heartbeat that vouches for "
+                # freshness.v2 0.17 (#1279): the times read, and the more
+                # recent by when the owner made them, whatever they read
+                missing(fv2, "The times** are read at each put of the member, at each heartbeat that vouches for "
                              "it and as the owner builds the snapshot",
-                        "Last confirmation:** the later of a member's last put and the last heartbeat that vouched "
-                        "for it.")
+                        "Last confirmation:** the more recent of a member's last put and the last heartbeat that "
+                        "vouched for it, by when the owner made them")
                 + [q for q in ("minted at each mutation", "last mutation") if q in fv2], []))
     out.append(("F-516 answered (core 0.104): state.md §8 step 1 says what put_at does, citing §2.6's \"An occurrence "
                 "seen earlier\", and names it in parentheses",
@@ -13127,11 +13146,13 @@ def _round105_readings(root: Path) -> list[tuple[str, Any, Any]]:
     out.append(("F-506 answered (core 0.102) in core §4.3 \"Minting\": a last confirmation at each put and heartbeat, "
                 "a delete's carried by nothing; freshness.v2 §2.4 mints the times at each put since its text 0.8 "
                 "(F-515's answer, round 108)",
-                missing(core, "An owner mints a last confirmation at each put of such a member, and as it writes each "
+                # core 0.128 and freshness.v2 0.17 (#1279): read from the
+                # clock where they were minted, the rest as it was
+                missing(core, "An owner reads a last confirmation at each put of such a member, and as it writes each "
                               "heartbeat that vouches for it (§7.5). A delete's would be carried by nothing: a "
                               "tombstone has no confirmation.")
                 + [q for q in ("a delete among them",) if q in core]
-                + missing(fv2, "The times** are minted at each put of the member"), []))
+                + missing(fv2, "The times** are read at each put of the member"), []))
     out.append(("F-507 answered (core 0.102): the owner's descriptor is that of the instance whose run is the "
                 "snapshot's; where the descriptors reach the reader and none states it, no omission rule applies "
                 "(zk2py's seed_snapshot.ByDescriptor, no fallback to a lone descriptor since round 107)",
@@ -14384,8 +14405,9 @@ def _round96_readings(root: Path) -> list[tuple[str, Any, Any]]:
                        "while the owner vouches for the member",
                  "and otherwise 2, with the member's last confirmation (§4.3, \"Minting\").",
                  # core 0.89 (F-460's answer, round 98): "a delete among
-                 # them"; core 0.102 (F-506, round 107): at each put
-                 "An owner mints a last confirmation at each put of such a member, and as it writes each heartbeat "
+                 # them"; core 0.102 (F-506, round 107): at each put; core
+                 # 0.128 (#1279): read from the clock, not minted
+                 "An owner reads a last confirmation at each put of such a member, and as it writes each heartbeat "
                  "that vouches for it (§7.5).")
          + kept(core, "on its replies alone, never on a put")
          + kept(core, "The owner's reply of a member a `freshness.v2` heartbeat confirms MUST carry instead")
