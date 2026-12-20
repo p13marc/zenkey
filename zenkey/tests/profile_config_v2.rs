@@ -2068,6 +2068,56 @@ async fn s15_a_clock_before_the_epoch() {
     );
 }
 
+/// #1277 with #1278: a unit that boots before its catalog's epoch and is
+/// then stepped past it, by GPS say, takes a window at once. Row 15 reads
+/// the time the owner would state, on the wall clock, not the time elapsed
+/// since the start, which the step does not move. The step is
+/// [`Configuration::simulate_step`], which moves the wall clock alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_clock_stepped_past_the_epoch_takes_a_window() {
+    use zenkey::model::catalog::Catalog;
+    let bus = bus().await;
+    let host = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let e = i64::try_from(host.as_secs()).unwrap() + 86_400;
+    let startup = rf(true);
+    let device = Arc::new(SimDevice::new_v2(&startup));
+    let mut b = ServiceBuilder::new(&bus.owner, config(RF0));
+    b.catalog(Catalog::new(e).unwrap()).unwrap();
+    b.implement(Implementation::new((*contract()).clone()))
+        .unwrap();
+    let cfg = b
+        .config_v2(startup, Arc::clone(&device) as Arc<dyn config_v2::Device>)
+        .await
+        .unwrap();
+    let svc = b.start().await.unwrap();
+    present(&bus.c, RF0).await;
+
+    let window = json!({"fraction_ppm": 20000, "confirm_s": 10});
+    let q = set(&bus.c, RF0, "duty", window.clone(), "r1").await;
+    assert_eq!(refusal(&q).code, "unavailable", "before the step");
+
+    let shift = Duration::from_secs(2 * 86_400);
+    cfg.simulate_step(i64::try_from(shift.as_millis()).unwrap());
+    let asked = SystemTime::now() + shift;
+    let r = set(&bus.c, RF0, "duty", window, "r2").await;
+    let answered = SystemTime::now() + shift;
+    let p = record(&r)
+        .pending
+        .expect("a window, once the clock is stepped");
+    assert!(p.applied, "a hot group, applied");
+    // The reply was read under 0: its deadline counts from E.
+    assert!(
+        rounded_from(
+            at_ms(p.deadline + e * 1000),
+            asked,
+            answered,
+            Duration::from_secs(10)
+        ),
+        "the deadline is stated on the stepped clock"
+    );
+    svc.close().await.unwrap();
+}
+
 /// An hour's step of a clock: the owner's wall clock, in milliseconds.
 const HOUR: i64 = 3_600_000;
 

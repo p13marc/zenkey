@@ -499,7 +499,12 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   of the lead moves nothing. `deadline()` and `apply_at()` are the stated
   ones. The lead is 0 unless set, so the fixtures, which read one clock,
   run as before; `a_step_of_the_wall_clock_moves_no_window` and
-  `a_change_states_every_instant_on_one_clock` pin it.
+  `a_change_states_every_instant_on_one_clock` pin it. Row 15 (#1277)
+  reads the stated instant, not the one acted on, so a unit booted before
+  the epoch and stepped past it takes a window at once:
+  `tests/profiles/config_v2.rs`'s
+  `row_15_reads_the_time_stated_on_the_wall_clock`, and zenkey's
+  `a_clock_stepped_past_the_epoch_takes_a_window`.
   Since text 0.8 (#1236) a parameter may be `ParamKind::Text { max_bytes
   }`, core 0.124's `text` field: `ParamKind::v1` maps it to `config::Kind::
   Text { max_bytes: Some(n) }`, whose bound is `#[serde(skip)]` (config.v1's
