@@ -25,7 +25,10 @@ true time for X, and §2.5's late heartbeat could not be late.
 
 **What did not.** No rule of this text moved, and no format. A reader
 already ordered heartbeats by their seqs (§2.5), and reads each time
-against its own clock.
+against its own clock. The header is still written against core 0.108,
+and so is the index's row: the changed sentences restate core 0.128's
+§4.3, "A collection's times", which `../README.md` lets an entry do
+without moving the header.
 
 ## `v2.md` 0.16 and `v1.md` 0.8 — 2026-12-08: across a face whose clocks agree, a put with no time confirms nothing of a followed member (#1213)
 
