@@ -65,6 +65,7 @@ use std::time::Duration;
 use zenkey_model::grammar::IfaceId;
 use zenkey_model::heartbeat::{Class, Group, Layout, OwnerHeartbeat, Time};
 use zenoh::key_expr::OwnedKeyExpr;
+use zenoh::time::Timestamp;
 
 use crate::gate::Gate;
 use crate::implementation::Implementation;
@@ -192,14 +193,27 @@ pub(crate) fn cover(mut candidates: Vec<(u16, IfaceId, Vec<Class>)>) -> Vec<(Ifa
 ///   (v2 §2.10).
 /// - **Otherwise** it is `wall`'s instant, or unknown, all ones, for an
 ///   instant with no code: before the epoch or 2^32 s or more after it
-///   (core §7.6), a clock before the Unix epoch included (v2 §2.4).
+///   (core §7.6), a clock before the Unix epoch included (v2 §2.4); and
+///   for no instant at all (`None`), a clock the owner does not trust.
 #[must_use]
-pub(crate) fn time_at(guard: bool, wall: std::time::SystemTime, epoch: i64) -> Time {
+pub(crate) fn time_at(guard: bool, wall: Option<std::time::SystemTime>, epoch: i64) -> Time {
     let at = wall
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()
+        .and_then(|w| w.duration_since(std::time::UNIX_EPOCH).ok())
         .and_then(|d| i128::try_from(d.as_millis()).ok());
     Time::written(guard, at, epoch)
+}
+
+/// The time `minter`'s owner writes in a heartbeat or an owner heartbeat
+/// it stamps `at` ([`time_at`]): the ahead time while the clock guard
+/// holds; else the unknown time while its application says its clock is
+/// unknown ([`Minter::set_clock_unknown`]), whatever it reads (v2 §2.4, "A
+/// clock it does not trust"); else `at`'s instant. A time written unknown
+/// is counted once its put has gone ([`Minter::unknown_times_written`]).
+#[must_use]
+pub(crate) fn owner_time(minter: &Minter, at: Timestamp, epoch: i64) -> Time {
+    let guard = minter.is_ahead();
+    let wall = (!minter.clock_unknown()).then(|| at.get_time().to_system_time());
+    time_at(guard, wall, epoch)
 }
 
 /// One covered interface's heartbeat, as its task sends it.
@@ -230,7 +244,9 @@ impl Beat {
         // entries carry as their conf (v2 §2.4, core §7.5), so an entry
         // never claims a confirmation later than the heartbeat's. While the
         // clock guard holds, the time is the ahead time (v2 §2.10, core
-        // §7.5), and the confirmation is from the clock ahead. The clock's
+        // §7.5), and the confirmation is from the clock ahead. While the
+        // owner does not trust its clock, the time is the unknown time
+        // (v2 §2.4, "A clock it does not trust", #1272). Else the clock's
         // reading, never minted above the last: a clock stepped back gives
         // a time behind the last heartbeat's (core §4.3, "A collection's
         // times", #1279). `read` before `at`: a put recorded after `read`
@@ -239,11 +255,7 @@ impl Beat {
         // more recent.
         let read = std::time::Instant::now();
         let at = self.minter.now();
-        let time = time_at(
-            self.minter.is_ahead(),
-            at.get_time().to_system_time(),
-            self.epoch,
-        );
+        let time = owner_time(&self.minter, at, self.epoch);
         let iface = self.layout.iface.to_string();
         let Some((hb, vouched)) = self.store.heartbeat(&iface, &self.exposed, time) else {
             return;
@@ -271,7 +283,12 @@ impl Beat {
             .put_stamped(&admitted, bytes.into(), None, stamped)
             .await
         {
-            Ok(()) => self.store.confirm(&vouched, at, read),
+            Ok(()) => {
+                self.store.confirm(&vouched, at, read);
+                if time == Time::Unknown {
+                    self.minter.count_unknown_time();
+                }
+            }
             Err(e) => {
                 // A put never sent gives its seq back, so the next heartbeat
                 // follows the last one sent in sequence.
@@ -360,14 +377,11 @@ impl OwnerBeat {
         // ahead time while the clock guard holds (v2 §2.10), one for every
         // group, and the confirmation of each member any group vouches for.
         // The clock's reading, as a heartbeat's (#1279), `read` before it,
-        // as there.
+        // as there, and the unknown time while the owner does not trust its
+        // clock (#1272).
         let read = std::time::Instant::now();
         let at = self.minter.now();
-        let time = time_at(
-            self.minter.is_ahead(),
-            at.get_time().to_system_time(),
-            self.epoch,
-        );
+        let time = owner_time(&self.minter, at, self.epoch);
         let class = self.class;
         let mut groups = Vec::with_capacity(serving.len());
         let mut vouched = Vec::new();
@@ -419,7 +433,12 @@ impl OwnerBeat {
             .put_stamped(&admitted, bytes.into(), None, stamped)
             .await
         {
-            Ok(()) => self.store.confirm(&vouched, at, read),
+            Ok(()) => {
+                self.store.confirm(&vouched, at, read);
+                if time == Time::Unknown {
+                    self.minter.count_unknown_time();
+                }
+            }
             Err(e) => {
                 self.minter.unmint_stream(&key, stamped.stamp);
                 tracing::warn!(%class, "freshness.v2: an owner heartbeat failed: {e}");
@@ -480,7 +499,7 @@ mod tests {
     fn a_time_counts_from_the_epoch_and_one_with_no_code_is_unknown() {
         use std::time::{Duration, UNIX_EPOCH};
         let e = 1_767_225_600;
-        let at = |ms: u64| UNIX_EPOCH + Duration::from_millis(ms);
+        let at = |ms: u64| Some(UNIX_EPOCH + Duration::from_millis(ms));
         assert_eq!(
             time_at(false, at(1_794_062_759_123), e),
             Time::At {
@@ -508,7 +527,7 @@ mod tests {
             "2^32 s on"
         );
         assert_eq!(
-            time_at(false, UNIX_EPOCH - Duration::from_millis(1), 0),
+            time_at(false, Some(UNIX_EPOCH - Duration::from_millis(1)), 0),
             Time::Unknown,
             "before the Unix epoch, with no catalog"
         );
@@ -522,15 +541,27 @@ mod tests {
     fn a_time_is_ahead_while_the_guard_holds_whatever_the_clock_reads() {
         use std::time::{Duration, UNIX_EPOCH};
         let e = 1_767_225_600;
-        let at = |ms: u64| UNIX_EPOCH + Duration::from_millis(ms);
+        let at = |ms: u64| Some(UNIX_EPOCH + Duration::from_millis(ms));
         assert_eq!(time_at(true, at(1_794_062_761_123), e), Time::Ahead);
         assert_eq!(time_at(true, at(1_794_062_761_123), 0), Time::Ahead);
         assert_eq!(time_at(true, at(6_062_192_896_000), e), Time::Ahead);
         assert_eq!(
-            time_at(true, UNIX_EPOCH - Duration::from_millis(1), e),
+            time_at(true, Some(UNIX_EPOCH - Duration::from_millis(1)), e),
             Time::Ahead,
             "a clock that reads no instant, under the guard"
         );
+    }
+
+    /// v2 §2.4, "A clock it does not trust" (#1272): an owner whose
+    /// application does not trust its clock hands no instant, and the time
+    /// is the unknown time, as `times.json`'s writes under `untrusted` have
+    /// it; under the guard as well it is the ahead time (§2.10).
+    #[test]
+    fn a_clock_the_owner_does_not_trust_writes_the_unknown_time() {
+        let e = 1_767_225_600;
+        assert_eq!(time_at(false, None, e), Time::Unknown);
+        assert_eq!(time_at(false, None, 0), Time::Unknown);
+        assert_eq!(time_at(true, None, e), Time::Ahead, "the guard first");
     }
 
     #[test]

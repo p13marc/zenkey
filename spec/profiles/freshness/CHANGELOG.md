@@ -5,14 +5,35 @@ entry naming its text. Each entry records what changed, what deliberately
 did not, and why. A breaking change is a new major, a new file, never an
 entry here ([`../README.md`](../README.md)).
 
-## `v2.md` 0.17 — 2026-12-20: editorial: a heartbeat's time and a snapshot's are the clock's reading, not minted (#1279)
+## `v2.md` 0.17 — 2026-12-20: a heartbeat's time and a snapshot's are the clock's reading, not minted (#1279), and an owner that does not trust its clock writes the unknown time (#1272)
 
-Core 0.128 §4.3 reads a collection's times from the owner's clock, where
-they were minted above the last. A minted time never goes back, so after
-the owner's clock stepped back by X, a heartbeat's time read ahead of
-true time for X, and §2.5's late heartbeat could not be late.
+Two changes, one revision. #1279 is editorial here: it restates core
+0.128. #1272 adds §2.4's "A clock it does not trust", a MUST of this
+text. In the reference, the heartbeat's time is the clock's reading
+(#1279), unless the owner does not trust its clock, when it is the
+unknown time (#1272). The guard's ahead time comes first in both.
 
-**What changed.**
+**Why (#1279).** Core 0.128 §4.3 reads a collection's times from the
+owner's clock, where they were minted above the last. A minted time
+never goes back, so after the owner's clock stepped back by X, a
+heartbeat's time read ahead of true time for X, and §2.5's late
+heartbeat could not be late.
+
+**Why (#1272).** 0.16 gave a reader a rule for its own clock when it
+cannot trust it (§2.5). Core §5.1 gives an owner one for a call's
+deadline. Nothing said what time an owner writes in a heartbeat when it
+does not trust its clock. The reference wrote its clock's reading.
+Across a face whose clocks agree, a reader judges lateness by that
+instant:
+- **A clock behind,** one saved before days powered off, makes every
+  heartbeat late. None confirms, so the vehicle reads stale while its
+  deliveries arrive.
+- **A clock ahead** makes no heartbeat late, however old. Every held
+  one confirms.
+- **A clock before the epoch** already wrote all ones (§2.4, "No
+  code"). Nothing said that lateness then goes unread.
+
+**What changed (#1279).**
 - **§0's last confirmation** is the more recent of the last put and the
   last heartbeat that vouched for the member, by when the owner made
   them, where it said "the later of".
@@ -23,12 +44,49 @@ true time for X, and §2.5's late heartbeat could not be late.
   and cite core §4.3's "A collection's times".
 - **§2.10's snapshots** carry times read from the clock ahead.
 
-**What did not.** No rule of this text moved, and no format. A reader
-already ordered heartbeats by their seqs (§2.5), and reads each time
-against its own clock. The header is still written against core 0.108,
-and so is the index's row: the changed sentences restate core 0.128's
-§4.3, "A collection's times", which `../README.md` lets an entry do
-without moving the header.
+**What changed (#1272): §2.4, "A clock it does not trust".**
+- **All ones.** An owner that does not trust its clock to read the time
+  MUST write all ones as its heartbeat's time, whatever its clock reads.
+  "The rest is the heartbeat's" carries it to the owner heartbeat.
+  `times.json` holds two writes under `untrusted`. `scenarios-v2.md` §11
+  runs it on a bus.
+- **The guard first.** While the guard holds, the time stays the ahead
+  time (§2.10).
+- **Counting.** An owner SHOULD count the heartbeats it writes with the
+  unknown time, for whatever cause.
+- **Beside it.** §2.4's "The time" names "A clock it does not trust"
+  beside "No code". §2.5's "Its own time" says that such an owner's
+  heartbeats are never late. §2.10's "Never the unknown time" says that
+  all ones also say the owner does not trust its clock. Core 0.129 says
+  the same of §7.5's code and of a frame's record 0 (§7.7).
+
+**What it costs (#1272).** Across a face whose clocks agree, that
+owner's heartbeats confirm at their arrival, a held one too. A reader
+has no lateness to read for that owner, as with no word. A wrong
+instant did worse: it made a vehicle read stale, or it confirmed every
+held heartbeat. The count shows where the protection is off.
+
+**What did not.**
+- **No format.** A time has the same bits. The bytes change only for an
+  owner that says it does not trust its clock.
+- **The reader.** A reader already ordered heartbeats by their seqs
+  (§2.5), and reads each time against its own clock. A heartbeat whose
+  time is unknown is never late, so it confirms, as before.
+  - zenoh-modem#421 proposed reading it as no confirmation, after §2.5's
+    "A put with no time". That item is about a state put with no Zenoh
+    timestamp, whose heartbeat confirms it later.
+  - Read so, a heartbeat would confirm nothing for an owner with no
+    trusted clock. Its members would go stale across the face for good.
+- **"No time".** A heartbeat's time is a fixed field of 42 bits. It
+  cannot be left out. The unknown time is how it says no time, as an
+  event's does (core §7.5).
+- **A snapshot's times** are read from the clock (#1279) whether the
+  owner trusts it or not. #1272 changes a heartbeat's time only.
+- **The header** is still written against core 0.108, and so is the
+  index's row. The sentences #1279 changed restate core 0.128's §4.3,
+  "A collection's times", which `../README.md` lets an entry do without
+  moving the header. Core 0.129 states nothing this text relies on: it
+  points §7.5's and §7.7's unknown time at §2.4.
 
 ## `v2.md` 0.16 and `v1.md` 0.8 — 2026-12-08: across a face whose clocks agree, a put with no time confirms nothing of a followed member (#1213)
 

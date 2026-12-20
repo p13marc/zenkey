@@ -4525,8 +4525,68 @@ def family_readings(root: Path) -> list[Result]:
         + _round126_readings(root) + _round127_readings(root) + _round127b_readings(root) \
         + _round127c_readings(root) \
         + _round128_readings(root) + _round128b_readings(root) + _text_field_readings(root) \
-        + _defaults_reach_readings(root)
+        + _defaults_reach_readings(root) + _untrusted_clock_readings(root)
     return out + [_check(note, got, want) for note, got, want in computed]
+
+
+def _untrusted_clock_readings(root: Path) -> list[tuple[str, Any, Any]]:
+    """Core 0.129 and ``freshness.v2`` 0.17 (#1272): an owner that does not
+    trust its clock writes the unknown time as its heartbeat's time,
+    whatever its clock reads, the ahead time while its guard holds, and
+    all ones as a frame's record 0. The sentences, read where they are
+    stated; ``times.json``'s writes under ``untrusted``, and what
+    :func:`zk2py.heartbeat.time_of` writes for them. No session is
+    opened."""
+    import json
+    import re
+
+    from . import heartbeat
+
+    spec = root.parent
+    flat = lambda rel: " ".join((spec / rel).read_text(encoding="utf-8").split())  # noqa: E731
+
+    def missing(text: str, *sentences: str) -> list[str]:
+        return [x for x in sentences if " ".join(x.split()) not in text]
+
+    core, rules, f2 = flat("core.md"), flat("RULES.md"), flat("profiles/freshness/v2.md")
+    at = re.search(r"\*\*Version (\d+\.\d+)\*\*", core)
+    f2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", f2)
+    log = (spec / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    flog = (spec / "profiles" / "freshness" / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
+    out: list[tuple[str, Any, Any]] = []
+    out.append(("core 0.129 or later and freshness.v2 0.17 or later, each with its entry (#1272): no core rule added, "
+                "the index's 324 as before; §7.5's unknown time and §7.7's record 0 name a clock the owner does not "
+                "trust",
+                [at is not None and _at_least(at.group(1), "0.129"),
+                 any(line.startswith("## 0.129 ") and "#1272" in line for line in log),
+                 f2_at is not None and _at_least(f2_at.group(1), "0.17"),
+                 any(line.startswith("## `v2.md` 0.17 ") and "#1272" in line for line in flog),
+                 int(once.group(1)) if once else None]
+                + missing(core, "- **Unknown.** All 42 bits set say the owner's clock is unknown. It reads no "
+                                "instant the epoch codes, or the owner does not trust it to read the time",
+                          "An owner writes record 0's time from its wall clock, or all ones while its clock is "
+                          "unknown: while it reads no instant the epoch codes, and while the owner does not trust "
+                          "it to read the time."),
+                [True, True, True, True, 324]))
+    times = json.loads((root / "heartbeat" / "times.json").read_text(encoding="utf-8"))
+    untrusted = [c for c in times["writes"] if c.get("untrusted")]
+    out.append(("freshness.v2 0.17 §2.4, \"A clock it does not trust\": all ones whatever the clock reads, the guard "
+                "first; times.json holds two writes under `untrusted`, one under the guard, and time_of writes the "
+                "unknown time for an instant the epoch codes, for one it does not and for none, and the ahead time "
+                "under the guard",
+                [len(untrusted), sum(1 for c in untrusted if c.get("guard")),
+                 heartbeat.time_of(10**18, 0, untrusted=True), heartbeat.time_of(2**33 * 10**9, 0, untrusted=True),
+                 heartbeat.time_of(None, 0, untrusted=True), heartbeat.time_of(10**18, 0, guard=True, untrusted=True)]
+                + missing(f2, "An owner that does not trust its clock to read the time MUST write all ones as its "
+                              "heartbeat's time, whatever its clock reads.",
+                          "- **The guard first.** While the guard holds, the time is the ahead time, trusted or not "
+                          "(§2.10).",
+                          "An owner SHOULD count the heartbeats it writes with the unknown time, for whatever cause.",
+                          "An owner that does not trust its clock writes the unknown time (§2.4), so none of its "
+                          "heartbeats is late."),
+                [2, 1, None, None, None, "ahead"]))
+    return out
 
 
 def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
@@ -5108,7 +5168,7 @@ def _round120_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  heartbeat.time_of(None, 0), heartbeat.time_of(10**18, 0)]
                 + missing(f2, "- **Whatever its clock reads.** The ahead time carries no instant.",
                           "- **Never the unknown time.** All ones say the owner's clock reads no instant the epoch "
-                          "codes (§2.4)."),
+                          "codes, or that the owner does not trust it (§2.4)."),
                 ["ahead", "ahead", "ahead", None, None, {"s": 10**9, "ms": 0}]))
 
     class _Read:
@@ -7861,8 +7921,8 @@ def _round98_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "time all ones then, the ahead time since 0.12 (round 120); zk2py's owner body, the same",
                 missing(v2, "An owner MUST write core §7.5's ahead time as its heartbeat's time while its guard "
                             "holds, and as its owner heartbeat's.",
-                        "**When the guard releases,** the next heartbeat's time is an instant again, or unknown "
-                        "for a clock the epoch does not code.")
+                        "**When the guard releases,** the next heartbeat's time is an instant again. It is unknown "
+                        "for a clock the epoch does not code, or one the owner does not trust.")
                 + kept(v2, "an owner MUST NOT vouch for any member")
                 + kept(v2, "An owner MUST write all ones as its heartbeat's time while its guard holds.")
                 + [body["time"], body["sections"]["state/status"]["vouched"],
@@ -11776,12 +11836,13 @@ def _round113_readings(root: Path) -> list[tuple[str, Any, Any]]:
     sc = (spec / "profiles" / "freshness" / "scenarios-v2.md").read_text(encoding="utf-8")
     out.append(("F-547, resolved (freshness.v2 0.10, round 115): freshness.v2 cites `[Sc: §8]` six times, three of "
                 "them the owner's MUSTs' one evidence, and scenarios-v2.md holds §1 to §8, where round 113 read §1 to "
-                "§7; its §8 is headed with the rules it runs; §9 since freshness.v2 0.15 (#1213), §10 since 0.16",
+                "§7; its §8 is headed with the rules it runs; §9 since freshness.v2 0.15 (#1213), §10 since 0.16, §11 "
+                "since 0.17 (#1272)",
                 [fv.count("`[Sc: §8]`"), re.findall(r"^## §(\d+) ", sc, re.M)]
                 + missing(flog, "`scenarios-v2.md` §8 runs an owner heartbeat on a bus.",
                           "**Answered: F-547, a gap.** `scenarios-v2.md` §8 is in the text")
                 + missing(sc, "## §8 An owner heartbeat (§2.4, §2.5, §2.9; link.v2 §2.9)"),
-                [6, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]]))
+                [6, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]]))
     out.append(("F-550 and F-551, answered by link.v2 0.22 (round 117), each as the text states it and the sentence "
                 "it replaced gone: an owner heartbeat's horizon and its longest put count the listed interfaces that "
                 "have a heartbeat, in §2.9 and in §2.16, and every listed service with a group is weighed against "
@@ -19165,7 +19226,7 @@ def _heartbeat_times(data: dict[str, Any], layouts: dict[str, Any]) -> list[Resu
     #1080): ``writes``, an epoch (the catalog's, else 0) and an owner's
     instant -> the time it writes (:func:`zk2py.heartbeat.time_of`, all ones
     "while its clock reads an instant before the epoch, or 2^32 s or more
-    after it", and for an unknown clock), the bits, the pad and the bytes;
+    after it", for an unknown clock, and for one it does not trust), the bits, the pad and the bytes;
     ``reads``, an epoch and a body -> the instant and its RFC 3339 spelling,
     null for the unknown time, or the refusal. Every known write reads back
     to its ``at``."""
@@ -19176,8 +19237,11 @@ def _heartbeat_times(data: dict[str, Any], layouts: dict[str, Any]) -> list[Resu
         lo, epoch = layouts[c["layout"]], c.get("epoch", 0)
         # 0.113: `guard`, the owner's clock guard holding, and `at` null, a
         # clock that reads no instant; the writer was committed (db4a8f1d)
-        # before these cases were opened, and this reads their members
-        t = heartbeat.time_of(None if c["at"] is None else c["at"] * 1_000_000, epoch, guard=bool(c.get("guard")))
+        # before these cases were opened, and this reads their members.
+        # freshness.v2 0.17 (#1272): `untrusted`, an owner that does not
+        # trust its clock
+        t = heartbeat.time_of(None if c["at"] is None else c["at"] * 1_000_000, epoch, guard=bool(c.get("guard")),
+                              untrusted=bool(c.get("untrusted")))
         if c.get("utc") is not None:
             out.append(_check(f"heartbeat: times write {i}: its utc is its at", _utc(c["at"]), c["utc"]))
         value = {"time": t, "sections": {}}

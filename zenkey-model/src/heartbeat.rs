@@ -549,6 +549,8 @@ impl Time {
     /// otherwise the instant `at`, in milliseconds since the Unix epoch,
     /// under the deployment epoch `epoch` in seconds, or the unknown time
     /// for a clock that reads none (`None`) or one the epoch does not code.
+    /// An owner that does not trust its clock hands `None`, whatever it
+    /// reads (§2.4, "A clock it does not trust").
     #[must_use]
     pub fn written(guard: bool, at: Option<i128>, epoch: i64) -> Time {
         if guard {

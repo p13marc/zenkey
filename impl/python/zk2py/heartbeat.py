@@ -470,20 +470,24 @@ def shown(time: dict[str, int] | str | None, epoch_s: int) -> dict[str, Any]:
     return {"clock": reading}
 
 
-def time_of(now_ns: int | None, epoch_s: int, guard: bool = False) -> dict[str, int] | str | None:
+def time_of(now_ns: int | None, epoch_s: int, guard: bool = False,
+            untrusted: bool = False) -> dict[str, int] | str | None:
     """The time field an owner writes (core §7.5, ``freshness.v2`` 0.12
     §2.10 and §2.4). "An owner MUST write core §7.5's ahead time as its
     heartbeat's time while its guard holds, and as its owner heartbeat's
     ... Whatever its clock reads. The ahead time carries no instant. An
     owner writes it for an instant the epoch codes and for one it does not":
-    ``guard`` decides first, :data:`AHEAD`. Otherwise the clock ``now_ns``
-    (Unix ns), counted from the deployment epoch ``epoch_s`` (core §7.6):
-    None, the unknown time, "while its clock reads such an instant", one
-    "before the epoch, or 2^32 s or more after it", and for a clock that
-    reads none (``now_ns`` None)."""
+    ``guard`` decides first, :data:`AHEAD`. Then, since 0.17 (#1272), "An
+    owner that does not trust its clock to read the time MUST write all
+    ones as its heartbeat's time, whatever its clock reads": ``untrusted``,
+    None. Otherwise the clock ``now_ns`` (Unix ns), counted from the
+    deployment epoch ``epoch_s`` (core §7.6): None, the unknown time,
+    "while its clock reads such an instant", one "before the epoch, or 2^32
+    s or more after it", and for a clock that reads none (``now_ns``
+    None)."""
     if guard:
         return AHEAD
-    if now_ns is None:
+    if untrusted or now_ns is None:
         return None
     total_ms = now_ns // 1_000_000 - epoch_s * 1000
     s, ms = divmod(total_ms, 1000)

@@ -3,7 +3,7 @@
 The rules of [`v2.md`](v2.md) that a fixture cannot check, in the form of
 the core's scenarios ([`../../scenarios/README.md`](../../scenarios/README.md)):
 a setup, steps, and expected observations. The reference runtime runs §1
-to §9 (`zenkey/tests/profile_freshness_v2.rs`, one test per section,
+to §11 (`zenkey/tests/profile_freshness_v2.rs`, one test per section,
 named after it). §2's step 6 has a test of its own,
 `s2_a_candidates_held_put_clears_its_bit`. So have §8's steps 3 and 4,
 `s8_an_owner_heartbeat_across_a_face`.
@@ -463,3 +463,33 @@ So a put reaches A and B with no time.
      no more. B counts none.
 6. Both judge `status` fresh, each by a heartbeat in time. A's count of
    puts taken as no confirmation stays at two.
+
+## §11 An owner that does not trust its clock (§2.4, §2.5, §2.10)
+
+**Setup.** R1 alone. The owner's clock reads 10 s behind the host's, as
+a clock saved before days powered off reads at boot. It watches no clock
+reference, so its guard never holds. S follows `state/status` as the far
+side of a face whose policy states `clocks_agree = true`, as §9's A
+does. No link stalls. H reads the heartbeats raw. `status`'s ttl is 2 s,
+so a heartbeat is late for it from 2.5 s on.
+
+**Steps.**
+1. The owner puts `status` = `up`. 3 s later S judges `status`.
+2. The owner's application says its clock is unknown. S judges `status`
+   once a heartbeat has confirmed it, and again 2.5 s later.
+3. The application says its clock is known again. 3 s later S judges
+   `status`.
+
+**Expected.**
+1. Each heartbeat's time is an instant 10 s behind the host's clock at
+   its arrival. S reads each `late` for `status`, and counts it. R1
+   stamped the put in time, so it confirmed `status`. No heartbeat has
+   since, and S judges `status` **stale** while its owner vouches for
+   it. The owner counts no heartbeat written with the unknown time.
+2. Each heartbeat written after the word carries the unknown time. S
+   confirms `status` by each at its arrival, and judges it **fresh**
+   both times. Its count of late heartbeats no longer rises. The owner
+   counts each heartbeat it wrote with the unknown time.
+3. The heartbeats carry an instant 10 s behind again. S reads each
+   `late`, and judges `status` **stale**. The owner's count no longer
+   rises.

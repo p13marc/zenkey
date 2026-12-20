@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.128** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.129** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -3023,7 +3023,9 @@ pad        zero bits up to the next whole byte, fewer than 8
 - **The time** is §7.6's `time` field with `ms`. It counts 32 bits of
   seconds from the deployment epoch, then 10 bits of milliseconds. Two
   of its codes carry no instant.
-- **Unknown.** All 42 bits set say the owner's clock is unknown.
+- **Unknown.** All 42 bits set say the owner's clock is unknown. It
+  reads no instant the epoch codes, or the owner does not trust it to
+  read the time ([`freshness.v2`](profiles/freshness/v2.md) §2.4).
 - **Ahead.** The seconds all ones, with the millisecond code 1022, say
   the owner's clock is ahead: its clock guard holds (§4.3, "Ahead"). It
   is the unknown time with its last bit clear.
@@ -3906,10 +3908,11 @@ frames, each of 1 to `records` records, in the order it measured them.
   So a deadband field that is absent, or holds a reserved code, is in
   every record.
 - **Times.** An owner writes record 0's time from its wall clock, or all
-  ones while its clock is unknown. It measures a later record's offset on
-  its monotonic clock, from record 0. An owner MUST mark a record
-  scheduled only when it measured it within `jitter_ms` of its scheduled
-  instant.
+  ones while its clock is unknown: while it reads no instant the epoch
+  codes, and while the owner does not trust it to read the time. It
+  measures a later record's offset on its monotonic clock, from record 0.
+  An owner MUST mark a record scheduled only when it measured it within
+  `jitter_ms` of its scheduled instant.
   `[Sc: frames.md §3]`
 - **The span.** A record that would lie at or past its frame's span ends
   the frame, and starts the next one as its record 0. An owner MAY end a

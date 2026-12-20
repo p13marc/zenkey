@@ -2348,6 +2348,16 @@ impl Service {
         self.ops.availability.deadlines().untrusted()
     }
 
+    /// The heartbeats, owner heartbeats and frames this service put with
+    /// the unknown time since it started ([`Minter::unknown_times_written`]):
+    /// a reader across a face whose clocks agree reads none of them late
+    /// (`freshness.v2` §2.4, §2.5), so while it rises that protection is
+    /// off for this owner.
+    #[must_use]
+    pub fn unknown_times_written(&self) -> u64 {
+        self.minter.unknown_times_written()
+    }
+
     /// Its `health.v1`, when [`ServiceBuilder::health`] implemented it: the
     /// handle the builder returned.
     #[must_use]
