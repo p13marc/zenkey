@@ -7,14 +7,15 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `config.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
-## config.v2 0.9 — 2026-12-20: a change whose deadline or `apply_at` the epoch cannot code is refused `unavailable` (#1277)
+## config.v2 0.9 — 2026-12-20: a change whose deadline or `apply_at` the epoch cannot code is refused `unavailable` (#1277), and a step of the owner's clock moves no window (#1278)
 
-0.8 said a deadline and an `apply_at` are whole seconds since the
-deployment epoch, and said nothing of a time before it. A unit with no
-time source boots before its catalog's epoch. Its first record holds no
-time, so it starts and serves. Then a `set` with a window needs a
-deadline the record cannot hold. The reference panicked there, its
-caller heard silence, and the change it had applied was never undone.
+**A time with no code (#1277).** 0.8 said a deadline and an `apply_at`
+are whole seconds since the deployment epoch, and said nothing of a time
+before it. A unit with no time source boots before its catalog's epoch.
+Its first record holds no time, so it starts and serves. Then a `set`
+with a window needs a deadline the record cannot hold. The reference
+panicked there, its caller heard silence, and the change it had applied
+was never undone.
 
 **Added: §2.8, "A time with no code".** A time before the deployment
 epoch, or 2^32 seconds or more after it, has no code (core §7.6). An
@@ -56,6 +57,19 @@ this one change, by one author, so the two readers agree on these cases
 but are not independent there, as the fixtures' README says. Every case
 that was there reads as it did.
 
+**A step of the owner's clock (#1278).** §2.8 said that `apply_at` and
+the deadline are whole seconds on the owner's clock. It did not say
+which clock counts the window. An owner that counted it by the time of
+day, as the reference did, moved a pending change's undo by any step of
+its clock.
+
+**Added: §2.8, "A step of the owner's clock".** An owner MUST count each
+window, the 300 s a key is held and the hour of the rate as time
+elapsed, on a clock that a step of its time does not move. After a step,
+the owner acts when the window has elapsed, not at the instant it
+stated. A time stated before the step is off by the step; one stated
+after it is on the stepped clock. `config.v1` 0.15 §2.8 says the same.
+
 **Deliberately not changed.**
 - **No unknown time.** The record's `time` fields have no unknown code,
   as a heartbeat's does. Giving them one would change the wire.
@@ -65,6 +79,61 @@ that was there reads as it did.
   it joins a change on a `reach` group, whose `apply_at` it states. Its
   record holds no time.
 - **`config.v1`.** Its times are RFC 3339 text, which bounds none.
+- **No wire change for a step.** The record states the same two times, rounded up
+  as before. Without a step, an owner acts at the instant it stated, as
+  "Rounded up" says.
+- **The stated time is not written again** after a step. Writing it
+  again would put a record whose deadline moved with no `extend`.
+- **No fixture for a step.** A fixture's `t` is one clock, and a step needs two.
+  The reference's runtime tests step the clock both ways.
+- **Restates `config.v1` text 0.13,** as before: the rule is stated
+  here in full.
+
+**The reference.** `zenkey::config_v2` counts on the time elapsed since
+the owner started, and gives the model the wall clock's lead before each
+call (`v2::Owner::set_wall_offset`). `Configuration::simulate_step` steps
+the wall clock alone, and `zenkey/tests/profile_config_v2.rs` steps it an
+hour forward and an hour back across a pending change.
+
+## 0.15 — 2026-12-20: a step of the owner's clock moves no window (#1278)
+
+§2.8 put `apply_at` and the deadline on the owner's clock, and counted
+the deadline from the receipt. It did not say which clock counts the
+window. A node that boots with a stale clock and sets it from GPS, NTP
+or its network steps it while a change may be pending. An owner that
+counted by the time of day then undid a change at once after a step
+forward, before a reach group applied and before an in-time `confirm`.
+After a step back by X, it undid a change that cut the only link X late.
+
+**Added: §2.8, "A step of the owner's clock".**
+- **An owner MUST count each window as time elapsed,** on a clock that
+  such a step does not move. A window keeps its length: the undo comes
+  when it has elapsed since the receipt, and an apply when its delay has.
+- **The 300 s a key is held (§2.14) and the hour of the rate (§2.17)**
+  are counted so too. A step would otherwise forget a key at once, or
+  hold one for an hour.
+- **What a stated instant means after a step.** A `deadline` or an
+  `apply_at` stated before the step is off by the step. One stated
+  after it is on the stepped clock.
+- **A caller** that counts its margin from the reply's arrival, as "A
+  caller on another clock" says, is not misled.
+
+**Deliberately not changed.**
+- **No wire change.** A reply, the view and the status state the same
+  instants. Without a step they are where the owner acts.
+- **A stated instant is not written again** after a step. Writing it
+  again would show a deadline that moved with no `extend`.
+- **No fixture.** A fixture's `t` is one clock, and a step needs two.
+  The reference's runtime tests step the clock both ways.
+
+**The reference.** `zenkey_model::config::Owner` keeps each deadline and
+`apply_at` twice: on the clock its `now` reads, which it acts on, and as
+stated, `now` plus the wall clock's lead (`Owner::set_wall_offset`).
+`zenkey::config_v1` counts `now` on the time elapsed since the owner
+started and sets the lead before each call.
+`Configuration::simulate_step` steps the wall clock alone, and
+`zenkey/tests/profile_config.rs` steps it an hour forward and an hour
+back across a pending change.
 
 ## Scenarios — 2026-11-28: editorial: §6 at the floor, and a copy of the contract with a short horizon for §1 and §14, no keyword changed (#1151)
 

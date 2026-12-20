@@ -89,7 +89,13 @@
 //!
 //! **The owner's clock** is this host's system clock, to the millisecond,
 //! shifted by [`Configuration::simulate_offset`] in a test. `apply_at` and
-//! `deadline` are instants on it (§2.8).
+//! `deadline` are instants on it (§2.8). Every window is counted on the
+//! time elapsed since the owner started, which a step of the system clock
+//! does not move (#1278): a deadline, an `apply_at`, the 300 s a key is held
+//! and the hour of the event's rate. A step, as a node that sets its time
+//! after it starts makes ([`Configuration::simulate_step`] in a test),
+//! moves the instants stated after it, and an instant stated before it is
+//! off by the step.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -372,6 +378,69 @@ pub(crate) fn time_of(t: SystemTime) -> Time {
     Time::from_millis(ms)
 }
 
+/// The owner's two clocks (§2.8, #1278): the time elapsed since it
+/// started, counted from this host's system clock at the start, on which
+/// every window is counted (the `now` [`Owner`] is given), and the wall
+/// clock, this host's system clock, on which the instants it states are.
+/// A step of the system clock moves the wall clock alone. Both are shifted
+/// by [`Configuration::simulate_offset`], as time passing would; only the
+/// wall clock by [`Configuration::simulate_step`]. `config.v2`'s owner
+/// keeps one too ([`crate::config_v2`]).
+pub(crate) struct OwnerClock {
+    /// The system clock at the start.
+    origin: Time,
+    started: tokio::time::Instant,
+    offset_ms: AtomicI64,
+    step_ms: AtomicI64,
+}
+
+impl OwnerClock {
+    pub(crate) fn new() -> Self {
+        Self {
+            started: tokio::time::Instant::now(),
+            origin: time_of(SystemTime::now()),
+            offset_ms: AtomicI64::new(0),
+            step_ms: AtomicI64::new(0),
+        }
+    }
+
+    /// The time elapsed, as an instant from the start's system clock, and
+    /// how far the wall clock reads ahead of it, in milliseconds, at one
+    /// reading: what [`Owner::set_wall_offset`] is set to before a call.
+    pub(crate) fn read(&self) -> (Time, i64) {
+        let elapsed = i64::try_from(self.started.elapsed().as_millis()).unwrap_or(i64::MAX);
+        let wall = time_of(SystemTime::now());
+        let offset = self.offset_ms.load(Ordering::Relaxed);
+        let now = self.origin.shifted(elapsed).shifted(offset);
+        let wall = wall
+            .shifted(offset)
+            .shifted(self.step_ms.load(Ordering::Relaxed));
+        (now, wall.millis().saturating_sub(now.millis()))
+    }
+
+    /// The wall clock now.
+    pub(crate) fn wall(&self) -> Time {
+        let (now, ahead) = self.read();
+        now.shifted(ahead)
+    }
+
+    /// The time elapsed now, as an instant, with `owner`'s wall offset set
+    /// at the same reading.
+    pub(crate) fn now(&self, owner: &mut Owner) -> Time {
+        let (now, ahead) = self.read();
+        owner.set_wall_offset(ahead);
+        now
+    }
+
+    pub(crate) fn simulate_offset(&self, ms: i64) {
+        self.offset_ms.store(ms, Ordering::Relaxed);
+    }
+
+    pub(crate) fn simulate_step(&self, ms: i64) {
+        self.step_ms.store(ms, Ordering::Relaxed);
+    }
+}
+
 pub(crate) fn system_of(t: Time) -> SystemTime {
     match u64::try_from(t.millis()) {
         Ok(ms) => UNIX_EPOCH + Duration::from_millis(ms),
@@ -581,7 +650,7 @@ struct Inner {
     /// Every step, every desired document and every clock shift wakes the
     /// timer.
     wake: tokio::sync::Notify,
-    offset_ms: AtomicI64,
+    clock: OwnerClock,
     /// The five operations' servers, until the service closes
     /// ([`Configuration::shutdown`]) or drops (the timer, as it ends). Their
     /// handlers hold this `Inner`, so taking them out is what frees it.
@@ -632,7 +701,7 @@ impl Configuration {
             status,
             change,
             wake: tokio::sync::Notify::new(),
-            offset_ms: AtomicI64::new(0),
+            clock: OwnerClock::new(),
             servers: std::sync::Mutex::new(Vec::new()),
             closed: closing,
         });
@@ -778,7 +847,8 @@ impl Configuration {
                 confirm_s: None,
                 answer: None,
             };
-            let step = c.owner.cancel(i.now(), &req, &model::Call::default());
+            let now = i.clock.now(&mut c.owner);
+            let step = c.owner.cancel(now, &req, &model::Call::default());
             c.after(&step);
             drop(c);
             let done = i.drive(step).await;
@@ -923,27 +993,46 @@ impl Configuration {
     }
 
     /// When the change events of the last hour were published, on the
-    /// owner's clock: the record the next instance starts from
-    /// ([`Startup::events`]), so the event's rate holds across a restart
-    /// (§2.17, core §2.7).
+    /// owner's clock as it reads now: the record the next instance starts
+    /// from ([`Startup::events`]), so the event's rate holds across a
+    /// restart (§2.17, core §2.7). The hour is counted on the time elapsed,
+    /// so a step of the clock moves each instant with it (#1278).
     pub async fn published(&self) -> Vec<SystemTime> {
-        let now = self.inner.now();
+        let (now, ahead) = self.inner.clock.read();
         let c = self.inner.core.lock().await;
-        c.owner.published(now).into_iter().map(system_of).collect()
+        c.owner
+            .published(now)
+            .into_iter()
+            .map(|t| system_of(t.shifted(ahead)))
+            .collect()
     }
 
-    /// The owner's clock now (§2.8).
+    /// The owner's clock now (§2.8): the wall clock its instants are
+    /// stated on.
     #[must_use]
     pub fn now(&self) -> SystemTime {
-        system_of(self.inner.now())
+        system_of(self.inner.clock.wall())
     }
 
     /// Shifts the owner's clock by `ms` from this host's (negative:
-    /// behind), and runs what is owed at the new instant. For tests and
-    /// simulation, as [`crate::state::Minter::simulate_offset`] is; a
-    /// deployment never sets it. State stamps are not shifted.
+    /// behind), as if that much time had passed, and runs what is owed at
+    /// the new instant: windows count it, as do the instants it states. For
+    /// tests and simulation, as [`crate::state::Minter::simulate_offset`]
+    /// is; a deployment never sets it. State stamps are not shifted.
     pub fn simulate_offset(&self, ms: i64) {
-        self.inner.offset_ms.store(ms, Ordering::Relaxed);
+        self.inner.clock.simulate_offset(ms);
+        self.inner.wake.notify_one();
+    }
+
+    /// Steps the owner's wall clock by `ms` from this host's (negative:
+    /// back), as a node that sets its time from GPS, NTP or its network
+    /// after it starts does, and runs what is owed then: nothing a step
+    /// alone brings. The instants it states after the step move by `ms`; a
+    /// window does not, and an instant stated before the step stays, off by
+    /// it (§2.8, #1278). For tests and simulation; a deployment never sets
+    /// it. State stamps are not stepped.
+    pub fn simulate_step(&self, ms: i64) {
+        self.inner.clock.simulate_step(ms);
         self.inner.wake.notify_one();
     }
 
@@ -998,14 +1087,6 @@ impl Inner {
         )))
     }
 
-    fn now(&self) -> Time {
-        let t = time_of(SystemTime::now());
-        Time::from_millis(
-            t.millis()
-                .saturating_add(self.offset_ms.load(Ordering::Relaxed)),
-        )
-    }
-
     /// Performs one act on the device, on a task of its own, and says what
     /// the device said.
     async fn perform(&self, act: &Act) -> DeviceResult {
@@ -1048,7 +1129,8 @@ impl Inner {
                 Step::Act(act) => {
                     let result = self.perform(&act).await;
                     let mut c = self.core.lock().await;
-                    step = c.owner.finish(self.now(), result);
+                    let now = self.clock.now(&mut c.owner);
+                    step = c.owner.finish(now, result);
                     c.after(&step);
                 }
             }
@@ -1157,7 +1239,7 @@ impl Inner {
         // went out as (core §5.1, "An answer sent again").
         let (step, replay) = {
             let mut c = self.core.lock().await;
-            let now = self.now();
+            let now = self.clock.now(&mut c.owner);
             let replay = if c.owner.replays(now, &group, &req) {
                 req.idempotency_key
                     .as_ref()
@@ -1178,7 +1260,7 @@ impl Inner {
         let sent = self.answer_form(&call, done);
         if let Some(k) = &req.idempotency_key {
             let mut c = self.core.lock().await;
-            let now = self.now();
+            let now = self.clock.now(&mut c.owner);
             let Core { owner, first, .. } = &mut *c;
             first.retain(|key, _| owner.holds_key(now, key));
             if owner.holds_key(now, k) && !first.contains_key(k) {
@@ -1202,7 +1284,7 @@ impl Inner {
         );
         let step = {
             let mut c = self.core.lock().await;
-            let now = self.now();
+            let now = self.clock.now(&mut c.owner);
             let s = match op {
                 ControlOp::Confirm => c.owner.confirm(now, &req, &who),
                 ControlOp::Cancel => c.owner.cancel(now, &req, &who),
@@ -1238,7 +1320,8 @@ impl Inner {
             // Locked through the write: no step lands between the plan and
             // its commit.
             let mut c = self.core.lock().await;
-            match c.owner.persist_plan(self.now(), &req) {
+            let now = self.clock.now(&mut c.owner);
+            match c.owner.persist_plan(now, &req) {
                 Err(r) => Done {
                     reply: Some(Err(r)),
                     events: Vec::new(),
@@ -1269,7 +1352,8 @@ impl Inner {
         loop {
             let step = {
                 let mut c = self.core.lock().await;
-                let s = c.owner.due(self.now());
+                let now = self.clock.now(&mut c.owner);
+                let s = c.owner.due(now);
                 if let Some(s) = &s {
                     c.after(s);
                 }
@@ -1301,10 +1385,10 @@ impl Inner {
                 let mut c = self.core.lock().await;
                 match c.owner.converge(doc) {
                     Converge::Wait => {
-                        let why = match c.owner.deadline() {
+                        let why = match c.owner.undo_due() {
                             Some(deadline) => {
                                 in_flight_since = None;
-                                let past = self.now().millis() - deadline.millis();
+                                let past = self.clock.read().0.millis() - deadline.millis();
                                 let grace = i64::try_from(DESIRED_WAIT_PAST_DEADLINE.as_millis())
                                     .unwrap_or(i64::MAX);
                                 (past > grace).then(|| {
@@ -1368,9 +1452,8 @@ impl Inner {
                         return DesiredEnd::Report(r);
                     }
                     Converge::Set { group, request } => {
-                        let s = c
-                            .owner
-                            .set(self.now(), &group, &request, &model::Call::default());
+                        let now = self.clock.now(&mut c.owner);
+                        let s = c.owner.set(now, &group, &request, &model::Call::default());
                         c.after(&s);
                         (group, s)
                     }
@@ -1423,9 +1506,8 @@ impl Inner {
                         return;
                     }
                     Converge::Set { group, request } => {
-                        let s = c
-                            .owner
-                            .set(self.now(), &group, &request, &model::Call::default());
+                        let now = self.clock.now(&mut c.owner);
+                        let s = c.owner.set(now, &group, &request, &model::Call::default());
                         c.after(&s);
                         (doc.revision, group, s)
                     }
@@ -1467,7 +1549,7 @@ impl Inner {
                 let c = self.core.lock().await;
                 (!c.owner.in_flight()).then(|| c.owner.next_due()).flatten()
             };
-            let now = self.now();
+            let now = self.clock.read().0;
             let sleep = async move {
                 match next {
                     Some(t) => {

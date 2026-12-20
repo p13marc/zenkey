@@ -30,7 +30,7 @@
 //! | §2.3 the record put before §8.2 step 4, on every change, never re-put, never deleted | put when [`ServiceBuilder::config_v2`] declares it, and wherever an [`Output`] carries a put; the contract uses `freshness.v2`, so the heartbeat covering the config interface vouches for it |
 //! | §2.5 the order of refusals | the core's first (O2's `fanout_forbidden`, O3's `unavailable`, a request §7.5 or `Set<T>`'s layout refuses), then the model's rows |
 //! | §2.6 tokens | the model's, over [`Mint`]: the run and seq the service's [`Minter`]'s, shared with every state key and event; a new run before the counter passes 65,535; each run's counter start drawn at random once |
-//! | §2.8 times | the owner's clock (this host's, shifted by [`Configuration::simulate_offset`]); the deployment epoch the service's catalog's, else 0; a change whose deadline or `apply_at` that epoch does not code, a clock before it say, refused `unavailable` by the model before the device sees it, its reason in the refusal's log line (the model's note, never sent) and a warning at a start under such a clock (#1277) |
+//! | §2.8 times | the owner's clock (this host's, shifted by [`Configuration::simulate_offset`]); the deployment epoch the service's catalog's, else 0; every window counted on the time elapsed, which a step of the clock ([`Configuration::simulate_step`]) does not move (#1278); a change whose deadline or `apply_at` that epoch does not code, a clock before it say, refused `unavailable` by the model before the device sees it, its reason in the refusal's log line (the model's note, never sent) and a warning at a start under such a clock (#1277) |
 //! | §2.9 put first, then the reply; the as-of mark | each [`Output`] written in order by one flush, the reply sent from it in the value or the error form, as stamped |
 //! | §2.14 the first answer, byte for byte | the model's: a retry gets the bytes it held |
 //! | §2.15 sensitive values | the model's record, replies and events; each request logged through [`Interface::log_set`], the device's words through `config::device_words` |
@@ -66,7 +66,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 use zenkey_model::config::v2::{self, Answer, Converge, Mint, Output, Step};
@@ -434,7 +434,7 @@ struct Inner {
     /// Every step, every desired document and every clock shift wakes the
     /// timer.
     wake: tokio::sync::Notify,
-    offset_ms: AtomicI64,
+    clock: crate::config_v1::OwnerClock,
     /// The operations' servers, until the service closes or drops.
     servers: std::sync::Mutex<Vec<OperationServer>>,
     /// The service's close: a document fed through `desired.v1` stops
@@ -594,7 +594,7 @@ impl Configuration {
             record,
             change,
             wake: tokio::sync::Notify::new(),
-            offset_ms: AtomicI64::new(0),
+            clock: crate::config_v1::OwnerClock::new(),
             servers: std::sync::Mutex::new(Vec::new()),
             closed: closing,
         });
@@ -758,7 +758,7 @@ impl Configuration {
                     e.token()
                 ))
             })?;
-            let now = i.now();
+            let now = i.now(&mut c.owner);
             let step = c.with(&i.minter, |o, m| {
                 o.cancel(now, &payload, &model::Call::default(), m)
             });
@@ -886,29 +886,43 @@ impl Configuration {
     }
 
     /// When the change events of the last hour were published, on the
-    /// owner's clock: the record the next instance starts from
-    /// ([`Startup::events`]).
+    /// owner's clock as it reads now: the record the next instance starts
+    /// from ([`Startup::events`]). The hour is counted on the time elapsed,
+    /// so a step of the clock moves each instant with it (#1278).
     pub async fn published(&self) -> Vec<SystemTime> {
-        let now = self.inner.now();
+        let (now, ahead) = self.inner.clock.read();
         let c = self.inner.core.lock().await;
         c.owner
             .published(now)
             .into_iter()
-            .map(crate::config_v1::system_of)
+            .map(|t| crate::config_v1::system_of(t.shifted(ahead)))
             .collect()
     }
 
-    /// The owner's clock now (§2.8).
+    /// The owner's clock now (§2.8): the wall clock its times are stated
+    /// on.
     #[must_use]
     pub fn now(&self) -> SystemTime {
-        crate::config_v1::system_of(self.inner.now())
+        crate::config_v1::system_of(self.inner.clock.wall())
     }
 
     /// Shifts the owner's clock by `ms` from this host's (negative:
-    /// behind), and runs what is owed at the new instant. For tests and
-    /// simulation; a deployment never sets it.
+    /// behind), as if that much time had passed, and runs what is owed at
+    /// the new instant: windows count it, as do the instants it states. For
+    /// tests and simulation; a deployment never sets it.
     pub fn simulate_offset(&self, ms: i64) {
-        self.inner.offset_ms.store(ms, Ordering::Relaxed);
+        self.inner.clock.simulate_offset(ms);
+        self.inner.wake.notify_one();
+    }
+
+    /// Steps the owner's wall clock by `ms` from this host's (negative:
+    /// back), as a node that sets its time from GPS, NTP or its network
+    /// after it starts does, and runs what is owed then: nothing a step
+    /// alone brings. The times it states after the step move by `ms`; a
+    /// window does not, and a time stated before the step stays, off by it
+    /// (§2.8, #1278). For tests and simulation; a deployment never sets it.
+    pub fn simulate_step(&self, ms: i64) {
+        self.inner.clock.simulate_step(ms);
         self.inner.wake.notify_one();
     }
 
@@ -970,12 +984,12 @@ impl Inner {
         )))
     }
 
-    fn now(&self) -> Time {
-        let t = crate::config_v1::time_of(SystemTime::now());
-        Time::from_millis(
-            t.millis()
-                .saturating_add(self.offset_ms.load(Ordering::Relaxed)),
-        )
+    /// The time elapsed now, as an instant, with `owner`'s wall offset set
+    /// at the same reading ([`crate::config_v1::OwnerClock`]).
+    fn now(&self, owner: &mut v2::Owner) -> Time {
+        let (now, ahead) = self.clock.read();
+        owner.set_wall_offset(ahead);
+        now
     }
 
     /// Performs one act on the device, on a task of its own, logging it and
@@ -1022,7 +1036,7 @@ impl Inner {
                 Step::Act(act) => {
                     let result = self.perform(&act).await;
                     let mut c = self.core.lock().await;
-                    let now = self.now();
+                    let now = self.now(&mut c.owner);
                     step = c.with(&self.minter, |o, m| o.finish(now, result, m));
                 }
             }
@@ -1121,7 +1135,7 @@ impl Inner {
         );
         let step = {
             let mut c = self.core.lock().await;
-            let now = self.now();
+            let now = self.now(&mut c.owner);
             c.with(&self.minter, |o, m| o.set(now, group, &payload, &who, m))
         };
         self.drive(step, Some(&call)).await;
@@ -1148,7 +1162,7 @@ impl Inner {
         );
         let step = {
             let mut c = self.core.lock().await;
-            let now = self.now();
+            let now = self.now(&mut c.owner);
             c.with(&self.minter, |o, m| match op {
                 model::ControlOp::Confirm => o.confirm(now, &payload, &who, m),
                 model::ControlOp::Cancel => o.cancel(now, &payload, &who, m),
@@ -1181,7 +1195,7 @@ impl Inner {
         );
         {
             let mut c = self.core.lock().await;
-            let now = self.now();
+            let now = self.now(&mut c.owner);
             match c.with(&self.minter, |o, m| o.persist(now, &payload, m)) {
                 Err(out) => {
                     c.take(out, Some(&call));
@@ -1211,7 +1225,7 @@ impl Inner {
         loop {
             let step = {
                 let mut c = self.core.lock().await;
-                let now = self.now();
+                let now = self.now(&mut c.owner);
                 c.with(&self.minter, |o, m| o.due(now, m))
             };
             let Some(step) = step else { break };
@@ -1243,7 +1257,7 @@ impl Inner {
         };
         let step = {
             let mut c = self.core.lock().await;
-            let now = self.now();
+            let now = self.now(&mut c.owner);
             c.with(&self.minter, |o, m| {
                 o.set(now, group, &payload, &model::Call::default(), m)
             })
@@ -1275,10 +1289,10 @@ impl Inner {
                 let mut c = self.core.lock().await;
                 match c.owner.converge(doc) {
                     Converge::Wait => {
-                        let why = match c.owner.inner().deadline() {
+                        let why = match c.owner.inner().undo_due() {
                             Some(deadline) => {
                                 in_flight_since = None;
-                                let past = self.now().millis() - deadline.millis();
+                                let past = self.clock.read().0.millis() - deadline.millis();
                                 let grace = i64::try_from(DESIRED_WAIT_PAST_DEADLINE.as_millis())
                                     .unwrap_or(i64::MAX);
                                 (past > grace).then(|| {
@@ -1446,7 +1460,7 @@ impl Inner {
                 let c = self.core.lock().await;
                 (!c.owner.in_flight()).then(|| c.owner.next_due()).flatten()
             };
-            let now = self.now();
+            let now = self.clock.read().0;
             let sleep = async move {
                 match next {
                     Some(t) => {

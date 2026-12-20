@@ -2488,10 +2488,20 @@ impl Owner {
         self.inner.in_flight()
     }
 
-    /// The next instant [`Owner::due`] has something to do.
+    /// The next instant [`Owner::due`] has something to do, on the clock
+    /// `now` reads.
     #[must_use]
     pub fn next_due(&self) -> Option<Time> {
         self.inner.next_due()
+    }
+
+    /// Sets how far the wall clock reads ahead of the clock `now` reads, in
+    /// milliseconds, as [`super::Owner::set_wall_offset`] says: every
+    /// window, and the 300 s a key is held, is counted on `now`'s clock,
+    /// and the deadline and `apply_at` the record states are on the wall
+    /// clock, off by any step after they were stated (§2.8).
+    pub fn set_wall_offset(&mut self, ms: i64) {
+        self.inner.set_wall_offset(ms);
     }
 
     /// The record as it stands.

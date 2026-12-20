@@ -487,6 +487,15 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   every refusal but `app`, never sent: the error form sends a message
   with `device_refused` alone. `tests/profiles/config_v2.rs`'s
   `a_clock_before_the_epoch_…` and `a_deadline_past_the_epochs_32_bits_…`.
+  Since config.v1 0.15 and config.v2 0.9 (#1278) `config::Owner` keeps
+  each deadline and `apply_at` twice: on the clock `now` reads, which it
+  acts on (`next_due`, `undo_due`, `due`, the keys and the rate), and as
+  stated, `now` plus the wall clock's lead set before each call
+  (`set_wall_offset`, carried by `restart`; `v2::Owner::set_wall_offset`
+  forwards it), rounded up under `whole_seconds` and acted on at that
+  instant less the lead. `deadline()` and `apply_at()` are the stated
+  ones. The lead is 0 unless set, so the fixtures, which read one clock,
+  run as before; `a_step_of_the_wall_clock_moves_no_window` pins it.
   Since text 0.8 (#1236) a parameter may be `ParamKind::Text { max_bytes
   }`, core 0.124's `text` field: `ParamKind::v1` maps it to `config::Kind::
   Text { max_bytes: Some(n) }`, whose bound is `#[serde(skip)]` (config.v1's

@@ -13657,6 +13657,8 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
     zk2py's own codec and owner against ``config.v2-binding.md`` §15, and
     F-480 to F-491 as zk2py reads them. The fixtures themselves are the
     config family's (``v2/``)."""
+    import re
+
     from . import config_v2 as c2
     from .contract import load_contract
 
@@ -13893,11 +13895,14 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
     out.append(("config.v2 0.8's entry (#1236): the text sections, records.json 5 writes and 13 reads, "
                 "validation.json 10 requests and 12 documents, lifecycle.json 2 sequences of 8 steps, redaction.json "
                 "6 calls and a pair, each on one declaration, derive.json's last case; the standard schema is "
-                "0.7's second revision, no byte moved; the header names core 0.124",
+                "0.7's second revision, no byte moved; the header names core 0.124 and text 0.8 or later (0.9, "
+                "#1277, #1278)",
                 [len(tr["writes"]), len(tr["reads"]), len(tv["cases"]), len(tv["desired"]), len(tl["cases"]),
                  sum(len(c["steps"]) for c in tl["cases"]), len(td["cases"]), len(td["same_bytes"]),
                  tr["groups"] == tv["groups"] == tl["groups"] == td["groups"] == der["cases"][-1]["expect"]["groups"],
                  c2.standard_schema_id()]
+                + ([] if _at_least((re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", v2) or [None, None])[1],
+                                      "0.8") else ["config.v2 below text 0.8"])
                 + missing(v2, "| **Written against** | core 0.124 (")
                 + missing(log, "## config.v2 0.8", "`config.v2.json` is unchanged, byte for byte: its `ParamValue` "
                                "already holds a string."),
@@ -13959,6 +13964,30 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 + missing(scen, "## §15 A clock before the deployment epoch (§2.5, §2.8)")
                 + missing(log, "## config.v2 0.9", "**`busy` was not chosen.**"),
                 [2, 12, [e9, 0], [False, True, True, False], 6, True]))
+    # config.v1 0.15 and config.v2 0.9 (#1278): a step of the owner's clock.
+    # An owner's clocks are a runtime's, so no fixture moved: the pin is the
+    # texts' sentences and the window fixtures' counts, unchanged.
+    out.append(("config.v1 0.15 and config.v2 0.9 §2.8 (#1278): an owner counts each window, a key's 300 s and "
+                "the rate's hour as time elapsed, so a step of its clock moves none, and an instant stated before "
+                "the step is off by it; no fixture of its own: v2/window.json 15 cases, v2/lifecycle.json 19 "
+                "sequences (#1277's two among them)",
+                [len(win["cases"]), len(life["cases"])]
+                + missing(v1t, "- **A step of the owner's clock.** A node that sets its time after it starts, from "
+                               "GPS, NTP or its network, steps its clock. An owner MUST count each window as time "
+                               "elapsed, on a clock that such a step does not move.",
+                          "The 300 s a key is held (§2.14) and the hour of the rate (§2.17) are counted so too. A "
+                          "`deadline` or an `apply_at` stated before the step is off by the step. One stated after "
+                          "it is on the stepped clock.")
+                + missing(v2, "- **A step of the owner's clock.** An owner MUST count each window, the 300 s a key "
+                              "is held and the hour of the rate as time elapsed, on a clock that a step of its time "
+                              "does not move.",
+                          "A time stated before the step is off by the step. One stated after it is on the stepped "
+                          "clock.")
+                + missing(log, "## config.v2 0.9 — 2026-12-20: a change whose deadline or `apply_at` the epoch "
+                               "cannot code is refused `unavailable` (#1277), and a step of the owner's clock moves "
+                               "no window (#1278)",
+                          "## 0.15 — 2026-12-20: a step of the owner's clock moves no window (#1278)"),
+                [15, 19]))
     return out
 
 
