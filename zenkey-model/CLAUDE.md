@@ -473,6 +473,15 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   `Mint` stamps, which the runtime implements over its minter (G2).
   `restart` takes a new run; `restart_in`, a re-mint's, the run the new
   instance took already (#1064); `restart_plan` is config.v1's.
+  Since text 0.9 (#1277) `config::Owner::coded_from(epoch)` (set by
+  `v2::Owner::start`, carried by `restart`) refuses, `unavailable`, a hot
+  `set` with a window, a reach `set` or join, and an `extend` whose stated
+  deadline or `apply_at` has no code under the epoch (`v2::coded`, over
+  `packed::time_code`), after row 13 and before the device's act, nothing
+  taken; `v2::Owner`'s record write never panics: a refused write puts
+  nothing and answers `Interface::internal` (a unit test moves the epoch
+  behind the owner's back to reach it). `tests/profiles/config_v2.rs`'s
+  `a_clock_before_the_epoch_…` and `a_deadline_past_the_epochs_32_bits_…`.
   Since text 0.8 (#1236) a parameter may be `ParamKind::Text { max_bytes
   }`, core 0.124's `text` field: `ParamKind::v1` maps it to `config::Kind::
   Text { max_bytes: Some(n) }`, whose bound is `#[serde(skip)]` (config.v1's

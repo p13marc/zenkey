@@ -1,5 +1,5 @@
-//! `spec/profiles/config/scenarios-v2.md` §1–§12 (`config.v2`, #985 G2),
-//! one test per section, named after it. §13 (the record across a
+//! `spec/profiles/config/scenarios-v2.md` §1–§12 and §15 (`config.v2`, #985
+//! G2; §15 #1277), one test per section, named after it. §13 (the record across a
 //! constrained face) and §14 (a tool's answers) are a deployment's and a
 //! tool's, and run as tests of the tool that reads `config.v2` (G3).
 //!
@@ -1914,4 +1914,113 @@ async fn s12_desired_state_refused() {
     assert_eq!(cfg.desired().await.map(|d| d.observed_revision), Some(3));
     svc.close().await.unwrap();
     author.close().await.unwrap();
+}
+
+/// §15 A clock before the deployment epoch (§2.8, #1277).
+///
+/// A catalog is in force whose epoch E is one day after this host's clock,
+/// so the owner's clock reads a day before E, as a unit with no time
+/// source boots before its catalog's epoch. Step 5's clock is set by
+/// [`Configuration::simulate_offset`], two days on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s15_a_clock_before_the_epoch() {
+    use zenkey::model::catalog::Catalog;
+    let bus = bus().await;
+    let s = recorder(&bus.s, RF0).await;
+    let host = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let e = i64::try_from(host.as_secs()).unwrap() + 86_400;
+    let startup = rf(true);
+    let device = Arc::new(SimDevice::new_v2(&startup));
+    let mut b = ServiceBuilder::new(&bus.owner, config(RF0));
+    b.catalog(Catalog::new(e).unwrap()).unwrap();
+    b.implement(Implementation::new((*contract()).clone()))
+        .unwrap();
+    let cfg = b
+        .config_v2(startup, Arc::clone(&device) as Arc<dyn config_v2::Device>)
+        .await
+        .unwrap();
+    assert_eq!(b.deployment_epoch(), e);
+    let svc = b.start().await.unwrap();
+    present(&bus.c, RF0).await;
+
+    // 1. The owner started and serves: its record, nothing pending.
+    let (_, before, r) = get_record(&bus.c, RF0).await.expect("the record");
+    assert!(r.pending.is_none());
+    assert_eq!(r.revision, 0);
+
+    // 2. A hot set with a window: unavailable, cause config; the device
+    // saw nothing.
+    let q = set(
+        &bus.c,
+        RF0,
+        "duty",
+        json!({"fraction_ppm": 20000, "confirm_s": 10}),
+        "r1",
+    )
+    .await;
+    let refused = refusal(&q);
+    assert_eq!(
+        (refused.code.as_str(), refused.cause.as_deref()),
+        ("unavailable", Some("config")),
+        "a hot set with a window"
+    );
+    assert_eq!(device.holds("duty", "fraction_ppm"), int(10000));
+
+    // 3. A reach set with a window: the same, its apply_at and deadline
+    // having no code.
+    let q = set(
+        &bus.c,
+        RF0,
+        "radio",
+        json!({"frequency_hz": 869_525_000, "confirm_s": 120}),
+        "r2",
+    )
+    .await;
+    let refused = refusal(&q);
+    assert_eq!(
+        (refused.code.as_str(), refused.cause.as_deref()),
+        ("unavailable", Some("config")),
+        "a reach set with a window"
+    );
+    assert_eq!(device.holds("radio", "frequency_hz"), int(868_100_000));
+    assert_eq!(
+        get_record(&bus.c, RF0).await.expect("the record").1,
+        before,
+        "nothing changed"
+    );
+    assert_eq!(s.records().len(), 1, "one put, the start's");
+    assert!(s.events().is_empty(), "no event");
+
+    // 4. A set without a window states no time: applied, revision 1, then
+    // its event.
+    let r = record(&set(&bus.c, RF0, "duty", json!({"fraction_ppm": 20000}), "r3").await);
+    assert_eq!(r.revision, 1);
+    assert!(r.pending.is_none());
+    assert_eq!(param(&r, "duty", "fraction_ppm").2, int(20000));
+    s.until("the applied event", |s| s.events().len() == 1)
+        .await;
+    assert_eq!(s.events()[0].2.outcome, Ending::Applied);
+
+    // 5. The clock set, a day past E: a window is taken, never busy.
+    let shift = Duration::from_secs(2 * 86_400);
+    cfg.simulate_offset(i64::try_from(shift.as_millis()).unwrap());
+    let asked = SystemTime::now() + shift;
+    let r = set(
+        &bus.c,
+        RF0,
+        "duty",
+        json!({"fraction_ppm": 30000, "confirm_s": 10}),
+        "r4",
+    )
+    .await;
+    let answered = SystemTime::now() + shift;
+    let p = record(&r).pending.expect("pending");
+    assert!(p.applied, "a hot group, applied");
+    // The reply was read under 0: its deadline counts from E.
+    let deadline = at_ms(p.deadline + e * 1000);
+    assert!(
+        rounded_from(deadline, asked, answered, Duration::from_secs(10)),
+        "the deadline counts from E, 10 s after the call on the owner's clock"
+    );
+    svc.close().await.unwrap();
 }

@@ -394,7 +394,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   config_v1's (#1064): `restarting` (the cancel written as a `Control`
   request) and `Restarting::start`, which runs `v2::Owner::restart_in`
   under the run `new_epoch` took, so the instance number is that run.
-  `tests/profile_config_v2.rs` is `scenarios-v2.md` §1–§12 over the
+  `tests/profile_config_v2.rs` is `scenarios-v2.md` §1–§12 and §15 (#1277,
+  a clock before the catalog's epoch: a windowed `set` is `unavailable`,
+  where it was a panic in the handler's task and silence; the flush warns
+  when an `unavailable` comes while the owner's clock has no code) over the
   spec's `rfcfg.v1`, and the re-mint; the owner example's `--config-v2`
   embeds it (`owner/config.rs`'s `rfcfg`, `rfcfg_startup`) and drives it
   with `config`'s commands, plus `config counter <n>` and `config record`.

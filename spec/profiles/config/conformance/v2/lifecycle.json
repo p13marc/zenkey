@@ -11575,6 +11575,1581 @@
           }
         }
       ]
+    },
+    {
+      "note": "a clock before the deployment epoch (#1277): the first record has no time and is put; a set whose deadline or apply_at would have no code is unavailable, cause config, before the device sees it, nothing put and nothing taken: a hot set with a window, a reach set, a reach set whose apply_at alone falls before the epoch, and a join whose apply_at does; a dry run and a set without a window are taken; once the clock reads past the epoch a window is taken, and its undo comes at its deadline (§2.5 row 15, §2.8)",
+      "setup": {
+        "service": "lab/rf0",
+        "epoch": 1767225600,
+        "runs": [
+          {
+            "width": 16,
+            "run": 4660
+          },
+          {
+            "width": 16,
+            "run": 4661
+          },
+          {
+            "width": 32,
+            "run": 2671520369
+          }
+        ],
+        "counters": [
+          40961,
+          15367,
+          256
+        ],
+        "startup": {
+          "duty": {
+            "fraction_ppm": {
+              "value": 10000,
+              "source": "file"
+            },
+            "period_s": {
+              "value": 3600,
+              "source": "default"
+            },
+            "enforce": {
+              "value": true,
+              "source": "default"
+            }
+          },
+          "radio": {
+            "frequency_hz": {
+              "value": 868100000,
+              "source": "file"
+            }
+          },
+          "link": {
+            "net_id": {
+              "value": 1,
+              "source": "default"
+            }
+          },
+          "sim": {
+            "pin": {
+              "value": 0,
+              "source": "file"
+            },
+            "attempts": {
+              "value": 3,
+              "source": "default"
+            }
+          },
+          "queue": {
+            "tx_queue_len": {
+              "value": 100,
+              "source": "default"
+            }
+          },
+          "modulation": {
+            "spreading_factor": {
+              "value": 9,
+              "source": "file"
+            }
+          }
+        },
+        "overlay": {},
+        "floor_s": 10,
+        "apply_after_ms": 1000,
+        "persist": true,
+        "writable": [
+          "duty",
+          "radio",
+          "link",
+          "sim"
+        ]
+      },
+      "start": {
+        "acts": [],
+        "puts": [
+          {
+            "run": 4660,
+            "seq": 0,
+            "record": {
+              "instance": 4660,
+              "revision": 0,
+              "floor_s": 10,
+              "would_be": false,
+              "pending": null,
+              "last": null,
+              "desired": null,
+              "groups": {
+                "duty": {
+                  "writable": true,
+                  "params": {
+                    "fraction_ppm": {
+                      "source": "file",
+                      "differs": false,
+                      "value": 10000
+                    },
+                    "period_s": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 3600
+                    },
+                    "enforce": {
+                      "source": "default",
+                      "differs": false,
+                      "value": true
+                    }
+                  }
+                },
+                "radio": {
+                  "writable": true,
+                  "params": {
+                    "frequency_hz": {
+                      "source": "file",
+                      "differs": false,
+                      "value": 868100000
+                    }
+                  }
+                },
+                "link": {
+                  "writable": true,
+                  "params": {
+                    "net_id": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 1
+                    }
+                  }
+                },
+                "sim": {
+                  "writable": true,
+                  "params": {
+                    "pin": {
+                      "source": "file"
+                    },
+                    "attempts": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 3
+                    }
+                  }
+                },
+                "queue": {
+                  "writable": false,
+                  "params": {
+                    "tx_queue_len": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 100
+                    }
+                  }
+                },
+                "modulation": {
+                  "params": {
+                    "spreading_factor": {
+                      "source": "file",
+                      "differs": false,
+                      "value": 9
+                    }
+                  }
+                }
+              }
+            },
+            "hex": "091234000000000012340000000000090025409c4220e0f8e56acd5620910196262231d500"
+          }
+        ],
+        "reply": null,
+        "events": []
+      },
+      "steps": [
+        {
+          "t": 1767139200000,
+          "do": "set",
+          "group": "duty",
+          "fields": {
+            "fraction_ppm": 20000,
+            "confirm_s": 10,
+            "dry_run": false
+          },
+          "hex": "4b827101000900",
+          "call": {
+            "actor": "ops",
+            "request_id": "r1"
+          },
+          "expect": {
+            "acts": [],
+            "puts": [],
+            "reply": {
+              "error": {
+                "run": 4660,
+                "seq": 0,
+                "code": "unavailable",
+                "cause": "config",
+                "app": null,
+                "message": null,
+                "hex": "6d123400000050"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 1767139201000,
+          "do": "set",
+          "group": "radio",
+          "fields": {
+            "frequency_hz": 869525000,
+            "confirm_s": 120,
+            "dry_run": false
+          },
+          "hex": "4cd5c62911007700",
+          "call": {
+            "actor": "ops",
+            "request_id": "r2"
+          },
+          "expect": {
+            "acts": [],
+            "puts": [],
+            "reply": {
+              "error": {
+                "run": 4660,
+                "seq": 0,
+                "code": "unavailable",
+                "cause": "config",
+                "app": null,
+                "message": null,
+                "hex": "6d123400000050"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 1767225595000,
+          "do": "set",
+          "group": "radio",
+          "fields": {
+            "frequency_hz": 869525000,
+            "confirm_s": 120,
+            "dry_run": false
+          },
+          "hex": "4cd5c62911007700",
+          "call": {
+            "actor": "ops",
+            "request_id": "r3"
+          },
+          "expect": {
+            "acts": [],
+            "puts": [],
+            "reply": {
+              "error": {
+                "run": 4660,
+                "seq": 0,
+                "code": "unavailable",
+                "cause": "config",
+                "app": null,
+                "message": null,
+                "hex": "6d123400000050"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 1767139202000,
+          "do": "set",
+          "group": "duty",
+          "fields": {
+            "period_s": 60,
+            "confirm_s": 10,
+            "dry_run": true
+          },
+          "hex": "4b400768004880",
+          "expect": {
+            "acts": [],
+            "puts": [],
+            "reply": {
+              "value": {
+                "run": 4660,
+                "seq": 0,
+                "record": {
+                  "instance": 4660,
+                  "revision": 0,
+                  "floor_s": 10,
+                  "would_be": true,
+                  "pending": null,
+                  "last": null,
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 10000
+                        },
+                        "period_s": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 60
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "491234000000000012340000000000098025409c43e003b8e56acd5620910196262231d500"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 1767139203000,
+          "do": "set",
+          "group": "duty",
+          "fields": {
+            "fraction_ppm": 20000,
+            "dry_run": false
+          },
+          "hex": "4b82710000",
+          "call": {
+            "actor": "ops",
+            "request_id": "r4"
+          },
+          "expect": {
+            "acts": [
+              "apply"
+            ],
+            "puts": [
+              {
+                "run": 4660,
+                "seq": 1,
+                "record": {
+                  "instance": 4660,
+                  "revision": 1,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": null,
+                  "last": {
+                    "token": 305438721,
+                    "groups": [
+                      "duty"
+                    ]
+                  },
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 20000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "0912340000010000123400000001000908000091a500082fc1388220e0f8e56acd5620910196262231d500"
+              }
+            ],
+            "reply": {
+              "value": {
+                "run": 4660,
+                "seq": 1,
+                "record": {
+                  "instance": 4660,
+                  "revision": 1,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": null,
+                  "last": {
+                    "token": 305438721,
+                    "groups": [
+                      "duty"
+                    ]
+                  },
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 20000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "4912340000010000123400000001000908000091a500082fc1388220e0f8e56acd5620910196262231d500"
+              }
+            },
+            "events": [
+              {
+                "run": 4660,
+                "seq": 2,
+                "event": {
+                  "service": "lab/rf0",
+                  "instance": 4660,
+                  "revision": 1,
+                  "token": 305438721,
+                  "outcome": "applied",
+                  "edits": [
+                    {
+                      "group": "duty",
+                      "parameter": "fraction_ppm",
+                      "old": 10000,
+                      "new": 20000
+                    }
+                  ],
+                  "actor": "ops",
+                  "request_id": "r4"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "t": 1767312000000,
+          "do": "set",
+          "group": "duty",
+          "fields": {
+            "fraction_ppm": 30000,
+            "confirm_s": 10,
+            "dry_run": false
+          },
+          "hex": "4b83a981000900",
+          "call": {
+            "actor": "ops",
+            "request_id": "r5"
+          },
+          "expect": {
+            "acts": [
+              "apply"
+            ],
+            "puts": [
+              {
+                "run": 4660,
+                "seq": 3,
+                "record": {
+                  "instance": 4660,
+                  "revision": 2,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": {
+                    "token": 305438722,
+                    "groups": [
+                      "duty"
+                    ],
+                    "apply_at": null,
+                    "deadline": 1767312010000,
+                    "applied": true
+                  },
+                  "last": {
+                    "token": 305438721,
+                    "groups": [
+                      "duty"
+                    ]
+                  },
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 30000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "091234000003000012340000000200094000048d280090001518a8000091a500083fc1d4c220e0f8e56acd5620910196262231d500"
+              }
+            ],
+            "reply": {
+              "value": {
+                "run": 4660,
+                "seq": 3,
+                "record": {
+                  "instance": 4660,
+                  "revision": 2,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": {
+                    "token": 305438722,
+                    "groups": [
+                      "duty"
+                    ],
+                    "apply_at": null,
+                    "deadline": 1767312010000,
+                    "applied": true
+                  },
+                  "last": {
+                    "token": 305438721,
+                    "groups": [
+                      "duty"
+                    ]
+                  },
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 30000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "491234000003000012340000000200094000048d280090001518a8000091a500083fc1d4c220e0f8e56acd5620910196262231d500"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 1767225595000,
+          "do": "set",
+          "group": "radio",
+          "fields": {
+            "frequency_hz": 869525000,
+            "token": 305438722,
+            "dry_run": false
+          },
+          "hex": "4cd5c629108000091a500100",
+          "expect": {
+            "acts": [],
+            "puts": [],
+            "reply": {
+              "error": {
+                "run": 4660,
+                "seq": 3,
+                "code": "unavailable",
+                "cause": "config",
+                "app": null,
+                "message": null,
+                "hex": "6d123400000350"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 1767312010000,
+          "do": "due",
+          "expect": {
+            "acts": [
+              "undo"
+            ],
+            "puts": [
+              {
+                "run": 4660,
+                "seq": 4,
+                "record": {
+                  "instance": 4660,
+                  "revision": 3,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": null,
+                  "last": {
+                    "token": 305438721,
+                    "groups": [
+                      "duty"
+                    ]
+                  },
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 20000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "0912340000040000123400000003000908000091a500082fc1388220e0f8e56acd5620910196262231d500"
+              }
+            ],
+            "reply": null,
+            "events": [
+              {
+                "run": 4660,
+                "seq": 5,
+                "event": {
+                  "service": "lab/rf0",
+                  "instance": 4660,
+                  "revision": 3,
+                  "token": 305438722,
+                  "outcome": "rolled-back",
+                  "edits": [
+                    {
+                      "group": "duty",
+                      "parameter": "fraction_ppm",
+                      "old": 20000,
+                      "new": 30000
+                    }
+                  ],
+                  "actor": "ops",
+                  "request_id": "r5"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "note": "the far end of the epoch's 32 bits (#1277): a deadline 2^32 s after the epoch has no code, so the set is unavailable, cause config, nothing applied; one at 2^32 - 1 s is the last coded and is taken; an extend past the end is unavailable too, the deadline kept, and the undo comes at it (§2.5 row 15, §2.8, §2.10)",
+      "setup": {
+        "service": "lab/rf0",
+        "epoch": 0,
+        "runs": [
+          {
+            "width": 16,
+            "run": 4660
+          },
+          {
+            "width": 16,
+            "run": 4661
+          },
+          {
+            "width": 32,
+            "run": 2671520369
+          }
+        ],
+        "counters": [
+          40961,
+          15367,
+          256
+        ],
+        "startup": {
+          "duty": {
+            "fraction_ppm": {
+              "value": 10000,
+              "source": "file"
+            },
+            "period_s": {
+              "value": 3600,
+              "source": "default"
+            },
+            "enforce": {
+              "value": true,
+              "source": "default"
+            }
+          },
+          "radio": {
+            "frequency_hz": {
+              "value": 868100000,
+              "source": "file"
+            }
+          },
+          "link": {
+            "net_id": {
+              "value": 1,
+              "source": "default"
+            }
+          },
+          "sim": {
+            "pin": {
+              "value": 0,
+              "source": "file"
+            },
+            "attempts": {
+              "value": 3,
+              "source": "default"
+            }
+          },
+          "queue": {
+            "tx_queue_len": {
+              "value": 100,
+              "source": "default"
+            }
+          },
+          "modulation": {
+            "spreading_factor": {
+              "value": 9,
+              "source": "file"
+            }
+          }
+        },
+        "overlay": {},
+        "floor_s": 10,
+        "apply_after_ms": 1000,
+        "persist": true,
+        "writable": [
+          "duty",
+          "radio",
+          "link",
+          "sim"
+        ]
+      },
+      "start": {
+        "acts": [],
+        "puts": [
+          {
+            "run": 4660,
+            "seq": 0,
+            "record": {
+              "instance": 4660,
+              "revision": 0,
+              "floor_s": 10,
+              "would_be": false,
+              "pending": null,
+              "last": null,
+              "desired": null,
+              "groups": {
+                "duty": {
+                  "writable": true,
+                  "params": {
+                    "fraction_ppm": {
+                      "source": "file",
+                      "differs": false,
+                      "value": 10000
+                    },
+                    "period_s": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 3600
+                    },
+                    "enforce": {
+                      "source": "default",
+                      "differs": false,
+                      "value": true
+                    }
+                  }
+                },
+                "radio": {
+                  "writable": true,
+                  "params": {
+                    "frequency_hz": {
+                      "source": "file",
+                      "differs": false,
+                      "value": 868100000
+                    }
+                  }
+                },
+                "link": {
+                  "writable": true,
+                  "params": {
+                    "net_id": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 1
+                    }
+                  }
+                },
+                "sim": {
+                  "writable": true,
+                  "params": {
+                    "pin": {
+                      "source": "file"
+                    },
+                    "attempts": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 3
+                    }
+                  }
+                },
+                "queue": {
+                  "writable": false,
+                  "params": {
+                    "tx_queue_len": {
+                      "source": "default",
+                      "differs": false,
+                      "value": 100
+                    }
+                  }
+                },
+                "modulation": {
+                  "params": {
+                    "spreading_factor": {
+                      "source": "file",
+                      "differs": false,
+                      "value": 9
+                    }
+                  }
+                }
+              }
+            },
+            "hex": "091234000000000012340000000000090025409c4220e0f8e56acd5620910196262231d500"
+          }
+        ],
+        "reply": null,
+        "events": []
+      },
+      "steps": [
+        {
+          "t": 4294967286000,
+          "do": "set",
+          "group": "duty",
+          "fields": {
+            "fraction_ppm": 20000,
+            "confirm_s": 10,
+            "dry_run": false
+          },
+          "hex": "4b827101000900",
+          "call": {
+            "actor": "ops",
+            "request_id": "r1"
+          },
+          "expect": {
+            "acts": [],
+            "puts": [],
+            "reply": {
+              "error": {
+                "run": 4660,
+                "seq": 0,
+                "code": "unavailable",
+                "cause": "config",
+                "app": null,
+                "message": null,
+                "hex": "6d123400000050"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 4294967285000,
+          "do": "set",
+          "group": "duty",
+          "fields": {
+            "fraction_ppm": 20000,
+            "confirm_s": 10,
+            "dry_run": false
+          },
+          "hex": "4b827101000900",
+          "call": {
+            "actor": "ops",
+            "request_id": "r2"
+          },
+          "expect": {
+            "acts": [
+              "apply"
+            ],
+            "puts": [
+              {
+                "run": 4660,
+                "seq": 1,
+                "record": {
+                  "instance": 4660,
+                  "revision": 1,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": {
+                    "token": 305438721,
+                    "groups": [
+                      "duty"
+                    ],
+                    "apply_at": null,
+                    "deadline": 4294967295000,
+                    "applied": true
+                  },
+                  "last": null,
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 20000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "091234000001000012340000000100094000048d28005ffffffff037c1388220e0f8e56acd5620910196262231d500"
+              }
+            ],
+            "reply": {
+              "value": {
+                "run": 4660,
+                "seq": 1,
+                "record": {
+                  "instance": 4660,
+                  "revision": 1,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": {
+                    "token": 305438721,
+                    "groups": [
+                      "duty"
+                    ],
+                    "apply_at": null,
+                    "deadline": 4294967295000,
+                    "applied": true
+                  },
+                  "last": null,
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "runtime",
+                          "differs": true,
+                          "value": 20000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "491234000001000012340000000100094000048d28005ffffffff037c1388220e0f8e56acd5620910196262231d500"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 4294967285500,
+          "do": "extend",
+          "fields": {
+            "token": 305438721,
+            "confirm_s": 11
+          },
+          "hex": "4800001234a001800500",
+          "expect": {
+            "acts": [],
+            "puts": [],
+            "reply": {
+              "error": {
+                "run": 4660,
+                "seq": 1,
+                "code": "unavailable",
+                "cause": "config",
+                "app": null,
+                "message": null,
+                "hex": "6d123400000150"
+              }
+            },
+            "events": []
+          }
+        },
+        {
+          "t": 4294967295000,
+          "do": "due",
+          "expect": {
+            "acts": [
+              "undo"
+            ],
+            "puts": [
+              {
+                "run": 4660,
+                "seq": 2,
+                "record": {
+                  "instance": 4660,
+                  "revision": 2,
+                  "floor_s": 10,
+                  "would_be": false,
+                  "pending": null,
+                  "last": null,
+                  "desired": null,
+                  "groups": {
+                    "duty": {
+                      "writable": true,
+                      "params": {
+                        "fraction_ppm": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 10000
+                        },
+                        "period_s": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3600
+                        },
+                        "enforce": {
+                          "source": "default",
+                          "differs": false,
+                          "value": true
+                        }
+                      }
+                    },
+                    "radio": {
+                      "writable": true,
+                      "params": {
+                        "frequency_hz": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 868100000
+                        }
+                      }
+                    },
+                    "link": {
+                      "writable": true,
+                      "params": {
+                        "net_id": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 1
+                        }
+                      }
+                    },
+                    "sim": {
+                      "writable": true,
+                      "params": {
+                        "pin": {
+                          "source": "file"
+                        },
+                        "attempts": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 3
+                        }
+                      }
+                    },
+                    "queue": {
+                      "writable": false,
+                      "params": {
+                        "tx_queue_len": {
+                          "source": "default",
+                          "differs": false,
+                          "value": 100
+                        }
+                      }
+                    },
+                    "modulation": {
+                      "params": {
+                        "spreading_factor": {
+                          "source": "file",
+                          "differs": false,
+                          "value": 9
+                        }
+                      }
+                    }
+                  }
+                },
+                "hex": "091234000002000012340000000200090025409c4220e0f8e56acd5620910196262231d500"
+              }
+            ],
+            "reply": null,
+            "events": [
+              {
+                "run": 4660,
+                "seq": 3,
+                "event": {
+                  "service": "lab/rf0",
+                  "instance": 4660,
+                  "revision": 2,
+                  "token": 305438721,
+                  "outcome": "rolled-back",
+                  "edits": [
+                    {
+                      "group": "duty",
+                      "parameter": "fraction_ppm",
+                      "old": 10000,
+                      "new": 20000
+                    }
+                  ],
+                  "actor": "ops",
+                  "request_id": "r2"
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "kinds": {

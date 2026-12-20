@@ -7,6 +7,61 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `config.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## config.v2 0.9 — 2026-12-20: a change whose deadline or `apply_at` the epoch cannot code is refused `unavailable` (#1277)
+
+0.8 said a deadline and an `apply_at` are whole seconds since the
+deployment epoch, and said nothing of a time before it. A unit with no
+time source boots before its catalog's epoch. Its first record holds no
+time, so it starts and serves. Then a `set` with a window needs a
+deadline the record cannot hold. The reference panicked there, its
+caller heard silence, and the change it had applied was never undone.
+
+**Added: §2.8, "A time with no code".** A time before the deployment
+epoch, or 2^32 seconds or more after it, has no code (core §7.6). An
+owner MUST refuse a `set` or an `extend` that would state such a
+deadline or `apply_at`, with `unavailable`, cause `config` (a new MUST).
+It takes nothing, and the device sees nothing. A `set` without a window
+states no time, and is taken.
+
+**Added: §2.5, row 15.** Not a dry run, and the `set` would state a
+deadline or an `apply_at` with no code: `unavailable`, cause `config`.
+It comes after row 13 and before row 14, the device's. A dry run takes
+no change, so it states no time.
+
+**Added: §2.10.** An extend whose deadline has no code is refused as
+§2.8 says, and the change keeps its deadline.
+
+**Added: Appendix A,** a row for the refusal: `config.v1`'s times are
+text, which bounds none.
+
+**Scenarios.** §15, a clock before the deployment epoch, is this text's
+own and the runtime's: two refused sets, a set without a window taken,
+then a window taken once the clock is set.
+
+**Fixtures.** `lifecycle.json` gains two sequences, 17 to 19, and 12
+steps, 61 to 73:
+- an owner under the epoch 1,767,225,600 whose clock reads a day before
+  it. Four sets are refused: a hot set with a window, a reach set, a
+  reach set whose `apply_at` alone falls before the epoch, and a join
+  whose `apply_at` does. A dry run and a set without a window are taken.
+  A day past the epoch a window is taken, and undone at its deadline;
+- an owner under the epoch 0 at the far end: a deadline at 2^32 s
+  refused, one at 2^32 − 1 s taken, an extend past the end refused, and
+  the undo at the deadline kept.
+
+They were computed by zk2py's owner, its check written from this text
+apart from the reference, and read back by the reference unchanged.
+Every case that was there reads as it did.
+
+**Deliberately not changed.**
+- **No unknown time.** The record's `time` fields have no unknown code,
+  as a heartbeat's does. Giving them one would change the wire.
+- **`busy` was not chosen.** A clock that is not set stays so until
+  something sets it, and `busy` tells a caller to try again soon.
+- **A `set` without a window** is taken whatever the clock reads. Its
+  record holds no time.
+- **`config.v1`.** Its times are RFC 3339 text, which bounds none.
+
 ## Scenarios — 2026-11-28: editorial: §6 at the floor, and a copy of the contract with a short horizon for §1 and §14, no keyword changed (#1151)
 
 Neither text's version moves: `v1.md` and `v2.md` are unchanged. This

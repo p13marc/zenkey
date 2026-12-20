@@ -7,7 +7,8 @@ a setup, steps, and expected observations. They are
 wire. §1 to §12 are the runtime's, and run as tests of `zenkey`, one test
 per section, named after it. §13 and §14 are a deployment's and a tool's,
 and run as tests of the tool that reads `config.v2`. They are `zenctl`'s
-`config_v2_scenario_13_…` and `config_v2_scenario_14_…`.
+`config_v2_scenario_13_…` and `config_v2_scenario_14_…`. §15 is this
+text's own, and the runtime's.
 
 **Conventions.**
 - **Section numbers** in parentheses (§2.9) are v2.md's rules; `v1 §n`
@@ -368,3 +369,32 @@ service `lab/plain` whose descriptor lists no `config.v2`.
 5. Within 60 s: not asked, the owner absent (presence's word). After it,
    with a reader that does not read presence: unobservable, the record
    stale; never no (v1 §5, core O5).
+
+## §15 A clock before the deployment epoch (§2.5, §2.8)
+
+**Setup.** A catalog is in force. Its epoch E is one day after the
+owner's clock, as when a unit with no time source boots before its
+catalog's epoch. Every reader holds the catalog.
+
+**Steps.**
+1. C GETs `Cfg`.
+2. C calls `Op(set/duty)` with `fraction_ppm` 20000 and `confirm_s` 10.
+3. C calls `Op(set/radio)` with `frequency_hz` 869525000 and `confirm_s`
+   120.
+4. C calls `Op(set/duty)` with `fraction_ppm` 20000, without a window.
+5. The owner's clock is set to one day past E. C calls `Op(set/duty)`
+   with `fraction_ppm` 30000 and `confirm_s` 10.
+
+**Expected.**
+1. The record: revision 0, nothing pending. Its first put held no time,
+   so the owner started.
+2. The error form, `unavailable`, cause `config`: the deadline has no
+   code (§2.8). The device holds 10000 still. S receives no put and no
+   event.
+3. The same: neither the `apply_at` nor the deadline has a code. The
+   device holds 868100000 still, and `Cfg` answers step 1's record.
+4. The record: `fraction_ppm` 20000 at `runtime`, revision 1, nothing
+   pending. S receives one event, `applied`.
+5. The record, the change applied and pending, never `busy`. Its
+   deadline counts from E: 10 s after the call on the owner's clock,
+   rounded up.

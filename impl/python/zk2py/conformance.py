@@ -1322,9 +1322,12 @@ def _config_v2_lifecycle(path: Path) -> list[Result]:
                             d["text"]["cases"])):
         for i, c in enumerate(cases):
             core, results = c2.core_of_setup(L, c["setup"])
-            got, want = [c2.step_expect(L, core.start_step)], [c["start"]]
+            # A reply's record is read under the setup's epoch (config.v2
+            # 0.9's sequences are the first under another than 0, #1277).
+            epoch = c["setup"]["epoch"]
+            got, want = [c2.step_expect(L, core.start_step, epoch)], [c["start"]]
             for s in c["steps"]:
-                g = c2.step_expect(L, c2.run_step(core, results, s))
+                g = c2.step_expect(L, c2.run_step(core, results, s), epoch)
                 got.append(g)
                 want.append(s["expect"])
             out.append(_check(f"v2 lifecycle{name} #{i}: {c['note']}", got, want))
@@ -13675,12 +13678,12 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "and six, #1235; 62 and 42 since 0.8's five and three, #1236), records.json 16 writes, 28 reads "
                 "and 4 across two revisions, validation.json 65 "
                 "requests and 18 documents (67 since 0.4's two, round 105), window.json 15, lifecycle.json 17 "
-                "sequences of 61 steps, redaction.json 7 and a pair",
+                "sequences of 61 steps (19 of 73 since 0.9's two, #1277), redaction.json 7 and a pair",
                 [len(der["cases"]), len(der["contracts"]), len(rec["writes"]), len(rec["reads"]),
                  len(rec["growth"]["records"]), len(val["cases"]), len(val["desired"]), len(win["cases"]),
                  len(life["cases"]), sum(len(c["steps"]) for c in life["cases"]), len(red["cases"]),
                  len(red["same_bytes"])],
-                [62, 42, 16, 28, 4, 67, 18, 15, 17, 61, 7, 2]))
+                [62, 42, 16, 28, 4, 67, 18, 15, 19, 73, 7, 2]))
     # zenoh-modem's SX1262, §3's sizes and the binding's §15, through zk2py's
     # own codec and owner.
     k = load_contract(c2.SX1262, check_file_name=True)
@@ -13895,7 +13898,7 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  sum(len(c["steps"]) for c in tl["cases"]), len(td["cases"]), len(td["same_bytes"]),
                  tr["groups"] == tv["groups"] == tl["groups"] == td["groups"] == der["cases"][-1]["expect"]["groups"],
                  c2.standard_schema_id()]
-                + missing(v2, "| **Text version** | 0.8 (", "| **Written against** | core 0.124 (")
+                + missing(v2, "| **Written against** | core 0.124 (")
                 + missing(log, "## config.v2 0.8", "`config.v2.json` is unchanged, byte for byte: its `ParamValue` "
                                "already holds a string."),
                 [5, 13, 10, 12, 2, 8, 6, 2, True,
@@ -13928,6 +13931,33 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 [["relay", "Zürichs", None, "", " relay ", None, None, None],
                  {"name": "name", "type": "text", "max_bytes": 8, "optional": True}, 68,
                  ["name", "passphrase", "beacon"], ["station__passphrase__source"], 1]))
+    # config.v2 0.9 (#1277): a time with no code.
+    e9, last = 1_767_225_600, (1 << 32) - 1
+    tail = [c for c in life["cases"] if "(#1277)" in c["note"]]
+    out.append(("config.v2 0.9's entry (#1277): lifecycle.json's two sequences of 12 steps, the first under the "
+                "epoch 1767225600, the second under 0; a time before the epoch, or 2^32 s or more after it, has "
+                "no code, so an owner refuses a set or an extend that would state one, unavailable, cause config, "
+                "as row 15, before the device's row 14; the scenario §15",
+                [len(tail), sum(len(c["steps"]) for c in tail), [c["setup"]["epoch"] for c in tail],
+                 [c2.coded(t, e9) for t in (e9 * 1000 - 1, e9 * 1000, (e9 + last) * 1000 + 999,
+                                            (e9 + last + 1) * 1000)],
+                 sum(1 for c in tail for st in c["steps"]
+                     if (st["expect"]["reply"] or {}).get("error", {}).get("code") == "unavailable"),
+                 v2.index("| 13 | Not a dry run, the group is `reach`") < v2.index("| 15 | Not a dry run")
+                 < v2.index("| 14 | Not a dry run")]
+                + missing(v2, "| **Text version** | 0.9 (",
+                          "- **A time with no code.** A time before the deployment epoch, or 2^32 seconds or more "
+                          "after it, has no code (core §7.6).",
+                          "An owner MUST refuse a `set` or an `extend` that would state such a deadline or "
+                          "`apply_at`, with `unavailable`, cause `config` (§2.5's row 15). It takes nothing, and "
+                          "the device sees nothing. A `set` without a window states no time, and is taken.",
+                          "| 15 | Not a dry run, and the `set` would state a deadline or an `apply_at` with no code "
+                          "(§2.8). | `unavailable`, cause `config` |",
+                          "- **An extend whose deadline has no code** is refused as §2.8 says. The change keeps its "
+                          "deadline.")
+                + missing(scen, "## §15 A clock before the deployment epoch (§2.5, §2.8)")
+                + missing(log, "## config.v2 0.9", "**`busy` was not chosen.**"),
+                [2, 12, [e9, 0], [False, True, True, False], 6, True]))
     return out
 
 
