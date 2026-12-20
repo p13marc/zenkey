@@ -3453,20 +3453,23 @@ fn reread_once(
     addr: &Addr,
     timeout: Duration,
 ) {
-    let held = seen
-        .reread_after
-        .lock()
-        .expect("not poisoned")
-        .get(addr)
-        .is_some_and(|after| Instant::now() < *after);
-    if let Some(rt) = rt
-        && !held
-        && seen
-            .rereading
-            .lock()
-            .expect("not poisoned")
-            .insert(addr.clone())
-    {
+    let Some(rt) = rt else { return };
+    // The back-off is read under the `rereading` lock, once no re-read is
+    // running: `reread`'s end sets it before it lets the address go, so a
+    // heartbeat that finds the address free also finds the back-off that
+    // re-read just set, never the one from before it.
+    let claimed = {
+        let mut rereading = seen.rereading.lock().expect("not poisoned");
+        !rereading.contains(addr)
+            && !seen
+                .reread_after
+                .lock()
+                .expect("not poisoned")
+                .get(addr)
+                .is_some_and(|after| Instant::now() < *after)
+            && rereading.insert(addr.clone())
+    };
+    if claimed {
         rt.spawn(reread(
             session.clone(),
             Arc::clone(f),
@@ -3795,6 +3798,8 @@ async fn reread(
                 after.insert(addr.clone(), Instant::now() + timeout);
             }
         }
+        // Only now let the address go: [`reread_once`] reads the back-off
+        // once it finds the address free, so it reads this one.
         drop(after);
         seen.rereading.lock().expect("not poisoned").remove(&addr);
     };
