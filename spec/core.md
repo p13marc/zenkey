@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.127** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.128** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -1345,7 +1345,7 @@ interface it exposes, with its members (§7.5).
       An entry of any other collection has confirmation 0.
     - So a value the owner no longer vouches for reads no fresher than its
       last confirmation.
-  - **Its time** is the owner's clock as it builds the snapshot, minted
+  - **Its time** is the owner's clock as it builds the snapshot, read
     as a last confirmation is (§4.3).
 - **Pages.** An owner MUST cut each snapshot into pages by §7.5's paging
   rule, under its page size, and send each page as a reply to the one GET.
@@ -1789,14 +1789,40 @@ time a profile reads (the table below).
       value (Appendix B), whose unit is 2^−32 s: the reference adds one
       unit. A larger step keeps the rule, which needs only that each stamp
       exceed the last (Appendix B gives zenoh-python's smallest step).
-    - **A collection's times** are minted so too, though no sample
-      carries them as a Zenoh timestamp. They are a snapshot's time and
-      a member's last confirmation, for a collection with a horizon
-      (§4.2). An owner mints a last confirmation at each put of such a
-      member, and as it writes each heartbeat that vouches for it (§7.5).
-      A delete's would be carried by nothing: a tombstone has no
-      confirmation. It mints a snapshot's time as it builds the snapshot.
+    - **A collection's times** are not minted. Each is the owner's
+      clock as it reads it then, `Session::new_timestamp()`, and no
+      sample carries one as a Zenoh timestamp. They are a heartbeat's
+      time, a snapshot's time and a member's last confirmation, for a
+      collection with a horizon (§4.2). An owner reads a last
+      confirmation at each put of such a member, and as it writes each
+      heartbeat that vouches for it (§7.5). A delete's would be carried
+      by nothing: a tombstone has no confirmation. It reads a snapshot's
+      time as it builds the snapshot.
       `[Sc: profiles/freshness/scenarios-v2.md §3]`
+      - **Why not minted.** A minted time never goes back. After the
+        owner's clock steps back by X, its minted times would go on a
+        tick at a time from the clock before the step. For X, each would
+        read ahead of true time, and a time ahead is never late
+        ([`freshness.v2`](profiles/freshness/v2.md) §2.5). A heartbeat
+        that a face held past its horizon would then still confirm.
+      - **A clock that steps back** gives a time behind the one before
+        it. A reader orders two heartbeats on one key by their seqs
+        ("Streams", above), never by their times. Times that go back say
+        only that the owner's clock stepped back between the two. The
+        reader reads each heartbeat's time on its own, as it reads any
+        other.
+      - **The last confirmation** is the more recent of the member's
+        last put and the last heartbeat that vouched for it. More recent
+        is by when the owner made them, whatever their times read.
+      - **A per-key reply** of such a member carries its mutation's
+        Zenoh timestamp, minted (S2), never its last confirmation. Read
+        from the clock, a reply after a step back would order before one
+        from earlier, and a storage that orders by it would keep the
+        older value.
+      - **On a session with timestamping** (§8.2),
+        `Session::new_timestamp()` is the session's HLC, which never goes
+        back either. There a step back holds these times until the clock
+        passes them again.
       - A snapshot carries each as a time: the timestamp's instant, to the
         millisecond, counted from the deployment epoch (§7.6). A heartbeat
         carries its own so.
@@ -3321,8 +3347,8 @@ record      that many bytes
   - **1, at the snapshot's time:** the owner vouches for the member as it
     builds the snapshot, as a heartbeat sent then would.
   - **2, at conf,** which follows: the owner does not vouch for it now.
-    Its conf is its last confirmation, the later of its last mutation and
-    the last heartbeat that vouched for it.
+    Its conf is its last confirmation, the more recent of its last
+    mutation and the last heartbeat that vouched for it (§4.3).
 - **An id** is empty, or plain chunks (§1.2) joined by `/`. The member's
   key is the reply's key, then `/` and the id. An empty id names the
   reply's key itself.

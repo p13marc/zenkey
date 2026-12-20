@@ -3,6 +3,66 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.128 — 2026-12-20: §4.3: a collection's times are the owner's clock as it reads it, not minted (#1279)
+
+A collection's times were minted as §4.3's Zenoh timestamps are: the
+greater of the clock now and the last issued plus one tick. That keeps
+Zenoh timestamps in order. It also kept a heartbeat's time, a snapshot's
+time and a member's last confirmation from going back. After the owner's
+clock steps back by X, each crawled on from the clock before the step
+and read ahead of true time for X.
+
+That is the first boot of an x86 box whose hardware clock holds local
+time. It starts an hour or two ahead of UTC, and its time daemon steps it
+back once it has a source. Across a face that states `clocks_agree`, a
+reader counts a heartbeat late only when its time is behind the reader's
+clock by more than ttl + δ, and a time ahead is never late
+(`freshness.v2` §2.5). So for X a heartbeat the face held still confirmed
+its members.
+
+**What changed.**
+- **§4.3, "A collection's times."** They are not minted. Each is the
+  owner's clock as it reads it then, `Session::new_timestamp()`. The
+  bullet names a heartbeat's time among them, which §7.5 already defined
+  as the owner's clock when it wrote the heartbeat.
+- **A clock that steps back.** A reader orders two heartbeats on one key
+  by their seqs, never by their times. Times that go back say only that
+  the owner's clock stepped back between the two, and the reader reads
+  each time on its own.
+- **The last confirmation** is the more recent of the last put and the
+  last heartbeat that vouched for the member, by when the owner made
+  them, whatever their times read. §7.5's conf says so too, where it
+  said "the later of".
+- **S2**'s snapshot time is read as a last confirmation is, where it
+  said minted.
+- **A per-key reply** of a member with a horizon carries its mutation's
+  Zenoh timestamp, as S2 already said, never its last confirmation. The
+  text says so beside the last confirmation. Such a member is a state
+  of a contract that uses `freshness.v2` and `redundancy.v1`, or a
+  metric resource (§4.2). The reference had carried the confirmation
+  there. Read from the clock, it would give a reply after a step back
+  an earlier timestamp than one before, under the same id.
+- **On a session with timestamping**, `Session::new_timestamp()` is the
+  HLC, which never goes back either. The text says so.
+
+**Deliberately not changed.**
+- **What a sample carries as a Zenoh timestamp** is still minted, the
+  monotone rule unchanged, a per-key reply's among them. A frame's time
+  and an event's were the clock's already.
+- **No format.** A time has the same bits, and no fixture moves.
+- **No rule is added.** RULES.md lists 324 rules still.
+
+**Evidence.** `zenkey/tests/profile_freshness_v2.rs`'s
+`a_collections_times_follow_the_owners_clock_back`: the owner's clock
+steps back an hour. Its next heartbeat's time, a GET's snapshot time and
+the member's last confirmation, from a heartbeat and from a put, each
+read an hour behind the wall clock. Before, the heartbeat's time read
+the wall clock. Its
+`a_per_key_reply_carries_its_mutations_timestamp_across_a_step_back`: a
+governed member's per-key reply after the step, and after a put, carries
+its put's Zenoh timestamp, later than the reply's before the step. With
+the confirmation as its timestamp, it read an hour earlier.
+
 ## 0.127 — 2026-12-14: Appendix C and E index `scope/` and `envelope/tags.json` (#1240)
 
 Editorial: no rule changed, 324 rules. Found while writing the reading

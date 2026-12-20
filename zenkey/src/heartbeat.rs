@@ -226,12 +226,19 @@ impl Beat {
             return;
         };
         // One instant, taken before the put: the body's time, and the last
-        // confirmation the replies of each member it vouches for carry
-        // (S2), so a reply never claims a confirmation later than the
-        // heartbeat's. While the clock guard holds, the time is the ahead
-        // time (v2 §2.10, core §7.5), and the replies' stamp is from the
-        // clock ahead.
-        let at = self.minter.time();
+        // confirmation of each member it vouches for, which its snapshot
+        // entries carry as their conf (v2 §2.4, core §7.5), so an entry
+        // never claims a confirmation later than the heartbeat's. While the
+        // clock guard holds, the time is the ahead time (v2 §2.10, core
+        // §7.5), and the confirmation is from the clock ahead. The clock's
+        // reading, never minted above the last: a clock stepped back gives
+        // a time behind the last heartbeat's (core §4.3, "A collection's
+        // times", #1279). `read` before `at`: a put recorded after `read`
+        // keeps its own confirmation (`Store::confirm`), and one recorded
+        // at or before it read the clock before `at` did, so `at` is the
+        // more recent.
+        let read = std::time::Instant::now();
+        let at = self.minter.now();
         let time = time_at(
             self.minter.is_ahead(),
             at.get_time().to_system_time(),
@@ -264,7 +271,7 @@ impl Beat {
             .put_stamped(&admitted, bytes.into(), None, stamped)
             .await
         {
-            Ok(()) => self.store.confirm(&vouched, at),
+            Ok(()) => self.store.confirm(&vouched, at, read),
             Err(e) => {
                 // A put never sent gives its seq back, so the next heartbeat
                 // follows the last one sent in sequence.
@@ -352,7 +359,10 @@ impl OwnerBeat {
         // One instant for the put, as a heartbeat's: the body's time, the
         // ahead time while the clock guard holds (v2 §2.10), one for every
         // group, and the confirmation of each member any group vouches for.
-        let at = self.minter.time();
+        // The clock's reading, as a heartbeat's (#1279), `read` before it,
+        // as there.
+        let read = std::time::Instant::now();
+        let at = self.minter.now();
         let time = time_at(
             self.minter.is_ahead(),
             at.get_time().to_system_time(),
@@ -409,7 +419,7 @@ impl OwnerBeat {
             .put_stamped(&admitted, bytes.into(), None, stamped)
             .await
         {
-            Ok(()) => self.store.confirm(&vouched, at),
+            Ok(()) => self.store.confirm(&vouched, at, read),
             Err(e) => {
                 self.minter.unmint_stream(&key, stamped.stamp);
                 tracing::warn!(%class, "freshness.v2: an owner heartbeat failed: {e}");

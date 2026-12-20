@@ -5,6 +5,31 @@ entry naming its text. Each entry records what changed, what deliberately
 did not, and why. A breaking change is a new major, a new file, never an
 entry here ([`../README.md`](../README.md)).
 
+## `v2.md` 0.17 — 2026-12-20: editorial: a heartbeat's time and a snapshot's are the clock's reading, not minted (#1279)
+
+Core 0.128 §4.3 reads a collection's times from the owner's clock, where
+they were minted above the last. A minted time never goes back, so after
+the owner's clock stepped back by X, a heartbeat's time read ahead of
+true time for X, and §2.5's late heartbeat could not be late.
+
+**What changed.**
+- **§0's last confirmation** is the more recent of the last put and the
+  last heartbeat that vouched for the member, by when the owner made
+  them, where it said "the later of".
+- **§2.4's "The time"** is the clock's reading, not the instant of a
+  minted Zenoh timestamp. After a step back it reads behind the
+  heartbeat before.
+- **§2.4's "The times"** of a snapshot are read, where they were minted,
+  and cite core §4.3's "A collection's times".
+- **§2.10's snapshots** carry times read from the clock ahead.
+
+**What did not.** No rule of this text moved, and no format. A reader
+already ordered heartbeats by their seqs (§2.5), and reads each time
+against its own clock. The header is still written against core 0.108,
+and so is the index's row: the changed sentences restate core 0.128's
+§4.3, "A collection's times", which `../README.md` lets an entry do
+without moving the header.
+
 ## `v2.md` 0.16 and `v1.md` 0.8 — 2026-12-08: across a face whose clocks agree, a put with no time confirms nothing of a followed member (#1213)
 
 0.15 left one delivery that a face could hold and a reader would still
