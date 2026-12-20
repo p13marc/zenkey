@@ -81,6 +81,20 @@ pub async fn client(endpoint: &str) -> zenoh::Session {
     client_ns(endpoint, None).await
 }
 
+/// A client like [`client`], with more configuration inserted, each a
+/// (key, JSON5 value) pair, as [`router_with`]: a session's
+/// `routing/interests/timeout`, for one.
+pub async fn client_with(endpoint: &str, extra: &[(&str, &str)]) -> zenoh::Session {
+    let mut c = base_config();
+    c.insert_json5("mode", "\"client\"").unwrap();
+    c.insert_json5("connect/endpoints", &format!("[\"{endpoint}\"]"))
+        .unwrap();
+    for (k, v) in extra {
+        c.insert_json5(k, v).unwrap();
+    }
+    zenoh::open(c).await.expect("client")
+}
+
 /// A test contract from `tests/contracts/`.
 pub fn contract(name: &str) -> Contract {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -409,6 +423,55 @@ async fn pump(
     let _ = to.shutdown().await;
 }
 
+/// [`pump`], each chunk written `delay` after it was read, in the order
+/// read ([`delayed_link_to`]). Reading goes on while chunks wait, so the
+/// delay is a latency and no limit on the rate.
+async fn pump_delayed(
+    mut from: tokio::net::tcp::OwnedReadHalf,
+    mut to: tokio::net::tcp::OwnedWriteHalf,
+    stalled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    tally: Option<Tally>,
+    delay: Duration,
+) {
+    use std::sync::atomic::Ordering;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(tokio::time::Instant, Vec<u8>)>();
+    let read = async move {
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            while stalled.load(Ordering::SeqCst) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let n = match from.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => n,
+            };
+            if let Some(t) = &tally {
+                if let Some(kept) = t.capture.lock().unwrap().as_mut() {
+                    kept.extend_from_slice(&buf[..n]);
+                }
+                t.count.fetch_add(n as u64, Ordering::SeqCst);
+            }
+            if tx
+                .send((tokio::time::Instant::now() + delay, buf[..n].to_vec()))
+                .is_err()
+            {
+                break;
+            }
+        }
+    };
+    let write = async move {
+        while let Some((due, chunk)) = rx.recv().await {
+            tokio::time::sleep_until(due).await;
+            if to.write_all(&chunk).await.is_err() {
+                break;
+            }
+        }
+        let _ = to.shutdown().await;
+    };
+    tokio::join!(read, write);
+}
+
 /// A client of `endpoint` that retries fast after losing it (100 ms, at
 /// most 500 ms between attempts): a tool behind a [`Link`] a test cuts and
 /// heals.
@@ -427,16 +490,24 @@ pub async fn retrying_client(endpoint: &str) -> zenoh::Session {
 
 /// A [`Link`] forwarding to `upstream` (`tcp/127.0.0.1:<port>`).
 pub async fn link_to(upstream: &str) -> Link {
-    link_with(upstream, false).await
+    link_with(upstream, false, Duration::ZERO).await
 }
 
 /// [`link_to`], able to lose a batch ([`Link::lose_up`]): it reads the
 /// connecting side's stream as zenoh frames it.
 pub async fn lossy_link_to(upstream: &str) -> Link {
-    link_with(upstream, true).await
+    link_with(upstream, true, Duration::ZERO).await
 }
 
-async fn link_with(upstream: &str, framed: bool) -> Link {
+/// [`link_to`], forwarding each chunk toward the side that connected
+/// `delay` after it read it, in order: a slow medium's one-way time, so a
+/// reply asked from that side comes back at least `delay` after it was
+/// asked. What that side sends crosses at once.
+pub async fn delayed_link_to(upstream: &str, delay: Duration) -> Link {
+    link_with(upstream, false, delay).await
+}
+
+async fn link_with(upstream: &str, framed: bool, delay: Duration) -> Link {
     use std::sync::atomic::Ordering;
     let target = upstream.trim_start_matches("tcp/").to_owned();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -484,7 +555,14 @@ async fn link_with(upstream: &str, framed: bool) -> Link {
                         pump(down_rd, up_wr, a, counted_up).await;
                     }
                 };
-                tokio::join!(up, pump(up_rd, down_wr, b, counted));
+                let down = async {
+                    if delay.is_zero() {
+                        pump(up_rd, down_wr, b, counted).await;
+                    } else {
+                        pump_delayed(up_rd, down_wr, b, counted, delay).await;
+                    }
+                };
+                tokio::join!(up, down);
             });
             cs.lock().unwrap().push(h.abort_handle());
         }

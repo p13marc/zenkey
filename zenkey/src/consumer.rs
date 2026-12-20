@@ -60,7 +60,10 @@
 //! ([`Subscription::rereads`]), and the answer replaces the view, merged
 //! with what it heard since it asked; a late joiner seeds the views from
 //! its own GET ([`Subscription::seed`]). A re-read delivers nothing: it
-//! makes the view whole, so the next heartbeat confirms.
+//! makes the view whole, so the next heartbeat confirms. One whose answer
+//! is possibly incomplete replaces nothing, is counted
+//! ([`Subscription::rereads_incomplete`]), and the next waits a back-off
+//! of the re-read's timeout (#1263).
 //!
 //! **Frames** (core §7.7, #981's K2): a subscription to a frame resource
 //! reads each put as a frame, its body parsed with the resource's layout
@@ -641,6 +644,10 @@ struct Seen {
     rereading: Mutex<std::collections::BTreeSet<Addr>>,
     rereads: AtomicU64,
     last_reread: Mutex<Option<Instant>>,
+    /// The re-reads that replaced nothing (#1263), and per provider the
+    /// instant before which none is asked again after one.
+    rereads_incomplete: AtomicU64,
+    reread_after: Mutex<BTreeMap<Addr, Instant>>,
     /// For a frame resource, each key's reader (core §7.7).
     frames: Mutex<BTreeMap<String, zenkey_model::frame::Reader>>,
 }
@@ -3357,6 +3364,19 @@ impl Subscription {
         *self.seen.last_reread.lock().expect("not poisoned")
     }
 
+    /// The re-reads that replaced nothing (`freshness.v2` §2.5, #1263): an
+    /// answer possibly incomplete (an error reply, zenoh's `Timeout` at the
+    /// re-read's timeout among them, a snapshot page refused or missing,
+    /// or the session cut off), or a GET that could not be asked. Each is
+    /// logged, and the next re-read of that provider's collection waits a
+    /// back-off of the re-read's timeout after it ended
+    /// ([`Consumer::with_reread_timeout`]; at least the face's reply
+    /// timeout across one).
+    #[must_use]
+    pub fn rereads_incomplete(&self) -> u64 {
+        self.seen.rereads_incomplete.load(Ordering::Relaxed)
+    }
+
     /// Seeds the views of the collection it follows from a late joiner's
     /// own S4 GET, asked at `asked` (core §4.2, `freshness.v2` §2.5): each
     /// provider's answered members replace its view, merged with what the
@@ -3421,7 +3441,10 @@ fn confirmed_at(c: &crate::state::Confirmed, arrived: Instant) -> Option<Instant
 
 /// Starts a re-read of `addr`'s collection after two divergences in a row
 /// (`freshness.v2` §2.5), unless one is running for it: one at a time.
-/// Nothing without a runtime to run it on.
+/// Nor while the back-off after one that replaced nothing holds (#1263):
+/// each heartbeat that diverges asks otherwise, and across a slow face
+/// each ask is a GET and a snapshot on the air. Nothing without a runtime
+/// to run it on.
 fn reread_once(
     rt: Option<&tokio::runtime::Handle>,
     session: &zenoh::Session,
@@ -3430,7 +3453,14 @@ fn reread_once(
     addr: &Addr,
     timeout: Duration,
 ) {
+    let held = seen
+        .reread_after
+        .lock()
+        .expect("not poisoned")
+        .get(addr)
+        .is_some_and(|after| Instant::now() < *after);
     if let Some(rt) = rt
+        && !held
         && seen
             .rereading
             .lock()
@@ -3729,12 +3759,16 @@ fn collection_selector(f: &Followed, addr: &Addr) -> Option<OwnedKeyExpr> {
 /// (`freshness.v2` §2.5): S4's GET on the collection. Only a complete
 /// answer replaces the view, merged with what the subscription heard since
 /// it asked (core §4.2), since a member an answer leaves out leaves the
-/// view. An answer is possibly incomplete, as
-/// [`crate::presence::liveliness_read`] reads one, when the GET got an
-/// error reply (zenoh's at its timeout among them), ran to its timeout or
-/// to the session's interests timeout, or ended with its session cut off;
-/// such an answer replaces nothing, and the collection stays unconfirmed:
-/// the safe side. The next two divergences ask again.
+/// view. An answer is possibly incomplete when the GET got an error reply
+/// (zenoh's `Timeout` at the GET's timeout among them), a snapshot page was
+/// refused or a page of one is missing, or the GET ended with its session
+/// cut off. The session's interests timeout plays no part (#1263): zenoh
+/// ends a liveliness GET at it (observer §3.3), never a data GET, which
+/// runs to its own timeout, so across a slow face an answer later than the
+/// interests timeout is still whole. An incomplete answer replaces
+/// nothing, and the collection stays unconfirmed: the safe side. It is
+/// counted and logged, and the next divergences ask again once the
+/// back-off of `timeout` after it ended has passed ([`reread_once`]).
 async fn reread(
     session: zenoh::Session,
     f: Arc<Followed>,
@@ -3742,15 +3776,33 @@ async fn reread(
     addr: Addr,
     timeout: Duration,
 ) {
-    let done = || {
+    // Ends the re-read: a complete one lifts the back-off, one that
+    // replaced nothing is counted and logged, and starts it.
+    let done = |replaced: Option<&str>| {
+        let mut after = seen.reread_after.lock().expect("not poisoned");
+        match replaced {
+            None => {
+                after.remove(&addr);
+            }
+            Some(why) => {
+                seen.rereads_incomplete.fetch_add(1, Ordering::Relaxed);
+                tracing::info!(
+                    provider = %addr,
+                    iface = %f.layout.iface,
+                    "freshness.v2: a re-read of a diverged collection replaced nothing ({why}); \
+                     the next is asked no sooner than {timeout:?} from now"
+                );
+                after.insert(addr.clone(), Instant::now() + timeout);
+            }
+        }
+        drop(after);
         seen.rereading.lock().expect("not poisoned").remove(&addr);
     };
     let Some(ke) = collection_selector(&f, &addr) else {
-        done();
+        seen.rereading.lock().expect("not poisoned").remove(&addr);
         return;
     };
     let asked = Instant::now();
-    let ends_at = timeout.min(crate::presence::interests_timeout(&session));
     let rx = match session
         .get(ke)
         .target(zenoh::query::QueryTarget::All)
@@ -3761,8 +3813,7 @@ async fn reread(
     {
         Ok(rx) => rx,
         Err(e) => {
-            tracing::debug!(provider = %addr, "freshness.v2: a re-read was not asked: {e}");
-            done();
+            done(Some(&format!("it was not asked: {e}")));
             return;
         }
     };
@@ -3770,7 +3821,8 @@ async fn reread(
     // twice (two instances) keeps the one it accepts.
     let mut held: BTreeMap<String, (Option<Mark>, bool, Option<crate::state::Confirmed>)> =
         BTreeMap::new();
-    let mut complete = true;
+    let mut errors = 0_usize;
+    let mut refused = 0_usize;
     let mut snapshots: Vec<zenkey_model::collection::Heard> = Vec::new();
     let ours = |k: &str| {
         zenkey_model::heartbeat::base_relative(k)
@@ -3778,7 +3830,7 @@ async fn reread(
     };
     while let Ok(reply) = rx.recv_async().await {
         let Ok(sample) = reply.into_result() else {
-            complete = false;
+            errors += 1;
             continue;
         };
         // A snapshot's page: its entries, each the per-key reply it stands
@@ -3792,7 +3844,7 @@ async fn reread(
         let reads = match crate::inband::read(sample) {
             crate::inband::Read::Snapshot { sample, page } => match page {
                 Err(_) => {
-                    complete = false;
+                    refused += 1;
                     continue;
                 }
                 Ok(page) => {
@@ -3845,13 +3897,21 @@ async fn reread(
             (k.clone(), stamp)
         })
         .collect();
-    let complete = complete
-        && snapshots
-            .iter()
-            .all(zenkey_model::collection::Heard::complete)
-        && asked.elapsed() < ends_at
-        && !crate::presence::cut_off(&session).await;
-    if complete {
+    let why = if errors > 0 {
+        Some(format!("{errors} error replies, such as zenoh's Timeout"))
+    } else if refused > 0 {
+        Some(format!("{refused} snapshot pages refused"))
+    } else if !snapshots
+        .iter()
+        .all(zenkey_model::collection::Heard::complete)
+    {
+        Some("a snapshot's pages did not all arrive".to_owned())
+    } else if crate::presence::cut_off(&session).await {
+        Some("the session was cut off".to_owned())
+    } else {
+        None
+    };
+    if why.is_none() {
         let mut views = seen.views.lock().expect("not poisoned");
         if let Some(v) = views
             .get_mut(&addr)
@@ -3876,7 +3936,7 @@ async fn reread(
         *seen.last_reread.lock().expect("not poisoned") = Some(Instant::now());
         seen.rereads.fetch_add(1, Ordering::Relaxed);
     }
-    done();
+    done(why.as_deref());
 }
 
 /// Replay's order ([`Consumer::replay`], core 0.101 §2.6): the occurrences
