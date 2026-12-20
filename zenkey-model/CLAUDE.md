@@ -480,7 +480,12 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   `packed::time_code`), after row 13 and before the device's act, nothing
   taken; `v2::Owner`'s record write never panics: a refused write puts
   nothing and answers `Interface::internal` (a unit test moves the epoch
-  behind the owner's back to reach it). `tests/profiles/config_v2.rs`'s
+  behind the owner's back to reach it). `v2::Reply::note`
+  (`Option<Box<String>>`, one thin pointer so `Output` stays under
+  clippy's `result_large_err`; a pub field, source-breaking for a struct
+  literal) is a refusal's `Refusal::message` for the owner's log, on
+  every refusal but `app`, never sent: the error form sends a message
+  with `device_refused` alone. `tests/profiles/config_v2.rs`'s
   `a_clock_before_the_epoch_…` and `a_deadline_past_the_epochs_32_bits_…`.
   Since text 0.8 (#1236) a parameter may be `ParamKind::Text { max_bytes
   }`, core 0.124's `text` field: `ParamKind::v1` maps it to `config::Kind::

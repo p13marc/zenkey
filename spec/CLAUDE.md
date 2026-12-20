@@ -982,9 +982,11 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   it, or 2^32 s or more after it) is `unavailable`, cause `config`: §2.8's
   "A time with no code", §2.5's row 15 (after 13, before the device's 14),
   scenario §15 (`profile_config_v2.rs`'s `s15_…`). `lifecycle.json`'s
-  cases 18 and 19 are the first under an epoch other than 0, computed by
-  zk2py's `Core`; zk2py's runner reads their replies under the setup's
-  epoch.
+  cases 18 and 19 were computed by zk2py's `Core`, whose row-15 check was
+  written with the reference's, so they are not independent readings (the
+  fixtures' README says so); case 18 is the first under an epoch other
+  than 0, and case 19, the far end, is under 0. zk2py's runner reads
+  replies under the setup's epoch.
 - **`health.v2`** (#986 Q1, text 0.2, `experimental`, written against
   core 0.113) sits beside `health.v1` in `spec/profiles/health/`:
   `v2.md`, `scenarios-v2.md` (9 sections; the reference runs §1–§5 and §9

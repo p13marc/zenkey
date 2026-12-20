@@ -1983,6 +1983,10 @@ async fn s15_a_clock_before_the_epoch() {
         "a reach set with a window"
     );
     assert_eq!(device.holds("radio", "frequency_hz"), int(868_100_000));
+    // (The runtime's, not the scenario's.) A group outside the allowlist:
+    // `unavailable` too, for a reason that is not the clock.
+    let q = set(&bus.c, RF0, "queue", json!({"tx_queue_len": 10}), "r2b").await;
+    assert_eq!(refusal(&q).code, "unavailable", "outside the allowlist");
     assert_eq!(
         get_record(&bus.c, RF0).await.expect("the record").1,
         before,
@@ -2022,5 +2026,44 @@ async fn s15_a_clock_before_the_epoch() {
         rounded_from(deadline, asked, answered, Duration::from_secs(10)),
         "the deadline counts from E, 10 s after the call on the owner's clock"
     );
+    let instance = cfg.instance();
     svc.close().await.unwrap();
+
+    // (The runtime's.) The log: each refusal says why, though its error
+    // form carries no message, and the clock is named once, at the start,
+    // never as the reason for the allowlist's refusal.
+    let log = String::from_utf8(logs().0.lock().unwrap().clone()).unwrap();
+    let mine: Vec<&str> = log
+        .lines()
+        .filter(|l| l.contains(&format!("instance={instance}")))
+        .collect();
+    let refused: Vec<&str> = mine
+        .iter()
+        .copied()
+        .filter(|l| l.contains("config.v2: refused"))
+        .collect();
+    assert_eq!(refused.len(), 3, "{mine:#?}");
+    for line in &refused[..2] {
+        assert!(
+            line.contains("no code under the deployment epoch"),
+            "a window's refusal says why: {line}"
+        );
+    }
+    assert!(
+        refused[2].contains("outside this service's startup allowlist")
+            && !refused[2].contains("clock"),
+        "the allowlist's refusal names the allowlist: {}",
+        refused[2]
+    );
+    let clock: Vec<&str> = mine
+        .iter()
+        .copied()
+        .filter(|l| l.contains("WARN") && l.contains("clock"))
+        .collect();
+    assert_eq!(clock.len(), 1, "one warning of the clock: {clock:#?}");
+    assert!(
+        clock[0].contains("started"),
+        "the warning comes at the start: {}",
+        clock[0]
+    );
 }

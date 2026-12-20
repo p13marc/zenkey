@@ -1915,11 +1915,20 @@ pub enum Answer {
     },
 }
 
-/// A reply: what it answered, and its payload's bytes.
+/// A reply: what it answered, its payload's bytes, and the owner's note
+/// for its own log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
     pub answer: Answer,
     pub payload: Vec<u8>,
+    /// Why the owner refused, in the model's words, for the owner's log
+    /// alone and never sent: set on a refusal whose error form carries no
+    /// message, every one but `app` (§2.5: the fixtures' bytes send a
+    /// message with `device_refused` alone). Those words never carry a
+    /// sensitive value (§2.15). `None` on a value, on `app`, and on
+    /// `internal`, whose message is sent. Behind one thin pointer, so an
+    /// [`Output`] stays under clippy's `result_large_err` bound.
+    pub note: Option<Box<String>>,
 }
 
 impl Interface {
@@ -1942,6 +1951,7 @@ impl Interface {
                 state: Box::new(state.clone()),
             },
             payload,
+            note: None,
         })
     }
 
@@ -1992,6 +2002,7 @@ impl Interface {
                 message,
             },
             payload,
+            note: (!app).then(|| Box::new(r.message.clone())),
         }
     }
 
@@ -2020,6 +2031,7 @@ impl Interface {
                 message: Some(message),
             },
             payload,
+            note: None,
         }
     }
 }
@@ -2107,8 +2119,9 @@ fn with_v1<T>(facts: &Facts, f: impl FnOnce(&super::Facts<'_>) -> T) -> T {
 
 /// Checks a `set/<group>`'s request as §2.5 orders it: the payload's parse
 /// (`invalid_request`), then config.v1's rows without rows 3, 8 and 11.
-/// Rows 2 and 12 to 14 need the owner's keys, rate, deadline and device:
-/// [`Owner::set`] adds them. `None` for a group with no `set`.
+/// Rows 2 and 12 to 15 need the owner's keys, rate, deadline, device and
+/// clock (row 15, a time with no code, before 14): [`Owner::set`] adds
+/// them. `None` for a group with no `set`.
 ///
 /// # Errors
 ///

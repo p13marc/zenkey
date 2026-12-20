@@ -1425,6 +1425,20 @@ fn a_clock_before_the_epoch_refuses_a_window_and_takes_the_rest() {
     );
     assert_eq!(answered(&w), unavailable, "a hot set with a window");
     assert!(w.acts.is_empty() && w.out.puts.is_empty() && w.out.events.is_empty());
+    // The error form carries no message (§2.5); the owner's log has the
+    // reason, in the reply's note.
+    let reply = w.out.reply.as_ref().expect("a reply");
+    let Answer::Error { message, .. } = &reply.answer else {
+        panic!("an error")
+    };
+    assert_eq!(message, &None, "no message sent");
+    assert!(
+        reply.note.as_deref().is_some_and(
+            |n| n.contains("deadline") && n.contains("no code under the deployment epoch")
+        ),
+        "{:?}",
+        reply.note
+    );
     // A reach set: its apply_at and its deadline have no code.
     let w = call_at(
         &mut owner,

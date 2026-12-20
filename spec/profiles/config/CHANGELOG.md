@@ -21,7 +21,8 @@ epoch, or 2^32 seconds or more after it, has no code (core §7.6). An
 owner MUST refuse a `set` or an `extend` that would state such a
 deadline or `apply_at`, with `unavailable`, cause `config` (a new MUST).
 It takes nothing, and the device sees nothing. A `set` without a window
-states no time, and is taken.
+states no time, and is taken, unless it joins a change on a `reach`
+group: a join states its `apply_at`.
 
 **Added: §2.5, row 15.** Not a dry run, and the `set` would state a
 deadline or an `apply_at` with no code: `unavailable`, cause `config`.
@@ -49,16 +50,19 @@ steps, 61 to 73:
   refused, one at 2^32 − 1 s taken, an extend past the end refused, and
   the undo at the deadline kept.
 
-They were computed by zk2py's owner, its check written from this text
-apart from the reference, and read back by the reference unchanged.
-Every case that was there reads as it did.
+They were computed by zk2py's owner and read back by the reference
+unchanged. Row 15's check was written in zk2py and in the reference in
+this one change, by one author, so the two readers agree on these cases
+but are not independent there, as the fixtures' README says. Every case
+that was there reads as it did.
 
 **Deliberately not changed.**
 - **No unknown time.** The record's `time` fields have no unknown code,
   as a heartbeat's does. Giving them one would change the wire.
 - **`busy` was not chosen.** A clock that is not set stays so until
   something sets it, and `busy` tells a caller to try again soon.
-- **A `set` without a window** is taken whatever the clock reads. Its
+- **A `set` without a window** is taken whatever the clock reads, unless
+  it joins a change on a `reach` group, whose `apply_at` it states. Its
   record holds no time.
 - **`config.v1`.** Its times are RFC 3339 text, which bounds none.
 

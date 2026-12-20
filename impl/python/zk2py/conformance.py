@@ -13950,7 +13950,8 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "after it, has no code (core §7.6).",
                           "An owner MUST refuse a `set` or an `extend` that would state such a deadline or "
                           "`apply_at`, with `unavailable`, cause `config` (§2.5's row 15). It takes nothing, and "
-                          "the device sees nothing. A `set` without a window states no time, and is taken.",
+                          "the device sees nothing. A `set` without a window states no time, and is taken, "
+                          "unless it joins a change on a `reach` group: a join states its `apply_at`.",
                           "| 15 | Not a dry run, and the `set` would state a deadline or an `apply_at` with no code "
                           "(§2.8). | `unavailable`, cause `config` |",
                           "- **An extend whose deadline has no code** is refused as §2.8 says. The change keeps its "

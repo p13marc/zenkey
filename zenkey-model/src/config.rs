@@ -1649,7 +1649,8 @@ fn check_rows(
 /// Checks a `set` as §2.5 orders it: the request's own type (row 0), an act
 /// in flight (row 1), then rows 3 to 11. Row 2, an idempotency key the owner
 /// holds, needs the keys, and rows 12 to 14 the rate, the deadline and the
-/// device: [`Owner::set`] adds them. A tool runs this against a view before
+/// device, and `config.v2`'s row 15, before 14, the owner's clock (a time
+/// with no code, under [`Owner::coded_from`]): [`Owner::set`] adds them. A tool runs this against a view before
 /// it sends (§2.5, "A caller that checks first").
 ///
 /// # Errors
@@ -2353,7 +2354,8 @@ impl Owner {
     /// before the epoch, or 2^32 s or more after it): `unavailable`, cause
     /// `config`, before the device sees anything and with nothing taken
     /// (`config.v2` §2.8, "A time with no code", and §2.5's row 15). A
-    /// `set` without a window states no time, and is taken.
+    /// `set` without a window states no time, and is taken, unless it
+    /// joins a change on a `reach` group: a join states its `apply_at`.
     /// [`v2::Owner`] runs this owner under its epoch. `config.v1`'s times are
     /// RFC 3339 text, which bounds none.
     #[must_use]
@@ -2373,7 +2375,7 @@ impl Owner {
                 format!(
                     "the owner's clock leaves this change's {what} ({} ms since the Unix \
                      epoch) with no code under the deployment epoch {epoch} s: a change with a \
-                     window is refused until the clock is set, and a set without one is taken",
+                     window, or a join on a reach group, is refused until the clock is set",
                     t.millis()
                 ),
             )

@@ -1045,7 +1045,8 @@ def parse_request(layout: Layout, op: str, group: str | None, payload: bytes) ->
 
 def check_set(layout: Layout, group: str, req: dict[str, Any], f: Facts) -> Refusal | None:
     """§2.5's rows 1, 4 to 7, 9 and 10, after the parse; row 2 reads the
-    keys held, and rows 12 to 14 the owner's rate, deadline and device:
+    keys held, and rows 12 to 15 the owner's rate, deadline, device and
+    clock (row 15, a time with no code, config.v2 0.9, before row 14):
     :class:`Core`'s."""
     g = layout.decl.group(group)
     assert g is not None and g.settable
