@@ -644,10 +644,10 @@ struct Seen {
     rereading: Mutex<std::collections::BTreeSet<Addr>>,
     rereads: AtomicU64,
     last_reread: Mutex<Option<Instant>>,
-    /// The re-reads that replaced nothing (#1263), and per provider the
-    /// instant before which none is asked again after one.
+    /// The re-reads that replaced nothing (#1263), and per provider when
+    /// the last such ended: none is asked again for a re-read's timeout.
     rereads_incomplete: AtomicU64,
-    reread_after: Mutex<BTreeMap<Addr, Instant>>,
+    reread_failed: Mutex<BTreeMap<Addr, Instant>>,
     /// For a frame resource, each key's reader (core §7.7).
     frames: Mutex<BTreeMap<String, zenkey_model::frame::Reader>>,
 }
@@ -3460,14 +3460,12 @@ fn reread_once(
     // re-read just set, never the one from before it.
     let claimed = {
         let mut rereading = seen.rereading.lock().expect("not poisoned");
-        !rereading.contains(addr)
-            && !seen
-                .reread_after
-                .lock()
-                .expect("not poisoned")
-                .get(addr)
-                .is_some_and(|after| Instant::now() < *after)
-            && rereading.insert(addr.clone())
+        let mut failed = seen.reread_failed.lock().expect("not poisoned");
+        // Measured from the end, never added to: the timeout is the
+        // caller's, and an instant that far may not exist. What is over
+        // goes, a provider's that left with it.
+        failed.retain(|_, ended| ended.elapsed() < timeout);
+        !failed.contains_key(addr) && rereading.insert(addr.clone())
     };
     if claimed {
         rt.spawn(reread(
@@ -3782,10 +3780,10 @@ async fn reread(
     // Ends the re-read: a complete one lifts the back-off, one that
     // replaced nothing is counted and logged, and starts it.
     let done = |replaced: Option<&str>| {
-        let mut after = seen.reread_after.lock().expect("not poisoned");
+        let mut failed = seen.reread_failed.lock().expect("not poisoned");
         match replaced {
             None => {
-                after.remove(&addr);
+                failed.remove(&addr);
             }
             Some(why) => {
                 seen.rereads_incomplete.fetch_add(1, Ordering::Relaxed);
@@ -3795,12 +3793,12 @@ async fn reread(
                     "freshness.v2: a re-read of a diverged collection replaced nothing ({why}); \
                      the next is asked no sooner than {timeout:?} from now"
                 );
-                after.insert(addr.clone(), Instant::now() + timeout);
+                failed.insert(addr.clone(), Instant::now());
             }
         }
         // Only now let the address go: [`reread_once`] reads the back-off
         // once it finds the address free, so it reads this one.
-        drop(after);
+        drop(failed);
         seen.rereading.lock().expect("not poisoned").remove(&addr);
     };
     let Some(ke) = collection_selector(&f, &addr) else {
