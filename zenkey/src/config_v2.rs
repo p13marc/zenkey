@@ -1460,15 +1460,10 @@ impl Inner {
                 let c = self.core.lock().await;
                 (!c.owner.in_flight()).then(|| c.owner.next_due()).flatten()
             };
-            let now = self.clock.read().0;
-            let sleep = async move {
+            let sleep = async {
                 match next {
-                    Some(t) => {
-                        let ms =
-                            u64::try_from(t.millis().saturating_sub(now.millis())).unwrap_or(0);
-                        tokio::time::sleep(Duration::from_millis(ms)).await;
-                    }
-                    None => std::future::pending::<()>().await,
+                    Some(t) => self.clock.until(t).await,
+                    None => std::future::pending().await,
                 }
             };
             tokio::select! {

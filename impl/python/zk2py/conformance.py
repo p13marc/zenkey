@@ -14056,7 +14056,9 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                      if (st["expect"]["reply"] or {}).get("error", {}).get("code") == "unavailable"),
                  v2.index("| 13 | Not a dry run, the group is `reach`") < v2.index("| 15 | Not a dry run")
                  < v2.index("| 14 | Not a dry run")]
-                + missing(v2, "| **Text version** | 0.9 (",
+                + ([] if _at_least((re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", v2) or [None, None])[1],
+                                      "0.9") else ["config.v2: no text version, or one below 0.9"])
+                + missing(v2,
                           "- **A time with no code.** A time before the deployment epoch, or 2^32 seconds or more "
                           "after it, has no code (core §7.6).",
                           "An owner MUST refuse a `set` or an `extend` that would state such a deadline or "
@@ -14073,7 +14075,7 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
     # config.v1 0.15 and config.v2 0.9 (#1278): a step of the owner's clock.
     # An owner's clocks are a runtime's, so no fixture moved: the pin is the
     # texts' sentences and the window fixtures' counts, unchanged.
-    out.append(("config.v1 0.15 and config.v2 0.9 §2.8 (#1278): an owner counts each window, a key's 300 s and "
+    out.append(("config.v1 0.15 and config.v2 0.9 §2.8 (#1278), and 0.16 and 0.10 (#1287): an owner counts each window, a key's 300 s and "
                 "the rate's hour as time elapsed, so a step of its clock moves none, and states every instant of a "
                 "pending change, a join's apply_at and an extend's deadline too, on its clock as it read when the "
                 "change started; no fixture of its own: v2/window.json 15 cases, v2/lifecycle.json 19 sequences "
@@ -14081,7 +14083,8 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 [len(win["cases"]), len(life["cases"])]
                 + missing(v1t, "- **A step of the owner's clock.** A node that sets its time after it starts, from "
                                "GPS, NTP or its network, steps its clock. An owner MUST count each window as time "
-                               "elapsed, on a clock that such a step does not move.",
+                               "elapsed, on a clock that such a step does not move, nor a suspend of its host stop. A "
+                               "window that ends while the host is suspended is acted on once it resumes.",
                           "The 300 s a key is held (§2.14) and the hour of the rate (§2.17) are counted so too. An "
                           "owner MUST state every instant of a pending change on its clock as it read when the "
                           "change started. That holds for the `apply_at` of a reach group that joins it (§2.7) and "
@@ -14089,7 +14092,8 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "A change started after the step is stated on the stepped clock.")
                 + missing(v2, "- **A step of the owner's clock.** An owner MUST count each window, the 300 s a key "
                               "is held and the hour of the rate as time elapsed, on a clock that a step of its time "
-                              "does not move.",
+                              "does not move, nor a suspend of its host stop. A window that ends while the host is "
+                              "suspended is acted on once it resumes.",
                           "An owner MUST state every time of a pending change on its clock as it read when the "
                           "change started, a join's `apply_at` and an extend's deadline too. So each is off by a "
                           "step while the change is pending. A change started after the step is on the stepped "
@@ -14099,7 +14103,9 @@ def _config_v2_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "no window (#1278)",
                           "## 0.15 — 2026-12-20: a step of the owner's clock moves no window (#1278)",
                           "- **An owner MUST state every instant of a pending change on its clock as it read when "
-                          "the change started.**"),
+                          "the change started.**",
+                          "## config.v2 0.10 — 2026-12-22: a suspend of the owner's host stops no window (#1287)",
+                          "## 0.16 — 2026-12-22: `config.v1`: the same (#1287)"),
                 [15, 19]))
     return out
 

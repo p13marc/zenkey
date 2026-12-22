@@ -7,6 +7,28 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `config.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## config.v2 0.10 — 2026-12-22: a suspend of the owner's host stops no window (#1287)
+
+**Why.** 0.9 has an owner count its windows as time elapsed, so that a
+step of its clock moves none. It did not say whether the time its host
+sleeps elapses. On Linux the usual monotonic clock leaves it out, and so
+did the reference. A battery-powered node suspended in the middle of a
+window then kept an unconfirmed change for as long as it slept, and the
+rest of the window after. The window protects a caller who may have cut
+its own link, and that caller's clock did not stop.
+
+**Changed: §2.8, "A step of the owner's clock".** The owner's MUST names a
+clock that a suspend of its host does not stop. A window that ended
+during the suspend is acted on once the host resumes. No bound is given:
+the reference takes up to a second.
+
+**What did not.** No rule is added and nothing on the wire moves. An owner
+whose host never suspends conforms as before.
+
+## 0.16 — 2026-12-22: `config.v1`: the same (#1287)
+
+§2.8's MUST is worded as `config.v2` 0.10's, for the same reason.
+
 ## config.v2 0.9 — 2026-12-20: a change whose deadline or `apply_at` the epoch cannot code is refused `unavailable` (#1277), and a step of the owner's clock moves no window (#1278)
 
 **A time with no code (#1277).** 0.8 said a deadline and an `apply_at`
