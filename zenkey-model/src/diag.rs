@@ -327,6 +327,10 @@ pub const CODES: &[(&str, &str)] = &[
         "W108",
         "a frame resource whose interval is above half its `freshness.ttl_s`",
     ),
+    (
+        "W109",
+        "a listed file has the name and the kind of a profile's standard schema, and is no revision the profile publishes",
+    ),
 ];
 
 /// The meaning of a code, from [`CODES`].

@@ -1,0 +1,12 @@
+{
+  "$defs": {
+    "Reading": {
+      "type": "object",
+      "properties": {
+        "point": {
+          "$ref": "telemetry.v1.json#/$defs/telemetry.v1.Point"
+        }
+      }
+    }
+  }
+}

@@ -128,3 +128,11 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   `with_timeout`). No other codegen moved: a handler reads
   `CallInfo::not_after`, and an expiring operation's deadline is the
   runtime's to state.
+- **A second fixture, what an adopter ships** (#1271):
+  `zenkey-build/fixtures/adopter` generates `modem.v4`, `node.v1` and the
+  six config contracts of zenoh-modem from a copy,
+  `fixtures/adopter/contracts/`, whose README names the commit. Refresh it
+  at each release: `scripts/vendor-zenoh-modem.sh <a checkout>`. Its test
+  holds `modem.v4`'s fingerprint to the one zenoh-modem's catalog names. A
+  failure after a refresh is the adopter's change, and one without a
+  refresh is ours.

@@ -5,7 +5,8 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
 - **`zenkey-model/`** (MIT, on crates.io from 0.20.0, first in the lane's order, #929) is zk2's session-free
   half (#608): keys, templates, §1.3's kind selectors and what a selector
   cannot see (`grammar::blind_spots`, #614 FL4), the authoring format
-  (draft 5: draft 4 plus an operation's `expires_ms`, core 0.122; draft 4: draft 3 plus a plain stream's `frame` table, core 0.83; draft 3: draft 2 plus `[schemas] packed` and `packed:` references, core 0.75; draft 2: draft 1 plus `cardinality = "unbounded"`, the no-ceiling
+  (draft 6: draft 5 plus `[schemas] standard`, a profile's standard schema named by a revision's artifact id and held by `standard::SCHEMAS`, whose files are
+  copies of `spec/profiles/.schemas/` a test holds equal, with W109 for a listed copy that is no revision, core 0.134, #1271; draft 5: draft 4 plus an operation's `expires_ms`, core 0.122; draft 4: draft 3 plus a plain stream's `frame` table, core 0.83; draft 3: draft 2 plus `[schemas] packed` and `packed:` references, core 0.75; draft 2: draft 1 plus `cardinality = "unbounded"`, the no-ceiling
   value's name, resolved to 4294967295 so no fingerprint moved, and the
   canonical form's tag still `zk2-contract/draft-1`; #937) and its lints
   with stable codes (`diag::CODES`; E013's message ends with what to

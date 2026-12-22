@@ -1,0 +1,1631 @@
+# zenoh-modem's management contract: one modem device on a host, served as one zk2 service.
+#
+#   Key:  zk2/<system>/<device>/modem.v4/{stream|state|events|@op}/<resource>
+#   e.g.  zk2/h-3fa9c2d41b7e/rf0/modem.v4/stream/sdu/dropped_total
+#
+# The system is the host's id (hostid.v1) and the service is the device, so no template names
+# a device. The configuration plane is not here: a device with one also implements `config.v1`,
+# or a config contract of its own over `config.v2` (sx1262_config.v1.toml).
+#
+# What crosses a radio (link.v2). Everything is `host` unless it says `link`, and what says
+# `link` is packed:
+# - the six frame resources, the readings in one packed record per plane;
+# - the three `face/` events.
+# Each face's policy lists which of them it carries (configs/faces/), and a `[[device]]` lists
+# which its owner publishes (`frame_interval_s`, `events`): the gates `config:device.frame_interval_s.<name>` and
+# `config:device.events.<name>`.
+#
+# QoS comes from the defaults below. Streams are best_effort, drop, data_low, and a frame is
+# `data`. A state is best_effort, drop, data: put on a change, and confirmed by the owner's
+# heartbeat (freshness.v2), never re-put. An event is reliable, block, data, each occurrence on
+# its own key, which ends in the owner's run and seq, with its time in the payload's form 4.
+#
+# History. This is the first revision this repository publishes. zenkey's mapping drafted
+# `modem.v3` up to 3.4 (zenkey `examples/zk2/zenoh-modem/`), from the v1 registry 2.14. 4.0
+# departs from 3.4 where a range or a layout had to change, which a major alone may do
+# (core §9.8): the frames, the counters' widths, the events' fields (zenoh-modem #215).
+
+[interface]
+name    = "modem"
+major   = 4
+minor   = 0
+summary = "One modem device on a host: what its medium carries and loses, what it measures, what it is"
+uses    = ["telemetry.v2", "freshness.v2", "link.v2", "health.v2"]
+
+[schemas]
+jsonschema = ["schemas/modem.json"]
+packed     = ["schemas/modem-readings.json", "schemas/modem-states.json", "schemas/modem-events.json"]
+
+# Why a device is as it is, as `health.v2` writes it: a status's reason is a number, and these
+# are the names of 32 and up (health.v2 §2.10). The first two are a status with no reason of its
+# own, `modem_unknown` is a device that has not said how it is (#372), and the rest are
+# `modem_device::Reason`, in its order. A name is added at the end, never moved.
+# A service has one such table, so a backend's own contract declares none.
+[defaults.annotations]
+"health.reasons" = [
+    "modem_down",
+    "modem_impaired",
+    "modem_no_carrier",
+    "modem_no_coverage",
+    "modem_not_registered",
+    "modem_silent",
+    "modem_gone",
+    "modem_unreachable",
+    "modem_locked",
+    "modem_failed",
+    "modem_budget_spent",
+    "modem_part_down",
+    "modem_unknown",
+]
+
+[defaults.stream]
+priority = "data_low"
+
+[defaults.state]
+reliability = "best_effort"
+congestion  = "drop"
+
+# --- telemetry: the SDU plane ------------------------------------------------------------------
+[resources."sdu/tx_sdus_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "SDUs the medium accepted for transmission, ARQ retries included"
+
+[resources."sdu/tx_bytes_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter", "telemetry.unit" = "By" }
+doc         = "payload bytes across transmitted SDUs"
+
+[resources."sdu/rx_sdus_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "SDUs the medium delivered"
+
+[resources."sdu/rx_bytes_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter", "telemetry.unit" = "By" }
+doc         = "payload bytes across delivered SDUs"
+
+[resources."sdu/dropped_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "SDUs the medium accepted and then failed to deliver, where it can tell"
+
+[resources."sdu/tx_failed_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "transmissions the medium refused, retries included — a radio under strain, not data lost"
+
+[resources."sdu/rx_unroutable_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "batches the medium delivered for a lane this driver does not have — a backend that synthesised the wrong LaneKey, not a peer that left"
+
+[resources."sdu/rx_oversize_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "SDUs the medium delivered that exceeded the rx_max_sdu it declared — a backend contract violation, not a misconfigured peer"
+
+[resources."sdu/tx_oversize_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "batches the medium refused as larger than it can transmit — this node's zenoh batch_size exceeds tx_max_sdu + 2, and the established link carries nothing"
+
+[resources."sched/dropped_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "best-effort batches the medium refused, and so lost"
+
+[resources."sched/stale_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "batches discarded because the transport that produced them had already gone"
+
+[resources."sched/peerless_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "batches the medium delivered for a lane with no transport attached"
+
+[resources."sched/cuts_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "links the driver ended because the medium asked: a terminal out of contact past its operator's bound, a ground host whose message waited unfetched as long, a radio ordered silent. Nothing was lost and no fault is raised (#244)"
+
+[resources."sched/gaps_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "gaps found: places where the far side's batches may be missing, each of which ended the link that was up, if one was (#390)"
+
+[resources."sched/links_replaced_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "links ended because the far side opened a new one: it had lost the link this end still held, or its dial had not come whole (#390)"
+
+[resources."sched/version_mismatch_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "SDUs and frames the far end wrote in another version of a format of ours, the driver's or a layer's: none was read. The two ends run different builds or layers, and the `device_fault` it raised names the format and both versions; `sdu/link` has this end's (#410)"
+
+[resources."sched/resets_sent_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "reset notices sent: this end, whose Zenoh is dialled, was sent a batch of a link it no longer has, and said so once (#244); or this end, whose Zenoh dials, said that its Zenoh ended a link the far side had answered (#286)"
+
+[resources."sched/resets_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "links ended here on the far side's word: a reset notice for a link it no longer has (#244) or for the link this end served, ended where Zenoh dials (#286), or the restart notice of a driver that started (#241)"
+
+[resources."sched/restarts_sent_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "restart notices queued: one a lane whose Zenoh is dialled over a medium that stores, each time the driver starts (#241)"
+
+[resources."sched/queue_depth"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "telemetry.kind" = "gauge", "link.exposure" = "host" }
+doc         = "batches accepted from Zenoh and not yet handed to the medium — the pipeline M3 sized"
+
+# gate: a driver that reads its own end of each lane socket
+[resources."sched/lane_backlog_bytes"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:lane_backlog"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "By" }
+doc         = "bytes Zenoh has written to the lane sockets that the driver has not read yet, summed over the device's lanes"
+
+# gate: a lane driver over a medium that states what a full SDU costs it, sustained
+[resources."sched/lane_backlog_drain_ms"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = ["capability:lane_backlog", "capability:sdu_time"]
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "ms" }
+doc         = "how long the medium would take to send what waits unread in the lane sockets, at the rate it can sustain"
+
+# --- telemetry: what the module frames (#159) --------------------------------------------------
+# gate: a module that declares how it frames an SDU on the air (#159)
+[resources."air/tx_frames_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:framing"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the module keyed up, retries included — against sdu/tx_sdus_total, how many frames an SDU is costing on this link"
+
+# gate: a module that declares how it frames an SDU on the air (#159)
+[resources."air/rx_frames_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:framing"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames that arrived, counted as their SDUs are delivered"
+
+# gate: a radio that listens before it talks (#165)
+[resources."air/cad_deferrals_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:lbt"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "transmissions the radio put off because it heard another radio when it listened before talking (#165): collisions that did not happen"
+
+# gate: a radio that listens before it talks (#165)
+[resources."air/cad_forced_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:lbt"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "transmissions made with the channel still busy after the last allowed deferral: a radio that never speaks is not a radio, and these are the frames that may have collided"
+
+# --- telemetry: what a layer refuses (#157, #158) ----------------------------------------------
+# gate: a device with an aead layer configured (#158)
+[resources."layer/aead/auth_failures_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_aead"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the aead layer refused because their tag did not verify, or they were malformed — a forgery, a corrupted frame, or a peer with another key"
+
+# gate: a device with an aead layer configured (#158)
+[resources."layer/aead/replays_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_aead"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the aead layer refused as replays: a counter already seen, older than the window, or below the persisted floor"
+
+# gate: a device with an aead layer configured (#158)
+[resources."layer/aead/unknown_key_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_aead"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the aead layer refused for naming a key id this node does not accept — a peer that rotated alone"
+
+# gate: a device with an aead layer configured (#158)
+[resources."layer/aead/send_key_id"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:layer_aead"
+annotations = { "telemetry.kind" = "gauge" }
+doc         = "the key id this node seals under now; after `aead_rotate` it is the new id until the startup configuration is edited to match"
+
+# gate: a device with an address layer configured (#160)
+[resources."layer/address/foreign_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_address"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames heard on the shared channel that were for another node, or too short to carry an address — dropped and never delivered; on a shared channel the normal case, not a fault"
+
+# gate: a device with an address layer configured (#160)
+[resources."layer/address/unknown_source_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_address"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames for this node from an address not under `peers` — refused and counted; a node this one was never told about, or a forged source, which only an `aead` layer above can tell apart"
+
+# gate: a device with an fec layer configured (#161)
+[resources."layer/fec/repair_frames_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fec"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "repair frames the `fec` layer sent: `r` for every block of `k` SDUs, or for a partial block flushed after its quiet (#161)"
+
+# gate: a device with an fec layer configured (#161)
+[resources."layer/fec/repaired_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fec"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "SDUs the `fec` layer recovered from repair — losses the radio had, which the lane did not"
+
+# gate: a device with an fec layer configured (#161)
+[resources."layer/fec/unrecoverable_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fec"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "SDUs the `fec` layer gave up on: a gap no repair closed before the hold passed or the next block began; every one a loss the receiver can prove"
+
+# gate: a device with an fec layer configured (#161)
+[resources."layer/fec/late_repair_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fec"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "repair that arrived after its block had been given up on"
+
+# gate: a device with an fec layer configured (#161)
+[resources."layer/fec/unused_repair_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fec"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "repair for a block that had already arrived whole — the normal case when nothing was lost"
+
+# gate: a device with an fec layer configured (#161)
+[resources."layer/fec/malformed_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fec"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the `fec` layer refused as not its own: a header it does not parse, a block that changed size midway, symbols of two lengths (#173)"
+
+# gate: a device with a fragment layer configured (#162)
+[resources."layer/fragment/fragments_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fragment"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "tiles the `fragment` layer sent: an SDU of *s* bytes over frames of *f* is ⌈(s + 4) / (f − 2)⌉ of them (#162)"
+
+# gate: a device with a fragment layer configured (#162)
+[resources."layer/fragment/reassembled_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fragment"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "packets the `fragment` layer reassembled whole, their RCS verified"
+
+# gate: a device with a fragment layer configured (#162)
+[resources."layer/fragment/rcs_failures_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fragment"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "packets whose reassembly check failed — a tile lost or corrupted, and the packet refused with it; what loss amplification looks like from the receiver"
+
+# gate: a device with a fragment layer configured (#162)
+[resources."layer/fragment/timeouts_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fragment"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "reassemblies dropped because no tile arrived within the inactivity timeout"
+
+# gate: a device with a fragment layer configured (#162)
+[resources."layer/fragment/oversize_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fragment"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "reassemblies refused for growing past the configured mtu: a sender with a larger one, or a tile stream that lost its All-1"
+
+# gate: a device with a fragment layer configured (#162)
+[resources."layer/fragment/malformed_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_fragment"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "tiles the `fragment` layer refused as not its own: another rule, an FCN No-ACK never sends, a last tile too short for its RCS (#173)"
+
+# gate: a device with a compress layer configured (#163)
+[resources."layer/compress/compressed_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_compress"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "SDUs the `compress` layer sent compressed: it won by more than its header (#163)"
+
+# gate: a device with a compress layer configured (#163)
+[resources."layer/compress/stored_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_compress"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "SDUs sent as they were, because compression did not win — keepalives, and anything already dense; one byte of header each"
+
+# gate: a device with a compress layer configured (#163)
+[resources."layer/compress/bytes_saved_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_compress"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "bytes the layer kept off the air, headers counted: what the dictionary is worth on this traffic"
+
+# gate: a device with a compress layer configured (#163)
+[resources."layer/compress/dictionary_mismatch_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_compress"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames compressed with a dictionary this node does not hold — the two ends have different files — refused, never mis-decoded"
+
+# gate: a device with a compress layer configured (#163)
+[resources."layer/compress/malformed_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_compress"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the layer could not decode: not its header, or a body zstd refused within the mtu"
+
+# gate: a device with an arq layer configured (#211)
+[resources."layer/arq/retransmits_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_arq"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the `arq` layer sent again: a frame or its acknowledgement was lost, or late past the wait (#211)"
+
+# gate: a device with an arq layer configured (#211)
+[resources."layer/arq/exhausted_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_arq"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the layer gave up on after every repeat it declares: the far end reports each as a gap, and the link ends"
+
+
+# gate: a device with an arq layer configured (#211)
+[resources."layer/arq/gaps_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_arq"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "far-side frames given up: the sender moved past one, or it was missing for `hold_ms`; each ends the lane's link so Zenoh re-establishes"
+
+
+# gate: a device with an arq layer configured (#211)
+[resources."layer/arq/malformed_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_arq"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the layer refused as not its own: too short for its header, a kind or an epoch it never writes (#173). One of another version is in `sched/version_mismatch_total`"
+
+# --- telemetry: what the medium spends ---------------------------------------------------------
+# gate: a medium that accounts channel occupancy: airtime-billed services, the simulator
+[resources."air/airtime_ms_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:airtime"
+annotations = { "telemetry.kind" = "counter", "telemetry.unit" = "ms" }
+doc         = "channel occupancy the medium has paid for, retries included — the bill on a service billed in airtime rather than per message"
+
+# gate: a medium with its own ARQ that counts it
+[resources."air/retransmits_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:retransmits"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "transmissions the medium made only because an earlier attempt was lost — the modem's own ARQ, working"
+
+# gate: a per-message service that charges for the whole slot
+[resources."air/bytes_wasted_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:slot_accounting"
+annotations = { "telemetry.kind" = "counter", "telemetry.unit" = "By" }
+doc         = "slot bytes paid for and not used — what a per-message service charges for and the payload did not fill"
+
+# gate: a medium that reports frames it received and could not accept
+[resources."air/rx_errors_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:rx_errors"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "frames the medium received and could not accept: collision, overrun, CRC or header failure. Distinct from sdu/dropped_total, which is accepted-then-lost on transmit"
+
+# gate: a medium that says why it could not accept a frame: our SX1262
+[resources."air/rx_corrupt_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:rx_causes"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "of air/rx_errors_total, the frames that failed their CRC or whose header did not read (#390)"
+
+# gate: a medium that says why it could not accept a frame: our SX1262
+[resources."air/rx_overruns_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:rx_causes"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "of air/rx_errors_total, the whole frames lost because the host had not read those before them (#390)"
+
+# gate: a medium that says why it could not accept a frame: our SX1262
+[resources."air/rx_too_long_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:rx_causes"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "of air/rx_errors_total, the whole frames longer than any of ours at this spreading factor: another transmitter's, on this channel (#390)"
+
+# gate: a medium under a duty-cycle or contact-window budget
+[resources."air/duty_cycle_available"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:duty_cycle"
+annotations = { "telemetry.kind" = "gauge", "link.exposure" = "host" }
+doc         = "1 when the medium would take an SDU now, 0 when it is waiting for a window or a duty-cycle budget"
+
+# gate: a medium under a duty-cycle or contact-window budget
+[resources."air/duty_cycle_wait_ms"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:duty_cycle"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "ms", "link.exposure" = "host" }
+doc         = "milliseconds until the medium would transmit again, when it would not now — the number that tells duty-cycle-limited apart from radio-dead; absent when the snapshot has expired"
+
+# --- telemetry: what the medium measures -------------------------------------------------------
+# --- telemetry: a ground host's queue at its network --------------------------------------------
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/rings_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "rings the host asked the network for, for a message that waited unfetched (`ring_again_s`, #245): several with no session is a terminal that is away"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/flushes_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "terminals' queues the host emptied at the network: after it gave a link up (#245), with the first message of a run (#252), or on an operator's `flush_mt`"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mo_repeats_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "MOs Iridium delivered again because their confirmation was lost, dropped here (#414)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mt_unanswered_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "MT exchanges that ended with no confirmation: the message may be queued at the network, and is sent again (#414)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mt_unclear_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "MT exchanges whose confirmation said nothing usable: not sent again, and the terminal's link is ended (#414)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mo_unknown_elements_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "elements skipped in a delivered MO, of a kind this build does not know (#415)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mo_undecoded_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "whole MOs that did not read: confirmed, and lost but for the device event that names the element (#415)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mo_broken_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "MOs that were not whole: confirmed as not received, where `mo_confirm` is on, and delivered again (#415)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mo_refused_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "MO connections from a source the file does not list (`mo_allow`), closed unread and unconfirmed. If it is the network's, its messages are not taken until it is listed (#390)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mo_unread_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "MO connections that brought no whole message: closed early, silent past the deadline, or another protocol. Not confirmed (#390)"
+
+# gate: a ground host that places messages at a network for its terminals to fetch: our SBD gateway
+[resources."gateway/mo_failed_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:gateway"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "MO sessions the network reported as failed: billed, with no payload (#440)"
+
+# --- telemetry: the hardware itself (#259) ------------------------------------------------------
+# gate: a device, or a unit of one, with a temperature sensor that speaks for it
+[resources."device/temperature"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:temperature"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "Cel", "link.exposure" = "host" }
+doc         = "the hardware's temperature, degrees Celsius (RFC 8348 `sensor-data`): in no frame, so read on the host's bus"
+
+# gate: a device that reports signal on a 0-5 scale: an Iridium terminal
+[resources."radio/signal_bars"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:signal_bars"
+annotations = { "telemetry.kind" = "gauge" }
+doc         = "received signal strength on the device's own 0-5 scale — absent until the device has measured it: 0 is a reading (no signal, on Iridium's scale), never a placeholder"
+
+# --- The kernel's interface counters (#130) ----------------------------------------------------
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/in_octets"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter", "telemetry.unit" = "By" }
+doc         = "bytes received — RFC 8343 in-octets (Linux rx_bytes)"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/out_octets"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter", "telemetry.unit" = "By" }
+doc         = "bytes transmitted — RFC 8343 out-octets (tx_bytes)"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/in_errors"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "inbound packets with errors — RFC 8343 in-errors (rx_errors)"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/out_errors"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "outbound packets that failed — RFC 8343 out-errors (tx_errors)"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/in_discards"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "inbound packets discarded without error — RFC 8343 in-discards (rx_dropped)"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/out_discards"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "outbound packets discarded without error — RFC 8343 out-discards (tx_dropped)"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/in_multicast_pkts"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "multicast packets received — RFC 8343 in-multicast-pkts (multicast)"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/in_pkts"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "packets received, unicast and multicast together — NOT RFC 8343, which splits them and counts broadcast, which Linux does not"
+
+# gate: a device whose data plane is the kernel's: a network interface the driver reads from
+# sysfs
+[resources."if/out_pkts"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:netdev"
+annotations = { "telemetry.kind" = "counter" }
+doc         = "packets transmitted — NOT RFC 8343 (tx_packets)"
+
+# gate: a netdev the driver reads from the kernel itself, whose queue disciplines it can see
+[resources."if/qdisc_backlog_bytes"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:qdisc"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "By" }
+doc         = "bytes queued in the interface's queue disciplines now, not yet sent"
+
+# gate: a netdev the driver reads from the kernel itself, whose queue disciplines it can see
+[resources."if/qdisc_backlog_pkts"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:qdisc"
+annotations = { "telemetry.kind" = "gauge" }
+doc         = "packets queued in the interface's queue disciplines now"
+
+# --- The IP-bearer vocabulary (#123) -----------------------------------------------------------
+# gate: a device that measures received signal strength: a cellular modem, an SX1262
+[resources."radio/rssi"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:rssi"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "dBm" }
+doc         = "received signal strength, dBm — absent until the device has measured it"
+
+# gate: an LTE or NR modem
+[resources."radio/rsrp"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:rsrp"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "dBm" }
+doc         = "reference signal received power, dBm"
+
+# gate: an LTE or NR modem
+[resources."radio/rsrq"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:rsrq"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "dB" }
+doc         = "reference signal received quality, dB"
+
+# gate: a device that measures signal-to-noise: a cellular modem, an SX1262
+[resources."radio/snr"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:snr"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "dB" }
+doc         = "signal-to-noise ratio, dB"
+
+# gate: a device that reports a bit or block error rate
+[resources."radio/error_rate"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:error_rate"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "%" }
+doc         = "error rate, percent"
+
+# gate: a bearer that reports its data rate (DLEP RFC 8175 §13.7, a cellular modem's bearer)
+[resources."link/rx_rate"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:data_rate"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "bit/s" }
+doc         = "current receive data rate, bit/s"
+
+# gate: a bearer that reports its data rate (DLEP RFC 8175 §13.8)
+[resources."link/tx_rate"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:data_rate"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "bit/s" }
+doc         = "current transmit data rate, bit/s"
+
+# gate: a bearer that reports its data rate (DLEP RFC 8175 §13.5)
+[resources."link/rx_max_rate"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:data_rate"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "bit/s" }
+doc         = "maximum receive data rate, bit/s"
+
+# gate: a bearer that reports its data rate (DLEP RFC 8175 §13.6)
+[resources."link/tx_max_rate"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:data_rate"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "bit/s" }
+doc         = "maximum transmit data rate, bit/s"
+
+# gate: a bearer that reports its latency (DLEP RFC 8175 §13.9)
+[resources."link/latency"]
+kind        = "stream"
+type        = "json:Gauge"
+optional    = true
+gate        = "capability:latency"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "us" }
+doc         = "latency, microseconds"
+
+# gate: a bearer that reports resources (DLEP RFC 8175 §13.10)
+[resources."link/resources"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:resources"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "%" }
+doc         = "resources available on the link, percent"
+
+# gate: a bearer that reports relative link quality (DLEP RFC 8175 §13.11)
+[resources."link/rx_quality"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:link_quality"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "%" }
+doc         = "relative receive link quality, percent"
+
+# gate: a bearer that reports relative link quality (DLEP RFC 8175 §13.12)
+[resources."link/tx_quality"]
+kind        = "stream"
+type        = "json:Measure"
+optional    = true
+gate        = "capability:link_quality"
+annotations = { "telemetry.kind" = "gauge", "telemetry.unit" = "%" }
+doc         = "relative transmit link quality, percent"
+
+# --- telemetry: frames (telemetry.v2) ----------------------------------------------------------
+# Core §7.7's frame resources: a plane's readings in one packed record
+# (schemas/modem-readings.json), each field a series of telemetry.v2, named by its
+# `telemetry.series` mirror, which lends it its kind and unit.
+# - One record per plane, `SduReadings` and `NetdevReadings`, since no device has both planes.
+#   One record of all 73 readings made a 216 B frame, which fits no radio's batch once Zenoh's
+#   10 to 16 B are counted beside it. The largest frame here fits every shipped face
+#   (zenoh-modem #215 has each size).
+# - One record a frame, so one envelope, one time and one put: a delta record carries a bit per
+#   reading and the readings that moved. A device writes the readings it lacks absent.
+# - Three cadences a plane, one per horizon a medium can carry. Each face lists the one its
+#   medium affords, and the device's owner publishes those its `[[device]]` lists in `frame_interval_s`
+#   (`config:device.frame_interval_s.<name>`), at the cadence the face asks:
+#   - `fast`, horizon 300 s, a full record at least every 15;
+#   - `slow`, horizon 1,800 s, a full record at least every 4;
+#   - `paid`, horizon 3,600 s, every frame full.
+# - Priority `data`, not the readings' `data_low`: no QoS extension on the wire, and a frame
+#   shares its batch with freshness.v2's heartbeat.
+# - Exposed `link`: each crosses a face that lists it, whole and never downsampled.
+# - Deadbands (fast and slow) on the readings that wander: RSSI and SNR by 1 dB, the scheduler's
+#   queue by 4 and its lane backlog by 1 KiB, the qdisc backlog by 4 KiB and 4 packets, each
+#   included at least every `max_records` records.
+
+[resources."frames/sdu/fast"]
+kind        = "stream"
+type        = "packed:modem-readings#SduReadings"
+priority    = "data"
+optional    = true
+gate        = ["capability:sdu", "config:device.frame_interval_s.fast"]
+frame       = { records = 1, keyframe_every = 15, deadband = { radio_rssi = { delta = "1", max_records = 5 }, radio_snr = { delta = "1", max_records = 5 }, sched_queue_depth = { delta = "4", max_records = 5 }, sched_lane_backlog_bytes = { delta = "1024", max_records = 5 } } }
+doc         = "the readings of a lane driver's device in one record, a delta each frame and a full record at least every 15: for a medium that carries one every minute or two, RF and LoRa at SF7 and SF9"
+
+[resources."frames/sdu/fast".annotations]
+"link.exposure" = "link"
+"freshness.ttl_s" = 300
+
+[resources."frames/sdu/fast".annotations."telemetry.series"]
+sdu_tx_sdus_total                        = "sdu/tx_sdus_total"
+sdu_tx_bytes_total                       = "sdu/tx_bytes_total"
+sdu_rx_sdus_total                        = "sdu/rx_sdus_total"
+sdu_rx_bytes_total                       = "sdu/rx_bytes_total"
+sdu_dropped_total                        = "sdu/dropped_total"
+sdu_tx_failed_total                      = "sdu/tx_failed_total"
+sdu_rx_unroutable_total                  = "sdu/rx_unroutable_total"
+sdu_rx_oversize_total                    = "sdu/rx_oversize_total"
+sdu_tx_oversize_total                    = "sdu/tx_oversize_total"
+sched_dropped_total                      = "sched/dropped_total"
+sched_stale_total                        = "sched/stale_total"
+sched_peerless_total                     = "sched/peerless_total"
+sched_cuts_total                         = "sched/cuts_total"
+sched_resets_sent_total                  = "sched/resets_sent_total"
+sched_resets_total                       = "sched/resets_total"
+sched_restarts_sent_total                = "sched/restarts_sent_total"
+sched_queue_depth                        = "sched/queue_depth"
+sched_lane_backlog_bytes                 = "sched/lane_backlog_bytes"
+sched_lane_backlog_drain_ms              = "sched/lane_backlog_drain_ms"
+air_tx_frames_total                      = "air/tx_frames_total"
+air_rx_frames_total                      = "air/rx_frames_total"
+air_cad_deferrals_total                  = "air/cad_deferrals_total"
+air_cad_forced_total                     = "air/cad_forced_total"
+layer_aead_auth_failures_total           = "layer/aead/auth_failures_total"
+layer_aead_replays_total                 = "layer/aead/replays_total"
+layer_aead_unknown_key_total             = "layer/aead/unknown_key_total"
+layer_aead_send_key_id                   = "layer/aead/send_key_id"
+layer_address_foreign_total              = "layer/address/foreign_total"
+layer_address_unknown_source_total       = "layer/address/unknown_source_total"
+layer_fec_repair_frames_total            = "layer/fec/repair_frames_total"
+layer_fec_repaired_total                 = "layer/fec/repaired_total"
+layer_fec_unrecoverable_total            = "layer/fec/unrecoverable_total"
+layer_fec_late_repair_total              = "layer/fec/late_repair_total"
+layer_fec_unused_repair_total            = "layer/fec/unused_repair_total"
+layer_fec_malformed_total                = "layer/fec/malformed_total"
+layer_fragment_fragments_total           = "layer/fragment/fragments_total"
+layer_fragment_reassembled_total         = "layer/fragment/reassembled_total"
+layer_fragment_rcs_failures_total        = "layer/fragment/rcs_failures_total"
+layer_fragment_timeouts_total            = "layer/fragment/timeouts_total"
+layer_fragment_oversize_total            = "layer/fragment/oversize_total"
+layer_fragment_malformed_total           = "layer/fragment/malformed_total"
+layer_compress_compressed_total          = "layer/compress/compressed_total"
+layer_compress_stored_total              = "layer/compress/stored_total"
+layer_compress_bytes_saved_total         = "layer/compress/bytes_saved_total"
+layer_compress_dictionary_mismatch_total = "layer/compress/dictionary_mismatch_total"
+layer_compress_malformed_total           = "layer/compress/malformed_total"
+layer_arq_retransmits_total              = "layer/arq/retransmits_total"
+layer_arq_exhausted_total                = "layer/arq/exhausted_total"
+layer_arq_gaps_total                     = "layer/arq/gaps_total"
+layer_arq_malformed_total                = "layer/arq/malformed_total"
+air_airtime_ms_total                     = "air/airtime_ms_total"
+air_retransmits_total                    = "air/retransmits_total"
+air_bytes_wasted_total                   = "air/bytes_wasted_total"
+air_rx_errors_total                      = "air/rx_errors_total"
+air_duty_cycle_available                 = "air/duty_cycle_available"
+air_duty_cycle_wait_ms                   = "air/duty_cycle_wait_ms"
+radio_signal_bars                        = "radio/signal_bars"
+radio_rssi                               = "radio/rssi"
+radio_rsrp                               = "radio/rsrp"
+radio_rsrq                               = "radio/rsrq"
+radio_snr                                = "radio/snr"
+radio_error_rate                         = "radio/error_rate"
+link_rx_rate                             = "link/rx_rate"
+link_tx_rate                             = "link/tx_rate"
+link_rx_max_rate                         = "link/rx_max_rate"
+link_tx_max_rate                         = "link/tx_max_rate"
+link_latency                             = "link/latency"
+link_resources                           = "link/resources"
+link_rx_quality                          = "link/rx_quality"
+link_tx_quality                          = "link/tx_quality"
+
+[resources."frames/sdu/slow"]
+kind        = "stream"
+type        = "packed:modem-readings#SduReadings"
+priority    = "data"
+optional    = true
+gate        = ["capability:sdu", "config:device.frame_interval_s.slow"]
+frame       = { records = 1, keyframe_every = 4, deadband = { radio_rssi = { delta = "1", max_records = 4 }, radio_snr = { delta = "1", max_records = 4 }, sched_queue_depth = { delta = "4", max_records = 4 }, sched_lane_backlog_bytes = { delta = "1024", max_records = 4 } } }
+doc         = "the readings of a lane driver's device in one record, a delta each frame and a full record at least every 4: for a medium that carries one every quarter of an hour, LoRa at SF12"
+
+[resources."frames/sdu/slow".annotations]
+"link.exposure" = "link"
+"freshness.ttl_s" = 1800
+
+[resources."frames/sdu/slow".annotations."telemetry.series"]
+sdu_tx_sdus_total                        = "sdu/tx_sdus_total"
+sdu_tx_bytes_total                       = "sdu/tx_bytes_total"
+sdu_rx_sdus_total                        = "sdu/rx_sdus_total"
+sdu_rx_bytes_total                       = "sdu/rx_bytes_total"
+sdu_dropped_total                        = "sdu/dropped_total"
+sdu_tx_failed_total                      = "sdu/tx_failed_total"
+sdu_rx_unroutable_total                  = "sdu/rx_unroutable_total"
+sdu_rx_oversize_total                    = "sdu/rx_oversize_total"
+sdu_tx_oversize_total                    = "sdu/tx_oversize_total"
+sched_dropped_total                      = "sched/dropped_total"
+sched_stale_total                        = "sched/stale_total"
+sched_peerless_total                     = "sched/peerless_total"
+sched_cuts_total                         = "sched/cuts_total"
+sched_resets_sent_total                  = "sched/resets_sent_total"
+sched_resets_total                       = "sched/resets_total"
+sched_restarts_sent_total                = "sched/restarts_sent_total"
+sched_queue_depth                        = "sched/queue_depth"
+sched_lane_backlog_bytes                 = "sched/lane_backlog_bytes"
+sched_lane_backlog_drain_ms              = "sched/lane_backlog_drain_ms"
+air_tx_frames_total                      = "air/tx_frames_total"
+air_rx_frames_total                      = "air/rx_frames_total"
+air_cad_deferrals_total                  = "air/cad_deferrals_total"
+air_cad_forced_total                     = "air/cad_forced_total"
+layer_aead_auth_failures_total           = "layer/aead/auth_failures_total"
+layer_aead_replays_total                 = "layer/aead/replays_total"
+layer_aead_unknown_key_total             = "layer/aead/unknown_key_total"
+layer_aead_send_key_id                   = "layer/aead/send_key_id"
+layer_address_foreign_total              = "layer/address/foreign_total"
+layer_address_unknown_source_total       = "layer/address/unknown_source_total"
+layer_fec_repair_frames_total            = "layer/fec/repair_frames_total"
+layer_fec_repaired_total                 = "layer/fec/repaired_total"
+layer_fec_unrecoverable_total            = "layer/fec/unrecoverable_total"
+layer_fec_late_repair_total              = "layer/fec/late_repair_total"
+layer_fec_unused_repair_total            = "layer/fec/unused_repair_total"
+layer_fec_malformed_total                = "layer/fec/malformed_total"
+layer_fragment_fragments_total           = "layer/fragment/fragments_total"
+layer_fragment_reassembled_total         = "layer/fragment/reassembled_total"
+layer_fragment_rcs_failures_total        = "layer/fragment/rcs_failures_total"
+layer_fragment_timeouts_total            = "layer/fragment/timeouts_total"
+layer_fragment_oversize_total            = "layer/fragment/oversize_total"
+layer_fragment_malformed_total           = "layer/fragment/malformed_total"
+layer_compress_compressed_total          = "layer/compress/compressed_total"
+layer_compress_stored_total              = "layer/compress/stored_total"
+layer_compress_bytes_saved_total         = "layer/compress/bytes_saved_total"
+layer_compress_dictionary_mismatch_total = "layer/compress/dictionary_mismatch_total"
+layer_compress_malformed_total           = "layer/compress/malformed_total"
+layer_arq_retransmits_total              = "layer/arq/retransmits_total"
+layer_arq_exhausted_total                = "layer/arq/exhausted_total"
+layer_arq_gaps_total                     = "layer/arq/gaps_total"
+layer_arq_malformed_total                = "layer/arq/malformed_total"
+air_airtime_ms_total                     = "air/airtime_ms_total"
+air_retransmits_total                    = "air/retransmits_total"
+air_bytes_wasted_total                   = "air/bytes_wasted_total"
+air_rx_errors_total                      = "air/rx_errors_total"
+air_duty_cycle_available                 = "air/duty_cycle_available"
+air_duty_cycle_wait_ms                   = "air/duty_cycle_wait_ms"
+radio_signal_bars                        = "radio/signal_bars"
+radio_rssi                               = "radio/rssi"
+radio_rsrp                               = "radio/rsrp"
+radio_rsrq                               = "radio/rsrq"
+radio_snr                                = "radio/snr"
+radio_error_rate                         = "radio/error_rate"
+link_rx_rate                             = "link/rx_rate"
+link_tx_rate                             = "link/tx_rate"
+link_rx_max_rate                         = "link/rx_max_rate"
+link_tx_max_rate                         = "link/tx_max_rate"
+link_latency                             = "link/latency"
+link_resources                           = "link/resources"
+link_rx_quality                          = "link/rx_quality"
+link_tx_quality                          = "link/tx_quality"
+
+[resources."frames/sdu/paid"]
+kind        = "stream"
+type        = "packed:modem-readings#SduReadings"
+priority    = "data"
+optional    = true
+gate        = ["capability:sdu", "config:device.frame_interval_s.paid"]
+frame       = { records = 1, keyframe_every = 1 }
+doc         = "the readings of a lane driver's device in one record, every frame a full record: for a medium that bills each message, SBD"
+
+[resources."frames/sdu/paid".annotations]
+"link.exposure" = "link"
+"freshness.ttl_s" = 3600
+
+[resources."frames/sdu/paid".annotations."telemetry.series"]
+sdu_tx_sdus_total                        = "sdu/tx_sdus_total"
+sdu_tx_bytes_total                       = "sdu/tx_bytes_total"
+sdu_rx_sdus_total                        = "sdu/rx_sdus_total"
+sdu_rx_bytes_total                       = "sdu/rx_bytes_total"
+sdu_dropped_total                        = "sdu/dropped_total"
+sdu_tx_failed_total                      = "sdu/tx_failed_total"
+sdu_rx_unroutable_total                  = "sdu/rx_unroutable_total"
+sdu_rx_oversize_total                    = "sdu/rx_oversize_total"
+sdu_tx_oversize_total                    = "sdu/tx_oversize_total"
+sched_dropped_total                      = "sched/dropped_total"
+sched_stale_total                        = "sched/stale_total"
+sched_peerless_total                     = "sched/peerless_total"
+sched_cuts_total                         = "sched/cuts_total"
+sched_resets_sent_total                  = "sched/resets_sent_total"
+sched_resets_total                       = "sched/resets_total"
+sched_restarts_sent_total                = "sched/restarts_sent_total"
+sched_queue_depth                        = "sched/queue_depth"
+sched_lane_backlog_bytes                 = "sched/lane_backlog_bytes"
+sched_lane_backlog_drain_ms              = "sched/lane_backlog_drain_ms"
+air_tx_frames_total                      = "air/tx_frames_total"
+air_rx_frames_total                      = "air/rx_frames_total"
+air_cad_deferrals_total                  = "air/cad_deferrals_total"
+air_cad_forced_total                     = "air/cad_forced_total"
+layer_aead_auth_failures_total           = "layer/aead/auth_failures_total"
+layer_aead_replays_total                 = "layer/aead/replays_total"
+layer_aead_unknown_key_total             = "layer/aead/unknown_key_total"
+layer_aead_send_key_id                   = "layer/aead/send_key_id"
+layer_address_foreign_total              = "layer/address/foreign_total"
+layer_address_unknown_source_total       = "layer/address/unknown_source_total"
+layer_fec_repair_frames_total            = "layer/fec/repair_frames_total"
+layer_fec_repaired_total                 = "layer/fec/repaired_total"
+layer_fec_unrecoverable_total            = "layer/fec/unrecoverable_total"
+layer_fec_late_repair_total              = "layer/fec/late_repair_total"
+layer_fec_unused_repair_total            = "layer/fec/unused_repair_total"
+layer_fec_malformed_total                = "layer/fec/malformed_total"
+layer_fragment_fragments_total           = "layer/fragment/fragments_total"
+layer_fragment_reassembled_total         = "layer/fragment/reassembled_total"
+layer_fragment_rcs_failures_total        = "layer/fragment/rcs_failures_total"
+layer_fragment_timeouts_total            = "layer/fragment/timeouts_total"
+layer_fragment_oversize_total            = "layer/fragment/oversize_total"
+layer_fragment_malformed_total           = "layer/fragment/malformed_total"
+layer_compress_compressed_total          = "layer/compress/compressed_total"
+layer_compress_stored_total              = "layer/compress/stored_total"
+layer_compress_bytes_saved_total         = "layer/compress/bytes_saved_total"
+layer_compress_dictionary_mismatch_total = "layer/compress/dictionary_mismatch_total"
+layer_compress_malformed_total           = "layer/compress/malformed_total"
+layer_arq_retransmits_total              = "layer/arq/retransmits_total"
+layer_arq_exhausted_total                = "layer/arq/exhausted_total"
+layer_arq_gaps_total                     = "layer/arq/gaps_total"
+layer_arq_malformed_total                = "layer/arq/malformed_total"
+air_airtime_ms_total                     = "air/airtime_ms_total"
+air_retransmits_total                    = "air/retransmits_total"
+air_bytes_wasted_total                   = "air/bytes_wasted_total"
+air_rx_errors_total                      = "air/rx_errors_total"
+air_duty_cycle_available                 = "air/duty_cycle_available"
+air_duty_cycle_wait_ms                   = "air/duty_cycle_wait_ms"
+radio_signal_bars                        = "radio/signal_bars"
+radio_rssi                               = "radio/rssi"
+radio_rsrp                               = "radio/rsrp"
+radio_rsrq                               = "radio/rsrq"
+radio_snr                                = "radio/snr"
+radio_error_rate                         = "radio/error_rate"
+link_rx_rate                             = "link/rx_rate"
+link_tx_rate                             = "link/tx_rate"
+link_rx_max_rate                         = "link/rx_max_rate"
+link_tx_max_rate                         = "link/tx_max_rate"
+link_latency                             = "link/latency"
+link_resources                           = "link/resources"
+link_rx_quality                          = "link/rx_quality"
+link_tx_quality                          = "link/tx_quality"
+
+[resources."frames/netdev/fast"]
+kind        = "stream"
+type        = "packed:modem-readings#NetdevReadings"
+priority    = "data"
+optional    = true
+gate        = ["capability:netdev", "config:device.frame_interval_s.fast"]
+frame       = { records = 1, keyframe_every = 15, deadband = { radio_rssi = { delta = "1", max_records = 5 }, radio_snr = { delta = "1", max_records = 5 }, if_qdisc_backlog_bytes = { delta = "4096", max_records = 5 }, if_qdisc_backlog_pkts = { delta = "4", max_records = 5 } } }
+doc         = "the readings of a kernel interface's device in one record, a delta each frame and a full record at least every 15: for a medium that carries one every minute or two, RF and LoRa at SF7 and SF9"
+
+[resources."frames/netdev/fast".annotations]
+"link.exposure" = "link"
+"freshness.ttl_s" = 300
+
+[resources."frames/netdev/fast".annotations."telemetry.series"]
+radio_signal_bars      = "radio/signal_bars"
+if_in_octets           = "if/in_octets"
+if_out_octets          = "if/out_octets"
+if_in_errors           = "if/in_errors"
+if_out_errors          = "if/out_errors"
+if_in_discards         = "if/in_discards"
+if_out_discards        = "if/out_discards"
+if_in_multicast_pkts   = "if/in_multicast_pkts"
+if_in_pkts             = "if/in_pkts"
+if_out_pkts            = "if/out_pkts"
+if_qdisc_backlog_bytes = "if/qdisc_backlog_bytes"
+if_qdisc_backlog_pkts  = "if/qdisc_backlog_pkts"
+radio_rssi             = "radio/rssi"
+radio_rsrp             = "radio/rsrp"
+radio_rsrq             = "radio/rsrq"
+radio_snr              = "radio/snr"
+radio_error_rate       = "radio/error_rate"
+link_rx_rate           = "link/rx_rate"
+link_tx_rate           = "link/tx_rate"
+link_rx_max_rate       = "link/rx_max_rate"
+link_tx_max_rate       = "link/tx_max_rate"
+link_latency           = "link/latency"
+link_resources         = "link/resources"
+link_rx_quality        = "link/rx_quality"
+link_tx_quality        = "link/tx_quality"
+
+[resources."frames/netdev/slow"]
+kind        = "stream"
+type        = "packed:modem-readings#NetdevReadings"
+priority    = "data"
+optional    = true
+gate        = ["capability:netdev", "config:device.frame_interval_s.slow"]
+frame       = { records = 1, keyframe_every = 4, deadband = { radio_rssi = { delta = "1", max_records = 4 }, radio_snr = { delta = "1", max_records = 4 }, if_qdisc_backlog_bytes = { delta = "4096", max_records = 4 }, if_qdisc_backlog_pkts = { delta = "4", max_records = 4 } } }
+doc         = "the readings of a kernel interface's device in one record, a delta each frame and a full record at least every 4: for a medium that carries one every quarter of an hour, LoRa at SF12"
+
+[resources."frames/netdev/slow".annotations]
+"link.exposure" = "link"
+"freshness.ttl_s" = 1800
+
+[resources."frames/netdev/slow".annotations."telemetry.series"]
+radio_signal_bars      = "radio/signal_bars"
+if_in_octets           = "if/in_octets"
+if_out_octets          = "if/out_octets"
+if_in_errors           = "if/in_errors"
+if_out_errors          = "if/out_errors"
+if_in_discards         = "if/in_discards"
+if_out_discards        = "if/out_discards"
+if_in_multicast_pkts   = "if/in_multicast_pkts"
+if_in_pkts             = "if/in_pkts"
+if_out_pkts            = "if/out_pkts"
+if_qdisc_backlog_bytes = "if/qdisc_backlog_bytes"
+if_qdisc_backlog_pkts  = "if/qdisc_backlog_pkts"
+radio_rssi             = "radio/rssi"
+radio_rsrp             = "radio/rsrp"
+radio_rsrq             = "radio/rsrq"
+radio_snr              = "radio/snr"
+radio_error_rate       = "radio/error_rate"
+link_rx_rate           = "link/rx_rate"
+link_tx_rate           = "link/tx_rate"
+link_rx_max_rate       = "link/rx_max_rate"
+link_tx_max_rate       = "link/tx_max_rate"
+link_latency           = "link/latency"
+link_resources         = "link/resources"
+link_rx_quality        = "link/rx_quality"
+link_tx_quality        = "link/tx_quality"
+
+[resources."frames/netdev/paid"]
+kind        = "stream"
+type        = "packed:modem-readings#NetdevReadings"
+priority    = "data"
+optional    = true
+gate        = ["capability:netdev", "config:device.frame_interval_s.paid"]
+frame       = { records = 1, keyframe_every = 1 }
+doc         = "the readings of a kernel interface's device in one record, every frame a full record: for a medium that bills each message, SBD"
+
+[resources."frames/netdev/paid".annotations]
+"link.exposure" = "link"
+"freshness.ttl_s" = 3600
+
+[resources."frames/netdev/paid".annotations."telemetry.series"]
+radio_signal_bars      = "radio/signal_bars"
+if_in_octets           = "if/in_octets"
+if_out_octets          = "if/out_octets"
+if_in_errors           = "if/in_errors"
+if_out_errors          = "if/out_errors"
+if_in_discards         = "if/in_discards"
+if_out_discards        = "if/out_discards"
+if_in_multicast_pkts   = "if/in_multicast_pkts"
+if_in_pkts             = "if/in_pkts"
+if_out_pkts            = "if/out_pkts"
+if_qdisc_backlog_bytes = "if/qdisc_backlog_bytes"
+if_qdisc_backlog_pkts  = "if/qdisc_backlog_pkts"
+radio_rssi             = "radio/rssi"
+radio_rsrp             = "radio/rsrp"
+radio_rsrq             = "radio/rsrq"
+radio_snr              = "radio/snr"
+radio_error_rate       = "radio/error_rate"
+link_rx_rate           = "link/rx_rate"
+link_tx_rate           = "link/tx_rate"
+link_rx_max_rate       = "link/rx_max_rate"
+link_tx_max_rate       = "link/tx_max_rate"
+link_latency           = "link/latency"
+link_resources         = "link/resources"
+link_rx_quality        = "link/rx_quality"
+link_tx_quality        = "link/tx_quality"
+# --- state -------------------------------------------------------------------------------------
+[resources."sdu/link"]
+kind        = "state"
+type        = "json:LinkState"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "medium capabilities, the lane table, and the batch_size an operator must configure"
+
+[resources."sdu/endpoint/{endpoint}"]
+kind        = "state"
+type        = "json:EndpointState"
+params      = { endpoint = "string" }
+cardinality = 64
+optional    = true
+gate        = "capability:sdu"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "one remote reachable over the medium, and the lanes toward it"
+
+# gate: a device whose radio reports its neighbours (#269): a DLEP radio, a
+# point-to-multipoint radio, whichever shape the device is served in
+[resources."destination/{destination}"]
+kind        = "state"
+type        = "json:DestinationState"
+params      = { destination = "string" }
+cardinality = 64
+optional    = true
+gate        = "capability:destinations"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "one neighbour the device's radio reports it can reach, and the radio's metrics toward it"
+
+[resources.security]
+kind        = "state"
+type        = "json:SecurityState"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "security properties in force — provider, scope and the specific guarantees, never a boolean"
+
+[resources.oper]
+kind        = "state"
+type        = "json:Oper"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "operational status after RFC 2863 — status, admin, reason, whether it is recoverable — with the clock facts a reader needs to order events from a node whose clock is wrong"
+
+[resources.identity]
+kind        = "state"
+type        = "json:Identity"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "what the device is: manufacturer, model, serial, hardware and firmware revisions, its equipment identifier — never a subscriber identifier — and, for a unit of a device made of several, the device it is a part of (`parent`) and its hardware class"
+
+# gate: a bearer that registers with a network: a cellular modem, an SBD terminal
+[resources.radio]
+kind        = "state"
+type        = "json:RadioState"
+optional    = true
+gate        = "capability:registration"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "network registration and access technology, as the bearer reports them"
+
+# --- state, packed -----------------------------------------------------------------------------
+# The 7 states again, as packed records (schemas/modem-states.json), beside the JSON documents.
+# Each record holds what a packed field can (core §7.6): enums, numbers, bits and times. The
+# text (a reason, a name, a revision, an address) stays in the JSON state, and each record ends
+# with an extension marker for the fields a later minor appends.
+# - Same horizon as its JSON twin (ttl 60), confirmed by the same heartbeat (freshness.v2 §2.4).
+# - `host`, as every state is: a state exposed `link` would cross every face, and its heartbeat
+#   with it every 30 s, which neither SBD's messages nor LoRa's duty affords. Across a face each
+#   is read by a GET, by grant, at a record's size: 2 to 20 B, against 111 to 585 B of JSON.
+
+[resources."packed/sdu/link"]
+kind        = "state"
+type        = "packed:modem-states#LinkRecord"
+optional    = true
+gate        = "capability:sdu"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "`sdu/link` packed: the medium's capabilities and how many lanes it carries, connected or not"
+
+[resources."packed/sdu/endpoint/{endpoint}"]
+kind        = "state"
+type        = "packed:modem-states#EndpointRecord"
+params      = { endpoint = "string" }
+cardinality = 64
+optional    = true
+gate        = "capability:sdu"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "`sdu/endpoint/{endpoint}` packed: how many lanes reach one remote, and how many are attached"
+
+[resources."packed/destination/{destination}"]
+kind        = "state"
+type        = "packed:modem-states#DestinationRecord"
+params      = { destination = "string" }
+cardinality = 64
+optional    = true
+gate        = "capability:destinations"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "`destination/{destination}` packed: the radio's metrics toward one neighbour"
+
+[resources."packed/security"]
+kind        = "state"
+type        = "packed:modem-states#SecurityRecord"
+optional    = true
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "`security` packed: the provider, its scope and each guarantee"
+
+[resources."packed/oper"]
+kind        = "state"
+type        = "packed:modem-states#OperRecord"
+optional    = true
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "`oper` packed: status, admin state, recoverable, last change, uptime and clock"
+
+[resources."packed/identity"]
+kind        = "state"
+type        = "packed:modem-states#IdentityRecord"
+optional    = true
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "`identity` packed: the equipment identifier"
+
+[resources."packed/radio"]
+kind        = "state"
+type        = "packed:modem-states#RadioRecord"
+optional    = true
+gate        = "capability:registration"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "`radio` packed: registration and access technology"
+
+# --- events ------------------------------------------------------------------------------------
+# The four JSON events, on the host bus: none is exposed, so none crosses a face. Each
+# occurrence's key ends in its occurrence chunk, the owner's run and the seq it took, and its
+# payload is form 4, which carries the occurrence's time (core §2.6, §7.5). So no record holds an
+# id or a time of its own, and the device is the key's service.
+# A reader that arrives after the radio died must still learn it, and when. `low` is at most
+# one a minute, the rest folded into `occurrences`: a link that goes down and comes back is two
+# events a minute apart, not one an hour late. 1d holds at most 1,440 a device.
+[resources.oper_change]
+kind        = "event"
+type        = "json:OperChange"
+rate        = "low"
+retention   = "1d"
+doc         = "the device's operational status changed — a transition a superseded document cannot preserve"
+
+# the device's own words are the one thing that says what is wrong, and `oper`
+# keeps only the latest reason. `low` is at most 60 an hour (FAULT_FLOOR), so 1d holds at most
+# 1,440. Edge-triggered, raised and cleared.
+[resources.device_fault]
+kind        = "event"
+type        = "json:DeviceFault"
+rate        = "low"
+retention   = "1d"
+doc         = "the device's own words about a failure — the string a DeviceError::Device carried"
+
+# a swapped terminal under a running driver is a security-relevant record a
+# late reader needs. `low`, as `oper_change`: a terminal swapped and swapped back is said within
+# the minute. 1d holds at most 1,440.
+[resources.identity_change]
+kind        = "event"
+type        = "json:IdentityChange"
+rate        = "low"
+retention   = "1d"
+doc         = "the device behind a name changed: a terminal swapped, a firmware updated, the daemon upgraded; with a state directory, a change made while no daemon ran is told at the next start (#122, #409)"
+
+# gate: a device that offers operator actions
+# the record of a decision an operator made, or of a script refused rather
+# than billed, is for readers other than the caller (who has the reply).
+# "burst(600/h)" is the ceiling, not the typical rate, which `action_interval_s` bounds per
+# device; 1d x 600/h = 14,400 is the contract's worst case.
+[resources.action_event]
+kind        = "event"
+type        = "json:ActionEvent"
+rate        = "burst(600/h)"
+retention   = "1d"
+optional    = true
+gate        = "capability:actions"
+doc         = "an operator action ran or was refused: the action, its arguments, the outcome, what it cost, and the caller-claimed attribution"
+
+# --- events for a constrained face -------------------------------------------------------------
+# Three events beside the JSON ones, for the faces: an occurrence the owner publishes on the host
+# bus as its JSON event, it also publishes here, on a device whose face carries it.
+# - Each is packed (schemas/modem-events.json): the status, which identity fields changed and
+#   the IMEI before and after, or a fault's edge, and the occurrences folded in, in 2 to 16 B.
+#   The text, a reason, a name or the device's words, stays in the JSON event and in `oper`.
+# - `rare` where its JSON event is `low`: a radio is handed at most one an hour of each, the
+#   transitions in between folded into its `occurrences`, and the status it carries is the one
+#   that stands when it is sent. `face/device_fault` is `low`, as its JSON event is.
+# - Exposed `link`. Each face lists the events it carries (link.v2 §2.7), its plan denies the
+#   rest, and each device's owner publishes those its `[[device]]` lists in `events`
+#   (`config:device.events.<name>`).
+# - `action_event` has no twin: its `burst(600/h)` fits no radio face, and it stays `host`.
+
+[resources."face/oper_change"]
+kind        = "event"
+type        = "packed:modem-events#OperChangeRecord"
+rate        = "rare"
+retention   = "7d"
+optional    = true
+gate        = "config:device.events.oper_change"
+annotations = { "link.exposure" = "link" }
+doc         = "`oper_change` for a constrained face: the status after the change, and the transitions folded into it"
+
+[resources."face/identity_change"]
+kind        = "event"
+type        = "packed:modem-events#IdentityChangeRecord"
+rate        = "rare"
+retention   = "7d"
+optional    = true
+gate        = "config:device.events.identity_change"
+annotations = { "link.exposure" = "link" }
+doc         = "`identity_change` for a constrained face: which identity fields changed, and the IMEI before and after"
+
+[resources."face/device_fault"]
+kind        = "event"
+type        = "packed:modem-events#DeviceFaultRecord"
+rate        = "low"
+retention   = "1d"
+optional    = true
+gate        = "config:device.events.device_fault"
+annotations = { "link.exposure" = "link" }
+doc         = "`device_fault` for a constrained face: that a fault was raised or cleared, device-wide or on a lane, without its words"
+
+# --- operations --------------------------------------------------------------------------------
+# What a device is and offers is the descriptor's and the contract bundle's to say
+# (zk2/@zk/contract/modem.v4/<sha256>), and configuration is config.v1's or config.v2's.
+
+[resources."sdu/lanes"]
+kind        = "operation"
+request     = "json:Empty"
+response    = "json:LaneTable"
+idempotent  = true
+optional    = true
+gate        = "capability:sdu"
+doc         = "every lane on a device, its QoS, its socket and whether Zenoh is attached"
+
+# gate: a device that offers operator actions
+# What may be asked of the device and what each costs, read before asking (#262): nothing, a
+# bill in a unit, or an outage of about so many seconds, which is how a reboot of the device is
+# costed. `allowed` and `interval_s` are the startup file's word on each.
+[resources.actions]
+kind        = "operation"
+request     = "json:Empty"
+response    = "json:ActionTable"
+idempotent  = true
+optional    = true
+gate        = "capability:actions"
+doc         = "every operator action the device offers: its arguments, what one run costs (free, billed in a unit, or an outage of about N seconds), and whether a remote caller may run it"
+
+# gate: a device that offers operator actions: an Iridium terminal's mailbox check
+# A refusal by the device rides the core `app` error as ModemError. The owner's guards answer
+# in the core codes: not in the device's list is not_found, outside the startup allowlist is
+# unavailable (cause config), inside action_interval_s or while another runs is busy.
+[resources."action/{name}"]
+kind        = "operation"
+params      = { name = "string" }
+cardinality = 8
+request     = "json:ActionRequest"
+response    = "json:ActionOutcome"
+error       = "json:ModemError"
+fanout      = "forbidden"
+optional    = true
+gate        = "capability:actions"
+doc         = "run one operator action on the device, now, and report what it did and what it cost — refused outside the startup allowlist, inside its minimum interval, and while another runs"
+
+# gate: a device that takes the order to fall silent
+# Radio silence, as an order and not as a setting. It is never `busy` for a pending change of
+# configuration, it has no confirmation window and no rollback, and its owner keeps it across a
+# restart where its host has a state directory: the device is then opened under it, and emits
+# nothing first. `oper` reads `admin: down` while it holds. A device that cannot do as ordered
+# answers the core `app` error as ModemError, and the order is not in force.
+[resources.admin]
+kind        = "operation"
+request     = "json:AdminRequest"
+response    = "json:AdminOutcome"
+error       = "json:ModemError"
+idempotent  = true
+fanout      = "forbidden"
+optional    = true
+gate        = "capability:admin"
+doc         = "order the device silent (`down`: it emits nothing until ordered otherwise) or to speak again (`up`), now — never refused for a pending change of configuration, never undone by a deadline, and kept across a restart"

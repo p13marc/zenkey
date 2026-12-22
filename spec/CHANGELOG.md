@@ -3,6 +3,32 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.134 — 2026-12-22: §9.1, §9.4, a standard schema named, not copied (#1271)
+
+327 rules, as before, and one lint more. Authoring draft 6. No canonical form
+moves, and nothing on the wire.
+
+**Why.** A contract that uses a profile's standard schema listed a copy of
+its file. Each contract crate held one, a person replaced each at each new
+revision, and two of zenoh-modem's six had stayed behind with nobody
+choosing it. A copy edited by hand is worse. A reader knows the profile's
+types by the artifact's id, so it took that copy's for the application's,
+and no lint said so.
+
+- **§9.1, `[schemas] standard`:** a schema's name, and the artifact id of
+  the revision. §9.4 says what it stands for: the listed file, so the
+  fingerprint is a copy's.
+- **`profiles/.schemas/`,** new: each published revision of `config.v2`'s,
+  `desired.v1`'s, `desired.v2`'s and `telemetry.v1`'s, by its id.
+- **E029** also of an entry the implementation does not hold, and its
+  cascade.
+- **W109,** new: a listed copy that is no published revision.
+
+**What did not.** A listed copy is as valid as before. An earlier revision
+draws no lint: every published revision is the profile's, and which one a
+contract takes is its author's. An entry without an id, for the last
+revision, is refused above: the fingerprint would follow the tool.
+
 ## 0.133 — 2026-12-22: §11.1, §11.2, a revoked certificate (#1283)
 
 Rules: 324 → 327. Nothing on the wire moves.

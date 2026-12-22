@@ -1,0 +1,19 @@
+# core §9.4: two standard schemas named by a revision's artifact id, a JSON
+# Schema and a packed one, telemetry.v1's not its last. `ok-standard-schema-copied`
+# lists a copy of each, and has the same canonical form.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+
+[schemas.standard]
+"telemetry.v1" = "sha256:3d6276dd302873ca5938013a44d460267971123fd25500f189e30be718f9dc1e"
+"desired.v2"   = "sha256:1ac893a1cb14a102cc1b01ea526a317b19390a8ed6c40707f08754f4429532dd"
+
+[resources.reading]
+kind = "stream"
+type = "json:telemetry.v1.Point"
+
+[resources.report]
+kind = "state"
+type = "packed:desired.v2#Report"

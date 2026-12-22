@@ -1,4 +1,4 @@
-//! The authoring format, draft 5 (`examples/zk2/README.md`, r3.3): the
+//! The authoring format, draft 6 (`examples/zk2/README.md`, r3.3): the
 //! TOML shape a contract file has, before any validation or defaulting.
 //! Draft 2 is draft 1 plus one spelling, `cardinality = "unbounded"`
 //! ([`Cardinality`], core 0.57, #937). Draft 3 adds `[schemas] packed`
@@ -117,6 +117,11 @@ pub struct SchemasSection {
     /// referenced as `packed:<Name>` or `packed:<stem>#<Name>`.
     #[serde(default)]
     pub packed: Vec<String>,
+    /// Profiles' standard schemas (core §9.4, draft 6): each one's name, its
+    /// file's stem (`config.v2`), and the artifact id of the revision
+    /// (`sha256:<hex>`). The implementation holds the files.
+    #[serde(default)]
+    pub standard: BTreeMap<String, String>,
 }
 
 /// The fields `[defaults]` may set (r3.3 D2).

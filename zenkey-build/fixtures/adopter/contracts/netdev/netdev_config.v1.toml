@@ -1,0 +1,105 @@
+# zenoh-modem's kernel network interface, configured under config.v2.
+#
+# netdev-modem's `Configure::schema` (netdev-modem/src/lib.rs), as a contract: its three
+# groups, their classes and their parameters' names, kinds, units and bounds. The owner
+# compares the two at start and refuses a difference, so a bound moves in both or in neither.
+# A bound is the wire (config.v2 §2.2): moving one is a breaking revision.
+# - link (hot): mtu 68 to 65,535 bytes (16 bits);
+# - queue (hot): tx_queue_len 0 to 4,294,967,295 packets, what the kernel holds it in (32 bits);
+# - interface (contract): interface, at most 15 bytes of text, the kernel's limit for a name.
+#   It has no `set` (config.v2 §2.4).
+#
+# Every backend that manages a kernel interface and adds no group of its own is configured
+# under it: a plain interface (fibre, Wi-Fi, a satellite terminal's Ethernet side) and a DLEP
+# radio, whose own configuration is not DLEP's to change.
+#
+# Keys, for wwan0 on host h-3fa9c2d41b7e (the device is the service, as in modem.v4):
+#   zk2/h-3fa9c2d41b7e/wwan0/netdev_config.v1/state/config            the record; a GET is the read
+#   zk2/h-3fa9c2d41b7e/wwan0/netdev_config.v1/@op/set/{link,queue}    one per hot group
+#   zk2/h-3fa9c2d41b7e/wwan0/netdev_config.v1/@op/{confirm,cancel,extend,persist}
+#   zk2/h-3fa9c2d41b7e/wwan0/netdev_config.v1/events/change/<occurrence>  JSON
+#
+# schemas/netdev_config.json holds the three group types, then the five types `zk2 config
+# derive` writes from them: Record, SetLink, SetQueue, Control and Error.
+# schemas/config.v2.json is the profile's standard schema, its second revision (a text
+# parameter needs it), copied from zenkey's spec/profiles/config/, so that this crate
+# packages whole.
+
+[interface]
+name    = "netdev_config"
+major   = 1
+minor   = 0
+summary = "A kernel network interface's configuration: its MTU, its transmit queue and the interface it was started against"
+uses    = ["config.v2", "freshness.v2"]
+
+[schemas]
+packed     = ["schemas/netdev_config.json"]
+jsonschema = ["schemas/config.v2.json"]
+
+# No operation is idempotent, and none fans out (config.v2 §3).
+[defaults.operation]
+idempotent = false
+fanout     = "forbidden"
+
+[resources.config]
+kind = "state"
+type = "packed:Record"
+doc  = "The record: the running values, the pending change, the last change and the floor (config.v2 2.3)"
+
+[resources.config.annotations]
+"freshness.ttl_s" = 300
+"config.groups"   = [
+  { name = "link",      class = "hot",      type = "packed:Link",      units = { mtu = "By" } },
+  { name = "queue",     class = "hot",      type = "packed:Queue",     units = { tx_queue_len = "packets" } },
+  { name = "interface", class = "contract", type = "packed:Interface" },
+]
+
+[resources."set/link"]
+kind     = "operation"
+request  = "packed:SetLink"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move the interface's MTU: applied at once"
+
+[resources."set/queue"]
+kind     = "operation"
+request  = "packed:SetQueue"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move the transmit queue's length: applied at once"
+
+[resources.confirm]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Keep the pending change"
+
+[resources.cancel]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Undo the pending change now"
+
+[resources.extend]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move the pending change's deadline"
+
+[resources.persist]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+optional = true
+doc      = "Make the last change survive a restart; a grant of its own"
+
+[resources.change]
+kind      = "event"
+type      = "json:ConfigChangeEvent"
+rate      = "burst(600/h)"
+retention = "7d"
+doc       = "One change, as it ended"

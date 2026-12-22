@@ -59,7 +59,7 @@ The owner, consumer and caller sections each point to them.
 | [Observer: the tool role, and a reader](#observer-the-tool-role-and-a-reader) | 96, 31 of them a reader's |
 | [Implementation: the static rules](#implementation-the-static-rules) | 87 |
 | Every rule, once | 327 |
-| [Rule ids](#rule-ids) | 89 |
+| [Rule ids](#rule-ids) | 90 |
 
 ## Owner
 
@@ -1081,4 +1081,5 @@ MAY, and a row with no keyword, are listed here alone.
 | [W105](core.md#92-the-lints) | implementation | core §9.2 The lints | an annotation key outside its profile's vocabulary … |
 | [W107](core.md#92-the-lints) | implementation | core §9.2 The lints | the file is not named `<name>.v<major>.toml` |
 | [W108](core.md#92-the-lints) | implementation | core §9.2 The lints | a frame resource whose interval (§7.7) is above half its `freshness.ttl_s` ([`freshness.v1`](profiles/freshness/v1.md) §2.4) … |
+| [W109](core.md#92-the-lints) | implementation | core §9.2 The lints | a listed file with the kind and the stem of a standard schema, and … |
 

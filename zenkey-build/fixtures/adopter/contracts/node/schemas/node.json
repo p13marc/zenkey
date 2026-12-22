@@ -1,0 +1,188 @@
+{
+  "$comment": "zenoh-modem node.v1: the node agent's documents. Written by hand; node-agent's tests hold its Rust types equal to it.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Empty": {
+      "description": "The request of an operation that takes nothing: `speak`'s.",
+      "type": "object"
+    },
+    "SilenceRequest": {
+      "description": "Operation `silence`'s request: the order.",
+      "type": "object",
+      "properties": {
+        "for_s": {
+          "description": "For how long, in seconds. Counted while the agent runs, so a restart lengthens it. Absent: until `speak`.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "told": {
+          "description": "Stop the node's link routers first, so that each tells its far end that its link ends. That is an emission at the moment of the order. Absent: false.",
+          "type": "boolean"
+        }
+      }
+    },
+    "Standing": {
+      "description": "Where the order stands.",
+      "oneOf": [
+        { "const": "speaking", "description": "No order: every device speaks.", "type": "string" },
+        { "const": "silent", "description": "Every device was told to fall silent.", "type": "string" },
+        { "const": "returning", "description": "Ordered to speak: the backups wait for the destination to be reached without them.", "type": "string" }
+      ]
+    },
+    "DeviceAnswer": {
+      "description": "What a device answered when it was last told.",
+      "oneOf": [
+        { "const": "silent", "description": "It stands under the order to be silent.", "type": "string" },
+        { "const": "speaking", "description": "It stands under none.", "type": "string" },
+        { "const": "unanswered", "description": "It did not answer, or refused. It is told again at every tick.", "type": "string" }
+      ]
+    },
+    "DeviceOrder": {
+      "description": "One device of the node under the order.",
+      "type": "object",
+      "properties": {
+        "device": { "description": "The device's service name.", "type": "string" },
+        "answer": { "$ref": "#/$defs/DeviceAnswer", "description": "What it answered when last told." }
+      },
+      "required": ["device", "answer"]
+    },
+    "Order": {
+      "description": "State `order`, and the reply of both operations.",
+      "type": "object",
+      "properties": {
+        "standing": { "$ref": "#/$defs/Standing", "description": "Where the order stands." },
+        "left_s": {
+          "description": "Seconds left of a silence that has a duration. Absent for one that only `speak` lifts, and when not silent.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "persisted": {
+          "description": "Whether the order is kept across a restart of the agent. `false` where it has no state directory, or could not write to it.",
+          "type": "boolean"
+        },
+        "devices": {
+          "description": "Each device the agent tells, in the order it silences them.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/DeviceOrder" }
+        }
+      },
+      "required": ["standing", "persisted", "devices"]
+    },
+    "Reached": {
+      "description": "How the node's central router reaches the destination now.",
+      "oneOf": [
+        { "const": "without", "description": "By a path that does not start through this backup link.", "type": "string" },
+        { "const": "through", "description": "Only through this backup link.", "type": "string" },
+        { "const": "not", "description": "Not at all, or the router did not answer.", "type": "string" }
+      ]
+    },
+    "BackupLink": {
+      "description": "One backup link the agent watches.",
+      "type": "object",
+      "properties": {
+        "device": { "description": "The link's device.", "type": "string" },
+        "up": { "description": "Whether the agent holds its router up.", "type": "boolean" },
+        "reached": { "$ref": "#/$defs/Reached", "description": "The last reading." },
+        "suspended": { "description": "Whether the policy is suspended by the whole-node order.", "type": "boolean" },
+        "changes": {
+          "description": "How many times the agent started or stopped the router since it started.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": ["device", "up", "reached", "suspended", "changes"]
+    },
+    "Links": {
+      "description": "State `links`.",
+      "type": "object",
+      "properties": {
+        "backups": {
+          "description": "Each backup link, in the file's order.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/BackupLink" }
+        }
+      },
+      "required": ["backups"]
+    },
+    "HoldRequest": {
+      "description": "Operation `hold`'s request: one change of a device's configuration, which the agent holds and sends at an instant on its own clock, then confirms when every member named is heard again (#140).",
+      "type": "object",
+      "properties": {
+        "name": { "description": "The change's name, the caller's: 1 to 48 of `a-z`, `0-9`, `.`, `_` and `-`, starting with a letter or a digit. A second `hold` of a name already held answers the change as it stands when it holds the same change, and `change-conflict` when it holds another.", "type": "string" },
+        "device": { "description": "The device's service name on this node, as `rf0`: a zk2 name. Its configuration is a `config.v2` owner's.", "type": "string" },
+        "group": { "description": "The settable group of the device's config contract that the change sets: the call is `set/<group>`.", "type": "string" },
+        "request": { "description": "The group's `Set<T>` record, as the device's config contract lays it out and the operator's tool writes it, in base64 (RFC 4648, padded). It carries the change's own window. The agent sends it as it is, and never reads it.", "type": "string", "maxLength": 1400 },
+        "in_s": { "description": "Seconds until the agent sends the change, counted on its own clock while it runs. A restart can only make the instant later. 0: at its next tick.", "type": "integer", "minimum": 0, "maximum": 2592000 },
+        "members": { "description": "The other members of the cell, each by the key of a state of this node that carries its `heard_at_ms`, under this node's system: `rf0/modem.v4/state/destination/n1`. The change is confirmed once every one was heard after the guard and within `fresh_ms` of the reading. Empty: confirmed once the guard has passed.", "type": "array", "items": { "type": "string", "maxLength": 200 }, "maxItems": 64 },
+        "listen_s": { "description": "How long after the send the agent listens for every member. When it has not heard them all, it confirms nothing, and the device undoes the change at its deadline. At most the change's own window, which counts from the apply, never before the send, so that a confirm reaches the device in time.", "type": "integer", "minimum": 1, "maximum": 65535 },
+        "guard_ms": { "description": "How long after the change applied before a member counts: the answer to the set, or a reach group's apply_at from the record when that is later. A frame sent on the old setting just before the change still arrives after it. Absent: 200.", "type": "integer", "minimum": 0, "maximum": 60000 },
+        "fresh_ms": { "description": "How recent a member's stamp must be when it is read. Absent: 500.", "type": "integer", "minimum": 1, "maximum": 600000 }
+      },
+      "required": ["name", "device", "group", "request", "in_s", "members", "listen_s"]
+    },
+    "ReleaseRequest": {
+      "description": "Operation `release`'s request: the change to drop.",
+      "type": "object",
+      "properties": {
+        "name": { "description": "The change's name.", "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "ChangeStanding": {
+      "description": "Where a held change stands.",
+      "oneOf": [
+        { "const": "waiting", "description": "Held: it is sent when `left_s` reaches 0.", "type": "string" },
+        { "const": "listening", "description": "Sent and pending at the device: the agent listens for every member.", "type": "string" },
+        { "const": "confirmed", "description": "Every member was heard, and the device took the confirm.", "type": "string" },
+        { "const": "lapsed", "description": "Not every member was heard within `listen_s`, or the confirm was refused: the device undoes the change at its deadline.", "type": "string" },
+        { "const": "refused", "description": "The device refused the change, or did not answer it: nothing is pending.", "type": "string" },
+        { "const": "released", "description": "Dropped by `release` before it was sent.", "type": "string" }
+      ]
+    },
+    "Change": {
+      "description": "One held change, the reply of `hold` and `release`.",
+      "type": "object",
+      "properties": {
+        "name": { "description": "The change's name.", "type": "string" },
+        "device": { "description": "The device it sets.", "type": "string" },
+        "group": { "description": "The group it sets.", "type": "string" },
+        "standing": { "$ref": "#/$defs/ChangeStanding", "description": "Where it stands." },
+        "left_s": { "description": "Seconds until it is sent, while it waits.", "type": "integer", "minimum": 0 },
+        "token": { "description": "The pending change's token, as the device answered the `set`, in decimal (48 bits at most). From the send on.", "type": "string" },
+        "heard": { "description": "The members heard since the send, by the keys `hold` named them by.", "type": "array", "items": { "type": "string" } },
+        "detail": { "description": "Why it was refused or lapsed, in the device's or the agent's words.", "type": "string" }
+      },
+      "required": ["name", "device", "group", "standing", "heard"]
+    },
+    "Changes": {
+      "description": "State `changes`.",
+      "type": "object",
+      "properties": {
+        "changes": { "description": "Each change held, and the last ones that ended, oldest first.", "type": "array", "items": { "$ref": "#/$defs/Change" } },
+        "persisted": { "description": "Whether the changes that wait are kept across a restart of the agent.", "type": "boolean" }
+      },
+      "required": ["changes", "persisted"]
+    },
+    "NodeErrorCode": {
+      "description": "The refusals `NodeError` names.",
+      "oneOf": [
+        { "const": "order-not-kept", "description": "The order could not be written to the state directory, and was not given: a silence that a restart would end is not one.", "type": "string" },
+        { "const": "change-not-kept", "description": "The change could not be written to the state directory, and is not held: an instant that a restart would forget is not one.", "type": "string" },
+        { "const": "change-conflict", "description": "A change of that name is held already, and it is another change.", "type": "string" },
+        { "const": "change-unknown", "description": "No change of that name is held.", "type": "string" },
+        { "const": "change-sent", "description": "The change was sent already: a pending change is the device's to cancel.", "type": "string" },
+        { "const": "change-invalid", "description": "The request is not one the agent can hold: its `request` is not base64, or a member is not a key of this node.", "type": "string" },
+        { "const": "changes-full", "description": "The agent holds as many changes as it keeps.", "type": "string" }
+      ]
+    },
+    "NodeError": {
+      "description": "Why the agent refused an operation: the `app` error's detail.",
+      "type": "object",
+      "properties": {
+        "code": { "$ref": "#/$defs/NodeErrorCode", "description": "Which refusal." },
+        "detail": { "description": "The agent's words.", "type": "string" }
+      },
+      "required": ["code", "detail"]
+    }
+  }
+}

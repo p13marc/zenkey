@@ -278,6 +278,12 @@
       ],
       "fingerprint": null
     },
+    "e024-standard-twice": {
+      "codes": [
+        "E024"
+      ],
+      "fingerprint": null
+    },
     "e024-stem": {
       "codes": [
         "E023",
@@ -374,6 +380,19 @@
       ],
       "fingerprint": null
     },
+    "e029-standard-name": {
+      "codes": [
+        "E029"
+      ],
+      "fingerprint": null
+    },
+    "e029-standard-revision": {
+      "codes": [
+        "E023",
+        "E029"
+      ],
+      "fingerprint": null
+    },
     "e030-requirement": {
       "codes": [
         "E030",
@@ -403,6 +422,12 @@
       "fingerprint": null
     },
     "e032-ref-outside": {
+      "codes": [
+        "E032"
+      ],
+      "fingerprint": null
+    },
+    "e032-standard-ref": {
       "codes": [
         "E032"
       ],
@@ -708,6 +733,14 @@
       "codes": [],
       "fingerprint": "sha256:7e7bf5af892e882a0c75451c51150d1bc584256513e64386b341591ceb19d762"
     },
+    "ok-standard-schema": {
+      "codes": [],
+      "fingerprint": "sha256:290b59b13fa786a680099998198aeec03245db5dc6075d3ed282d3211d6ea462"
+    },
+    "ok-standard-schema-copied": {
+      "codes": [],
+      "fingerprint": "sha256:290b59b13fa786a680099998198aeec03245db5dc6075d3ed282d3211d6ea462"
+    },
     "ok-telemetry-v2-series": {
       "codes": [],
       "fingerprint": "sha256:36ce621472286a687848da60e98205d788f41b0452a6d510cfbcc6bc0764bd99"
@@ -808,6 +841,13 @@
         "W108"
       ],
       "fingerprint": "sha256:5eacbec915c832744b23dcda21dd3c856b5cd0a09a0bb511ae3c2469e2e6d25b"
+    },
+    "w109-standard-drifted": {
+      "codes": [
+        "W109",
+        "W109"
+      ],
+      "fingerprint": "sha256:2d6ed7839245d796afa0d6feb5377a53176c6072001cd8725499b28cbffeb46a"
     }
   },
   "description": "Contract lints, canonical forms and fingerprints (core.md §9.1–§9.5). For each `<stem>.toml`: the sorted diagnostic codes (the code tables of §9.2 and §9.1) and the fingerprint, null when the contract is invalid. A valid contract's canonical JCS bytes are `<stem>.canonical.json`. Files load from this directory, without the file-name convention check (W107)."

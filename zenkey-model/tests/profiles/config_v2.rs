@@ -249,10 +249,13 @@ fn config_v2_derive() {
         "the file's id"
     );
     assert_eq!(
-        artifact(profiles().join("../../examples/zk2/zenoh-modem/config/schemas/config.v2.json"))
-            .id(),
+        artifact(profiles().join(format!(
+            ".schemas/config.v2/{}.json",
+            v2::STANDARD_SCHEMAS[0].trim_start_matches("sha256:")
+        )))
+        .id(),
         v2::STANDARD_SCHEMAS[0],
-        "the first revision's copy"
+        "the first revision's file"
     );
     let event = c
         .resource(zenkey_model::grammar::KindToken::Events, v2::CHANGE)

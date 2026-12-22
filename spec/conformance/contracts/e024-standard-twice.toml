@@ -1,0 +1,16 @@
+# core §9.4: a standard schema named, and a copy of it listed beside it. The
+# entry is taken first, so E024 falls on the file.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+
+[schemas]
+jsonschema = ["schemas/standard/telemetry.v1.json"]
+
+[schemas.standard]
+"telemetry.v1" = "sha256:3d6276dd302873ca5938013a44d460267971123fd25500f189e30be718f9dc1e"
+
+[resources.reading]
+kind = "stream"
+type = "json:telemetry.v1.Point"

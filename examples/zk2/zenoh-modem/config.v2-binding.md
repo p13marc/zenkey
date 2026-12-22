@@ -67,8 +67,10 @@ minor   = 0
 uses    = ["config.v2", "freshness.v2", "link.v2"]
 
 [schemas]
-packed     = ["schemas/sx1262_config.json"]
-jsonschema = ["schemas/config.v2.json"]   # the change event: the standard schema's first revision, copied
+packed = ["schemas/sx1262_config.json"]
+
+[schemas.standard]                        # the change event: the standard schema's first revision
+"config.v2" = "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
 
 [resources.config.annotations]
 "freshness.ttl_s" = 300

@@ -1,0 +1,16 @@
+# core §9.4: a standard schema named has no path, so a listed file's `$ref`
+# names none.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+
+[schemas]
+jsonschema = ["schemas/refs-standard.json"]
+
+[schemas.standard]
+"telemetry.v1" = "sha256:3d6276dd302873ca5938013a44d460267971123fd25500f189e30be718f9dc1e"
+
+[resources.reading]
+kind = "stream"
+type = "json:Reading"

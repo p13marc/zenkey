@@ -1,0 +1,100 @@
+# zenoh-modem's node agent: one service a node, beside its devices' services.
+#
+#   Key:  zk2/<system>/node/node.v1/{state|@op}/<resource>
+#   e.g.  zk2/h-3fa9c2d41b7e/node/node.v1/@op/silence
+#
+# The system is the host's id, as for a device, and the service is `node`.
+#
+# What it is for. A device takes the order to fall silent for itself (`modem.v4`'s `admin`).
+# A node has several devices, and silencing them one call at a time fails in two ways: the
+# second call may have to cross a link the first one closed, and nothing at a silent node
+# lifts the order, since a silent node hears nothing. The agent takes one order, tells each
+# device on the node's own bus, keeps the order across a restart, and lifts it by itself when
+# the order said for how long.
+#
+# The same agent holds a backup link down while the node reaches its destination without it,
+# and brings it up when it does not. `links` says which it holds, and why.
+#
+# Since minor 1 it holds a change of a device's configuration for an instant (#140): a cell of
+# several nodes changes its channel when each node's agent sends the change at once, on its own
+# clock, and confirms it when every other member is heard again. The agent does not read the
+# change: it sends the `set` the operator's tool wrote, and reads the device's answer for the
+# pending change's token alone, by the device's config contract (`config.v2`). The instant is a
+# count on the agent's clock, kept across a restart, which can only make it later: no clock
+# both ends trust is needed (docs/design/agreed-time.md). `changes` says where each stands.
+#
+# Nothing here crosses a radio unless a face's policy says so: every resource is `host`.
+# The order is refused across the shipped faces, as `modem.v4`'s `admin` is.
+
+[interface]
+name    = "node"
+major   = 1
+minor   = 1
+summary = "One node's agent: the order that silences every link of the node, the backup links it holds down, and the configuration changes it holds for an instant"
+uses    = ["freshness.v2", "link.v2"]
+
+[schemas]
+jsonschema = ["schemas/node.json"]
+
+[defaults.state]
+reliability = "best_effort"
+congestion  = "drop"
+
+[resources.order]
+kind        = "state"
+type        = "json:Order"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "where the whole-node order stands: speaking, silent (and for how much longer, if it has a duration) or returning, and what each device answered when it was last told"
+
+[resources.links]
+kind        = "state"
+type        = "json:Links"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "each backup link the agent watches: whether its router is up or held down, why, and how the node's central router reaches the destination now"
+
+# Never undone by a deadline it was not given: an order with no `for_s` holds until `speak`.
+# It is answered before the first device is told, so that the answer can cross the link that
+# carried the call, and that link's device is told last.
+[resources.silence]
+kind        = "operation"
+request     = "json:SilenceRequest"
+response    = "json:Order"
+error       = "json:NodeError"
+idempotent  = true
+fanout      = "forbidden"
+doc         = "order every device of the node silent, now, for `for_s` seconds or until `speak` — kept across a restart, and a restart can only lengthen it"
+
+[resources.speak]
+kind        = "operation"
+request     = "json:Empty"
+response    = "json:Order"
+error       = "json:NodeError"
+idempotent  = true
+fanout      = "forbidden"
+doc         = "lift the order: the devices that are no backup speak at once, and each backup link when the destination is not reached without it"
+
+[resources.changes]
+kind        = "state"
+type        = "json:Changes"
+annotations = { "freshness.ttl_s" = 60 }
+doc         = "each configuration change the agent holds, and the last ones that ended: waiting for its instant, listening for the cell, confirmed, lapsed, refused or released"
+
+# Kept before it is answered: an instant that a restart would forget is not one. Idempotent by
+# its name. A `set` that crosses no face from the agent: the agent is on the device's own bus.
+[resources.hold]
+kind        = "operation"
+request     = "json:HoldRequest"
+response    = "json:Change"
+error       = "json:NodeError"
+idempotent  = true
+fanout      = "forbidden"
+doc         = "hold a change of one of the node's devices' configuration, send it in `in_s` seconds on the agent's clock, and confirm it when every member named is heard again"
+
+[resources.release]
+kind        = "operation"
+request     = "json:ReleaseRequest"
+response    = "json:Change"
+error       = "json:NodeError"
+idempotent  = true
+fanout      = "forbidden"
+doc         = "drop a held change before it is sent; a change already sent is the device's to cancel"

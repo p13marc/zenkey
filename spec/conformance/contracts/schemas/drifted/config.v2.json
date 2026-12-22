@@ -1,0 +1,14 @@
+{
+  "types": {
+    "Setting": {
+      "fields": [
+        {
+          "name": "level",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 100
+        }
+      ]
+    }
+  }
+}

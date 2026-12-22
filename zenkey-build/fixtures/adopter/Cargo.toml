@@ -1,0 +1,20 @@
+[package]
+name = "zenkey-adopter-test"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+# `contracts/` is zenoh-modem's, under the LICENSE beside it.
+license = "MIT AND Apache-2.0"
+description = "zenkey-build's second test crate: the contracts zenoh-modem ships, generated and declared (#1271)"
+publish = false
+
+[dependencies]
+zenkey = { path = "../../../zenkey" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[build-dependencies]
+zenkey-build = { path = "../.." }
+
+[dev-dependencies]
+tokio = { workspace = true }

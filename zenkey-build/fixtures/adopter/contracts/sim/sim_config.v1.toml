@@ -1,0 +1,96 @@
+# zenoh-modem's simulated radio medium, configured under config.v2.
+#
+# fake-medium's `SimMedium` `Configure::schema` (fake-medium/src/sim.rs), as a contract: its one
+# group, its class and its parameters' names, kinds, units and bounds. The owner compares the
+# two at start and refuses a difference, so a bound moves in both or in neither. A bound is the
+# wire (config.v2 §2.2): moving one is a breaking revision.
+# - duty (hot): fraction_ppm 0 to 1,000,000 (20 bits), period_s 1 to 86,400 (17 bits).
+# They are the SX1262's `duty` group, bound for bound: the simulator stands in for that radio.
+#
+# The daemon gives this contract to a simulated device that has a duty budget: the kind `lora`,
+# and `simulated` where its file gives one (`modem_driver::DeviceConfig::config_contract`). The
+# kind `rf` has none: it declares no configuration plane and serves no configuration.
+#
+# Keys, for a device lora0 on host h-3fa9c2d41b7e (the device is the service, as in modem.v4):
+#   zk2/h-3fa9c2d41b7e/lora0/sim_config.v1/state/config         the record; a GET is the read
+#   zk2/h-3fa9c2d41b7e/lora0/sim_config.v1/@op/set/duty         the one settable group
+#   zk2/h-3fa9c2d41b7e/lora0/sim_config.v1/@op/{confirm,cancel,extend,persist}
+#   zk2/h-3fa9c2d41b7e/lora0/sim_config.v1/events/change/<occurrence>  host only: JSON
+#
+# Nothing here is exposed past the host: the contract lists no link.v2. The record crosses a
+# face as a GET and a change as a call, by grant, each packed: a few tens of bytes where
+# config.v1's JSON view was several hundred. The change event is JSON, and stays home.
+#
+# schemas/sim_config.json holds the group type, then the four types `zk2 config derive` writes
+# from it: Record, SetDuty, Control and Error. schemas/config.v2.json is the profile's standard
+# schema, copied from zenkey's spec/profiles/config/, so that this crate packages whole.
+
+[interface]
+name    = "sim_config"
+major   = 1
+minor   = 0
+summary = "The simulated radio medium's configuration: its duty budget"
+uses    = ["config.v2", "freshness.v2"]
+
+[schemas]
+packed     = ["schemas/sim_config.json"]
+jsonschema = ["schemas/config.v2.json"]
+
+# No operation is idempotent, and none fans out (config.v2 §3).
+[defaults.operation]
+idempotent = false
+fanout     = "forbidden"
+
+[resources.config]
+kind = "state"
+type = "packed:Record"
+doc  = "The record: the running values, the pending change, the last change and the floor (config.v2 2.3)"
+
+[resources.config.annotations]
+"freshness.ttl_s" = 300
+"config.groups"   = [
+  { name = "duty",       class = "hot",      type = "packed:Duty",       units = { fraction_ppm = "ppm", period_s = "s" } },
+]
+
+[resources."set/duty"]
+kind     = "operation"
+request  = "packed:SetDuty"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Change the duty budget: applied at once, with or without a window"
+
+[resources.confirm]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Keep the pending change"
+
+[resources.cancel]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Undo the pending change now"
+
+[resources.extend]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move the pending change's deadline"
+
+[resources.persist]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+optional = true
+doc      = "Make the last change survive a restart; a grant of its own"
+
+[resources.change]
+kind      = "event"
+type      = "json:ConfigChangeEvent"
+rate      = "burst(600/h)"
+retention = "7d"
+doc       = "One change, as it ended"
