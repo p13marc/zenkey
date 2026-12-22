@@ -1667,7 +1667,8 @@ impl ServiceBuilder {
         )?
         .bounded(budget)
         .gated(gate)
-        .packed(packed))
+        .packed(packed)
+        .closing(self.closed.subscribe()))
     }
 
     /// Brings the service up in the order of §8.2. On any refusal, nothing
@@ -2507,7 +2508,8 @@ impl Service {
         )?
         .bounded(s.budget(&r))
         .gated(s.gate.clone())
-        .packed(s.packed(&r, self.deployment_epoch())?))
+        .packed(s.packed(&r, self.deployment_epoch())?)
+        .closing(self.closed.subscribe()))
     }
 
     /// The members of `resource` its writers hold live now, and its bound

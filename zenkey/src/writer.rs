@@ -844,6 +844,9 @@ pub struct EventWriter {
     /// The deployment epoch its events' times count from, in seconds: its
     /// service's (core §7.5, §7.6).
     epoch: i64,
+    /// Whether its service closed: what a held occurrence waits beside
+    /// ([`crate::pace`]).
+    closed: Option<tokio::sync::watch::Receiver<bool>>,
 }
 
 impl EventWriter {
@@ -872,7 +875,47 @@ impl EventWriter {
             minter: Arc::clone(minter),
             packed: None,
             epoch,
+            closed: None,
         })
+    }
+
+    /// Told by `closed` when its service closes.
+    pub(crate) fn closing(mut self, closed: tokio::sync::watch::Receiver<bool>) -> Self {
+        self.closed = Some(closed);
+        self
+    }
+
+    pub(crate) fn closed(&self) -> Option<tokio::sync::watch::Receiver<bool>> {
+        self.closed.clone()
+    }
+
+    /// The member it writes: its key, without an occurrence's chunk.
+    pub(crate) fn member(&self) -> &str {
+        &self.prefix
+    }
+
+    /// The rate that bounds its member (core §2.6, §2.7).
+    #[must_use]
+    pub fn rate(&self) -> Option<zenkey_model::contract::Rate> {
+        self.budget.as_ref().and_then(|b| b.rate())
+    }
+
+    /// How long until its member's rate allows one more occurrence: zero
+    /// when it does now (core §2.7). A put before then is refused,
+    /// [`Error::Budget`], with the same wait
+    /// ([`crate::budget::Refusal::retry_after`]).
+    #[must_use]
+    pub fn next_allowed(&self) -> std::time::Duration {
+        self.budget.as_ref().map_or(std::time::Duration::ZERO, |b| {
+            b.wait(&self.prefix, Instant::now())
+        })
+    }
+
+    /// This writer, folding what its rate does not allow into the next
+    /// occurrence it does, in place of refusing it ([`crate::pace`]).
+    #[must_use]
+    pub fn paced(self) -> crate::pace::PacedWriter {
+        crate::pace::PacedWriter::new(self)
     }
 
     /// Seals and admits its occurrences as its packed type's (core §7.6).
@@ -964,7 +1007,7 @@ impl EventWriter {
     /// The time of an occurrence now: the clock's, from the deployment
     /// epoch, or unknown while §4.3's clock guard holds, as a heartbeat's
     /// is (core §2.6).
-    fn now(&self) -> Time {
+    pub(crate) fn now(&self) -> Time {
         if self.minter.is_ahead() {
             Time::Unknown
         } else {
@@ -990,7 +1033,12 @@ impl EventWriter {
         put
     }
 
-    async fn put_under(
+    /// The time of an occurrence that happened at `at`.
+    pub(crate) fn time_at(&self, at: SystemTime) -> Time {
+        time_at(at, self.epoch)
+    }
+
+    pub(crate) async fn put_under(
         &self,
         payload: ZBytes,
         attachment: Option<ZBytes>,

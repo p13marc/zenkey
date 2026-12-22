@@ -490,6 +490,9 @@ pub struct Startup {
     /// The bound its descriptor lowers the contract's 256 to (core §3.3,
     /// §2.8), set before adoption.
     pub cardinality: Option<u64>,
+    /// Whether a refresh deferred by §2.5's window is put when the window
+    /// ends ([`Startup::with_deferred_put`]).
+    pub deferred_put: bool,
 }
 
 impl std::fmt::Debug for Startup {
@@ -498,6 +501,7 @@ impl std::fmt::Debug for Startup {
             .field("record", &self.record.is_some())
             .field("evaluates", &self.evaluates.is_some())
             .field("cardinality", &self.cardinality)
+            .field("deferred_put", &self.deferred_put)
             .finish()
     }
 }
@@ -507,6 +511,19 @@ impl Startup {
     #[must_use]
     pub fn with_record(mut self, record: Arc<dyn OwnerRecord>) -> Self {
         self.record = Some(record);
+        self
+    }
+
+    /// Putting what a deferred refresh would have said once its window
+    /// ends (§2.5, #1274): the alarm's latest reading or words, unless the
+    /// alarm is resolved, put since, back at what its record says, or no
+    /// longer confirmed ([`Alarms::set_confirming`]). For an owner that
+    /// raises when a reading changes and then goes quiet: without it, the
+    /// reading on the bus stays the one before the last until its next
+    /// [`Alarms::raise`]. Not more often than once a window either way.
+    #[must_use]
+    pub fn with_deferred_put(mut self) -> Self {
+        self.deferred_put = true;
         self
     }
 
@@ -625,6 +642,7 @@ struct Inner {
     /// standard contract.
     window: Duration,
     record: Option<Arc<dyn OwnerRecord>>,
+    deferred_put: bool,
     /// The instance's table (§4), as the contracts implemented so far
     /// give it.
     table: Mutex<Option<Vec<Rule>>>,
@@ -648,9 +666,23 @@ struct Entry {
     dating: model::Dating,
     /// When its last refresh was put (§2.5's window).
     refreshed: Option<Instant>,
+    /// Whether a task waits for the window's end to put what a deferred
+    /// refresh would have said ([`Startup::with_deferred_put`]).
+    deferred: bool,
 }
 
 impl Entry {
+    /// Whether `argument` is another than its record carries (§2.5).
+    fn moved(&self, argument: Argument) -> bool {
+        !self.record.is_by_words() && argument != self.record.argument
+    }
+
+    /// Whether `words` are others than those last put for it, an alarm by
+    /// words.
+    fn reworded(&self, words: &Words) -> bool {
+        self.record.is_by_words() && self.words_put.as_ref() != Some(words)
+    }
+
     fn slot_view(&self, slot: u8) -> Slot {
         Slot {
             slot,
@@ -746,6 +778,40 @@ fn payload_error(e: impl std::fmt::Display) -> Error {
     Error::Payload(format!("alarms.v2: {e} (§2.4)"))
 }
 
+/// Puts the refresh deferred on `slot` once its window ends, `wait` from
+/// now, and ends; also once the service closed, or the alarms dropped.
+async fn put_deferred(
+    alarms: std::sync::Weak<Inner>,
+    mut closed: tokio::sync::watch::Receiver<bool>,
+    slot: u8,
+    id: u64,
+    mut wait: Duration,
+) {
+    loop {
+        tokio::select! {
+            biased;
+            () = async { let _ = closed.wait_for(|c| *c).await; } => return,
+            () = tokio::time::sleep(wait) => {}
+        }
+        let Some(inner) = alarms.upgrade() else {
+            return;
+        };
+        match (Alarms { inner }).deferred(slot, id).await {
+            Ok(Some(left)) => wait = left,
+            Ok(None) => return,
+            Err(e) => {
+                tracing::warn!(
+                    slot,
+                    alert_key = %common::key_hex(id),
+                    "alarms.v2: a deferred refresh was not put when its window ended (§2.5); the \
+                     next raise puts it: {e}"
+                );
+                return;
+            }
+        }
+    }
+}
+
 impl Alarms {
     /// Implements `alarms.v2` on `b` from `imp`, then adopts the previous
     /// instance's alarms (§2.9).
@@ -819,6 +885,7 @@ impl Alarms {
                 epoch,
                 window,
                 record: startup.record.clone(),
+                deferred_put: startup.deferred_put,
                 table: Mutex::new(b.alarms_table()),
                 held: tokio::sync::Mutex::new(Held {
                     slots: model::Slots::new(bound),
@@ -916,15 +983,18 @@ impl Alarms {
                     .as_ref()
                     .map_or(Argument::NotAvailable, |r| r.argument(reading.as_ref()));
                 let escalate = Some(c.severity) != e.record.severity;
-                let moved = !e.record.is_by_words() && argument != e.record.argument;
-                let reworded = e.record.is_by_words() && e.words_put.as_ref() != Some(&words);
+                let moved = e.moved(argument);
+                let mut wait = None;
                 let act = if escalate {
                     Act::Escalated
-                } else if moved || reworded {
-                    if e.refreshed.is_some_and(|t| t.elapsed() < self.inner.window) {
-                        Act::Deferred
-                    } else {
-                        Act::Refreshed
+                } else if moved || e.reworded(&words) {
+                    wait = e
+                        .refreshed
+                        .and_then(|t| self.inner.window.checked_sub(t.elapsed()))
+                        .filter(|left| !left.is_zero());
+                    match wait {
+                        Some(_) => Act::Deferred,
+                        None => Act::Refreshed,
                     }
                 } else {
                     Act::Unchanged
@@ -967,6 +1037,13 @@ impl Alarms {
                 e.dating = dating;
                 e.words = words;
                 e.reading = c.reading.clone();
+                if let Some(wait) = wait
+                    && self.inner.deferred_put
+                    && !std::mem::replace(&mut e.deferred, true)
+                {
+                    let (a, closed) = (Arc::downgrade(&self.inner), self.inner.closed.clone());
+                    tokio::spawn(put_deferred(a, closed, slot, id, wait));
+                }
                 let done = Done {
                     alert_key: common::key_hex(id),
                     slot,
@@ -1027,7 +1104,8 @@ impl Alarms {
         let words = c.words();
         // §2.5 "what stays": an identity's fields are fixed on its slot; a
         // slot taken is written by the table in force now.
-        let (fields, rule, mut dating, words_put, refreshed) = match st.entries.get(&slot) {
+        let (fields, rule, mut dating, words_put, refreshed, deferred) = match st.entries.get(&slot)
+        {
             Some(e) if own => {
                 let argument = e
                     .rule
@@ -1039,6 +1117,7 @@ impl Alarms {
                     e.dating,
                     e.words_put.clone(),
                     e.refreshed,
+                    e.deferred,
                 )
             }
             _ => {
@@ -1054,7 +1133,7 @@ impl Alarms {
                     _ => None,
                 };
                 let dating = st.past.get(&id).copied().unwrap_or_default();
-                (fields, rule, dating, None, None)
+                (fields, rule, dating, None, None, false)
             }
         };
         let record = Record::new(
@@ -1095,6 +1174,7 @@ impl Alarms {
                 words_put: words_put.clone(),
                 dating,
                 refreshed,
+                deferred,
             },
         );
         Ok(Done {
@@ -1104,6 +1184,53 @@ impl Alarms {
             record,
             words: words_put,
         })
+    }
+
+    /// The refresh deferred on `slot` for the identity `id`, put if it
+    /// still says something ([`Startup::with_deferred_put`]). How much of
+    /// the window is left, when a refresh was put since it was deferred.
+    async fn deferred(&self, slot: u8, id: u64) -> Result<Option<Duration>> {
+        let mut st = self.inner.held.lock().await;
+        let Some(e) = st.entries.get_mut(&slot).filter(|e| e.id == id) else {
+            return Ok(None);
+        };
+        e.deferred = false;
+        let argument = e.argument();
+        let (moved, reworded) = (e.moved(argument), e.reworded(&e.words));
+        if e.record.state != State::Firing || !(moved || reworded) {
+            return Ok(None);
+        }
+        let left = e
+            .refreshed
+            .and_then(|t| self.inner.window.checked_sub(t.elapsed()))
+            .filter(|left| !left.is_zero());
+        if left.is_some() {
+            e.deferred = true;
+            return Ok(left);
+        }
+        let record = Record {
+            argument,
+            ..e.record
+        };
+        let words = e.words.clone();
+        let Some(writer) = st.writers.get(&slot).filter(|w| w.is_vouched()).cloned() else {
+            return Ok(None);
+        };
+        if reworded {
+            self.put_words(&mut st, slot, &words).await?;
+        } else {
+            let bytes = record.write(self.inner.epoch).map_err(payload_error)?;
+            writer.put(bytes.bytes).await?;
+        }
+        if let Some(e) = st.entries.get_mut(&slot) {
+            if reworded {
+                e.words_put = Some(words);
+            }
+            e.record = record;
+            e.refreshed = Some(Instant::now());
+        }
+        self.save(&st).await;
+        Ok(None)
     }
 
     /// The condition of the alarm of `alert_key` no longer holds, or the
@@ -1641,6 +1768,7 @@ impl Alarms {
                 reading,
                 dating,
                 refreshed: None,
+                deferred: false,
             },
         );
         Ok(())

@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use zenkey_model::authoring::{Kind, ParamType};
-use zenkey_model::contract::{Body, Contract, Fanout, Replies, Resource};
+use zenkey_model::contract::{Body, Contract, Fanout, Rate, Replies, Resource};
 use zenkey_model::schema::TypeId;
 
 use crate::Error;
@@ -458,6 +458,35 @@ fn emit_iface(u: &Unit<'_>, i: &Iface<'_>) -> Result<String, Error> {
         );
     }
     s.push_str("    }\n\n");
+
+    // Each event's rate, so no adopter copies a number out of its contract
+    // (#1274).
+    let rates: Vec<_> = (c.resources.iter().zip(&names))
+        .filter_map(|(r, name)| match &r.body {
+            Body::Data(d) => d.rate.map(|rate| (r, name, rate)),
+            Body::Operation(_) => None,
+        })
+        .collect();
+    if !rates.is_empty() {
+        s.push_str("    /// Each event's rate: the most occurrences of one member its owner may\n    /// publish (core §2.6, §2.7).\n    pub mod rate {\n");
+        for (r, name, rate) in rates {
+            let variant = match rate {
+                Rate::Rare => "Rare".to_owned(),
+                Rate::Low => "Low".to_owned(),
+                Rate::Burst(n) => format!("Burst({n})"),
+            };
+            s.push_str(&doc(
+                "        ",
+                &format!("`{}/{}`: `{rate}`", r.token, r.template),
+            ));
+            let _ = writeln!(
+                s,
+                "        pub const {}: ::zenkey::model::contract::Rate = ::zenkey::model::contract::Rate::{variant};",
+                shouty(name)
+            );
+        }
+        s.push_str("    }\n\n");
+    }
 
     // Roles.
     if !c.requires.is_empty() {

@@ -68,11 +68,12 @@ pub enum Breach {
         live: u64,
     },
     /// An occurrence of a member that already has `allowed` within the
-    /// rate's period.
+    /// rate's period: the rate allows the next after `retry_after`.
     Rate {
         rate: Rate,
         allowed: u32,
         period: Duration,
+        retry_after: Duration,
     },
 }
 
@@ -85,6 +86,19 @@ pub struct Refusal {
     /// The member: its key, an event's without its occurrence chunk.
     pub member: String,
     pub breach: Breach,
+}
+
+impl Refusal {
+    /// How long until the member's rate allows an occurrence again, for a
+    /// write refused by its rate (#1274); `None` for one refused by the
+    /// bound, which no wait of a known length ends.
+    #[must_use]
+    pub fn retry_after(&self) -> Option<Duration> {
+        match self.breach {
+            Breach::Rate { retry_after, .. } => Some(retry_after),
+            Breach::Bound { .. } => None,
+        }
+    }
 }
 
 impl fmt::Display for Refusal {
@@ -110,11 +124,14 @@ impl fmt::Display for Refusal {
                 rate,
                 allowed,
                 period,
+                retry_after,
             } => write!(
                 f,
                 "{iface} {resource:?}: an occurrence of {member} beyond its rate {rate}, which \
-                 allows {allowed} within {}: refused, nothing published (core §2.7)",
-                period_words(*period)
+                 allows {allowed} within {}: refused, nothing published (core §2.7); the next is \
+                 allowed in {:.1} s",
+                period_words(*period),
+                retry_after.as_secs_f64()
             ),
         }
     }
@@ -170,6 +187,31 @@ pub struct Budget {
 /// The fewest members kept before a sweep.
 const SWEEP_FLOOR: usize = 64;
 
+impl Member {
+    /// How long until it may have one more occurrence at `now`, with at
+    /// most `allowed` within any `period`: zero when it may now. Those
+    /// older than the period are dropped first.
+    fn wait(&mut self, allowed: u32, period: Duration, now: Instant) -> Duration {
+        // No contract states it (core §2.6): `burst(0/h)` does not read.
+        if allowed == 0 {
+            return period;
+        }
+        while self
+            .recent
+            .front()
+            .is_some_and(|t| now.saturating_duration_since(*t) >= period)
+        {
+            self.recent.pop_front();
+        }
+        match self.recent.front() {
+            Some(oldest) if self.recent.len() >= allowed as usize => {
+                period.saturating_sub(now.saturating_duration_since(*oldest))
+            }
+            _ => Duration::ZERO,
+        }
+    }
+}
+
 impl Budget {
     /// The budget of `r`, a resource of `iface`; `None` for an operation,
     /// whose members no owner holds.
@@ -200,6 +242,13 @@ impl Budget {
                 sweep_at: SWEEP_FLOOR,
             }),
         })
+    }
+
+    /// Its rate counted over `period`, so a test need not wait an hour.
+    #[cfg(test)]
+    pub(crate) fn within(mut self, period: Duration) -> Self {
+        self.rate = self.rate.map(|(rate, n, _)| (rate, n, period));
+        self
     }
 
     /// The resource, `<kind token>/<template>`.
@@ -256,6 +305,8 @@ impl Budget {
     /// event occurrence (§2.7). Refused when it would make a new member
     /// live while the live members are at the bound, or, for an event, put
     /// an occurrence beyond the member's rate; otherwise recorded.
+    // A refusal is a cold path, and `Error` boxes it.
+    #[allow(clippy::result_large_err)]
     pub fn admit(&self, member: &str, now: Instant) -> Result<(), Refusal> {
         let (bound, source) = self.bound();
         let limit = bound.limit();
@@ -288,20 +339,15 @@ impl Budget {
             recent: VecDeque::new(),
         });
         if let Some((rate, allowed, period)) = self.rate {
-            while e
-                .recent
-                .front()
-                .is_some_and(|t| now.saturating_duration_since(*t) >= period)
-            {
-                e.recent.pop_front();
-            }
-            if e.recent.len() >= allowed as usize {
+            let retry_after = e.wait(allowed, period, now);
+            if !retry_after.is_zero() {
                 return Err(self.refusal(
                     member,
                     Breach::Rate {
                         rate,
                         allowed,
                         period,
+                        retry_after,
                     },
                 ));
             }
@@ -309,6 +355,27 @@ impl Budget {
         }
         e.last = now;
         Ok(())
+    }
+
+    /// The rate that bounds each of its members, an event's (§2.6).
+    #[must_use]
+    pub fn rate(&self) -> Option<Rate> {
+        self.rate.map(|(rate, ..)| rate)
+    }
+
+    /// How long until `member`'s rate allows an occurrence at `now`: zero
+    /// when it does, and for a resource with no rate. It records nothing.
+    #[must_use]
+    pub fn wait(&self, member: &str, now: Instant) -> Duration {
+        let Some((_, allowed, period)) = self.rate else {
+            return Duration::ZERO;
+        };
+        self.members
+            .lock()
+            .expect("not poisoned")
+            .map
+            .get_mut(member)
+            .map_or(Duration::ZERO, |e| e.wait(allowed, period, now))
     }
 
     /// A state member deleted (§2.7: a deleted key is not live).
@@ -325,6 +392,8 @@ impl Budget {
     /// The descriptor lowers the bound to `n` (§3.3). Refused, the bound
     /// unchanged, when more than `n` members are live at `now`: an owner
     /// MUST NOT hold more than its bound (§2.7).
+    // A refusal is a cold path, and `Error` boxes it.
+    #[allow(clippy::result_large_err)]
     pub fn lower(&self, n: u64, now: Instant) -> Result<(), Refusal> {
         let before = self.stated.swap(n, Ordering::Relaxed);
         let (bound, source) = self.bound();
@@ -452,11 +521,17 @@ mod tests {
         let b = budget(EVENT);
         b.admit("a", t).unwrap();
         b.admit("a", t + s(1)).unwrap();
+        assert_eq!(b.wait("a", t + s(2)), s(3598), "until the first is old");
         let e = b.admit("a", t + s(2)).unwrap_err();
         assert!(matches!(e.breach, Breach::Rate { allowed: 2, .. }), "{e}");
+        assert_eq!(e.retry_after(), Some(s(3598)));
         assert!(e.to_string().contains("beyond its rate burst(2/h)"), "{e}");
+        assert!(e.to_string().ends_with("allowed in 3598.0 s"), "{e}");
+        assert_eq!(b.wait("b", t + s(2)), Duration::ZERO);
         b.admit("b", t + s(2)).expect("the rate bounds each member");
+        assert_eq!(b.wait("a", t + s(3600)), Duration::ZERO);
         b.admit("a", t + s(3600)).expect("an hour after the first");
+        assert_eq!(b.wait("a", t + s(3600)), s(1), "the second's hour ends");
     }
 
     #[test]
