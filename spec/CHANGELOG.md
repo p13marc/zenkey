@@ -3,6 +3,26 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.132 — 2026-12-22: §8.5, a put northward carries its whole key (#1262)
+
+Editorial: 324 rules, and nothing on the wire moves.
+
+**Why.** §8.5 said what an exact subscription buys, a scope id in place of
+the key, and did not say which way. Across a region's bound it buys that
+southward alone. A far router in a south region puts its streams with
+their whole key, whatever the near side subscribed. That is the main read
+across such a face: a ground station hearing its vehicles.
+
+- **§8.5, "Not toward the north":** the direction, what a state still
+  saves, and the cost as measured on zenoh 1.10.2.
+- **§8.5, "Not made up for":** an owner is not asked to declare a token
+  on each key for its number, and why.
+- **Appendix B:** the source, and the measurement.
+- **`scenarios/constrained.md` §7:** steps 5 and 6.
+
+**What did not.** The two SHOULDs on selectors stand: they hold for every
+other face, and cost nothing here.
+
 ## 0.131 — 2026-12-22: §7.6, who fits a value to its range (#1281)
 
 Editorial: 324 rules, and nothing on the wire moves.

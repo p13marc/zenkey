@@ -1477,6 +1477,77 @@ async fn a_per_key_reply_carries_its_mutations_timestamp_across_a_step_back() {
     svc.close().await.unwrap();
 }
 
+/// §2.6, "A reply per key" (#1289): `beacon-governed.v2`'s `status` is a
+/// per-key resource (core §4.2), whose reply carries its put's time. Past
+/// ttl a GET reads it stale, though its owner's heartbeats vouch for it,
+/// and a subscription that hears them reads it fresh.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_per_key_reply_ages_from_its_put() {
+    let (_r1, ep) = router(None).await;
+    let gs = client(&ep).await;
+    let governed = contract("beacon-governed.v2");
+    let (claim, watch, read) = (
+        stamping(&ep).await,
+        stamping(&ep).await,
+        stamping(&ep).await,
+    );
+    let mut b = ServiceBuilder::new(&claim, config("lab/candidate"));
+    b.implement(zenkey::Implementation::new(governed.clone()))
+        .unwrap();
+    let status = b
+        .declare_state_writer(&beacon(), STATUS, &Bindings::new())
+        .await
+        .unwrap();
+    let red = b
+        .redundancy(RedundancyStartup::new(read).with_watch(watch))
+        .unwrap();
+    let svc = b.start().await.unwrap();
+    tokio::time::timeout(SETTLE, red.until(&beacon(), Role::Serving))
+        .await
+        .expect("the candidate serves");
+    let c = Consumer::for_tool(
+        &gs,
+        Arc::new(governed),
+        &["lab/candidate"],
+        &BTreeMap::default(),
+    )
+    .unwrap();
+    let sub = c.subscribe(STATUS, |_| {}).await.unwrap();
+    let key = "zk2/lab/candidate/beacon.v2/state/status";
+    // A put made before the subscription reaches the owner is not sent.
+    eventually("the owner's puts are heard", || async {
+        status.put("up").await.unwrap();
+        verdict(&ttl(2), &sub.freshness(key)) == (Verdict::Fresh, Reason::WithinHorizon)
+    })
+    .await;
+    let put = Instant::now();
+    status.put("up").await.unwrap();
+    let word = ClockTrust::Trusted {
+        delta: DEFAULT_DELTA,
+    };
+    let got = || async {
+        match c.get(STATUS, None, T).await.unwrap() {
+            StateGet::Answered(mut v) => v.remove(0),
+            StateGet::Silent => panic!("the candidate did not answer"),
+        }
+    };
+    let j = c.freshness(STATUS, &[got().await.freshness(word)]).unwrap();
+    assert_eq!(j.verdict, Verdict::Fresh, "just put");
+
+    // Past ttl + the band, and vouched for all along.
+    until(put, Duration::from_millis(3200)).await;
+    let reply = got().await;
+    assert!(reply.timestamp().is_some(), "a per-key reply");
+    let j = c.freshness(STATUS, &[reply.freshness(word)]).unwrap();
+    assert_eq!(j.verdict, Verdict::Stale, "aged from its put");
+    assert_eq!(
+        verdict(&ttl(2), &sub.freshness(key)),
+        (Verdict::Fresh, Reason::WithinHorizon),
+        "the heartbeats confirm it"
+    );
+    svc.close().await.unwrap();
+}
+
 // --- §8: an owner heartbeat (#1110's H3) ------------------------------------
 
 use zenkey::consumer::{HeartbeatRead, HeartbeatSection};

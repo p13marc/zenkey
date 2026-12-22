@@ -165,6 +165,9 @@ named after it). §2's step 6 has a test of its own,
 2. The owner clears `status`'s bit. 3.5 s later, G GETs `status`.
 3. G GETs `state/peer/**` after §1's steps 1 and 2: `peer/a` vouched for,
    `peer/b` not.
+4. An owner of a contract that uses `redundancy.v1` too puts `status`,
+   ttl 2 s, and vouches for it. G subscribes to it, and GETs it at once
+   and 3.2 s later.
 
 **Expected.**
 - **The put** reaches S stamped by R1's clock, if at all: the owner set
@@ -179,6 +182,9 @@ named after it). §2's step 6 has a test of its own,
   judges `status` stale: its age is above ttl + δ.
 - **Step 3.** One snapshot of `peer/{peer}`: `a` with confirmation 1, and
   `b` with confirmation 2 and its last confirmation.
+- **Step 4.** Each answer is a reply on `status`'s key, with its put's
+  Zenoh timestamp (core §4.2). G judges the first fresh and the second
+  stale. Its subscription judges `status` fresh throughout.
 
 ## §4 A lost change, detected and re-read (§2.5)
 

@@ -244,6 +244,97 @@ fn carries(bytes: &[u8], text: &str) -> bool {
     bytes.windows(text.len()).any(|w| w == text.as_bytes())
 }
 
+/// §7, steps 5 and 6 (#1262): the owner behind a router in a region the
+/// first router holds south, and the reader north of it. The first router's
+/// subscriptions reach the other as text, with no scope, so a stream's put
+/// crosses north with its whole key, however exactly the reader subscribed.
+/// A state's rides the prefix its owner's queryable declared there. Zenoh
+/// 1.10.2 does this in `Resource::decl_key`: a release that numbers the
+/// key, as the other direction's, fails step 5, and §8.5 moves with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s7_a_put_from_a_south_region_carries_its_whole_key() {
+    let (_north, north_ep) = common::router_with(
+        None,
+        &[(
+            "gateway",
+            "{ south: [{ filters: [{ modes: [\"peer\", \"client\"] }] }, \
+             { filters: [{ region_names: [\"vehicle\"] }] }] }",
+        )],
+    )
+    .await;
+    let link = common::link_to(&north_ep).await;
+    let (_south, south_ep) =
+        common::router_via_with(&link, &[("region_name", "\"vehicle\"")]).await;
+    let owner = client(&south_ep).await;
+    let hop: IfaceId = "hop.v1".parse().unwrap();
+    let mut b = ServiceBuilder::new(&owner, config("vehicle-01/hop"));
+    b.implement(imp("hop.v1")).unwrap();
+    let level = b
+        .declare_writer(&hop, "stream/level", &Bindings::new())
+        .await
+        .unwrap();
+    let mode = b
+        .declare_state_writer(&hop, "state/mode", &Bindings::new())
+        .await
+        .unwrap();
+    // Required, and put on by no step.
+    let roll: Bindings = [("axis".to_owned(), vec!["roll".to_owned()])].into();
+    let _axis = b
+        .declare_writer(&hop, "stream/axis/{axis}", &roll)
+        .await
+        .unwrap();
+    let _svc = b.start().await.unwrap();
+
+    let reader = client(&north_ep).await;
+    let base = "zk2/vehicle-01/hop/hop.v1";
+    let subscribe = async |key: &str| {
+        reader
+            .declare_subscriber(key.to_owned())
+            .with(flume::unbounded::<Sample>())
+            .await
+            .unwrap()
+    };
+    let (levels, modes) = (
+        subscribe(&format!("{base}/stream/level")).await,
+        subscribe(&format!("{base}/state/mode")).await,
+    );
+    eventually("the reader hears both", || async {
+        level.put("0").await.unwrap();
+        mode.put("manual").await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        !levels.is_empty() && !modes.is_empty()
+    })
+    .await;
+    let quiet = || async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        levels.drain().count() + modes.drain().count()
+    };
+    quiet().await;
+
+    // Step 5: a stream's put, its key whole.
+    link.capture_up();
+    level.put("1").await.unwrap();
+    tokio::time::timeout(common::SETTLE, levels.recv_async())
+        .await
+        .expect("the put crossed")
+        .unwrap();
+    let put = link.captured_up();
+    assert!(carries(&put, &format!("{base}/stream/level")), "{put:?}");
+    // Step 6: a state's, under `…/state`, which the queryable declared.
+    quiet().await;
+    link.capture_up();
+    mode.put("auto").await.unwrap();
+    tokio::time::timeout(common::SETTLE, modes.recv_async())
+        .await
+        .expect("the put crossed")
+        .unwrap();
+    let put = link.captured_up();
+    for key_part in ["vehicle-01", "hop.v1", "state/mode"] {
+        assert!(!carries(&put, key_part), "{key_part}: {put:?}");
+    }
+    assert!(carries(&put, "/mode"), "{put:?}");
+}
+
 /// §7: a far client behind the owner's router subscribes by a member's
 /// exact key, by a template's literal prefix, then by `zk2/**`. Each put
 /// toward it rides the scope its own subscription declared, and carries the

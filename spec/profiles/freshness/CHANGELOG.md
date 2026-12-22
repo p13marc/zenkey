@@ -5,6 +5,24 @@ entry naming its text. Each entry records what changed, what deliberately
 did not, and why. A breaking change is a new major, a new file, never an
 entry here ([`../README.md`](../README.md)).
 
+## `v2.md` 0.19 — 2026-12-22: a reply per key ages from its put (#1289)
+
+**Why.** §2.6 ages a snapshot's entry from its confirmation. It said
+nothing of a per-key resource, which no snapshot answers: a metric's
+state, or a state of a `redundancy.v1` interface. Its reply carries its
+put's time (core §4.3, #1279). So a GET past ttl reads stale a member that
+heartbeats vouch for, and a reader could take that for a silent owner.
+
+**Added: §2.6, "A reply per key".** A GET reader ages it from its put's
+time. A reader that judges such a member SHOULD follow it by a
+subscription, which hears the heartbeats (a new SHOULD).
+`judgements.json` holds one such reply read alone, stale, and beside that
+subscription, fresh.
+
+**What did not.** The wire: a reply that also carried its confirmation
+would grow by a time on every GET, for a verdict a subscription gives
+already. No reader changes: the reference and zk2py age a reply so today.
+
 ## `v2.md` 0.18 and `v1.md` 0.9 — 2026-12-22: a subscriber may forget a delete, and then reads what it holds nothing of unobservable (#1267)
 
 **Why.** §2.5 judges a member by its last delivery, a delete among them.
