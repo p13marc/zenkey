@@ -610,14 +610,18 @@ pub async fn watch_in(
 /// catalog it names); and, `across` a constrained face, where no
 /// descriptor crosses (§8.5), presence unavailable, so the last catalog
 /// given is the deployment's word and no descriptor is read
-/// (`freshness.v2` §2.5).
+/// (`freshness.v2` §2.5). It is handed every arrival, never core §4.3's
+/// consumer rule: a tool shows what arrived, and its merge orders it
+/// (observer §4.1).
 pub(crate) fn tool_consumer(
     consumer: zenkey::consumer::Consumer,
     timeout: Option<Duration>,
     across: bool,
     catalogs: &crate::model::deployment::Catalogs,
 ) -> zenkey::consumer::Consumer {
-    let consumer = consumer.with_catalogs(catalogs.held().iter().cloned());
+    let consumer = consumer
+        .with_every_arrival()
+        .with_catalogs(catalogs.held().iter().cloned());
     // `None`: each read keeps the runtime's own default, never one taken
     // from the other's constant (review-bot on #1169).
     let consumer = match timeout {

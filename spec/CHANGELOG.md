@@ -3,6 +3,27 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.130 — 2026-12-22: §4.3, two 16-bit runs are not ordered either (#1266)
+
+Editorial: 324 rules, and nothing on the wire moves.
+
+**Why.** §4.3 says a reader never compares two runs as numbers. A 16-bit
+run is a counter in a record the owner keeps (§4.3, "A 16-bit run"), so
+between two of them the greater looks like the newer. #1266 asked whether
+a consumer may use that, to refuse an old run's value that arrives late.
+It may not, and the text now says why. Nobody can detect a lost record:
+to its owner it is a first start. A deployment MUST NOT start an owner so
+(§4.3, "A record that is gone"), but where one does, the counter begins
+again. A reader of equality alone then accepts the new runs. One that
+compared them would refuse each value until the counter passed the old
+run, which may be never. The residual risk it would avoid is a step back
+until the key's next value.
+
+**What did not.** The consumer rule, and the residual risk of a value of
+an old run in transit. A profile may still refuse an older version
+of a run it remembers (`desired.v2` §2.6). The reference's subscriptions now apply the consumer
+rule themselves, which they left to each caller.
+
 ## 0.129 — 2026-12-20: §7.5 and §7.7, an owner that does not trust its clock writes the unknown time (#1272)
 
 No rule added: 324 rules. It goes with `freshness.v2` 0.17, which holds

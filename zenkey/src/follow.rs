@@ -948,7 +948,11 @@ impl Consumer {
         let gate: Arc<dyn crate::consumer::BeatGate> = Arc::new(FollowGate {
             core: Arc::clone(&core),
         });
+        // Every arrival: the fence and the view order them (core §4.3),
+        // each instance's apart, and one held is offered again.
         let subscription = self
+            .clone()
+            .with_every_arrival()
             .subscribe_gated(
                 resource,
                 move |d: Delivery| {

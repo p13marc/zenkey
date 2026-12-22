@@ -97,7 +97,7 @@ use zenoh::sample::Sample;
 use zenoh::time::Timestamp;
 
 use crate::error::{Error, Result, zenoh};
-use crate::state::{ConditionalAnswer, Current, Minter, StateAnswer, StateGet};
+use crate::state::{ConditionalAnswer, Current, Minter, StateAnswer, StateGet, ValueOrder};
 use crate::timing::{self, LifespanSample, MemberState, OwnerState, TimingEvent};
 use crate::wait::Waited;
 
@@ -397,6 +397,9 @@ pub struct Consumer {
     /// How long a subscription holds a deletion, at least
     /// ([`Consumer::with_deletions_kept`]).
     deletions_kept: Duration,
+    /// Whether a state's subscriptions hand over every arrival, in the
+    /// order they came ([`Consumer::with_every_arrival`]).
+    every_arrival: bool,
     /// How long a read of an owner's descriptor waits for its replies, to
     /// learn the catalog it names (core §8.6, §8.1).
     catalog_timeout: Duration,
@@ -580,6 +583,87 @@ impl Members {
     }
 }
 
+/// The order of a state subscription's deliveries (core §4.3's consumer
+/// rule): each key's last accepted mark, and the deliveries accepted that
+/// wait to be handed over, in the order they were accepted. Zenoh calls a
+/// subscriber from one task per transport, so two bearers deliver one key
+/// at once: the lock on this is held while a delivery is ordered and its
+/// books are written, and never while the callback runs.
+#[derive(Default)]
+struct Turn {
+    order: ValueOrder,
+    /// The deletions the order holds, oldest first, each forgotten as
+    /// [`Members`]' are: a seed's tombstones among them.
+    deletions: VecDeque<(Instant, String, Mark)>,
+    queue: VecDeque<Delivery>,
+    delivering: bool,
+}
+
+impl Turn {
+    /// Whether a value of `key` marked `mark`, a deletion if `deleted`,
+    /// is accepted at `now` (core §4.3's consumer rule), the deletions
+    /// heard more than `kept` before forgotten first.
+    fn accept(
+        &mut self,
+        key: &str,
+        mark: Mark,
+        deleted: bool,
+        now: Instant,
+        kept: Duration,
+    ) -> bool {
+        while self
+            .deletions
+            .front()
+            .is_some_and(|(at, ..)| now.saturating_duration_since(*at) > kept)
+        {
+            if let Some((_, key, mark)) = self.deletions.pop_front() {
+                self.order.forget(&key, mark);
+            }
+        }
+        let newer = self.order.accept_mark(key, mark);
+        if newer && deleted {
+            self.deletions.push_back((now, key.to_owned(), mark));
+        }
+        newer
+    }
+}
+
+/// Hands the deliveries that wait to `callback`, in order, under no lock:
+/// one caller at a time hands over, and a delivery accepted meanwhile is
+/// taken by it. So a callback may put, read or call back into its
+/// subscription.
+///
+/// A callback that panics is handed the deliveries that wait all the same:
+/// nothing else would hand them over until the next one arrived. Its first
+/// panic goes on to the caller once none waits.
+fn hand_over(turn: &Mutex<Turn>, callback: &(impl Fn(Delivery) + ?Sized)) {
+    use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+    let mut panicked = None;
+    loop {
+        let next = {
+            let mut t = turn.lock().expect("not poisoned");
+            if t.delivering {
+                break;
+            }
+            let Some(d) = t.queue.pop_front() else {
+                break;
+            };
+            t.delivering = true;
+            d
+        };
+        // What the callback captured is its own: a later delivery is handed
+        // to it after a panic with or without this.
+        let handed = catch_unwind(AssertUnwindSafe(|| callback(next)));
+        turn.lock().expect("not poisoned").delivering = false;
+        if let Err(panic) = handed {
+            panicked.get_or_insert(panic);
+        }
+    }
+    if let Some(panic) = panicked {
+        resume_unwind(panic);
+    }
+}
+
 /// How long a re-read waits unless [`Consumer::with_reread_timeout`] says
 /// otherwise: a GET's timeout, the caller's choice (core §8.1).
 pub const REREAD_TIMEOUT: Duration = Duration::from_secs(5);
@@ -661,10 +745,18 @@ impl Drop for Subscription {
 
 #[derive(Default)]
 struct Seen {
+    /// Whether the deliveries are ordered (core §4.3): a state's, unless
+    /// its consumer asked for every arrival.
+    ordered: bool,
+    /// How long a deletion is held ([`Consumer::with_deletions_kept`]).
+    deletions_kept: Duration,
     discarded: AtomicU64,
     unresolved: AtomicU64,
     undecodable: AtomicU64,
     last: Mutex<BTreeMap<Addr, Instant>>,
+    /// A state's deliveries in order, and those dropped as outdated.
+    turn: Mutex<Turn>,
+    outdated: AtomicU64,
     /// Each member's last delivery and last confirmation, on this host's
     /// monotonic clock (`freshness.v1` §2.5): a state's and a stream's. An
     /// event's occurrences are not held: each has a key of its own, no
@@ -969,6 +1061,7 @@ impl Consumer {
             refused: None,
             reread_timeout: REREAD_TIMEOUT,
             deletions_kept: crate::state::DEFAULT_WINDOW,
+            every_arrival: false,
             catalog_timeout: OWNER_CATALOG_TIMEOUT,
             epoch: zenkey_model::catalog::EPOCH_WITHOUT_CATALOG,
             far: None,
@@ -1104,6 +1197,23 @@ impl Consumer {
         self
     }
 
+    /// Hands a state's subscription every arrival, in the order they came,
+    /// a value older than the one before it among them: for a tool that
+    /// judges the order itself, or shows what arrived (observer §4.1).
+    ///
+    /// Without it a subscription to a state orders each key's values (core
+    /// §4.3's consumer rule): a delivery whose seq is not above the last
+    /// one's of its run is dropped, counted
+    /// ([`Subscription::deliveries_outdated`]) and confirms nothing. Over
+    /// two bearers an older put held on the slow one arrives last. A value
+    /// of another run is accepted. A stream and an event are never ordered
+    /// so.
+    #[must_use]
+    pub fn with_every_arrival(mut self) -> Self {
+        self.every_arrival = true;
+        self
+    }
+
     /// How long a subscription holds a member's deletion after it heard it,
     /// before it forgets the member (`freshness.v1` §2.5, "A delete it
     /// forgot"): [`crate::state::DEFAULT_WINDOW`], S3's window, unless set.
@@ -1112,7 +1222,10 @@ impl Consumer {
     /// whose answer is merged with what was heard since it was asked.
     ///
     /// Until then the member reads deleted, and an older put of its run
-    /// that arrives late is refused by the view its heartbeats confirm.
+    /// that arrives late is refused (core §4.3). A deployment whose bearer
+    /// may hold a put for longer than this states that time here. It is
+    /// forgotten as the resource's next delivery arrives, whatever its key:
+    /// a subscription gone quiet holds what it held, and no more.
     #[must_use]
     pub fn with_deletions_kept(mut self, kept: Duration) -> Self {
         self.deletions_kept = kept;
@@ -1589,7 +1702,6 @@ impl Consumer {
         // A frame's `time` fields count from the deployment epoch, as a
         // packed record's do (core §7.6, §8.6).
         let epoch = self.epoch;
-        let seen = Arc::new(Seen::default());
         let plan = timing::Plan::new(
             &r,
             &self.contract.iface,
@@ -1607,7 +1719,13 @@ impl Consumer {
         // deployment gave its word on the clocks.
         let late_check = self.late_check();
         let freshness = zenkey_model::freshness::horizon_of(&r);
+        let ordered = r.kind == Kind::State && !self.every_arrival;
         let deletions_kept = self.deletions_kept_for(&freshness);
+        let seen = Arc::new(Seen {
+            ordered,
+            deletions_kept,
+            ..Seen::default()
+        });
         // Core §8.5: across a face whose medium repairs no lost frame, a
         // subscription is declared again, and repaired, after silence: by
         // its horizon, or beside the consumer's others with none.
@@ -1766,6 +1884,27 @@ impl Consumer {
                 };
                 let sample = read.into_sample();
                 let key = sample.key_expr().as_str();
+                let stamp = sample.timestamp().copied();
+                let deleted = sample.kind() == zenoh::sample::SampleKind::Delete;
+                // Core §4.3's consumer rule: one state delivery at a time,
+                // from its order to its place in the queue. A value with no
+                // stamp at all, in band or Zenoh's, is ordered by nothing.
+                // One the timing engine discards below, expired, has moved
+                // the order all the same: it was put after what is older
+                // than it, which no reader takes for the state any more.
+                let mut turn = ordered.then(|| seen.turn.lock().expect("not poisoned"));
+                if let Some(t) = &mut turn
+                    && let Some(mark) =
+                        Mark::of(inband, stamp.as_ref().map(crate::inband::stamp_of))
+                    && !t.accept(key, mark, deleted, arrival, deletions_kept)
+                {
+                    seen.outdated.fetch_add(1, Ordering::Relaxed);
+                    tracing::debug!(
+                        key = %key,
+                        "a delivery older than the value held within its run is dropped (core §4.3)"
+                    );
+                    return;
+                }
                 let lifespan = match &engine {
                     Some(e) => {
                         match timing::lock(e).arrive(&addr, key, &chunks, &sample, arrival, wall) {
@@ -1777,7 +1916,6 @@ impl Consumer {
                     None => premise,
                 };
                 let now = arrival;
-                let deleted = sample.kind() == zenoh::sample::SampleKind::Delete;
                 // `freshness.v1` §2.5, "A late delivery": across a face on
                 // the deployment's word, a put or a sample whose own time
                 // is behind this reader's clock by more than ttl plus the
@@ -1902,8 +2040,7 @@ impl Consumer {
                         .and_modify(|m| m.record(offset))
                         .or_insert(ClockMeasure::new(offset));
                 }
-                let stamp = sample.timestamp().copied();
-                callback(Delivery {
+                let delivery = Delivery {
                     provider: addr,
                     resource: name.clone(),
                     values,
@@ -1917,7 +2054,15 @@ impl Consumer {
                     occurred,
                     late,
                     unconfirmed,
-                });
+                };
+                match turn {
+                    Some(mut t) => {
+                        t.queue.push_back(delivery);
+                        drop(t);
+                        hand_over(&seen.turn, &*callback);
+                    }
+                    None => callback(delivery),
+                }
             });
             match &redeclaring {
                 Some(rd) => slots.ids.push(rd.declare(ke, horizon, on_sample).await?),
@@ -2336,6 +2481,9 @@ impl Consumer {
             Delivery,
         )> = Vec::new();
         let timeout = self.reply_wait(timeout);
+        // Every provider's storages are asked at once, as a state's owners
+        // are (#1266).
+        let mut gets = Vec::new();
         for ke in self.selectors(resource)? {
             let rx = self
                 .session
@@ -2346,7 +2494,9 @@ impl Consumer {
                 .with(flume::unbounded::<zenoh::query::Reply>())
                 .await
                 .map_err(zenoh)?;
-            let mut rx = Waited::new(rx, timeout);
+            gets.push(Waited::new(rx, timeout));
+        }
+        for mut rx in gets {
             while let Some(reply) = rx.next().await {
                 let Ok(sample) = reply.into_result() else {
                     continue;
@@ -2638,6 +2788,11 @@ impl Consumer {
         let mut unchanged = std::collections::BTreeSet::new();
         let mut heard_again = std::collections::BTreeSet::new();
         let mut read_again = std::collections::BTreeSet::new();
+        // Every provider is asked at once, so one that does not answer holds
+        // no other back: the whole read lasts one timeout, not one for each
+        // (#1266). Their replies are merged one provider after another, in
+        // the bindings' order, as they were when each was asked in turn.
+        let mut gets = Vec::with_capacity(selectors.len());
         for ke in selectors {
             // One concrete key alone carries a held stamp: a collection has
             // no single stamp.
@@ -2646,10 +2801,6 @@ impl Consumer {
                 .copied()
                 .filter(|_| seed::is_concrete(ke.as_str()));
             let asked_key = ke.as_str().to_owned();
-            let asked = Asked {
-                key: &asked_key,
-                held: carried,
-            };
             let mut get = self
                 .session
                 .get(ke)
@@ -2666,7 +2817,13 @@ impl Consumer {
                 .with(flume::unbounded::<zenoh::query::Reply>())
                 .await
                 .map_err(zenoh)?;
-            let mut rx = Waited::new(rx, timeout);
+            gets.push((asked_key, carried, Waited::new(rx, timeout)));
+        }
+        for (asked_key, carried, mut rx) in gets {
+            let asked = Asked {
+                key: &asked_key,
+                held: carried,
+            };
             let mut replies = match gate {
                 None => Replies::Stream(rx),
                 Some(g) => {
@@ -3210,6 +3367,16 @@ impl Subscription {
         self.seen.unresolved.load(Ordering::Relaxed)
     }
 
+    /// A state's deliveries dropped because a value of the same key as new,
+    /// or newer, had been accepted before them within its run (core §4.3's
+    /// consumer rule): an older put held on a slower path, or one put
+    /// delivered twice. 0 for a stream, an event, and a consumer
+    /// [`with_every_arrival`](Consumer::with_every_arrival).
+    #[must_use]
+    pub fn deliveries_outdated(&self) -> u64 {
+        self.seen.outdated.load(Ordering::Relaxed)
+    }
+
     /// When `provider` last delivered. A delivery that arrived late
     /// ([`Delivery::late`]) is not one: it is no evidence its provider is
     /// live now (`freshness.v1` §2.9).
@@ -3522,9 +3689,24 @@ impl Subscription {
     /// own S4 GET, asked at `asked` (core §4.2, `freshness.v2` §2.5): each
     /// provider's answered members replace its view, merged with what the
     /// subscription heard since `asked`, so the next heartbeat whose
-    /// digest the owner's is confirms them. Nothing for a subscription
-    /// that follows no collection.
+    /// digest the owner's is confirms them. A subscription that follows no
+    /// collection has no view to seed.
+    ///
+    /// Each value and deletion answered is ordered with the state's
+    /// deliveries too, as the first values received (core §4.3): an older
+    /// put of its run delivered after the seed is dropped
+    /// ([`Subscription::deliveries_outdated`]).
     pub fn seed(&self, answer: &crate::state::StateAnswer, asked: Instant) {
+        if self.seen.ordered {
+            let now = Instant::now();
+            let mut turn = self.seen.turn.lock().expect("not poisoned");
+            for c in &answer.current {
+                if let Some(mark) = answer.mark(c) {
+                    let deleted = matches!(c, Current::Deleted { .. });
+                    turn.accept(c.key(), mark, deleted, now, self.seen.deletions_kept);
+                }
+            }
+        }
         let Some(f) = &self.followed else {
             return;
         };
@@ -4124,6 +4306,86 @@ fn replay_order(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #1266: a callback that panics is handed what waits all the same, and
+    /// its first panic goes on once nothing waits. Nothing is left marked as
+    /// delivering, so the next delivery is handed over too.
+    #[test]
+    fn a_callback_that_panics_is_handed_what_waits() {
+        use std::panic::{AssertUnwindSafe, catch_unwind};
+        let delivery = |seq: &str| Delivery {
+            provider: "lab/a".parse().unwrap(),
+            resource: "state/x".into(),
+            values: Bindings::new(),
+            sample: zenoh::sample::SampleBuilder::put(
+                zenoh::key_expr::KeyExpr::try_from("zk2/lab/a/m.v1/state/x").unwrap(),
+                seq.to_owned(),
+            )
+            .into(),
+            arrival: Instant::now(),
+            stamp: None,
+            inband: None,
+            tag: None,
+            lifespan: LifespanSample {
+                verdict: timing::SampleVerdict::NotAsked,
+                reason: timing::Reason::NoLifespan,
+            },
+            frame: None,
+            occurred: None,
+            late: false,
+            unconfirmed: false,
+        };
+        let turn = Mutex::new(Turn::default());
+        let heard = Mutex::new(Vec::new());
+        let callback = |d: Delivery| {
+            let seq = d.sample.payload().try_to_string().unwrap().into_owned();
+            // Another transport's deliveries, accepted while this one runs.
+            if seq == "1" {
+                let mut t = turn.lock().unwrap();
+                t.queue.push_back(delivery("2"));
+                t.queue.push_back(delivery("3"));
+            }
+            heard.lock().unwrap().push(seq.clone());
+            assert!(seq == "3" || seq == "4", "panic on {seq}");
+        };
+        turn.lock().unwrap().queue.push_back(delivery("1"));
+        let panic = catch_unwind(AssertUnwindSafe(|| hand_over(&turn, &callback)))
+            .expect_err("the callback's panic goes on");
+        assert_eq!(panic.downcast_ref::<String>().unwrap(), "panic on 1");
+        assert_eq!(*heard.lock().unwrap(), ["1", "2", "3"]);
+        turn.lock().unwrap().queue.push_back(delivery("4"));
+        hand_over(&turn, &callback);
+        assert_eq!(heard.lock().unwrap().last().unwrap(), "4");
+    }
+
+    /// #1266: a deletion's place in the order is kept for its time, a put
+    /// older than it refused until then, and forgotten after, unless its
+    /// key was accepted again since.
+    #[test]
+    fn the_order_forgets_a_deletion_after_its_time() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let kept = Duration::from_secs(10);
+        let mark = |seq| {
+            Mark::InBand(zenkey_model::wire::Stamp {
+                run: zenkey_model::wire::Run::U16(1),
+                seq: zenkey_model::wire::Seq::new(seq).unwrap(),
+            })
+        };
+        let mut t = Turn::default();
+        assert!(t.accept("gone", mark(1), false, at(0), kept));
+        assert!(t.accept("gone", mark(3), true, at(1), kept));
+        assert!(t.accept("back", mark(4), true, at(1), kept));
+        assert!(t.accept("back", mark(5), false, at(2), kept));
+        assert!(!t.accept("gone", mark(2), false, at(11), kept), "held");
+        assert!(t.accept("gone", mark(2), false, at(12), kept), "forgotten");
+        assert!(!t.accept("back", mark(4), false, at(12), kept), "live");
+        for i in 0..1000 {
+            let key = format!("job/{i}");
+            assert!(t.accept(&key, mark(10), true, at(20 + i), kept));
+        }
+        assert_eq!(t.deletions.len(), 11, "the last 10 s of deletions");
+    }
 
     /// #1267: a deletion is forgotten past its time alone, one of a member
     /// delivered since is dropped from the queue and forgets nothing, and
