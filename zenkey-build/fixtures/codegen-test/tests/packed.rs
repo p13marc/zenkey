@@ -319,3 +319,59 @@ fn a_generated_type_starts_from_its_required_fields() {
         link
     );
 }
+
+/// #1281: `fit` through a generated type. A value it writes is left as it
+/// is, whatever the type, and a reading out of its range is replaced and
+/// named, so its record is written.
+#[test]
+fn a_generated_value_is_fitted_to_its_layout() {
+    use zenkey::packed::{Coded, Fitted};
+    fn unchanged<T: PackedRecord + Clone + PartialEq + std::fmt::Debug>(w: &Value) {
+        let epoch = w["epoch"].as_i64();
+        let Ok(v) = T::from_json(&w["value"]) else {
+            return;
+        };
+        assert_eq!(T::layout().tag(), T::TAG, "{}", T::NAME);
+        if v.encode(epoch).is_ok() {
+            let f = v.clone().fit(epoch);
+            assert_eq!((f.value, f.replaced), (v, Vec::new()), "{w}");
+        }
+    }
+    let v = vectors();
+    let mut seen = 0;
+    for w in v["writes"].as_array().unwrap() {
+        let ty = w["type"].as_str().unwrap();
+        if NOT_GENERATED.contains(&ty) {
+            continue;
+        }
+        by_type!(ty, unchanged, w);
+        seen += 1;
+    }
+    assert!(seen > 50, "{seen} writes");
+
+    let strict = Reserved {
+        level: Coded::Value(86),
+        temperature: Coded::Value("-41".parse().unwrap()),
+        ..Reserved::from_json(&json!({"level": 0, "temperature": "0", "phase": "c"})).unwrap()
+    };
+    assert!(strict.encode(None).is_err());
+    let Fitted { value, replaced } = strict.fit(None);
+    assert_eq!(value.level, Coded::OutOfRange, "reserved");
+    assert_eq!(
+        value.temperature,
+        Coded::Value("-40".parse().unwrap()),
+        "it reserves no out_of_range: the bound"
+    );
+    let told: Vec<_> = replaced
+        .iter()
+        .map(|r| (r.field.as_str(), r.given.clone(), r.put.clone().unwrap()))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("level", json!(86), json!("out_of_range")),
+            ("temperature", json!("-41"), json!("-40")),
+        ]
+    );
+    value.encode(None).unwrap();
+}

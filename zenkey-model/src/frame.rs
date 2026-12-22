@@ -1409,6 +1409,14 @@ impl Layout {
         Ok(slots)
     }
 
+    /// A record in §7.6's JSON reading, each measurement its type would
+    /// refuse for its range replaced by one it writes, and named
+    /// ([`packed::Layout::fit`]): one bad reading does not cost its record.
+    #[must_use]
+    pub fn fit(&self, v: &Value, epoch: Option<i64>) -> packed::Fitted<Value> {
+        packed::fit(self.fields.iter(), v, epoch)
+    }
+
     /// A record in §7.6's JSON reading, a field's name to its value, read
     /// into a full record's slots: an optional field left out or `null` is
     /// absent. A `time` field counts from `epoch`.
@@ -1793,6 +1801,30 @@ mod tests {
         let named = packed::layout_in(&doc, "Named").expect("a layout");
         let why = Layout::of(&named, &one()).expect_err("no frame layout");
         assert!(why.contains("\"label\" is a text field"), "{why}");
+    }
+
+    /// #1281: a frame's record is fitted as a packed one's: each reading out
+    /// of its range is replaced and named, and the frame is then written.
+    #[test]
+    fn a_reading_out_of_range_does_not_cost_its_frame() {
+        let l = Layout::of(&link(), &one()).expect("a frame layout");
+        let given = json!({"dropped": 7, "queue_depth": 1023, "duty_available": 2,
+                           "duty_wait_ms": "3600060"});
+        let frame = |values: &Value| {
+            let all = json!({"time": {"s": 3600, "ms": 0}, "records": [
+                {"full": true, "values": values, "absent": []}]});
+            Frame::from_json(&all, &l, None)
+        };
+        assert!(frame(&given).is_err(), "strict");
+        let fitted = l.fit(&given, None);
+        assert_eq!(
+            fitted.value,
+            json!({"dropped": 7, "queue_depth": "out_of_range", "duty_available": 1,
+                   "duty_wait_ms": "out_of_range"})
+        );
+        let named: Vec<_> = fitted.replaced.iter().map(|r| r.field.as_str()).collect();
+        assert_eq!(named, ["queue_depth", "duty_available", "duty_wait_ms"]);
+        frame(&fitted.value).expect("a frame").write(&l).unwrap();
     }
 
     /// zenoh-modem's four link readings, one record a frame (#981's §3):

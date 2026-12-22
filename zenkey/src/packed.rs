@@ -22,9 +22,9 @@
 
 pub use serde_json::{Map, Value as Json};
 pub use zenkey_model::packed::{
-    BitReader, BitWriter, DEFAULT_EPOCH, Decimal, Fixed, ReadRefusal, Record, WriteRefusal,
-    fixed_code, fixed_value, int_code, int_value, json_decimal, json_integer, time_code,
-    time_value, top_code,
+    BitReader, BitWriter, DEFAULT_EPOCH, Decimal, Fitted, Fixed, Layout, ReadRefusal, Record,
+    Replaced, WriteRefusal, coded_time, fixed_code, fixed_value, int_code, int_value, json_decimal,
+    json_integer, time_code, time_value, top_code,
 };
 
 /// A generated packed type (core §7.6): its layout's identity, its codec,
@@ -72,6 +72,65 @@ pub trait PackedRecord: Sized + Send + Sync + 'static {
     /// (`range`). A value with no code is [`PackedRecord::encode`]'s to
     /// refuse.
     fn from_json(v: &Json) -> Result<Self, WriteRefusal>;
+
+    /// The type's layout, read once from its declaration.
+    fn layout() -> &'static Layout;
+
+    /// This value with each measurement [`PackedRecord::encode`] would
+    /// refuse for its range replaced by one it writes, and each named, so
+    /// that one bad reading does not cost its record: out of range, by
+    /// `out_of_range` where its field reserves it, else by the nearest
+    /// bound; an optional time `epoch` does not code, by none. The
+    /// application asks for it, and a writer's `put` stays strict
+    /// ([`Layout::fit`], core §7.6 "Who writes `out_of_range`").
+    ///
+    /// ```ignore
+    /// let fitted = reading.fit(Some(writer.inner().deployment_epoch()));
+    /// for r in &fitted.replaced {
+    ///     tracing::warn!(field = r.field, given = %r.given, "out of its range");
+    /// }
+    /// writer.put(&fitted.value).await?;
+    /// ```
+    fn fit(self, epoch: Option<i64>) -> Fitted<Self> {
+        let Fitted { value, replaced } = Self::layout().fit(&self.to_json(), epoch);
+        if replaced.is_empty() {
+            return Fitted {
+                value: self,
+                replaced,
+            };
+        }
+        // A type reads back its own JSON reading with a bound, a reserved
+        // code it declares or no time in a field's place. One that did not
+        // stays as it was, its fields still named, and `put` refuses it.
+        let read = Self::from_json(&value);
+        debug_assert!(
+            read.is_ok(),
+            "{} does not read {value} back: {:?}",
+            Self::NAME,
+            read.err()
+        );
+        Fitted {
+            value: read.unwrap_or(self),
+            replaced,
+        }
+    }
+}
+
+/// The layout of `name`, declared as `record`, a member of a packed
+/// document's `types`: what generated code reads its own with. No field
+/// names another type (core §7.6: every kind is a scalar), so a record reads
+/// alone as it does in its document.
+///
+/// # Panics
+/// When the declaration has a finding: one the build linted never has.
+#[must_use]
+pub fn layout_of(name: &str, record: &str) -> Layout {
+    let record: Json = serde_json::from_str(record).expect("a linted declaration");
+    let mut types = Map::new();
+    types.insert(name.to_owned(), record);
+    let mut doc = Map::new();
+    doc.insert("types".to_owned(), Json::Object(types));
+    zenkey_model::packed::layout_in(&Json::Object(doc), name).expect("a linted declaration")
 }
 
 /// A field that declares reserved codes (core §7.6): a value, or one of

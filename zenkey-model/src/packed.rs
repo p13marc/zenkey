@@ -1471,6 +1471,84 @@ pub fn time_value(code: u64, epoch: Option<i64>, ms: bool) -> Result<i128, ReadR
     Ok(1000 * i128::from(e) + 1000 * i128::from(s) + i128::from(m))
 }
 
+/// `unix_ms`, an instant in milliseconds since the Unix epoch, where a
+/// `time` field has a code for it under the deployment epoch in seconds
+/// (`None`: the deployment states none, [`DEFAULT_EPOCH`]); `None` before
+/// the epoch, or 2^32 seconds or more after it, with milliseconds in the
+/// code or without. An owner writes an optional
+/// time with it: a device with no clock at boot reads 1970, which a
+/// catalog's later epoch does not code, and the record goes without it.
+#[must_use]
+pub fn coded_time(unix_ms: i128, epoch: Option<i64>) -> Option<i64> {
+    time_code(unix_ms, epoch, false).ok()?;
+    i64::try_from(unix_ms).ok()
+}
+
+/// A value whose fields its layout codes, and what was put in place of
+/// those it did not ([`Layout::fit`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fitted<T> {
+    pub value: T,
+    /// Each field replaced, in the layout's order.
+    pub replaced: Vec<Replaced>,
+}
+
+/// One field [`Layout::fit`] replaced.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Replaced {
+    /// The field's name.
+    pub field: String,
+    /// What it held, as core §7.6's reading spells it.
+    pub given: Value,
+    /// What it holds now: `out_of_range`, a bound or an integer; `None`
+    /// for a time left out.
+    pub put: Option<Value>,
+}
+
+/// [`Layout::fit`] over a record type's `fields`.
+pub(crate) fn fit<'a>(
+    fields: impl Iterator<Item = &'a Field>,
+    value: &Value,
+    epoch: Option<i64>,
+) -> Fitted<Value> {
+    let mut value = value.clone();
+    let mut replaced = Vec::new();
+    let Value::Object(obj) = &mut value else {
+        return Fitted { value, replaced };
+    };
+    for f in fields {
+        let Some(given) = obj.get(&f.name) else {
+            continue;
+        };
+        let put = match f.fit(given, epoch) {
+            Fit::Kept => continue,
+            Fit::Put(v) => Some(v),
+            Fit::Out => None,
+        };
+        // An integer a float held is the same number: no report.
+        let same = put.as_ref().is_some_and(|p| p.as_f64() == given.as_f64()) && given.is_number();
+        let given = match &put {
+            Some(p) => obj.insert(f.name.clone(), p.clone()),
+            None => obj.remove(&f.name),
+        };
+        if !same {
+            replaced.push(Replaced {
+                field: f.name.clone(),
+                given: given.unwrap_or_default(),
+                put,
+            });
+        }
+    }
+    Fitted { value, replaced }
+}
+
+/// What [`Field::fit`] makes of a value.
+enum Fit {
+    Kept,
+    Put(Value),
+    Out,
+}
+
 impl Layout {
     fn new(items: Vec<Item>) -> Self {
         let mut form = Vec::new();
@@ -1627,6 +1705,30 @@ impl Layout {
             }
         }
         Ok(bits.finish())
+    }
+
+    /// `value`, the JSON object core §7.6's reading spells, with each
+    /// measurement [`Layout::write`] would refuse for its range replaced by
+    /// one it writes, so that one bad reading does not cost its record. An
+    /// application calls it before it writes, and is told of each: core
+    /// §7.6 has the application give `out_of_range` in a value's place,
+    /// never the codec, and the writers stay strict.
+    ///
+    /// | A field | Its value | What takes its place |
+    /// |---|---|---|
+    /// | `int`, `fixed` | outside the range | `out_of_range` where the field reserves it, else the nearest bound |
+    /// | `int` | a number that is no integer | the nearest integer, a tie to the even one |
+    /// | an optional `time` | an instant with no code ([`coded_time`]) | nothing: it is left out |
+    ///
+    /// A bound reads as a measurement. A type whose readings can leave
+    /// their range reserves `out_of_range`.
+    ///
+    /// Nothing else is replaced, and the writer refuses it still: a
+    /// required time, a count, a text past its bound, a value of the wrong
+    /// type, a field the type does not have or one that is missing.
+    #[must_use]
+    pub fn fit(&self, value: &Value, epoch: Option<i64>) -> Fitted<Value> {
+        fit(self.fields(), value, epoch)
     }
 
     /// Reads a record under the tag its envelope's CH carries, refusing it
@@ -1799,6 +1901,71 @@ impl Field {
             }
             FieldKind::Time { ms } => time_code(json_integer(v)?, epoch, *ms),
             FieldKind::Text { .. } => Err(WriteRefusal::Value),
+        }
+    }
+
+    /// What takes the place of `v` where this field has no code for it
+    /// ([`Layout::fit`]).
+    fn fit(&self, v: &Value, epoch: Option<i64>) -> Fit {
+        let beyond = |res: &[&'static str], bound: Value| {
+            Fit::Put(if res.contains(&"out_of_range") {
+                Value::from("out_of_range")
+            } else {
+                bound
+            })
+        };
+        match &self.kind {
+            FieldKind::Int {
+                minimum,
+                maximum,
+                reserved,
+            } => {
+                let Value::Number(n) = v else {
+                    return Fit::Kept;
+                };
+                // `as` saturates, and any float past 64 bits is past a bound.
+                #[allow(clippy::cast_possible_truncation)]
+                let (x, whole) = match json_integer(v) {
+                    Ok(x) => (x, true),
+                    Err(_) => match n.as_f64() {
+                        Some(f) => (f.round_ties_even() as i128, false),
+                        None => return Fit::Kept,
+                    },
+                };
+                if x < i128::from(*minimum) {
+                    beyond(reserved, Value::from(*minimum))
+                } else if x > i128::from(*maximum) {
+                    beyond(reserved, Value::from(*maximum))
+                } else if whole {
+                    Fit::Kept
+                } else {
+                    i64::try_from(x).map_or(Fit::Kept, |x| Fit::Put(Value::from(x)))
+                }
+            }
+            FieldKind::Fixed {
+                minimum,
+                maximum,
+                resolution,
+                reserved,
+                values,
+            } => {
+                let Ok(x) = json_decimal(v) else {
+                    return Fit::Kept;
+                };
+                // A value off the grid has a code, the nearest one's, and so
+                // has any value of the range: what has none is past a bound.
+                if fixed_code(&x, minimum, resolution, *values).is_ok() {
+                    return Fit::Kept;
+                }
+                let bound = if &x < minimum { minimum } else { maximum };
+                beyond(reserved, Value::String(bound.to_string()))
+            }
+            FieldKind::Time { .. } if self.optional => match json_integer(v) {
+                Ok(t) if coded_time(t, epoch).is_some() => Fit::Kept,
+                Ok(_) | Err(WriteRefusal::Range) => Fit::Out,
+                Err(_) => Fit::Kept,
+            },
+            _ => Fit::Kept,
         }
     }
 
@@ -1998,6 +2165,123 @@ mod tests {
             l.read(l.tag(), &rec.bytes[..4], None),
             Err(ReadRefusal::Length)
         );
+    }
+
+    /// #1281: what `fit` replaces is written, each replacement is named, and
+    /// what it leaves alone the writer still refuses.
+    #[test]
+    fn a_reading_out_of_range_does_not_cost_its_record() {
+        let doc = json!({"types": {"T": {"fields": [
+            {"name": "rssi", "type": "int", "minimum": -150, "maximum": 0,
+             "reserved": ["not_available", "out_of_range"]},
+            {"name": "load", "type": "int", "minimum": 0, "maximum": 100},
+            {"name": "temp", "type": "fixed", "minimum": "-40", "maximum": "85",
+             "resolution": "0.5", "reserved": ["out_of_range"]},
+            {"name": "volts", "type": "fixed", "minimum": "2.00", "maximum": "4.20",
+             "resolution": "0.01"},
+            {"name": "changed", "type": "time", "optional": true},
+            {"name": "sent", "type": "counter", "width": 16},
+        ]}}});
+        let l = layout_in(&doc, "T").unwrap();
+        let epoch = Some(1_767_225_600);
+        let now = 1_797_000_000_000_i64;
+        let good = json!({"rssi": -80, "load": 7, "temp": "20.5", "volts": 3.3,
+                          "changed": now, "sent": 9});
+        let with = |name: &str, v: Value| {
+            let mut x = good.clone();
+            x[name] = v;
+            x
+        };
+        // A value the type writes is left as it is.
+        let same = l.fit(&good, epoch);
+        assert_eq!((same.value, same.replaced), (good.clone(), Vec::new()));
+
+        for (name, given, put) in [
+            ("rssi", json!(1), json!("out_of_range")),
+            ("rssi", json!(-151), json!("out_of_range")),
+            ("rssi", json!(-1e300), json!("out_of_range")),
+            ("load", json!(101), json!(100)),
+            ("load", json!(-1), json!(0)),
+            ("load", json!(u64::MAX), json!(100)),
+            ("load", json!(6.5), json!(6)),
+            ("load", json!(7.5), json!(8)),
+            ("temp", json!(85.5), json!("out_of_range")),
+            ("temp", json!("-273.15"), json!("out_of_range")),
+            ("volts", json!(0), json!("2")),
+            ("volts", json!(1e300), json!("4.2")),
+        ] {
+            let x = with(name, given.clone());
+            assert!(l.write(&x, epoch).is_err(), "{name} {given}: strict");
+            let f = l.fit(&x, epoch);
+            assert_eq!(f.value, with(name, put.clone()), "{name} {given}");
+            assert_eq!(
+                f.replaced,
+                [Replaced {
+                    field: name.to_owned(),
+                    given: given.clone(),
+                    put: Some(put)
+                }]
+            );
+            l.write(&f.value, epoch).unwrap();
+        }
+        // Off its grid, a fixed value is the writer's to round, not refused.
+        for (name, given, reads) in [
+            ("temp", json!("20.3"), "20.5"),
+            ("temp", json!(85.25), "85"),
+            ("volts", json!("3.333"), "3.33"),
+            ("volts", json!(2.001), "2"),
+        ] {
+            let x = with(name, given);
+            let f = l.fit(&x, epoch);
+            assert_eq!((&f.value, f.replaced), (&x, Vec::new()));
+            let written = l.write(&f.value, epoch).unwrap();
+            let read = l.read(l.tag(), &written.bytes, epoch).unwrap();
+            assert_eq!(read[name], reads);
+        }
+        // An integer a float held is the number it was.
+        let f = l.fit(&with("load", json!(7.0)), epoch);
+        assert_eq!((f.value, f.replaced), (good.clone(), Vec::new()));
+
+        // A clock that reads 1970: the record goes without its time.
+        let boot = json!(5_000);
+        let f = l.fit(&with("changed", boot.clone()), epoch);
+        assert_eq!(f.value.get("changed"), None);
+        assert_eq!(
+            (f.replaced[0].given.clone(), f.replaced[0].put.clone()),
+            (boot, None)
+        );
+        l.write(&f.value, epoch).unwrap();
+        assert_eq!(coded_time(now.into(), epoch), Some(now));
+        assert_eq!(coded_time(5_000, epoch), None);
+        assert_eq!(coded_time(5_000, None), Some(5_000), "E = 0 codes 1970");
+
+        // Two at once, in the layout's order.
+        let mut two = with("volts", json!(9));
+        two["rssi"] = json!(40);
+        let names: Vec<_> = l
+            .fit(&two, epoch)
+            .replaced
+            .into_iter()
+            .map(|r| r.field)
+            .collect();
+        assert_eq!(names, ["rssi", "volts"]);
+
+        // Not a reading out of range: refused still.
+        for (x, r) in [
+            (with("sent", json!(-1)), WriteRefusal::Range),
+            (with("load", json!("7")), WriteRefusal::Value),
+            (with("load", Value::Null), WriteRefusal::Value),
+            (with("speed", json!(1)), WriteRefusal::Unknown),
+            (json!({"rssi": 1}), WriteRefusal::Missing),
+            (json!([1]), WriteRefusal::Value),
+        ] {
+            assert_eq!(l.write(&l.fit(&x, epoch).value, epoch), Err(r), "{x}");
+        }
+        let required = json!({"types": {"T": {"fields": [{"name": "at", "type": "time"}]}}});
+        let l = layout_in(&required, "T").unwrap();
+        let x = json!({"at": 5_000});
+        assert_eq!(l.fit(&x, epoch).value, x, "no other instant is its time");
+        assert_eq!(l.write(&x, epoch), Err(WriteRefusal::Range));
     }
 
     #[test]

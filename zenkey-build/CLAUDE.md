@@ -30,7 +30,9 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   `Coded<T>` with reserved codes, `Open<E>` with an escape, a `text` a
   `String` since core 0.124 (#1236), `Option` when
   optional or behind a marker), and a module per type holding its enums,
-  its fixed-point statics and its `zenkey::packed::PackedRecord` impl:
+  its fixed-point statics and its `zenkey::packed::PackedRecord` impl
+  (its `layout()` reads the type's declaration once, for `fit` alone,
+  #1281):
   straight-line code, a statement per field in the layout's order, over
   the model's helpers, never the interpreted codec. The codec is
   `zenkey::codec::Packed<T>`. `codegen-test/tests/packed.rs` runs every
