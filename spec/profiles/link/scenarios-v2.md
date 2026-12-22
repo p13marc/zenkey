@@ -337,3 +337,31 @@ denies.
 
 **Not judged.** That F treats N as a router south of it, and not as one
 of its own graph: nothing G observes tells the two apart.
+
+## §9 The deployment's own keys (§2.24)
+
+**Setup.** N as §3 runs it, under `default_permission: allow`. F attaches
+to N over the face as `ground`, and L on the near side as `local`. F
+subscribes to `**`, L to `camera/**` and `site/**`: keys of another
+application, none of them zk2's. The face policy states
+`local = { deny = ["camera/**"], limit = [{ key = "site/log",
+interval_s = 60 }] }`. The control is the policy without it.
+
+**Steps.**
+1. The generator compiles both policies.
+2. A tool checks step 1's block against the policy with `local`, and then
+   against the control.
+3. N runs the block. L puts `camera/front`, `site/log` and `site/map`, 10
+   times each. F puts `camera/pan` and `site/ack`, 10 times each.
+4. N runs the control's block, and step 3 repeats.
+
+**Expected.**
+1. The face has the deny `local`, after `admin`, on `camera/**`, and the
+   downsampling item `<face>:local`, whose one rule is `site/log` at
+   1/60 Hz. The control has neither, and is otherwise the same.
+2. The first check has no finding. The second reports the rule and the
+   item as ones the plan does not hold.
+3. F receives no `camera/front`, one `site/log` and 10 `site/map`. L
+   receives no `camera/pan` and 10 `site/ack`. No byte of `camera/front`
+   crosses the face.
+4. Each side receives all 10 of each.

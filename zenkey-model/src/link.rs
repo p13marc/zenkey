@@ -203,6 +203,10 @@ pub const ADV_DENY: &str = "zk2/**/@adv/**";
 /// `@adv` keys with it.
 pub const ADV_DENY_V2: &str = "**/@adv/**";
 
+/// The deny of a link.v2 face's own local keys (v2 §2.24): its id, which a
+/// reader tells it by, since its key expressions are never namespaced.
+pub const LOCAL: &str = "local";
+
 /// The admin space's deny, never namespaced (§2.6).
 pub const ADMIN_DENY: &str = "@/**";
 
@@ -1320,6 +1324,9 @@ pub enum Code {
     /// A policy with a `[trunk]` under `default_permission: deny` (v2
     /// §2.23).
     TrunkUnderDeny,
+    /// A key of a face's `local` that can be zk2's, under the deployment's
+    /// namespace too: the plan's to deny or slow (v2 §2.24).
+    LocalInZk2,
 }
 
 impl Code {
@@ -1391,6 +1398,7 @@ impl Code {
             Self::TrunkFaces => "trunk_faces",
             Self::TrunkOnFace => "trunk_on_face",
             Self::TrunkUnderDeny => "trunk_under_deny",
+            Self::LocalInZk2 => "local_in_zk2",
         }
     }
 
@@ -1628,6 +1636,43 @@ pub struct Face {
     /// near router refuses to send across the face. [`RefuseCalls::None`]
     /// in a `link.v1` policy, and where it states none.
     pub refuse_calls_out: RefuseCalls,
+    /// link.v2's `local` (v2 §2.1, §2.24, 0.44): the deployment's own keys,
+    /// outside zk2, that the face denies or slows. Empty in a `link.v1`
+    /// policy, and where it states none.
+    pub local: Local,
+}
+
+/// A link.v2 face's `[face.<name>.local]` (v2 §2.24): keys of the
+/// deployment's that are not zk2's, as the router routes them, never under
+/// the deployment's namespace.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Local {
+    /// The key expressions denied, every message on both flows.
+    pub deny: BTreeSet<String>,
+    /// Each concrete key whose puts cross at most once in so many seconds,
+    /// toward the far side.
+    pub limit: BTreeMap<String, u64>,
+}
+
+/// Whether a key that `key` matches can begin with `zk2`, under the
+/// namespace `ns` when it is not empty (v2 §2.24): chunk for chunk, `**`
+/// standing for any.
+#[must_use]
+pub fn may_be_zk2(key: &str, ns: &str) -> bool {
+    let meets = |a: &str, b: &str| match (keyexpr::new(a), keyexpr::new(b)) {
+        (Ok(a), Ok(b)) => a.intersects(b),
+        _ => false,
+    };
+    let mut chunks = key.split('/');
+    for want in ns.split('/').filter(|c| !c.is_empty()).chain(["zk2"]) {
+        match chunks.next() {
+            None => return false,
+            Some("**") => return true,
+            Some(c) if !meets(c, want) => return false,
+            Some(_) => {}
+        }
+    }
+    true
 }
 
 /// The value of a link.v2 face's `refuse_calls` and `refuse_calls_out`
@@ -1712,9 +1757,14 @@ impl Face {
     /// double holds exactly.
     #[must_use]
     pub fn freq(&self) -> Option<f64> {
-        self.interval_s
-            .map(|n| 1.0 / f64::from(u32::try_from(n).unwrap_or(u32::MAX)))
+        self.interval_s.map(frequency)
     }
+}
+
+/// Once in `interval_s` seconds, as zenoh's `freq`: 1/`interval_s` Hz, the
+/// quotient as an IEEE 754 double (§2.8).
+fn frequency(interval_s: u64) -> f64 {
+    1.0 / f64::from(u32::try_from(interval_s).unwrap_or(u32::MAX))
 }
 
 fn within_lease(batch_bytes: u64, link_bps: u64, lease_ms: u64) -> bool {
@@ -2659,6 +2709,7 @@ const FACE_KEYS_V2: &[&str] = &[
     "clocks_agree",
     "refuse_calls",
     "refuse_calls_out",
+    "local",
 ];
 
 /// What a face's `attach` names, when it is valid (§2.1; v2 §2.1).
@@ -2795,6 +2846,78 @@ fn parse_refuse_calls(v: &toml::Value) -> Option<RefuseCalls> {
         }
     }
     (!entries.is_empty()).then_some(RefuseCalls::Named(entries))
+}
+
+/// A face's `local` (v2 §2.1, §2.24): a table of `deny`, a non-empty array
+/// of key expressions, and `limit`, a non-empty array of `{key,
+/// interval_s}`, each key concrete; one of the two at least, and no key
+/// twice in either. A key that can be zk2's is `local_in_zk2`, the plan's.
+fn parse_local(v: &toml::Value, bad: &mut dyn FnMut(Code, String)) -> Option<Local> {
+    let Some(t) = v.as_table() else {
+        bad(Code::BadValue, "local".to_owned());
+        return None;
+    };
+    let mut ok = true;
+    for k in t.keys().filter(|k| !matches!(k.as_str(), "deny" | "limit")) {
+        bad(Code::UnknownField, format!("local.{k}"));
+        ok = false;
+    }
+    let mut local = Local::default();
+    if !t.contains_key("deny") && !t.contains_key("limit") {
+        bad(Code::BadValue, "local".to_owned());
+        ok = false;
+    }
+    if let Some(v) = t.get("deny") {
+        let read = v.as_array().filter(|a| !a.is_empty()).and_then(|a| {
+            let keys: Option<BTreeSet<String>> = a
+                .iter()
+                .map(|k| k.as_str().filter(|k| keyexpr::new(*k).is_ok()))
+                .map(|k| k.map(str::to_owned))
+                .collect();
+            keys.filter(|k| k.len() == a.len())
+        });
+        match read {
+            Some(keys) => local.deny = keys,
+            None => {
+                bad(Code::BadValue, "local.deny".to_owned());
+                ok = false;
+            }
+        }
+    }
+    if let Some(v) = t.get("limit") {
+        let entry = |e: &toml::Value| -> Option<(String, u64)> {
+            let e = e.as_table()?;
+            let key = e.get("key")?.as_str()?;
+            let every = u64::try_from(e.get("interval_s")?.as_integer()?).ok()?;
+            (e.len() == 2
+                && keyexpr::new(key).is_ok()
+                && !key.contains('*')
+                && (1..=MAX_U32).contains(&every))
+            .then(|| (key.to_owned(), every))
+        };
+        let read = v.as_array().filter(|a| !a.is_empty()).and_then(|a| {
+            let keys: Option<BTreeMap<String, u64>> = a.iter().map(entry).collect();
+            keys.filter(|k| k.len() == a.len())
+        });
+        match read {
+            Some(keys) => local.limit = keys,
+            None => {
+                bad(Code::BadValue, "local.limit".to_owned());
+                ok = false;
+            }
+        }
+    }
+    let ours: BTreeSet<&String> = local
+        .deny
+        .iter()
+        .chain(local.limit.keys())
+        .filter(|k| may_be_zk2(k, ""))
+        .collect();
+    for k in ours {
+        bad(Code::LocalInZk2, k.clone());
+        ok = false;
+    }
+    ok.then_some(local)
 }
 
 /// A face's `events` (v2 §2.1, §2.7): an array of entries
@@ -3004,6 +3127,18 @@ fn parse_face(
     };
     let refuse_calls = refused_calls("refuse_calls");
     let refuse_calls_out = refused_calls("refuse_calls_out");
+    // `local` (v2 §2.1, §2.24). A link.v1 face's is `unknown_field`, above.
+    let local = match t.get("local") {
+        Some(v) if v2 => {
+            let mut findings = Vec::new();
+            let read = parse_local(v, &mut |code, at| findings.push((code, at)));
+            for (code, at) in findings {
+                bad(out, code, &at);
+            }
+            read
+        }
+        _ => Some(Local::default()),
+    };
     let link_protocols = match t.get("select") {
         None => {
             bad(out, Code::MissingField, "select");
@@ -3196,6 +3331,7 @@ fn parse_face(
             clocks_stated: v2 && t.contains_key("clocks_agree"),
             refuse_calls: refuse_calls?,
             refuse_calls_out: refuse_calls_out?,
+            local: local?,
         });
     }
     let batch_bytes = int("batch_bytes", 1, MAX_BATCH, true);
@@ -3248,6 +3384,7 @@ fn parse_face(
         clocks_stated: false,
         refuse_calls: RefuseCalls::None,
         refuse_calls_out: RefuseCalls::None,
+        local: Local::default(),
     })
 }
 
@@ -3753,6 +3890,10 @@ pub struct Deployment {
     /// (`owner_heartbeat_denied`, §2.9); a link.v2 plan reads none of it,
     /// its `link` owner heartbeat crossing where a heartbeat does.
     pub owner_heartbeats: BTreeSet<String>,
+    /// The deployment's namespace (core §1.3), empty for none: a link.v2
+    /// face's local keys, which are never under it, are held against it
+    /// (v2 §2.24).
+    pub namespace: String,
 }
 
 impl Deployment {
@@ -4064,6 +4205,11 @@ pub struct FacePlan {
     pub attach: AttachPlan,
     pub deny: Vec<Deny>,
     pub downsampling: Option<Downsampling>,
+    /// A link.v2 face's local limits (v2 §2.24), a downsampling item of its
+    /// own, `<face>:local`, whose keys are never namespaced. Absent for a
+    /// face that states none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limits: Option<Downsampling>,
     pub windows: Vec<Window>,
     pub liveness: Vec<Liveness>,
     /// A link.v2 face's reply timeout, the deployment's word to every
@@ -4186,6 +4332,23 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
                     {
                         errors.push(Finding::new(Code::PresenceRequired, Some(face), i.clone()));
                     }
+                }
+            }
+        }
+    }
+    // A face's local keys are outside zk2 under the namespace too (v2
+    // §2.24), which the policy does not state.
+    if !deployment.namespace.is_empty() {
+        for (name, face) in &policy.faces {
+            let keys: BTreeSet<&String> = face
+                .local
+                .deny
+                .iter()
+                .chain(face.local.limit.keys())
+                .collect();
+            for k in keys {
+                if may_be_zk2(k, &deployment.namespace) {
+                    errors.push(Finding::new(Code::LocalInZk2, Some(name), k.clone()));
                 }
             }
         }
@@ -4486,6 +4649,14 @@ fn plan_face(
     // link.v2 spells `adv` as wide as `zk`, on a device face too (0.43).
     let adv = if v2 { ADV_DENY_V2 } else { ADV_DENY };
     deny.extend([plane("adv", adv), plane("admin", ADMIN_DENY)]);
+    // The deployment's own keys (v2 §2.24), beside the other families the
+    // face denies whole.
+    if !face.local.deny.is_empty() {
+        deny.push(Deny {
+            key_exprs: face.local.deny.iter().cloned().collect(),
+            ..plane(LOCAL, "")
+        });
+    }
     // Each template of a device's interface that declares `epoch`, on the
     // device's own face (v2 §2.5).
     for s in services.iter().filter(|s| s.device_face == Some(name)) {
@@ -4892,6 +5063,22 @@ fn plan_face(
         messages: vec!["put"],
         rules,
     });
+    // The deployment's own limits (v2 §2.24), in an item of their own.
+    let limits = (!face.local.limit.is_empty()).then(|| Downsampling {
+        id: format!("{name}:{LOCAL}"),
+        link_protocols: face.link_protocols.clone(),
+        flows: vec!["egress"],
+        messages: vec!["put"],
+        rules: face
+            .local
+            .limit
+            .iter()
+            .map(|(key, every)| Rule {
+                key_expr: key.clone(),
+                freq: frequency(*every),
+            })
+            .collect(),
+    });
 
     // Windows (§2.11) and liveness (§2.12).
     let mut windows = Vec::new();
@@ -4983,6 +5170,7 @@ fn plan_face(
         },
         deny,
         downsampling,
+        limits,
         windows,
         liveness,
         reply_timeout_ms: face.reply_timeout_ms,
@@ -6274,6 +6462,7 @@ mod tests {
             clocks_stated: false,
             refuse_calls: RefuseCalls::None,
             refuse_calls_out: RefuseCalls::None,
+            local: Local::default(),
         }
     }
 

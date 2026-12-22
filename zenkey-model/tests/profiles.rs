@@ -2041,6 +2041,11 @@ fn link_deployment(case: &Value) -> Option<link::Deployment> {
             .get("users")
             .map(|u| serde_json::from_value(u.clone()).expect("users"))
             .unwrap_or_default(),
+        // The deployment's namespace (link.v2 §2.24).
+        namespace: case
+            .get("namespace")
+            .map(|n| n.as_str().expect("namespace").to_owned())
+            .unwrap_or_default(),
         // The routers' default permission (link.v2 §2.5): `allow` plans a
         // face the near router opens with a user-name far principal, and
         // warns of it.

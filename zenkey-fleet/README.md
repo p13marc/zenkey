@@ -203,6 +203,9 @@ library consumer of this crate does not pay for `dirs` and `toml`.
     (`AclPlan::region_name`);
   - `refuse_calls`: one deny of the calls that arrive across a face, and
     `refuse_calls_out` (0.43) one of those that would leave over it;
+  - a face's `local` (0.44): the deployment's own keys, denied and slowed
+    as the router routes them, never under the namespace, so that
+    `check face` finds the router that runs them clean;
   - `zm-1.10.2-r3` as a binding of its own;
   - the warning `clocks_unstated`;
   - **Breaking:** `AclPlan` gains `region_name`, and the plan types it

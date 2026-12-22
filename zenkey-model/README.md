@@ -171,6 +171,15 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 - **`adv` by its widest spelling** (`link.v2` 0.43 §2.6): a link.v2 face's
   `adv` deny is `link::ADV_DENY_V2`, `**/@adv/**`. `link.v1`'s keeps
   `ADV_DENY`.
+- **A face states the deployment's own keys** (`link.v2` 0.44 §2.24).
+  `link::Face::local` is a `Local`: key expressions denied both ways, and
+  concrete keys slowed toward the far side. The plan carries one deny,
+  `local` (`link::LOCAL`), after `admin`, and `FacePlan::limits`, a
+  downsampling item of its own. Neither is ever namespaced. A key that can
+  be zk2's is `Code::LocalInZk2` (`link::may_be_zk2`), and
+  `Deployment::namespace` is what the plan holds each against.
+  - **Breaking, source:** `Face` gains `local`, `FacePlan` `limits` and
+    `Deployment` `namespace`.
 ## Changes since 0.25
 
 - **A late delivery across a face** (`link.v2` 0.33 §2.22,

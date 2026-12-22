@@ -1331,6 +1331,7 @@ history   = true
             trunk: None,
             findings: vec![],
             crossing: Default::default(),
+            limits: None,
         }];
         plan.downsampling = vec![Downsampling {
             id: "rf".into(),

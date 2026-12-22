@@ -576,6 +576,24 @@ fn face_table(t: &mut Table, f: &FacePlan) {
             ));
         }
     }
+    // The deployment's own keys (link.v2 §2.24), beside zk2's.
+    if let Some(local) = f.deny.iter().find(|d| d.id == zenkey_model::link::LOCAL) {
+        t.line(format!(
+            "  local keys denied both ways (link.v2 §2.24): {}",
+            local.key_exprs.join(", ")
+        ));
+    }
+    if let Some(limits) = &f.limits {
+        let each: Vec<String> = limits
+            .rules
+            .iter()
+            .map(|r| format!("{} once in {} s", r.key_expr, (1.0 / r.freq).round()))
+            .collect();
+        t.line(format!(
+            "  local keys slowed toward the far side (link.v2 §2.24): {}",
+            each.join(", ")
+        ));
+    }
     if let Some(trunk) = &f.trunk {
         t.line(format!(
             "  trunk over {} (link.v2 §2.23): the policy `trunk` holds the face's {} deny \

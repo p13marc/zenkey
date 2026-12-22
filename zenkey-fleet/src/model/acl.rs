@@ -414,6 +414,8 @@ const CITE_FACE_ADV_V2: &str = "link.v1 §2.6, in link.v2 §2.6's widest spellin
      outside `zk2/` too";
 const CITE_FACE_CALLS: &str = "link.v2 §2.9: a call the face refuses, whatever is granted. It \
      ends at once with no reply; a call on a wider key is not included, and is not refused";
+const CITE_FACE_LOCAL: &str = "link.v2 §2.24: the deployment's own keys, outside zk2 and as the \
+     router routes them, never under the namespace";
 const CITE_FACE_ADMIN: &str = "link.v1 §2.6: the routers' admin space, never namespaced; a \
      check that needs it runs on the near side, and across the face it is unobservable";
 const CITE_FACE_EXPOSURE: &str = "link.v1 §2.7: the pushes (put, delete, declare_subscriber) of \
@@ -1550,6 +1552,7 @@ pub fn plan_acl(
             &mut contracts,
             opts.catalog.as_ref(),
             opts.default_permission == AclPermission::Allow,
+            &ns,
         )?,
     };
 
@@ -2270,6 +2273,8 @@ pub fn plan_acl(
                 .collect(),
             ..d.clone()
         })
+        // The deployment's own limits, never namespaced (link.v2 §2.24).
+        .chain(faces.iter().filter_map(|f| f.limits.clone()))
         .collect();
 
     // A rule no policy holds is left out: the far principal's presence grants,
@@ -2360,8 +2365,10 @@ fn plan_faces(
     contracts: &mut Contracts<'_>,
     catalog: Option<&zenkey_model::catalog::Catalog>,
     default_allow: bool,
+    ns: &str,
 ) -> Result<Vec<FacePlan>> {
     let mut dep = link::Deployment {
+        namespace: ns.to_owned(),
         catalog: catalog.cloned(),
         default_allow,
         // The principals bound by a usrpwd user name (link.v2 §2.5).
@@ -2477,7 +2484,8 @@ fn plan_faces(
 
 /// One deny of a face's plan as a rule of the far principal's policy
 /// (`link.v1` §2.4): its id prefixed with the face's, its key expressions
-/// under the namespace except the admin space's, which has none (§0).
+/// under the namespace except the admin space's, which has none (§0), and
+/// the deployment's own (`link.v2` §2.24).
 fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: &str) -> AclRule {
     let (grant, cite) = match d.id.as_str() {
         "zk" if face_is_device(face) => (AclGrantKind::FacePresence, CITE_FACE_CARVE),
@@ -2493,6 +2501,7 @@ fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: &str) -> AclRule
         }
         "adv" => (AclGrantKind::FaceAdv, CITE_FACE_ADV),
         "calls" | "calls_out" => (AclGrantKind::FaceExposure, CITE_FACE_CALLS),
+        link::LOCAL => (AclGrantKind::FaceExposure, CITE_FACE_LOCAL),
         "admin" => (AclGrantKind::FaceAdmin, CITE_FACE_ADMIN),
         _ => (AclGrantKind::FaceExposure, CITE_FACE_EXPOSURE),
     };
@@ -2516,7 +2525,7 @@ fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: &str) -> AclRule
             .key_exprs
             .iter()
             .map(|k| {
-                if k == link::ADMIN_DENY {
+                if k == link::ADMIN_DENY || d.id == link::LOCAL {
                     k.clone()
                 } else {
                     wire(ns, k)
@@ -2802,6 +2811,11 @@ pub fn link_says(code: link::Code) -> &'static str {
             "the trunk selects a link protocol a face selects: a session over it would be \
              held to the trunk's policy and the face's. Run the trunk over a link protocol no \
              face selects (link.v2 §2.23)"
+        }
+        C::LocalInZk2 => {
+            "a key of the face's `local` that can be zk2's, under the namespace too: what \
+             crosses of zk2 is the contracts' exposure and the face's `frames` and `events`, \
+             and a local key is one of the deployment's own (link.v2 §2.24)"
         }
         C::TrunkUnderDeny => {
             "a [trunk] under default_permission: deny: the trunk carries every near-side \
@@ -3275,9 +3289,12 @@ pub fn to_json5(plan: &AclPlan) -> String {
         );
         let _ = writeln!(out, "downsampling: [");
         for d in &plan.downsampling {
+            // A face's rules share one interval; the deployment's own
+            // limits (link.v2 §2.24) each state theirs.
             let interval = d
                 .rules
                 .first()
+                .filter(|one| d.rules.iter().all(|r| r.freq == one.freq))
                 .map_or(String::new(), |r| format!(" at {} Hz", r.freq));
             let _ = writeln!(
                 out,
@@ -6739,6 +6756,37 @@ link_bps     = 2400
         );
     }
 
+    /// The deployment's own keys are never under the namespace, in the face's
+    /// rules and in the trunk's mirror of them (link.v2 §2.23, §2.24).
+    #[test]
+    fn a_faces_own_keys_stay_bare_under_a_namespace() {
+        let rf = std::fs::read_to_string(examples().join("link/media/rf.face.toml")).unwrap();
+        let rf = rf.replace(
+            "\"client\"",
+            "\"south-region\"\nregion           = \"radio\"",
+        );
+        let policy = format!(
+            "{rf}\n[face.radio.local]\ndeny  = [\"camera/**\"]\n\
+             limit = [{{ key = \"site/log\", interval_s = 60 }}]\n\
+             \n[trunk]\nselect = {{ link_protocols = [\"tcp\"] }}\n"
+        );
+        let plan = radio_plan(AclPermission::Allow, &policy, "fleet-a");
+        for id in ["face:radio:local", "trunk:local"] {
+            assert_eq!(rule_of(&plan, id).key_exprs, ["camera/**"], "{id}");
+        }
+        let own = (plan.downsampling.iter())
+            .find(|d| d.id == "radio:local")
+            .expect("the keys slowed");
+        assert_eq!(own.rules[0].key_expr, "site/log");
+        // Every other deny of the trunk is under it, but the admin space's.
+        for r in plan.rules.iter().filter(|r| r.id.starts_with("trunk:")) {
+            for k in &r.key_exprs {
+                let bare = r.id == "trunk:local" || k == ADMIN_SPACE;
+                assert_ne!(k.starts_with("fleet-a/"), bare, "{}: {k}", r.id);
+            }
+        }
+    }
+
     /// Two faces naming one far principal (link.v1 §2.4, 0.7, F-125): each
     /// face has its own plan, both plans' denies go into the far
     /// principal's one policy, and the plan carries the linter's warning,
@@ -7326,6 +7374,7 @@ link_bps     = 2400
             link::Code::TrunkFaces,
             link::Code::TrunkOnFace,
             link::Code::TrunkUnderDeny,
+            link::Code::LocalInZk2,
         ] {
             assert_ne!(link_says(code), linter, "{code}");
         }

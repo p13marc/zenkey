@@ -2269,6 +2269,125 @@
       ],
       "note": "`refuse_calls` and `refuse_calls_out` each with an entry whose first chunk is no interface id: `bad_value` at each (§2.1). Case 99, a key added",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nrefuse_calls     = [\"Radio/reset\"]\nrefuse_calls_out = [\"Radio/reset\"]\n"
+    },
+    {
+      "note": "a face's `local`, a `deny` and a `limit`: no finding (§2.1, §2.24). Case 70, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60 }] }\n",
+      "expect": []
+    },
+    {
+      "note": "a `local` of no `deny` and no `limit`: `bad_value` at `local`; a key it does not know, `unknown_field` at `local.slow` (§2.1). Case 70, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { slow = [\"camera/**\"] }\n",
+      "expect": [
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local"
+        },
+        {
+          "code": "unknown_field",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.slow"
+        }
+      ]
+    },
+    {
+      "note": "a `local.deny` with a key expression repeated, and a `local.limit` on a wildcard, which would share one timer among the keys it covers: `bad_value` at each, once (§2.1, §2.24). Case 70, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\", \"camera/**\"], limit = [{ key = \"site/*\", interval_s = 60 }] }\n",
+      "expect": [
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.deny"
+        },
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.limit"
+        }
+      ]
+    },
+    {
+      "note": "an empty `local.deny`, and `local.limit` entries of an `interval_s` of 0 and of a key too many: `bad_value` at each, once (§2.1). Case 70, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [], limit = [{ key = \"site/log\", interval_s = 0 }, { key = \"site/map\", interval_s = 60, freq = 1 }] }\n",
+      "expect": [
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.deny"
+        },
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.limit"
+        }
+      ]
+    },
+    {
+      "note": "local keys that can be zk2's: `local_in_zk2` at each of `zk2/lab/**`, `*/status`, `**/log`, whose `**` stands for `zk2` too, `zk$*/x` and `zk2/log`; `zk1/**`, `a/zk2/**` and `@site/**` are none of zk2's (§2.24). Case 70, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"zk2/lab/**\", \"*/status\", \"**/log\", \"zk$*/x\", \"zk1/**\", \"a/zk2/**\", \"@site/**\"], limit = [{ key = \"zk2/log\", interval_s = 60 }] }\n",
+      "expect": [
+        {
+          "code": "local_in_zk2",
+          "severity": "error",
+          "face": "radio",
+          "at": "**/log"
+        },
+        {
+          "code": "local_in_zk2",
+          "severity": "error",
+          "face": "radio",
+          "at": "*/status"
+        },
+        {
+          "code": "local_in_zk2",
+          "severity": "error",
+          "face": "radio",
+          "at": "zk$*/x"
+        },
+        {
+          "code": "local_in_zk2",
+          "severity": "error",
+          "face": "radio",
+          "at": "zk2/lab/**"
+        },
+        {
+          "code": "local_in_zk2",
+          "severity": "error",
+          "face": "radio",
+          "at": "zk2/log"
+        }
+      ]
+    },
+    {
+      "note": "a `local.deny` of a string that is no key expression, `camera//front`: `bad_value` (§2.1). Case 70, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera//front\"] }\n",
+      "expect": [
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.deny"
+        }
+      ]
+    },
+    {
+      "expect": [
+        {
+          "code": "unknown_field",
+          "severity": "error",
+          "face": "radio",
+          "at": "local"
+        }
+      ],
+      "note": "a link.v1 policy knows no `local`: `unknown_field` (§2.1). Case 2, the key added",
+      "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"client\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\nlocal = { deny = [\"camera/**\"] }\n"
     }
   ],
   "description": "link.v2's linter (v2.md §2.1, §2.4, §2.10, §2.11, §2.16), a face's `frames`, `events` and `horizon_s` among it. Each case is a face policy, `policy`, and `expect`, every finding of it, sorted by face (none first), `at`, then `code`, as link.v1's lints.json writes them. A policy with no `profile` is link.v1's, read finding for finding as link.v1 §2.1 says. A device face (§2.5) is `attach = \"device\"` with `devices`. A case may carry link.v1's `block`, read as link.v1's lints.json reads it, `zk_not_denied` on a device face read as §2.15 says. The device cases, from case 40, and the `events` cases, from case 63, were written by reading the text, not derived by the reference. A case may give a deployment and its windows as link.v1's lints.json does (`implements`, `contracts` or `interfaces`, `windows`): the plan is derived, and `window_under_outage` reads §2.11's floor. `clocks_agree` (§2.22): the cases from 78 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. A boolean draws no finding, on any face; any other value is `bad_value` at `clocks_agree`; a link.v1 policy knows no such key, `unknown_field`. `refuse_calls` (§2.1, §2.9): the cases from 88 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.35, not derived by the reference. `\"all\"` and a non-empty array of entries `<iface>/<path>` draw no finding of the policy's, on any face; any other value is `bad_value` at `refuse_calls`, reported once; a link.v1 policy knows no such key, `unknown_field`. Routers across a face (§2.1, §2.5, §2.23): the cases from 101 on are each an earlier case, named in its note, with keys changed, written by reading link.v2 0.38, not derived by the reference. `region` may be an array on a `south-region` face; `attach` takes `\"north-region\"`, and `\"router\"` in a policy with a `[trunk]`; a `[trunk]` is read key by key as a face's `select`, and draws `trunk_on_face` and `trunk_faces`; a link.v1 policy knows none of it."
