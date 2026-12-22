@@ -5923,6 +5923,21 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                   ["bad_value local.deny", "bad_value local.limit"],
                   ["local_in_zk2 **/log", "local_in_zk2 */status", "local_in_zk2 zk$*/x", "local_in_zk2 zk2/lab/**",
                    "local_in_zk2 zk2/log"], ["bad_value local.deny"], ["unknown_field local"]]]))
+    # link.v2 0.45 (#1269): a check reads the router's region and a gateway
+    # no face plans. The comparison is with a router's file: no fixture, and
+    # zk2py compares none.
+    out.append(("link.v2 0.45 (#1269): §2.15's comparison reads region_name and gateway whatever the plan holds; §2.5 "
+                "sends its reader there; the router's id and its link weights are what no check reads",
+                [l2_at is not None and _at_least(l2_at.group(1), "0.45")]
+                + missing(l2, "A check reads the near router's own name (§2.15).",
+                          "A tool MUST report a router whose configuration names no region, or another one, where the "
+                          "plan names its region.",
+                          "A tool MUST report a `gateway.south` that is not the plan's, and one in the configuration "
+                          "of a router whose plan has none.",
+                          "- **What no check reads:** a router's `id`, and its link weights (§2.18).")
+                + missing(llog, "## link.v2 0.45 — 2026-12-22: §2.5, §2.15: a check reads the router's region and an "
+                                "unplanned gateway (#1269)"),
+                [True]))
     # link.v2 0.39 (#1193): `zk` by its widest spelling on every face but a
     # device face, and two things a generator does not plan (§2.18).
     def zk_keys(cases: list[dict[str, Any]]) -> dict[str, int]:

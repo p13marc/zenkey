@@ -7,6 +7,29 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.45 — 2026-12-22: §2.5, §2.15: a check reads the router's region and an unplanned gateway (#1269)
+
+A `north-region` face's pair is the near router's `region_name` and the
+far router's `gateway.south`. No check read the first, and the second was
+read only where the plan has a gateway. A router that lost its name in a
+hand merge passed. Its far router then took it for one of its own region,
+and each side learned of every router of the other's.
+
+- **§2.15:** a tool MUST report a `region_name` that is not the plan's,
+  and a `gateway.south` in the file of a router whose plan has none.
+- **Not a finding:** a region name the plan does not state, and a list
+  that spells `auto` out.
+- **Still read by no check:** the router's `id`, its link weights, and a
+  `gateway` with no `south`. None of them says how a far router is held.
+
+- **§2.5, corrected:** "no link state crosses the bearer" between two
+  regions was wrong. The far router takes part in the region it holds
+  south, so that region's link state crosses. Its own region's does not.
+  Scenario §8 finds a router of each side on the link, or not.
+
+`scenarios-v2.md` §8 runs a router that lost its name. No fixture changed:
+the comparison is with a router's file.
+
 ## link.v2 0.44 — 2026-12-22: §2.1, §2.24: a face states the deployment's own keys (`local`, #1275)
 
 A router at a billed face carries keys that are not zk2's. A deployment

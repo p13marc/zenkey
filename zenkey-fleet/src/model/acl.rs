@@ -3378,8 +3378,9 @@ pub fn to_json5(plan: &AclPlan) -> String {
         let _ = writeln!(
             out,
             "// This router is in a region its far router holds south (link.v2 §2.5): the far\n\
-             // router's gateway.south lists the name, and sends this router's region no key\n\
-             // names. Every router of this side that is linked to this one names the region too.\n\
+             // router's gateway.south lists the name, and keeps its own side's other routers out\n\
+             // of this one's graph. Every router of this side that is linked to this one names\n\
+             // the region too.\n\
              region_name: {},",
             js(region)
         );
@@ -3652,16 +3653,64 @@ fn planned_rule_shape(r: &AclRule) -> String {
     rule_shape(r.permission.as_str(), Some(&flows), &messages, &r.key_exprs)
 }
 
-/// A `gateway.south` list in comparable form: per subregion, its filters'
-/// (modes, region names).
-type South = Vec<Vec<(BTreeSet<String>, BTreeSet<String>)>>;
+/// A `gateway.south` list in comparable form, in its own order: per
+/// subregion its filters, `None` for one that states none, which matches
+/// every link.
+type South = Vec<Option<Vec<SouthFilter>>>;
 
-/// The south subregions a `gateway` value carries, as filters of modes and
-/// region names; `None` for the `auto` preset or anything else.
+/// One filter of a south subregion: its modes and region names, and what
+/// else it states, which no plan does.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct SouthFilter {
+    modes: BTreeSet<String>,
+    region_names: BTreeSet<String>,
+    /// `interfaces`, `zids` and a true `negated`, as written.
+    beside: BTreeMap<String, String>,
+}
+
+impl std::fmt::Display for SouthFilter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "modes {:?} region_names {:?}",
+            self.modes, self.region_names
+        )?;
+        for (k, v) in &self.beside {
+            write!(f, " {k} {v}")?;
+        }
+        Ok(())
+    }
+}
+
+/// A south list in words, for a finding.
+fn south_says(south: &South) -> String {
+    let one = |s: &Option<Vec<SouthFilter>>| match s {
+        None => "every link".to_owned(),
+        Some(filters) if filters.is_empty() => "no link".to_owned(),
+        Some(filters) => filters
+            .iter()
+            .map(SouthFilter::to_string)
+            .collect::<Vec<_>>()
+            .join(" | "),
+    };
+    south.iter().map(one).collect::<Vec<_>>().join("; ")
+}
+
+/// The south list zenoh's `auto` preset stands for in a router: its own
+/// peers and clients, the subregion [`face_gateway`] writes first.
+fn auto_south() -> South {
+    vec![Some(vec![SouthFilter {
+        modes: set(["peer", "client"]),
+        ..SouthFilter::default()
+    }])]
+}
+
+/// The south subregions a `gateway` value carries; `None` for the `auto`
+/// preset or anything else.
 fn observed_south(gateway: Option<&serde_json::Value>) -> Option<South> {
     let south = gateway?.get("south")?.as_array()?;
-    let strings = |v: Option<&serde_json::Value>| -> BTreeSet<String> {
-        v.and_then(|v| v.as_array())
+    let strings = |v: &serde_json::Value| -> BTreeSet<String> {
+        v.as_array()
             .map(|a| {
                 a.iter()
                     .filter_map(|s| s.as_str().map(str::to_owned))
@@ -3669,18 +3718,28 @@ fn observed_south(gateway: Option<&serde_json::Value>) -> Option<South> {
             })
             .unwrap_or_default()
     };
+    let filter = |f: &serde_json::Value| {
+        let mut out = SouthFilter::default();
+        for (k, v) in f.as_object().into_iter().flatten() {
+            match k.as_str() {
+                "modes" => out.modes = strings(v),
+                "region_names" => out.region_names = strings(v),
+                // zenoh's defaults, which its loader writes out.
+                _ if v.is_null() || v == false => {}
+                _ => {
+                    out.beside.insert(k.clone(), v.to_string());
+                }
+            }
+        }
+        out
+    };
     Some(
         south
             .iter()
             .map(|s| {
                 s.get("filters")
                     .and_then(|f| f.as_array())
-                    .map(|fs| {
-                        fs.iter()
-                            .map(|f| (strings(f.get("modes")), strings(f.get("region_names"))))
-                            .collect()
-                    })
-                    .unwrap_or_default()
+                    .map(|fs| fs.iter().map(filter).collect())
             })
             .collect(),
     )
@@ -3730,7 +3789,8 @@ fn downsampling_shape(
 
 /// A router's configuration, the observed side of a check (§11.3,
 /// `link.v1` §2.15, `link.v2` §2.19): its `access_control`, `downsampling`
-/// and `gateway` blocks as zenoh's own loader parsed them, or as data under
+/// and `gateway` blocks and its `region_name` as zenoh's own loader parsed
+/// them, or as data under
 /// a binding whose zenoh is not stock ([`RouterConfig::read_data`]), and
 /// the transport keys the file states, by zenoh's configuration key. What
 /// the router runs is not on the bus, so this is the file somebody says it
@@ -3741,6 +3801,9 @@ pub struct RouterConfig {
     /// Empty when the configuration has none.
     pub downsampling: Vec<DownsamplingDoc>,
     pub gateway: Option<serde_json::Value>,
+    /// Its `region_name`, the region the router says it is in (`link.v2`
+    /// §2.5, §2.15). `None` where the file names none.
+    pub region_name: Option<String>,
     /// The keys it states (`link::StatedTransport::read` over the file's
     /// own JSON tree): a key it omits runs at the binding's default, and so
     /// does a `null` `routing/interests/timeout`, which zenoh fills with
@@ -3781,6 +3844,10 @@ impl RouterConfig {
             .get_json("gateway")
             .ok()
             .and_then(|g| serde_json::from_str(&g).ok());
+        let region_name = config
+            .get_json("region_name")
+            .ok()
+            .and_then(|r| serde_json::from_str(&r).ok());
         let mut transport = link::StatedTransport::read(stated);
         for (path, value) in &mut transport.0 {
             if let Some(runs) = config
@@ -3795,6 +3862,7 @@ impl RouterConfig {
             acl,
             downsampling,
             gateway,
+            region_name,
             transport,
             read: ConfigRead::Zenoh,
         })
@@ -4127,45 +4195,58 @@ pub fn check_acl(plan: &AclPlan, config: &RouterConfig, against: &str) -> AclChe
         }
     }
 
+    let seen = observed_south(gateway);
     if let Some(gw) = &plan.gateway {
         let planned: South = gw
             .south
             .iter()
             .map(|s| {
-                s.filters
-                    .iter()
-                    .map(|f| {
-                        (
-                            set(f.modes.iter().map(String::as_str)),
-                            set(f.region_names.iter().map(String::as_str)),
-                        )
-                    })
-                    .collect()
+                let filters = s.filters.iter().map(|f| SouthFilter {
+                    modes: set(f.modes.iter().map(String::as_str)),
+                    region_names: set(f.region_names.iter().map(String::as_str)),
+                    ..SouthFilter::default()
+                });
+                Some(filters.collect())
             })
             .collect();
-        let seen = observed_south(gateway);
         if seen.as_ref() != Some(&planned) {
-            let show = |v: &South| {
-                v.iter()
-                    .map(|s| {
-                        s.iter()
-                            .map(|(m, r)| format!("modes {m:?} region_names {r:?}"))
-                            .collect::<Vec<_>>()
-                            .join(" | ")
-                    })
-                    .collect::<Vec<_>>()
-                    .join("; ")
-            };
             finding(
                 AclFindingKind::GatewayDiffers,
                 "gateway.south",
-                Some(show(&planned)),
+                Some(south_says(&planned)),
                 Some(seen.as_ref().map_or_else(
                     || "the `auto` preset, or no gateway: a far router there is linked router to router (§8.5)".to_owned(),
-                    show,
+                    south_says,
                 )),
             );
         }
+    } else if plan.transport.is_some()
+        && let Some(seen) = seen.filter(|s| *s != auto_south())
+    {
+        // A link.v2 policy that places no far router south (link.v2 §2.15).
+        // Each states its `transport`: one that does not is refused
+        // (`transport_missing`), and link.v1's plan has none.
+        finding(
+            AclFindingKind::GatewayDiffers,
+            "gateway.south",
+            Some("no gateway, or the `auto` preset: no face places a far router south".to_owned()),
+            Some(south_says(&seen)),
+        );
+    }
+
+    // The near router's own region, where its far router holds it south
+    // (link.v2 §2.5, §2.15): without its name the far router's
+    // `gateway.south` matches it nowhere, and holds it for one of its own
+    // region. A name no face states is the deployment's.
+    if let Some(region) = &plan.region_name
+        && config.region_name.as_ref() != Some(region)
+    {
+        finding(
+            AclFindingKind::RegionNameDiffers,
+            "region_name",
+            Some(region.clone()),
+            config.region_name.clone(),
+        );
     }
 
     // The faces' downsampling (link.v1 §2.8), item by item, keyed by id.
@@ -4280,6 +4361,8 @@ pub fn check_acl(plan: &AclPlan, config: &RouterConfig, against: &str) -> AclChe
                 },
                 if plan.gateway.is_some() {
                     ", the far region south"
+                } else if plan.region_name.is_some() {
+                    ", the router's region named"
                 } else {
                     ""
                 }
@@ -4839,6 +4922,7 @@ mod tests {
             acl: acl.clone(),
             downsampling: ds.to_vec(),
             gateway: gw.cloned(),
+            region_name: None,
             transport: link::StatedTransport::default(),
             read: ConfigRead::Zenoh,
         }
@@ -4946,6 +5030,7 @@ mod tests {
                 observed_south(data.gateway.as_ref()),
                 observed_south(zenoh.gateway.as_ref())
             );
+            assert_eq!(data.region_name, zenoh.region_name);
             assert_eq!(data.transport, zenoh.transport);
             assert_eq!(
                 (zenoh.read, data.read),
@@ -4962,6 +5047,110 @@ mod tests {
         assert_eq!(none.acl, zenoh.acl);
         assert!(!none.acl.enabled && none.acl.default_permission == "deny");
         assert!(none.downsampling.is_empty() && none.gateway.is_none());
+    }
+
+    /// `link.v2` §2.15 (#1269): a check reads a router's region name and its
+    /// gateway whatever the plan holds of either. Through both readers.
+    #[test]
+    fn a_check_reads_the_region_and_a_gateway_no_face_plans() {
+        let rf = std::fs::read_to_string(examples().join("link/media/rf.face.toml")).unwrap();
+        let attached = |attach: &str| {
+            let text: String = rf
+                .lines()
+                .filter(|l| !l.trim_start().starts_with("region "))
+                .map(|l| {
+                    if l.trim_start().starts_with("attach ") {
+                        format!("{attach}\n")
+                    } else {
+                        format!("{l}\n")
+                    }
+                })
+                .collect();
+            let plan = radio_plan(AclPermission::Allow, &text, "");
+            assert!(plan.refusals.is_empty(), "{:?}", plan.refusals);
+            plan
+        };
+        let found = |plan: &AclPlan, text: &str| {
+            let text = format!("{{\n{text}}}");
+            let zenoh = RouterConfig::from_json5(&text).unwrap();
+            let tree = RouterConfig::stated_tree(&text, ConfigDialect::Json5).unwrap();
+            let data = RouterConfig::read_data(&tree, plan.binding.unwrap()).unwrap();
+            let [a, b] = [zenoh, data].map(|c| check_acl(plan, &c, "N.json5").findings);
+            assert_eq!(a, b, "both readers: {text}");
+            a.into_iter()
+                .map(|f| (f.kind, f.planned.unwrap_or_default(), f.observed))
+                .collect::<Vec<_>>()
+        };
+
+        // A router its far router holds south: its name is the plan's.
+        let north = attached("attach = \"north-region\"\nregion = \"vehicle\"");
+        let block = to_json5(&north);
+        assert_eq!(found(&north, &block), []);
+        let line = "region_name: \"vehicle\",\n";
+        assert!(block.contains(line), "{block}");
+        for (now, observed) in [
+            ("", None),
+            ("region_name: \"vehicule\",\n", Some("vehicule".to_owned())),
+        ] {
+            assert_eq!(
+                found(&north, &block.replace(line, now)),
+                [(
+                    AclFindingKind::RegionNameDiffers,
+                    "vehicle".to_owned(),
+                    observed
+                )]
+            );
+        }
+
+        // A face that places no far router south: a name is the
+        // deployment's, `auto` spelled out is `auto`, and a south region is
+        // one the plan does not hold.
+        let client = attached("attach = \"client\"");
+        let block = to_json5(&client);
+        let own = "{ filters: [{ modes: [\"client\", \"peer\"] }] }";
+        for beside in [
+            String::new(),
+            "region_name: \"vehicle\",\n".to_owned(),
+            "gateway: { south: \"auto\" },\n".to_owned(),
+            format!("gateway: {{ south: [{own}] }},\n"),
+        ] {
+            assert_eq!(found(&client, &format!("{block}{beside}")), [], "{beside}");
+        }
+        for (south, says) in [
+            (
+                format!("{own}, {{ filters: [{{ region_names: [\"ground\"] }}] }}"),
+                "region_names {\"ground\"}",
+            ),
+            (
+                "{ filters: [{ modes: [\"client\", \"peer\"], interfaces: [\"eth0\"] }] }"
+                    .to_owned(),
+                "interfaces [\"eth0\"]",
+            ),
+            ("{}".to_owned(), "every link"),
+        ] {
+            let got = found(
+                &client,
+                &format!("{block}gateway: {{ south: [{south}] }},\n"),
+            );
+            let [(AclFindingKind::GatewayDiffers, _, Some(seen))] = &got[..] else {
+                panic!("{south}: {got:?}");
+            };
+            assert!(seen.contains(says), "{south}: {seen}");
+        }
+
+        // A face that does: a filter of the plan's with something beside is
+        // not the plan's.
+        let south = attached("attach = \"south-region\"\nregion = \"ground\"");
+        let block = to_json5(&south);
+        assert_eq!(found(&south, &block), []);
+        let filter = "{ region_names: [\"ground\"] }";
+        assert!(block.contains(filter), "{block}");
+        let negated = block.replace(filter, "{ region_names: [\"ground\"], negated: true }");
+        let got = found(&south, &negated);
+        let [(AclFindingKind::GatewayDiffers, _, Some(seen))] = &got[..] else {
+            panic!("{got:?}");
+        };
+        assert!(seen.contains("negated true"), "{seen}");
     }
 
     /// Read as data (#1044), each link protocol is the binding's
@@ -5014,11 +5203,13 @@ mod tests {
             "downsampling": [{ "id": "radio", "messages": ["push"],
                                "rules": [{ "key_expr": "zk2/a", "freq": 1 }] }],
             "gateway": { "south": [{ "filters": [{ "modes": ["satellite"] }] }] },
+            "region_name": "",
         });
         // The block refused for the stray field reads none of its lists.
         let err = RouterConfig::read_data(&broken, link::Binding::Zm1_10_2R1).unwrap_err();
-        assert!(err.contains("3 key(s)"), "{err}");
+        assert!(err.contains("4 key(s)"), "{err}");
         for at in [
+            "region_name: a region name is 1 to 32 bytes",
             "access_control: unknown field `default_permision`",
             "downsampling[0] (id \"radio\"): unknown variant `push`",
             "gateway.south[0].filters[0]: unknown variant `satellite`",
@@ -5032,6 +5223,7 @@ mod tests {
             .remove("default_permision");
         acl.as_object_mut().unwrap().remove("downsampling");
         acl.as_object_mut().unwrap().remove("gateway");
+        acl.as_object_mut().unwrap().remove("region_name");
         let err = RouterConfig::read_data(&acl, link::Binding::Zm1_10_2R1).unwrap_err();
         for at in [
             "access_control.rules[1] (id \"zk\"): missing field `permission`",
