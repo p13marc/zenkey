@@ -7,6 +7,27 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.44 — 2026-12-22: §2.1, §2.24: a face states the deployment's own keys (`local`, #1275)
+
+A router at a billed face carries keys that are not zk2's. A deployment
+that denied or slowed them wrote its rules into the router's file beside
+the generated block. The check then reported each as one the plan does not
+hold, so no real deployment's router was clean, and a trunk did not mirror
+them: their names crossed the face.
+
+- **§2.24, `[face.<name>.local]`:** `deny`, key expressions denied both
+  ways, one deny `local` in the plan; and `limit`, concrete keys slowed
+  toward the far side, a downsampling item of their own, `limits`.
+- **Outside zk2, and never namespaced.** A key that can be zk2's is
+  `local_in_zk2`, by the linter, and by the generator under the
+  deployment's namespace.
+- **Not chosen: a wildcard in `limit`.** zenoh gives a rule one timer, so
+  one put would cross among all the keys it covers.
+
+`v2/lints.json` holds 163 cases, 7 new (156 to 162). `v2/plan.json` holds
+94, 3 new (91 to 93). A policy with no `local` plans as before.
+`scenarios-v2.md` §9 runs the keys over a face.
+
 ## link.v2 0.43 — 2026-12-22: §2.6, §2.9: `adv` by its widest spelling, and the calls a face refuses to send (#1268, #1273)
 
 **§2.6, `adv` as `**/@adv/**`** (#1268). 0.39 widened `zk`, so that a

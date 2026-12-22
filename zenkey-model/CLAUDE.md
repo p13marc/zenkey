@@ -964,6 +964,15 @@ reads, every refusal; every accepted read writes back).
   that leave, `calls_out` on `egress`; `calls_named` reads its entries over
   every interface `Deployment` holds, so a caller must give it the far
   side's (`zenkey-fleet`'s `plan_faces` adds those an entry names).
+- **A face's local keys** (#1275; `link.v2` 0.44 §2.24). `link::Local`,
+  read by `parse_local`, is the deployment's own keys: `plan_face` pushes
+  the deny `LOCAL` after `admin` and fills `FacePlan::limits`, an item of
+  its own, since each rule keeps its own interval. **Never namespaced**, as
+  the admin deny: whoever writes a block tells `local` by its id, as
+  `zenkey-fleet`'s `face_rule` does. `may_be_zk2` reads chunk for chunk, by
+  zenoh's own `intersects`, and `**` counts as `zk2`. `v2/lints.json`
+  156–162, `v2/plan.json` 91–93, and
+  `zenkey-fleet/tests/link_face.rs::v2_s9_the_deployments_own_keys`.
 - **A late delivery across a face** (#1213; `link.v2` 0.33 §2.22,
   `freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5). `link::Face`,
   `FarSide` and `FacePlan` carry `clocks_agree` (a link.v2 face's

@@ -152,7 +152,7 @@ DEFAULTS = {
 }
 FACE_KEYS = ("far", "attach", "region", "select", "class", "expose", "interval_s", "max_outage_s", "link_bps",
              "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "owners",
-             "opens", "clocks_agree", "refuse_calls", "refuse_calls_out")
+             "opens", "clocks_agree", "refuse_calls", "refuse_calls_out", "local")
 #: §2.1 (0.15): ``opens``'s two values, and its default.
 OPENS = ("far", "near")
 #: §2.1 (0.3): an entry of ``frames``'s own keys.
@@ -206,6 +206,10 @@ class FaceV2:
     owners: list[str] | None = None
     #: §2.1 (0.43): the same value, for the calls that leave over the face.
     refuse_calls_out: Any = None
+    #: §2.1, §2.24 (0.44): the deployment's own keys: ``{"deny": [..],
+    #: "limit": {key: interval_s}}``, each sorted by its bytes; None where
+    #: the face states none.
+    local: dict[str, Any] | None = None
 
 
 @dataclass
@@ -522,6 +526,7 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     for at in ("refuse_calls", "refuse_calls_out"):
         if at in body and not _refuse_calls_ok(body[at]):
             bad(at)
+    local = _local(body["local"], bad) if "local" in body else None
     protocols: list[str] | None = None
     if "select" not in body:
         bad("select", "missing_field")
@@ -611,7 +616,62 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     return FaceV2(f, loss, body["arq"], rt, frames, horizon, list(devices) if attach == "device" else None,
                   events, opens, clocks_agree, refuse_calls, "clocks_agree" in body,
                   sorted(owners, key=link._bytes) if attach == "south-region" and "owners" in body else None,
-                  refuse_calls_out=refuse_calls_out), protocols
+                  refuse_calls_out=refuse_calls_out, local=local), protocols
+
+
+def may_be_zk2(key: str, namespace: str = "") -> bool:
+    """§2.24 (0.44): "A local key is outside zk2: no key it matches begins
+    with zk2, or with the namespace and then zk2." Chunk for chunk, a chunk
+    of the key expression meeting its like, `**` standing for any."""
+    chunks = key.split("/")
+    prefix = [c for c in namespace.split("/") if c] + ["zk2"]
+    for i, want in enumerate(prefix):
+        if i >= len(chunks):
+            return False
+        if chunks[i] == "**":
+            return True
+        if not link._keyexpr(chunks[i]).intersects(link._keyexpr(want)):
+            return False
+    return True
+
+
+def _local(v: Any, bad: Any) -> dict[str, Any] | None:
+    """§2.1 (0.44): "local is a table of deny, limit or both. deny is a
+    non-empty array of key expressions, none repeated. limit is a non-empty
+    array of tables {key, interval_s}: a concrete key, none repeated, and an
+    integer from 1 to 2^32−1. Any other value is bad_value, at local,
+    local.deny or local.limit, and any other key unknown_field at
+    local.<key>"; §2.24: a key that can be zk2's is ``local_in_zk2`` at the
+    key."""
+    if type(v) is not dict:
+        bad("local")
+        return None
+    for k in v:
+        if k not in ("deny", "limit"):
+            bad(f"local.{k}", "unknown_field")
+    if not {"deny", "limit"} & set(v):
+        bad("local")
+    is_ke = lambda k: type(k) is str and link._keyexpr(k) is not None  # noqa: E731
+    out: dict[str, Any] = {"deny": [], "limit": {}}
+    if "deny" in v:
+        d = v["deny"]
+        if type(d) is not list or not d or not all(map(is_ke, d)) or len(set(d)) != len(d):
+            bad("local.deny")
+        else:
+            out["deny"] = sorted(d, key=link._bytes)
+    if "limit" in v:
+        m = v["limit"]
+        if type(m) is not list or not m or not all(
+                type(e) is dict and set(e) == {"key", "interval_s"} and is_ke(e["key"]) and "*" not in e["key"]
+                and type(e["interval_s"]) is int and 1 <= e["interval_s"] <= 2**32 - 1 for e in m) \
+                or len({e["key"] for e in m}) != len(m):
+            bad("local.limit")
+        else:
+            out["limit"] = {e["key"]: e["interval_s"] for e in sorted(m, key=lambda e: link._bytes(e["key"]))}
+    for k in sorted({*out["deny"], *out["limit"]}, key=link._bytes):
+        if may_be_zk2(k):
+            bad(k, "local_in_zk2")
+    return out
 
 
 def _refuse_calls_ok(v: Any) -> bool:
@@ -1072,7 +1132,7 @@ def _catalog(doc: Any) -> Any:
 
 def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[str, Any],
          catalog_doc: Any = None, users: list[str] | None = None, owner_heartbeats: Any = None,
-         default_permission: str | None = None) -> dict[str, Any]:
+         default_permission: str | None = None, namespace: str = "") -> dict[str, Any]:
     """``plan.json``'s ``expect``: the binding, the catalog id, the transport
     (None for a ``link.v1`` policy) and each face's plan, a link.v2 face's
     with its ``reply_timeout_ms`` and, with ``frames``, its listed frames; or
@@ -1112,6 +1172,13 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
                 if i == "archive.v1" or (i in interfaces and any({"redundancy.v1", "redundancy.v2"} & set(u)
                                                                  for u in link.uses_of(interfaces[i]))):
                     errors.append(link.finding("presence_required", f.face.name, i))
+    if namespace.strip("/"):
+        # §2.24 (0.44): "The policy does not state the namespace, so the
+        # generator holds each local key against it too."
+        for f in policy.faces:
+            errors += [link.finding("local_in_zk2", f.face.name, k)
+                       for k in sorted({*f.local["deny"], *f.local["limit"]} if f.local else [], key=link._bytes)
+                       if may_be_zk2(k, namespace)]
     if errors:
         # §2.3 (0.6, F-468): "A refusal lists the deployment's errors alone,
         # as link.v1 §2.3 says: no warning of the policy's or the plan's
@@ -1140,6 +1207,18 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
     for f, rd in zip(policy.faces, readings):
         fp = link.plan_face(v1, f.face, implements, interfaces, rd)
         fp["reply_timeout_ms"] = f.reply_timeout_ms
+        if f.local and f.local["deny"]:
+            # §2.24 (0.44): "one deny local, after admin: the nine messages on
+            # both flows, on the keys as stated, sorted by their bytes".
+            i = next(n for n, d in enumerate(fp["deny"]) if d["id"] == "admin")
+            fp["deny"].insert(i + 1, {**fp["deny"][i], "id": "local", "key_exprs": list(f.local["deny"])})
+        if f.local and f.local["limit"]:
+            # "one downsampling item <face>:local, beside the face's own: put
+            # on egress over the face's link protocols, one rule for each
+            # key, sorted, at 1/interval_s Hz".
+            fp["limits"] = {"id": f"{f.face.name}:local", "link_protocols": list(f.face.link_protocols),
+                            "flows": ["egress"], "messages": ["put"],
+                            "rules": [{"key_expr": k, "freq": 1 / n} for k, n in f.local["limit"].items()]}
         if f.clocks_agree:
             # §2.3 (0.33): "A face's clocks_agree: true where the policy
             # states it true. It is absent otherwise, for a face that states

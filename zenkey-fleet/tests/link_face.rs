@@ -3788,6 +3788,92 @@ async fn v2_s6_a_face_keeps_a_call_home() {
     }
 }
 
+/// link.v2 scenarios §9 (§2.24, 0.44, #1275): the deployment's own keys on
+/// a face under `allow`. A denied key crosses in neither direction, a
+/// limited one once in its interval, another as before, and the router
+/// that runs the block checks clean against the policy that states them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn v2_s9_the_deployments_own_keys() {
+    let stating = V2_POLICY.replace(
+        "reply_timeout_ms = 1000\n",
+        "reply_timeout_ms = 1000\nlocal = { deny = [\"camera/**\"], \
+         limit = [{ key = \"site/log\", interval_s = 60 }] }\n",
+    );
+    assert_ne!(stating, V2_POLICY);
+    let planned = plan_with(&stating, &contracts(), AclPermission::Allow);
+    let control = plan_with(V2_POLICY, &contracts(), AclPermission::Allow);
+
+    // §2.15's comparison: clean against the policy that states them, and
+    // each reported against the one that does not.
+    let clean = check_against(&planned, &planned, &stating, None);
+    assert!(clean.findings.is_empty(), "{:?}", clean.findings);
+    assert!(
+        clean.comparison.findings.is_empty(),
+        "{:?}",
+        clean.comparison.findings
+    );
+    let unstated: Vec<AclFindingKind> = check_against(&planned, &control, V2_POLICY, None)
+        .comparison
+        .findings
+        .iter()
+        .map(|f| f.kind)
+        .collect();
+    assert!(
+        unstated.contains(&AclFindingKind::RuleExtra),
+        "{unstated:?}"
+    );
+    assert!(
+        unstated.contains(&AclFindingKind::DownsamplingExtra),
+        "{unstated:?}"
+    );
+
+    for (p, name, states) in [
+        (&control, "v2-s9-control", false),
+        (&planned, "v2-s9", true),
+    ] {
+        let (n, _) = v2_near(&acl_plan_json5(p), name, None).await;
+        let t = tap(&n.face, &format!("{name}-tap.sock")).await;
+        let f = client(&t.endpoint(), "ground").await;
+        let l = client(&n.tcp, "local").await;
+        let at_f = subscribed(&f, vec!["**".to_owned()]).await;
+        let at_l = subscribed(&l, vec!["camera/**".to_owned(), "site/**".to_owned()]).await;
+        // Both subscriptions are routed once a key of neither family
+        // crosses each way.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while at_f.seen.puts("site/ready") == 0 || at_l.seen.puts("site/back") == 0 {
+            assert!(Instant::now() < deadline, "{name}: the face carries puts");
+            l.put("site/ready", "1").await.unwrap();
+            f.put("site/back", "1").await.unwrap();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        at_f.seen.clear();
+        at_l.seen.clear();
+        for i in 0..10 {
+            for key in ["camera/front", "site/log", "site/map"] {
+                l.put(key, format!("{i}")).await.unwrap();
+            }
+            f.put("camera/pan", format!("{i}")).await.unwrap();
+            f.put("site/ack", format!("{i}")).await.unwrap();
+        }
+        let done = Instant::now() + Duration::from_secs(5);
+        while at_f.seen.puts("site/map") < 10 || at_l.seen.puts("site/ack") < 10 {
+            assert!(Instant::now() < done, "{name}: the other keys cross");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(SILENCE).await;
+        let (camera, log) = if states { (0, 1) } else { (10, 10) };
+        assert_eq!(at_f.seen.puts("camera/front"), camera, "{name}: denied out");
+        assert_eq!(at_l.seen.puts("camera/pan"), camera, "{name}: denied in");
+        assert_eq!(at_f.seen.puts("site/log"), log, "{name}: limited");
+        assert_eq!(at_f.seen.puts("site/map"), 10, "{name}: left alone");
+        assert_eq!(
+            t.carried(1, "camera/front") > 0,
+            !states,
+            "{name}: whether a denied key's name crossed the face"
+        );
+    }
+}
+
 // ── link.v2 scenarios §7, §8: routers across a face (§2.5, §2.23) ────────
 
 /// A tap between a far router and N's face, over unix sockets. It forwards

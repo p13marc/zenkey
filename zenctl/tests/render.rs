@@ -2243,6 +2243,32 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
         ),
         "{t}"
     );
+    // 0.44's local keys, denied and slowed: a line each.
+    assert!(!t.contains("local keys"), "{t}");
+    let face = &mut refusing.faces[0];
+    face.deny.push(zenkey_model::link::Deny {
+        id: zenkey_model::link::LOCAL.into(),
+        flows: vec!["egress", "ingress"],
+        messages: vec!["put"],
+        key_exprs: vec!["camera/**".into(), "site/debug/**".into()],
+    });
+    face.limits = Some(zenkey_model::link::Downsampling {
+        id: "radio:local".into(),
+        link_protocols: vec!["serial".into()],
+        flows: vec!["egress"],
+        messages: vec!["put"],
+        rules: vec![zenkey_model::link::Rule {
+            key_expr: "site/log".into(),
+            freq: 1.0 / 60.0,
+        }],
+    });
+    let t = table(&refusing);
+    for line in [
+        "  local keys denied both ways (link.v2 §2.24): camera/**, site/debug/**\n",
+        "  local keys slowed toward the far side (link.v2 §2.24): site/log once in 60 s\n",
+    ] {
+        assert!(t.contains(line), "{t}");
+    }
     // link.v2 0.38's trunk: a line of the face's section, and the far
     // router's shape in its heading; a face with none says no word of it.
     assert!(!t.contains("trunk"), "{t}");
