@@ -1831,6 +1831,45 @@ async fn call_keeps_a_value_a_refusal_and_an_attributed_silence_apart() {
     );
 }
 
+/// Across a face, `call` says how long it waits where nothing gave it the
+/// face's reply timeout, and after a silence that the call may still run
+/// (#1265): it crossed, and was billed, whether or not a reply is waited
+/// for. A `--timeout` is the user's word, and is not commented.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn call_across_a_face_says_its_wait_and_that_the_call_may_still_run() {
+    let mut bus = Bus::bare(None).await;
+    let frozen = Tc {
+        frozen: true,
+        ..Tc::default()
+    };
+    tc_instance(&mut bus, "h1/tc", Tc::default()).await;
+    tc_instance(&mut bus, "h2/tc", frozen).await;
+    wait_for(&bus, &["h1/tc", "h2/tc"]).await;
+    let contract = scenario_path("tc.v1");
+    let contract = contract.to_str().expect("a UTF-8 path");
+    let call = |owner: &'static str, extra: &[&'static str]| {
+        let mut args = vec!["call", owner, "tc.v1", "diagnostics", "--across-face"];
+        args.extend(["--contracts", contract]);
+        args.extend(extra);
+        args
+    };
+    let waits = "--across-face: a reply is waited for 5s, zenctl's default";
+    let late = "the call may still run there";
+
+    // The contract states no `timeout_ms`, so zenctl's 5 s stands. A reply
+    // ends it, and nothing more is said.
+    let run = bus.zenctl(&call("h1/tc", &[])).await;
+    exits(&run, 0);
+    assert!(run.stderr.contains(waits), "{run}");
+    assert!(!run.stderr.contains(late), "{run}");
+
+    // An owner that takes 4 s is not waited for, and runs it all the same.
+    let run = bus.zenctl(&call("h2/tc", &["--timeout", "1"])).await;
+    exits(&run, 2);
+    assert!(!run.stderr.contains(waits), "{run}");
+    assert!(run.stderr.contains(late), "{run}");
+}
+
 /// #985's C4b to C4d, through `call`: an owner answering in §7.5's forms
 /// (`forms_owner`) is read by each reply's `Encoding` alone (core §5.1,
 /// §5.2; observer §7.3, "A call's forms first"). A value form's record is

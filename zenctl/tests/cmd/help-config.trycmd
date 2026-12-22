@@ -74,7 +74,7 @@ Options:
           Across a face, the config interface (`<name>.v<major>`) among the revisions in hand that use config.v2: the deployment's word for the service's, since no descriptor crosses (config.v2 §2.1)
 
       --face-policy <FILE>
-          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` (#988 L4). A `link.v1` policy is refused, exit 2
+          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` where its own link is on the face (#988 L4, `link.v2` §2.20). A `link.v1` policy is refused, exit 2
 
       --face <NAME>
           The face of --face-policy, by its name (`[face.<name>]`)
@@ -195,7 +195,7 @@ Options:
           Across a face, the config interface (`<name>.v<major>`) among the revisions in hand that use config.v2: the deployment's word for the service's, since no descriptor crosses (config.v2 §2.1)
 
       --face-policy <FILE>
-          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` (#988 L4). A `link.v1` policy is refused, exit 2
+          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` where its own link is on the face (#988 L4, `link.v2` §2.20). A `link.v1` policy is refused, exit 2
 
       --face <NAME>
           The face of --face-policy, by its name (`[face.<name>]`)
@@ -295,7 +295,7 @@ Options:
           Across a face, the config interface (`<name>.v<major>`) among the revisions in hand that use config.v2: the deployment's word for the service's, since no descriptor crosses (config.v2 §2.1)
 
       --face-policy <FILE>
-          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` (#988 L4). A `link.v1` policy is refused, exit 2
+          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` where its own link is on the face (#988 L4, `link.v2` §2.20). A `link.v1` policy is refused, exit 2
 
       --face <NAME>
           The face of --face-policy, by its name (`[face.<name>]`)
@@ -395,7 +395,7 @@ Options:
           Across a face, the config interface (`<name>.v<major>`) among the revisions in hand that use config.v2: the deployment's word for the service's, since no descriptor crosses (config.v2 §2.1)
 
       --face-policy <FILE>
-          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` (#988 L4). A `link.v1` policy is refused, exit 2
+          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` where its own link is on the face (#988 L4, `link.v2` §2.20). A `link.v1` policy is refused, exit 2
 
       --face <NAME>
           The face of --face-policy, by its name (`[face.<name>]`)
@@ -495,7 +495,7 @@ Options:
           Across a face, the config interface (`<name>.v<major>`) among the revisions in hand that use config.v2: the deployment's word for the service's, since no descriptor crosses (config.v2 §2.1)
 
       --face-policy <FILE>
-          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` (#988 L4). A `link.v1` policy is refused, exit 2
+          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` where its own link is on the face (#988 L4, `link.v2` §2.20). A `link.v1` policy is refused, exit 2
 
       --face <NAME>
           The face of --face-policy, by its name (`[face.<name>]`)
@@ -598,7 +598,7 @@ Options:
           Across a face, the config interface (`<name>.v<major>`) among the revisions in hand that use config.v2: the deployment's word for the service's, since no descriptor crosses (config.v2 §2.1)
 
       --face-policy <FILE>
-          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` (#988 L4). A `link.v1` policy is refused, exit 2
+          With --face, the `link.v2` face policy the service sits across: the default --timeout is the face's `reply_timeout_ms` (core §8.1), and the session runs its `[transport]` where its own link is on the face (#988 L4, `link.v2` §2.20). A `link.v1` policy is refused, exit 2
 
       --face <NAME>
           The face of --face-policy, by its name (`[face.<name>]`)

@@ -7,6 +7,20 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.47 — 2026-12-22: §2.20: a session behind the face keeps its own link's transport (#1265)
+
+§2.20 had the session of every caller across a face run the face's
+`[transport]`. An operator on a ground host reaches a vehicle through the
+far router, over loopback, two hops from the face. Their tool then ran a
+satellite face's lease of an hour and its batch of 271 bytes on that
+loopback link, and gave a wrong port 17 minutes to answer.
+
+- **The transport is for a session whose own link is on the face.** One
+  behind it takes the face's reply and interests timeouts alone.
+- **A tool tells them apart** by its endpoint's link protocol.
+- **Not changed:** how long a caller waits for a reply (core §8.1), and a
+  consumer's declarations across the face (§2.21).
+
 ## link.v2 0.46 — 2026-12-22: §2.1, §2.3, §2.5, §2.15: a face may have several far principals (#1282)
 
 A face named one far principal, so a ground station's face toward several

@@ -13,6 +13,13 @@ profile has a directory because it carries its own fixtures and
 scenarios; this text carries none: its evidence is the core's
 `conformance/` and `scenarios/`, and the profiles'.
 
+## 0.41 — 2026-12-22: §7.5: a tool behind a face keeps its own link's transport (#1265)
+
+`link.v2` 0.47's half for a tool: its session runs the face's
+`[transport]` where its own link is on the face, and not where it is a
+client of the far router. What it waits for a reply did not change. The
+text stays written against core 0.108.
+
 ## 0.40 — 2026-12-08: §7.5: a tool declares a scope's repair beside the declaration again, as core 0.123 says (#1189)
 
 Core 0.123 moves §8.5's repair subscription to the same two horizons of

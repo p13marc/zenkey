@@ -54,6 +54,7 @@ pub async fn run(cli: RedundancyArgs) -> Result<()> {
     spec.grace = grace;
     spec.iface = iface;
     spec.across_face = across_face;
+    zk2::say_wait_across(&dep, across_face, false);
     let session = ASKING.ask(dep.session().await);
     let store = zk2::store(&dep, &offline);
     let report =

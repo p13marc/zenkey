@@ -161,13 +161,20 @@ pub async fn open_reporting_within(
 }
 
 /// [`open_reporting`] for a session **across a constrained face** (core
-/// §8.5; `link.v2` §2.16, §2.18; #988 L4): it runs the face's
-/// `[transport]`, every key at zenoh's key as the far end's block writes
-/// it, so both ends of the face run one lease and keep-alive. A key the
-/// config file states stands, as every stated key does, and the interests
-/// timeout is the longer of [`TOOL_INTERESTS_TIMEOUT`] and the face's. The
-/// connect deadline is [`OPEN_TIMEOUT`] past the face's `open_timeout_ms`:
-/// a handshake over a slow medium takes its air.
+/// §8.5; `link.v2` §2.16, §2.18, §2.20; #988 L4). Its interests timeout is
+/// the longer of [`TOOL_INTERESTS_TIMEOUT`] and the face's.
+///
+/// **Its own link on the face** ([`FarSide::rides`]: an endpoint it
+/// connects or listens on, given or in the file, has a protocol the face
+/// selects): it runs the face's `[transport]`, every key at zenoh's key as
+/// the far end's block writes it, so both ends of the face run one lease
+/// and keep-alive. A key the config file states stands, as every stated key
+/// does. The connect deadline is [`OPEN_TIMEOUT`] past the face's
+/// `open_timeout_ms`: a handshake over a slow medium takes its air.
+///
+/// **Behind it**, as a client of the far router over loopback is, the rest
+/// of the transport is another link's (#1265): it keeps zenoh's, and
+/// [`OPEN_TIMEOUT`].
 pub async fn open_reporting_across(
     far: &FarSide,
     file: Option<&Path>,
@@ -185,13 +192,40 @@ pub async fn open_reporting_across(
     )
     .await
     .map_err(OpenFailure::Config)?;
-    open_config(config, across_deadline(far)).await
+    let deadline = open_deadline(&config, Some(far));
+    open_config(config, deadline).await
 }
 
-/// How long a session across `far` is given to open: [`OPEN_TIMEOUT`]
-/// past the face's own open timeout.
-fn across_deadline(far: &FarSide) -> Duration {
-    OPEN_TIMEOUT.saturating_add(Duration::from_millis(far.transport.open_timeout_ms))
+/// How long a session is given to open: [`OPEN_TIMEOUT`], past the open
+/// timeout of the face its own link is on, if any.
+fn open_deadline(config: &zenoh::Config, far: Option<&FarSide>) -> Duration {
+    far.filter(|f| on_face(config, f))
+        .map_or(OPEN_TIMEOUT, |f| {
+            OPEN_TIMEOUT.saturating_add(Duration::from_millis(f.transport.open_timeout_ms))
+        })
+}
+
+/// Whether a session with `config` has its own link on the face: an
+/// endpoint it connects to, or listens on, that [`FarSide::rides`]. Zenoh
+/// writes each list as an array, or as one for each mode, of which the
+/// session's own counts: its defaults listen on tcp as a router and as a
+/// peer, and a client listens nowhere.
+fn on_face(config: &zenoh::Config, far: &FarSide) -> bool {
+    let get = |key: &str| -> Option<serde_json::Value> {
+        serde_json::from_str(&config.get_json(key).ok()?).ok()
+    };
+    let mode = get("mode");
+    // A config that states no mode is a peer's (zenoh's default).
+    let mode = mode.as_ref().and_then(|m| m.as_str()).unwrap_or("peer");
+    ["connect/endpoints", "listen/endpoints"]
+        .into_iter()
+        .filter_map(get)
+        .any(|list| {
+            let own = if list.is_object() { &list[mode] } else { &list };
+            (own.as_array().into_iter().flatten())
+                .filter_map(serde_json::Value::as_str)
+                .any(|ep| far.rides(ep))
+        })
 }
 
 /// Open a session **in** a deployment's namespace (#612, FJ4), for zk2's
@@ -231,8 +265,8 @@ pub async fn open_in_namespace(
     .await
 }
 
-/// [`open_in_namespace`] across a constrained face: the face's transport,
-/// as [`open_reporting_across`] runs it.
+/// [`open_in_namespace`] across a constrained face: the face's transport
+/// where its own link is on it, as [`open_reporting_across`] runs it.
 pub async fn open_in_namespace_across(
     far: &FarSide,
     namespace: &str,
@@ -357,7 +391,8 @@ async fn open_namespaced(
             ))
         })?;
     }
-    open_config(config, far.map_or(OPEN_TIMEOUT, across_deadline)).await
+    let deadline = open_deadline(&config, far);
+    open_config(config, deadline).await
 }
 
 /// A namespace is a concrete key-expression prefix: no wildcard, no `$*`,
@@ -728,12 +763,16 @@ fn build_config_as(
     {
         set(&mut config, "timestamping/enabled", &governed.to_string())?;
     }
-    // Across a constrained face (#988 L4; `link.v2` §2.16, §2.18): the
-    // face's transport, so both ends run one lease and keep-alive. A stated
-    // key stands, and a long reply wait keeps the tool's interests timeout.
+    // Across a constrained face (#988 L4; `link.v2` §2.16, §2.18, §2.20):
+    // the face's transport, so both ends run one lease and keep-alive. A
+    // stated key stands, and a long reply wait keeps the tool's interests
+    // timeout. A session whose own link is not on the face takes that one
+    // key alone: with the rest, a loopback client of the far router had an
+    // hour's lease (#1265).
     if let Some(far) = far {
+        let rides = on_face(&config, far);
         for (key, value) in far.session_keys() {
-            if stated.states(key.path()) {
+            if stated.states(key.path()) || !(rides || key == TransportKey::InterestsTimeout) {
                 continue;
             }
             let value = match key {
@@ -1102,13 +1141,9 @@ mod tests {
         std::fs::remove_file(path).ok();
     }
 
-    /// A session across a constrained face runs the face's transport
-    /// (#988 L4; `link.v2` §2.16, §2.18): each key at zenoh's key in its
-    /// units, the tool's longer interests timeout kept, and a key the file
-    /// states left as it states it.
-    #[test]
-    fn a_session_across_a_face_runs_its_transport() {
-        let far = FarSide {
+    /// The radio face the next two tests read across.
+    fn rf() -> FarSide {
+        FarSide {
             face: "rf".into(),
             reply_timeout_ms: 15_000,
             arq: false,
@@ -1123,8 +1158,18 @@ mod tests {
                 accept_timeout_ms: 10_000,
                 interests_timeout_ms: 10_000,
             },
-        };
-        let ep = vec!["tcp/127.0.0.1:7447".to_string()];
+            link_protocols: vec!["unixsock-stream".into()],
+        }
+    }
+
+    /// A session whose own link is on a constrained face runs the face's
+    /// transport (#988 L4; `link.v2` §2.16, §2.18): each key at zenoh's key
+    /// in its units, the tool's longer interests timeout kept, and a key
+    /// the file states left as it states it.
+    #[test]
+    fn a_session_across_a_face_runs_its_transport() {
+        let far = rf();
+        let ep = vec!["unixsock-stream//run/rf.sock".to_string()];
         let read = |file: Option<&Path>, key: &str| {
             build_config_as(file, &ep, &[], None, Posture::Explorer, Some(&far))
                 .unwrap()
@@ -1161,9 +1206,79 @@ mod tests {
             "the file's word stands"
         );
         assert_eq!(read(Some(&lease), "transport/link/tx/keep_alive"), "4");
-        assert_eq!(across_deadline(&far), Duration::from_secs(20));
         let plain = build_config(None, &ep, &[], None).unwrap();
         assert_eq!(plain.get_json("transport/link/tx/lease").unwrap(), "10000");
+        assert_eq!(
+            open_deadline(&plain, Some(&far)),
+            Duration::from_secs(20),
+            "the handshake's air"
+        );
+        assert_eq!(open_deadline(&plain, None), OPEN_TIMEOUT);
+    }
+
+    /// A client of the far router is behind the face, not on it (#1265;
+    /// `link.v2` §2.20): it keeps its own link's lease, batch and open
+    /// deadline, and takes the interests timeout alone. The endpoint may be
+    /// the file's, and the one it listens on counts too.
+    #[test]
+    fn a_session_behind_a_face_keeps_its_own_transport() {
+        let mut far = rf();
+        far.transport.interests_timeout_ms = 600_000;
+        let list = |ep: &str| vec![ep.to_string()];
+        let (tcp, lane) = (
+            list("tcp/127.0.0.1:7447"),
+            list("unixsock-stream//run/rf.sock"),
+        );
+        let read = |file: Option<&Path>, connect: &[String], listen: &[String]| {
+            let c = build_config_as(file, connect, listen, None, Posture::Explorer, Some(&far))
+                .unwrap();
+            let get = |key: &str| c.get_json(key).unwrap();
+            (
+                get("transport/link/tx/lease"),
+                get("transport/link/tx/batch_size"),
+                get("routing/interests/timeout"),
+                open_deadline(&c, Some(&far)).as_secs(),
+            )
+        };
+        let expect = |lease: &str, batch: &str, open: u64| {
+            (
+                lease.to_owned(),
+                batch.to_owned(),
+                "600000".to_owned(),
+                open,
+            )
+        };
+        let (behind, on) = (expect("10000", "65535", 10), expect("240000", "222", 20));
+        assert_eq!(read(None, &tcp, &[]), behind, "a client of the far router");
+        assert_eq!(read(None, &[], &[]), behind, "no endpoint says it");
+        assert_eq!(read(None, &lane, &[]), on);
+        assert_eq!(read(None, &tcp, &lane), on, "the near router dials it");
+        let file = temp_config(
+            "across-endpoint.json5",
+            r#"{ connect: { endpoints: { client: ["unixsock-stream//run/rf.sock"] } } }"#,
+        );
+        assert_eq!(read(Some(&file), &[], &[]), on, "the file's endpoint");
+        assert_eq!(
+            read(Some(&file), &tcp, &[]),
+            behind,
+            "the flag's replaces the file's"
+        );
+
+        // On a face over tcp, the lists of the modes it does not run in say
+        // nothing: zenoh's own default listens on tcp as a router or a peer.
+        far.link_protocols = vec!["tcp".into()];
+        let across = |file: Option<&Path>, connect: &[String]| {
+            let c = build_config_as(file, connect, &[], None, Posture::Explorer, Some(&far));
+            on_face(&c.unwrap(), &far)
+        };
+        assert!(!across(None, &lane), "zenoh's default listeners");
+        assert!(across(None, &tcp));
+        let modes = temp_config(
+            "across-modes.json5",
+            r#"{ connect: { endpoints: { router: ["tcp/10.0.0.1:7447"],
+                                         client: ["unixsock-stream//run/rf.sock"] } } }"#,
+        );
+        assert!(!across(Some(&modes), &[]), "a router's, and this a client");
     }
 
     /// A mock owner's session stamps nothing of its own (core §8.2): its

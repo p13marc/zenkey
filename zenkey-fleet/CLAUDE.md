@@ -465,7 +465,8 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   `open_in_namespace_across` and `open_watch_across` run a `link::FarSide`'s
   `[transport]` (a stated key stands, the interests timeout at least
   `TOOL_INTERESTS_TIMEOUT`, the deadline `OPEN_TIMEOUT` past the face's
-  `open_timeout_ms`); `Monitor::watch_across(selector, horizon)` declares
+  `open_timeout_ms`) where an endpoint's protocol is one the face selects
+  (`FarSide::rides`, #1265), and behind it the interests timeout alone; `Monitor::watch_across(selector, horizon)` declares
   through `zenkey::redeclare::Redeclaring` (`Monitor::redeclared`,
   `repaired`, `redeclare_failed`), `tests/redeclare.rs` is `constrained.md` §9 step 2
   through a lossy relay, and #1047's `unwatch` returning while a re-declare

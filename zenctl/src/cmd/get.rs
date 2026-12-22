@@ -470,6 +470,7 @@ pub async fn state(cli: crate::cli::StateGetArgs) -> Result<()> {
         zk2::revision_at(&dep, &contracts, &cli.target, Some(&target), &mut session).await?;
     let r = zenkey_fleet::resolve_resource(&revision, &cli.resource, &[Kind::State])?;
     zenkey_fleet::check_values(r, &values)?;
+    zk2::say_wait_across(&dep, cli.face.across_face, true);
     let session = match session {
         Some(s) => s,
         None => dep.session().await?,

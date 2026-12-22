@@ -87,6 +87,9 @@ pub async fn run(cli: AlarmsArgs) -> Result<()> {
     spec.clock_unknown = clock_unknown;
     spec.catalogs = catalogs;
     spec.contracts = contracts;
+    // Its --face-policy gives the clocks' word and the routers' timers, not
+    // a wait.
+    zk2::say_wait_across(&dep, across_face.is_some(), false);
     let session = ASKING.ask(dep.session().await);
     // A window follows the owners' instance tokens, on a watch session of
     // its own (#830, core §8.1, 0.37); the reads stay on `session`.

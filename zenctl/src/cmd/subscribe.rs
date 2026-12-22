@@ -75,6 +75,7 @@ pub async fn run(cli: crate::cli::WatchArgs) -> Result<()> {
         &[Kind::Stream, Kind::State, Kind::Event],
     )?;
     zenkey_fleet::check_values(r, &values)?;
+    zk2::say_wait_across(&dep, cli.face.across_face, true);
     let session = match session {
         Some(s) => s,
         None => dep.session().await?,

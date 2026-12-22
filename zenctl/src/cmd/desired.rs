@@ -89,6 +89,7 @@ pub async fn run(cli: DesiredArgs) -> Result<()> {
         spec.face = Some(ASKING.ask(face_word(role, author, unbound, params, &offline)));
     }
     spec.role = role;
+    zk2::say_wait_across(&dep, across_face, true);
     let session = ASKING.ask(dep.session().await);
     let store = zk2::store(&dep, &offline);
     if let Some(w) = window {

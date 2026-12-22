@@ -5971,6 +5971,27 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  {"shape": "device", "devices": ["vessel/probe-v", "vessel/probe-w"]},
                  [[]] + [["bad_value far"]] * 4 + [["bad_value owners", "bad_value region"], ["bad_value far"], [],
                                                    ["far_of_two_faces a", "device_listed far"]]]))
+    # link.v2 0.47 and observer 0.41 (#1265): a session behind the face.
+    from . import far_side
+    timers = {"lease_ms": 3_600_000, "keep_alive": 2, "wait_before_close_ms": 3_600_000, "sequence": "16bit"}
+    sat = far_side.FarSide("sat", 1_000_000, True, {k: timers.get(k, d) for k, (_, _, d) in link_v2.TRANSPORT.items()},
+                           False, ("serial",))
+    out.append(("link.v2 0.47 (#1265): a caller's session runs the face's transport where its own link is on the face, "
+                "told by its endpoint's link protocol, and behind it takes the interests timeout alone; observer 0.41 "
+                "§7.5 says so for a tool; no rule added, no fixture of its own",
+                [sat.session_config("serial//dev/ttyS0#baudrate=9600") == sat.config(),
+                 sat.session_config("tcp/127.0.0.1:7447")]
+                + missing(l2, "- **Its session** runs the face's `[transport]` where its own link is on the face, as "
+                              "the far end's block writes it (§2.18), so that both ends run one lease (§2.16).",
+                          "It takes the face's timeouts alone: the reply timeout, and an interests timeout of at least "
+                          "the face's.",
+                          "it is on the face where the endpoint's link protocol is one the face selects (§2.1).")
+                + missing(flat("observer.md"), "Where its own link is on the face, its session runs the face's "
+                                               "`[transport]`, so that both ends run one lease (`link.v2` §2.16, "
+                                               "§2.20).")
+                + missing(llog, "## link.v2 0.47 — 2026-12-22: §2.20: a session behind the face keeps its own link's "
+                                "transport (#1265)"),
+                [True, {"routing/interests/timeout": 10_000}]))
     # link.v2 0.39 (#1193): `zk` by its widest spelling on every face but a
     # device face, and two things a generator does not plan (§2.18).
     def zk_keys(cases: list[dict[str, Any]]) -> dict[str, int]:

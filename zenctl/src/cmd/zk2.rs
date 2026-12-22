@@ -576,6 +576,32 @@ pub fn across(
     }
 }
 
+/// Says on stderr how long a verb waits for a reply across a face, where
+/// neither `--timeout` nor a face policy says it (#1265): `across` is
+/// `--across-face`, `policy` whether the verb takes `--face-policy`. A face
+/// may take minutes, and a wait of 5 s then reads as silence. Said once the
+/// command line is read whole, just before the session: a refused one waits
+/// for nothing.
+pub fn say_wait_across(dep: &Deployment, across: bool, policy: bool) {
+    if across && dep.far().is_none() && dep.chosen_timeout().is_none() {
+        eprintln!("{}", wait_across(dep.timeout(), "zenctl's default", policy));
+    }
+}
+
+/// [`say_wait_across`]'s line: `wait`, and whose word it is.
+pub fn wait_across(wait: std::time::Duration, whose: &str, policy: bool) -> String {
+    format!(
+        "--across-face: a reply is waited for {}s, {whose}; a slow face can take minutes (core \
+         §8.1): give --timeout{}",
+        wait.as_secs_f64(),
+        if policy {
+            ", or the face's own with --face-policy and --face"
+        } else {
+            ""
+        }
+    )
+}
+
 /// Refuses, exit 2, a revision `--contracts` does not name, for a verb
 /// whose owner sits across a face (`--across-face`, #990 V8): no
 /// descriptor crosses, so presence is never read for it.

@@ -53,8 +53,9 @@ address (a concrete resource's exact key, a template's with each parameter
 a wildcard, each `freshness.v2` heartbeat), never `zk2/**`, watched whole
 and unseeded; a `--selector` is narrowed to them, and a subtree watch is
 not offered. With `--face-policy F --face N` (a `link.v2` policy) the scope
-is what the face's plan lets cross, every session runs the face's
-`[transport]`, and the default `--timeout` is its `reply_timeout_ms`. A
+is what the face's plan lets cross, the default `--timeout` is the face's
+`reply_timeout_ms`, and a session whose own link is on the face runs its
+`[transport]` (`link.v2` §2.20). A
 wildcard address, a policy the linter refuses and a face it does not name
 are refused at launch. The strip's scope reads "across a face".
 

@@ -524,6 +524,7 @@ fn far(clocks_agree: bool) -> zenkey::model::link::FarSide {
         arq: true,
         clocks_agree,
         transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+        link_protocols: vec!["tcp".into()],
     }
 }
 

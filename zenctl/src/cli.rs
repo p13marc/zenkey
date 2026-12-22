@@ -198,9 +198,11 @@ pub(crate) struct AcrossFaceArgs {
     #[arg(long = "across-face", value_name = "SYSTEM/SERVICE")]
     pub(crate) across_face: Vec<String>,
     /// With --face, the face policy (TOML, `link.v2` §2.1) whose face the
-    /// tool reads across (#988 L4). Its session runs the face's
-    /// `[transport]` (`link.v2` §2.16), so both ends run one lease and
-    /// keep_alive, but a key the --zenoh-config file states wins, and the
+    /// tool reads across (#988 L4). Where its own link is on the face (an
+    /// endpoint over a protocol the face selects), its session runs the
+    /// face's `[transport]` (`link.v2` §2.16, §2.20), so both ends run one
+    /// lease and keep_alive, but a key the --zenoh-config file states wins;
+    /// a client of the far router keeps its own link's. The
     /// interests timeout stays at least the tool's 120 s; the default
     /// --timeout is the face's `reply_timeout_ms`
     /// (core §8.1); and where the face says `arq = false`, each selector
@@ -231,12 +233,15 @@ pub(crate) struct OwnerFaceArgs {
     /// The owner sits across a constrained face (core §8.5), where presence
     /// and descriptors do not cross: its revision is the one --contracts
     /// holds, the deployment's word, never read from presence (exit 2 when
-    /// --contracts holds none that the revision names).
+    /// --contracts holds none that the revision names). Without
+    /// --face-policy or --timeout a reply is waited for no longer than on
+    /// any link, and the verb says so.
     #[arg(long = "across-face")]
     pub(crate) across_face: bool,
     /// With --face, the `link.v2` face policy the owner sits across (#990
     /// V8, as #988 L4's verbs): the session runs the face's `[transport]`
-    /// (`link.v2` §2.16), a key the --zenoh-config file states winning;
+    /// where its own link is on the face (`link.v2` §2.16, §2.20), a key the
+    /// --zenoh-config file states winning;
     /// the default --timeout is the face's `reply_timeout_ms`, and `call`'s
     /// a floor under its contract's `timeout_ms` (core §8.1); and `watch`
     /// declares each subscriber again after two horizons of silence where
@@ -3763,8 +3768,8 @@ pub(crate) struct ConfigV2Args {
     pub(crate) iface: Option<String>,
     /// With --face, the `link.v2` face policy the service sits across: the
     /// default --timeout is the face's `reply_timeout_ms` (core §8.1), and
-    /// the session runs its `[transport]` (#988 L4). A `link.v1` policy is
-    /// refused, exit 2.
+    /// the session runs its `[transport]` where its own link is on the face
+    /// (#988 L4, `link.v2` §2.20). A `link.v1` policy is refused, exit 2.
     #[arg(long = "face-policy", value_name = "FILE", requires_all = ["across_face", "face"])]
     pub(crate) face_policy: Option<PathBuf>,
     /// The face of --face-policy, by its name (`[face.<name>]`).
@@ -4200,9 +4205,9 @@ pub(crate) struct DesiredArgs {
           requires = "author")]
     pub(crate) params: Vec<(String, String)>,
     /// With --face, the `link.v2` face policy the target sits across (as
-    /// #988 L4's verbs): the session runs the face's `[transport]`
-    /// (`link.v2` §2.16), a key the --zenoh-config file states winning, and
-    /// every read waits at least the face's `reply_timeout_ms`, whatever
+    /// #988 L4's verbs): the session runs the face's `[transport]` where
+    /// its own link is on the face (`link.v2` §2.16, §2.20), a key the
+    /// --zenoh-config file states winning, and every read waits at least the face's `reply_timeout_ms`, whatever
     /// --timeout says (core §8.1, observer §7.5). A `link.v1` policy states
     /// none of that and is refused, exit 2.
     #[arg(long = "face-policy", value_name = "FILE", requires_all = ["across_face", "face"])]
@@ -4272,7 +4277,8 @@ pub(crate) struct TelemetryArgs {
     pub(crate) settle: f64,
     /// With --face, the `link.v2` face policy the owner sits across (#990
     /// V8, as #988 L4's verbs): the session runs the face's `[transport]`
-    /// (`link.v2` §2.16), a key the --zenoh-config file states winning, the
+    /// where its own link is on the face (`link.v2` §2.16, §2.20), a key the
+    /// --zenoh-config file states winning, the
     /// default --timeout is the face's `reply_timeout_ms` (core §8.1), and
     /// that transport's lease and wait_before_close are the defaults of
     /// --lease and --wait-before-close, its keep_alive the stall bound's

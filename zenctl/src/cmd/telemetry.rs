@@ -165,6 +165,7 @@ pub async fn run(cli: TelemetryArgs) -> Result<()> {
             unaskable!("--settle must be zero or a positive number of seconds, got {settle}")
         }
     }));
+    zk2::say_wait_across(&dep, across_face, true);
     let session = ASKING.ask(dep.session().await);
     // The owners' tokens are followed on a watch session of its own (#830,
     // core §8.1, 0.37); across a face no presence is read, and none opens.

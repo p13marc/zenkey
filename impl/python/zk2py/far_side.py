@@ -17,7 +17,8 @@ policy's word on two things:
 :func:`far_side` reads a face of a ``link.v2`` policy through
 :func:`zk2py.link_v2.parse_policy`; its session runs the face's
 ``[transport]`` (``link.v2`` §2.20: "Its session runs the face's
-[transport], as the far end's block writes it"), :meth:`FarSide.config`.
+[transport] where its own link is on the face, as the far end's block
+writes it"), :meth:`FarSide.session_config`.
 
 zk2py's choices, where the texts leave one:
 - **A call's own timeout is taken at its word**, as the reference's is; with
@@ -57,6 +58,22 @@ class FarSide:
     #: link.v2 §2.22 (0.33, #1213): "the deployment's word on the clocks
     #: across it"; False where the face states none.
     clocks_agree: bool = False
+    #: the face's select.link_protocols (link.v2 §2.1)
+    link_protocols: tuple[str, ...] = ()
+
+    def rides(self, endpoint: str) -> bool:
+        """link.v2 0.47 §2.20: a tool "is on the face where the endpoint's
+        link protocol is one the face selects"."""
+        return endpoint.split("/", 1)[0] in self.link_protocols
+
+    def session_config(self, endpoint: str) -> dict[str, Any]:
+        """What a session connected to ``endpoint`` runs (link.v2 0.47
+        §2.20): :meth:`config` on the face. Behind it, "the face's timeouts
+        alone", of which the interests timeout is a session's key."""
+        out = self.config()
+        if self.rides(endpoint):
+            return out
+        return {k: v for k, v in out.items() if k == "routing/interests/timeout"}
 
     @property
     def reply_timeout_s(self) -> float:
@@ -117,7 +134,8 @@ def far_side(policy_text: str, face: str) -> FarSide:
         raise ValueError("a link.v1 policy states no reply timeout, arq or transport (link.v2 §2.1)")
     for f in policy.faces:
         if f.face.name == face:
-            return FarSide(face, f.reply_timeout_ms, f.arq, dict(policy.transport), f.clocks_agree)
+            return FarSide(face, f.reply_timeout_ms, f.arq, dict(policy.transport), f.clocks_agree,
+                           tuple(f.face.link_protocols))
     raise ValueError(f"the face policy has no face {face!r}")
 
 

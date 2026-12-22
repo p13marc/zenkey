@@ -4445,6 +4445,7 @@ mod tests {
             arq: false,
             clocks_agree: false,
             transport: zenkey_model::link::Binding::Zenoh1_10_1.defaults(),
+            link_protocols: vec!["tcp".into()],
         };
         // Two providers: one selector each, so two slots.
         let consumer = Consumer::for_tool(&session, contract, &["v/a", "v/b"], &BTreeMap::new())

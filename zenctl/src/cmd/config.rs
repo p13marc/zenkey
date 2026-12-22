@@ -69,6 +69,7 @@ fn v2_spec(
         (Some(policy), Some(face)) => dep.across(super::zk2::far_side(policy, face)?),
         _ => dep,
     };
+    super::zk2::say_wait_across(&dep, spec.across_face, true);
     spec.timeout = dep.timeout();
     Ok((dep, spec))
 }
