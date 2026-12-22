@@ -39,6 +39,33 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.30
+
+- **Breaking, source:** two structs that are not `#[non_exhaustive]` gained
+  a public field, so a struct literal of either no longer compiles.
+  - `config::v2::Reply::note`, why a call was refused, for the owner's
+    log and never sent ([#1277](https://git.marcpardo.eu/marcpardo/zenkey/issues/1277)).
+  - `link::Parsed::profile`, the text a policy file asks to be read by,
+    whether or not it was refused ([#1258](https://git.marcpardo.eu/marcpardo/zenkey/issues/1258)).
+- **`config::Owner` acts on one clock and states another** ([#1278](https://git.marcpardo.eu/marcpardo/zenkey/issues/1278)).
+  `set_wall_offset` gives it the wall clock's lead over the clock its
+  windows count on, and `wall_offset`, `undo_due` and
+  `config::Time::shifted` are new. **Changed:** `deadline()` and
+  `apply_at()` return the instants the owner states. They are what they
+  were while the lead is 0, its default.
+- **A time the epoch has no code for is refused** ([#1277](https://git.marcpardo.eu/marcpardo/zenkey/issues/1277)):
+  `config::Owner::coded_from`, `config::v2::coded` and
+  `config::v2::Interface::internal` are new. A record that cannot be
+  written is answered `internal`, where `v2::Owner` panicked.
+- **No refusal of `config.v1` or `config.v2` repeats a value sent for a
+  sensitive parameter** ([#1285](https://git.marcpardo.eu/marcpardo/zenkey/issues/1285)): the messages name the parameter
+  and the kind it wants.
+- **The flap lint reads no loss where the medium repairs** (link.v2 0.41
+  §2.16, [#1259](https://git.marcpardo.eu/marcpardo/zenkey/issues/1259)): with `arq = true` it warns only at a `keep_alive`
+  of 1.
+- **The spec texts read by the model** are core 0.129, freshness.v2 0.17,
+  health.v2 0.4, config.v1 0.15, config.v2 0.9 and link.v2 0.41.
+
 ## Changes since 0.29
 
 - **A `south-region` face lists the far owners behind its router**
@@ -281,11 +308,11 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.30 does not promise
+## What 0.31 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.30, and a 0.31 may break them:
+finished. These are still moving under 0.31, and a 0.32 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -301,10 +328,10 @@ finished. These are still moving under 0.30, and a 0.31 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.30 may need editing under 0.31,
+  over. A contract that lints under 0.31 may need editing under 0.32,
   and its fingerprint may change.
 
-A 0.30.x patch release changes none of them. The rules are the spec's
+A 0.31.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.
