@@ -1883,9 +1883,13 @@ impl Consumer {
                     } else {
                         view.put(key, inband, now);
                     }
+                    // A provider with no view held has nothing to forget.
                     for d in &forgotten {
-                        f.view_in(&mut views, &d.provider)
-                            .forget_deleted(&d.key, d.at);
+                        if let Some(v) =
+                            (views.get_mut(&d.provider)).and_then(|vs| vs.view_mut(&f.layout.iface))
+                        {
+                            v.forget_deleted(&d.key, d.at);
+                        }
                     }
                 }
                 if let Some(t) = sample.timestamp() {

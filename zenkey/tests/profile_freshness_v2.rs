@@ -646,19 +646,21 @@ async fn a_forgotten_delete_leaves_no_member_and_no_stale_verdict() {
     .await;
 
     // Deleted: held as deleted for ttl (4 s), however short the time asked.
+    let asked = Instant::now();
     o.peers.remove("a").unwrap().delete().await.unwrap();
-    let gone = Instant::now();
     eventually("the delete is heard", || async {
         verdict(&ttl(4), &sub.freshness(&ka)) == (Verdict::NotAsked, Reason::Deleted)
     })
     .await;
-    until(gone, Duration::from_secs(3)).await;
+    // Its age counts from when it was heard: after `asked`, before `heard`.
+    let heard = Instant::now();
+    until(asked, Duration::from_secs(2)).await;
     o.peers["b"].put("2").await.unwrap();
     assert_eq!(sub.members(), [ka.clone(), kb.clone()], "within ttl");
     assert_eq!(sub.deletions_forgotten(), 0);
 
     // Past ttl, the next delivery forgets it.
-    until(gone, Duration::from_millis(4500)).await;
+    until(heard, Duration::from_millis(4100)).await;
     let n = log.lock().unwrap().len();
     o.peers["b"].put("3").await.unwrap();
     eventually("b's put is heard", || async {

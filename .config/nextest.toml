@@ -192,7 +192,7 @@ binary_id(zenkey-fleet::link_face)
 | (binary_id(zenkey::profile_telemetry_v2) & test(=a_config_v2_owners_device_reset_is_a_new_instance))
 | (binary_id(zenkey::profile_alarms_v2) & test(=s2_escalate_refresh_and_confirm))
 | (binary_id(zenkey::profile_redundancy_v2) & test(=s14_an_incumbents_new_run_and_a_run_another_instance_states))
-| (binary_id(zenkey::profile_freshness_v2) & test(/^(s10_a_put_a_face_held|s11_an_owner_that_does_not_trust_its_clock|an_owner_heartbeat_says_unknown_while_its_clock_is_unknown)$/))
+| (binary_id(zenkey::profile_freshness_v2) & test(/^(s10_a_put_a_face_held|s11_an_owner_that_does_not_trust_its_clock|an_owner_heartbeat_says_unknown_while_its_clock_is_unknown|a_forgotten_delete_leaves_no_member_and_no_stale_verdict)$/))
 | (binary_id(zenkey::frames) & test(=a_frame_says_unknown_while_its_clock_is_unknown))
 """
 test-group = "timing"
