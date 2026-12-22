@@ -827,7 +827,8 @@ pub struct AclCheck {
 pub struct AclFinding {
     pub kind: AclFindingKind,
     /// The rule, subject or policy id concerned; the identity, for
-    /// `unknown_identity`; `gateway.south`, for `gateway_differs`.
+    /// `unknown_identity`; `gateway.south`, for `gateway_differs`;
+    /// `region_name`, for `region_name_differs`.
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub planned: Option<String>,
@@ -863,7 +864,15 @@ pub enum AclFindingKind {
     UnknownIdentity,
     /// The near router's `gateway.south` does not place the far region as
     /// planned (§8.5).
+    ///
+    /// Under a `link.v2` policy, also a `gateway.south` in the file of a
+    /// router whose plan has none (`link.v2` §2.15).
     GatewayDiffers,
+    /// The plan names the router's region, and the configuration names none
+    /// or another (`link.v2` §2.5, §2.15): its far router holds that name
+    /// south, and holds this router for one of its own region. `id` is
+    /// `region_name`.
+    RegionNameDiffers,
     /// A planned `downsampling` item (one face's, `link.v1` §2.8) the
     /// block does not carry.
     DownsamplingMissing,
@@ -893,6 +902,7 @@ impl AclFindingKind {
             AclFindingKind::PolicyExtra => "policy_extra",
             AclFindingKind::UnknownIdentity => "unknown_identity",
             AclFindingKind::GatewayDiffers => "gateway_differs",
+            AclFindingKind::RegionNameDiffers => "region_name_differs",
             AclFindingKind::DownsamplingMissing => "downsampling_missing",
             AclFindingKind::DownsamplingExtra => "downsampling_extra",
             AclFindingKind::DownsamplingDiffers => "downsampling_differs",

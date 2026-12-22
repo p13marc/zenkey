@@ -325,7 +325,13 @@ denies.
 `gateway: { south: [{ filters: [{ modes: ["peer", "client"] }] },
 { filters: [{ region_names: ["vehicle"] }] }] }`.
 
-**Steps.** §7's steps 1, 3 and 4.
+A router D links to F, in F's own region.
+
+**Steps.** §7's steps 1, 3 and 4. Then:
+
+5. N runs step 1's block without its `region_name`, a line lost in a hand
+   merge. The rest is step 3's.
+6. A tool checks step 5's block against the policy.
 
 **Expected.**
 1. The plan's `attach` is `{shape: "north-region", region: "vehicle"}`,
@@ -333,10 +339,12 @@ denies.
    runs it. The trunk's subject and policy are as §7's.
 2. Step 3's, as §7's: what crosses does, and no denied key crosses.
 3. Step 4's, as §7's: the face denies the same, and the owner's
-   instance id and `zz-trunk-needle` cross.
-
-**Not judged.** That F treats N as a router south of it, and not as one
-of its own graph: nothing G observes tells the two apart.
+   instance id and `zz-trunk-needle` cross. In neither step does D's id
+   cross from F to N: F's own region is not N's to learn.
+5. D's id crosses the face, from F to N: F takes N for a router of its own
+   region.
+6. One finding: the router names no region, where the plan names
+   `vehicle` (§2.15).
 
 ## §9 The deployment's own keys (§2.24)
 

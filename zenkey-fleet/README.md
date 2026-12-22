@@ -206,10 +206,17 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   - a face's `local` (0.44): the deployment's own keys, denied and slowed
     as the router routes them, never under the namespace, so that
     `check face` finds the router that runs them clean;
+  - `acl gen --check` and `check face` under a `link.v2` 0.45 policy
+    report a router that does not name the region its plan names
+    (`AclFindingKind::RegionNameDiffers`), and a `gateway.south` in the
+    file of a router whose plan has none. A south filter's `interfaces`,
+    `zids` and `negated` are read too, and a subregion with no filter.
+    `RouterConfig` gains `region_name`;
   - `zm-1.10.2-r3` as a binding of its own;
   - the warning `clocks_unstated`;
-  - **Breaking:** `AclPlan` gains `region_name`, and the plan types it
-    carries from `zenkey-model` gain fields and variants.
+  - **Breaking:** `AclPlan` and `RouterConfig` gain `region_name`,
+    `AclFindingKind` gains `RegionNameDiffers`, and the plan types
+    `AclPlan` carries from `zenkey-model` gain fields and variants.
 
   `link_says` has a sentence for each new code.
 - **The alarms' reader reads a heartbeat's time across a face that gave

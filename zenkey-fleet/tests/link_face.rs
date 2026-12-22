@@ -3899,10 +3899,11 @@ impl Tap {
     }
 
     /// How many times `needle` is among the bytes of direction `dir`.
-    fn carried(&self, dir: usize, needle: &str) -> usize {
+    fn carried(&self, dir: usize, needle: impl AsRef<[u8]>) -> usize {
+        let needle = needle.as_ref();
         self.bytes.lock().unwrap()[dir]
             .windows(needle.len())
-            .filter(|w| *w == needle.as_bytes())
+            .filter(|w| *w == needle)
             .count()
     }
 }
@@ -3954,7 +3955,7 @@ async fn tap(face: &str, name: &str) -> Tap {
 /// A plain router with N's users, presenting `user`: the router a node's
 /// own sessions attach to (C), or the far router (F), with `keys` beside.
 struct Hub {
-    _router: zenoh::Session,
+    router: zenoh::Session,
     tcp: String,
     dict: PathBuf,
 }
@@ -3994,11 +3995,7 @@ async fn hub(name: &str, user: &str, keys: &[(&str, String)]) -> Hub {
         .await
         .unwrap_or_else(|e| panic!("{name} runs: {e}"));
     let tcp = util::bound(&router).await;
-    Hub {
-        _router: router,
-        tcp,
-        dict,
-    }
+    Hub { router, tcp, dict }
 }
 
 /// `V2_POLICY`'s router as a link router: its face to a far router, in the
@@ -4035,6 +4032,8 @@ struct Crossed {
     denied_sub: usize,
     /// Times N sent F a crossing key's last chunk.
     oper: usize,
+    /// Times F sent N the id of D, a router behind it: link state.
+    beyond: usize,
     /// G's GET of `peers/x`, answered.
     get: bool,
     /// Puts G received of a crossing resource, and of a denied one.
@@ -4045,8 +4044,9 @@ struct Crossed {
 }
 
 /// O and a near-side subscriber on C, N a link router running `block` and
-/// linked to C over `tcp`, F a far router across N's face through a tap,
-/// and G a client of F. `near` are C's keys beside its own, and `far` F's.
+/// linked to C over `tcp`, F a far router across N's face through a tap, D
+/// a router linked to F, and G a client of F. `near` are C's keys beside its
+/// own, and `far` F's.
 async fn across_routers(
     block: &str,
     name: &str,
@@ -4059,6 +4059,8 @@ async fn across_routers(
     let mut keys = vec![("connect/endpoints", format!("[\"{}\"]", t.endpoint()))];
     keys.extend(far.iter().cloned());
     let f = hub(&format!("{name}-f"), "ground", &keys).await;
+    let to_f = [("connect/endpoints", format!("[\"{}\"]", f.tcp))];
+    let d = hub(&format!("{name}-d"), "router", &to_f).await;
     let o = owner(&c.tcp, "radio-a").await;
     let l = client(&c.tcp, "local").await;
     let _denied = l.declare_subscriber(DENIED_SUB).await.unwrap();
@@ -4077,10 +4079,14 @@ async fn across_routers(
     while rx.recv_async().await.is_ok() {
         tokens += 1;
     }
+    // On the wire a zid is its bytes, the high zeros left out.
+    let d_id = d.router.zid().to_le_bytes();
+    let d_id = &d_id[..d_id.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1)];
     Crossed {
         instance: t.carried(1, INSTANCE_ID),
         denied_sub: t.carried(1, NEEDLE),
         oper: t.carried(1, "oper"),
+        beyond: t.carried(0, d_id),
         get,
         puts_oper: r.seen.puts("state/oper"),
         puts_denied: r.seen.puts("frames_total") + r.seen.puts("@stream/raw"),
@@ -4253,4 +4259,34 @@ async fn v2_s8_a_far_router_holds_the_near_routers_region_south() {
     )
     .await;
     assert_trunk(&with, &without);
+    assert_eq!(
+        (with.beyond, without.beyond),
+        (0, 0),
+        "N hears of no router behind F"
+    );
+    // 5., 6. N lost its region's name: F takes it for a router of its own
+    //    graph, and the check says so (#1269).
+    let block = acl_plan_json5(&p);
+    let lost = block.replace("region_name: \"vehicle\",\n", "");
+    assert_ne!(lost, block);
+    let c = check_text(&lost, &p, &text, None);
+    assert!(c.findings.is_empty(), "{:?}", c.findings);
+    let found: Vec<_> = c
+        .comparison
+        .findings
+        .iter()
+        .map(|f| (f.kind, f.planned.as_deref(), f.observed.as_deref()))
+        .collect();
+    assert_eq!(
+        found,
+        [(AclFindingKind::RegionNameDiffers, Some("vehicle"), None)]
+    );
+    let kept = check_text(&block, &p, &text, None);
+    assert!(
+        kept.comparison.findings.is_empty(),
+        "{:?}",
+        kept.comparison.findings
+    );
+    let crossed = across_routers(&lost, "v2-s8-lost", &near, &far).await;
+    assert!(crossed.beyond > 0, "{crossed:?}");
 }

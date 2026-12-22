@@ -399,6 +399,16 @@ fn gateway(value: Option<&Value>, unread: &mut Unread) -> Option<Value> {
     Some(value.clone())
 }
 
+/// The router's region name, `None` where the file states none: a string of
+/// 1 to 32 bytes, as zenoh's `RegionName` reads one.
+fn region_name(value: Option<&Value>, unread: &mut Unread) -> Option<String> {
+    let name = unread.read::<Option<String>>("region_name", value?)??;
+    if name.is_empty() || name.len() > 32 {
+        unread.at("region_name", "a region name is 1 to 32 bytes");
+    }
+    Some(name)
+}
+
 /// [`RouterConfig::read_data`].
 pub(super) fn read(stated: &Value, binding: Binding) -> std::result::Result<RouterConfig, String> {
     let mut unread = Unread(Vec::new());
@@ -408,6 +418,7 @@ pub(super) fn read(stated: &Value, binding: Binding) -> std::result::Result<Rout
     let acl = access_control(stated.get("access_control"), binding, &mut unread);
     let downsampling = downsampling(stated.get("downsampling"), binding, &mut unread);
     let gateway = gateway(stated.get("gateway"), &mut unread);
+    let region_name = region_name(stated.get("region_name"), &mut unread);
     if !unread.0.is_empty() {
         return Err(format!(
             "read as data under {binding} (link.v2 §2.4), {} key(s) do not read as zenoh \
@@ -420,6 +431,7 @@ pub(super) fn read(stated: &Value, binding: Binding) -> std::result::Result<Rout
         acl,
         downsampling,
         gateway,
+        region_name,
         transport: link::StatedTransport::read(stated),
         read: ConfigRead::Data,
     })
