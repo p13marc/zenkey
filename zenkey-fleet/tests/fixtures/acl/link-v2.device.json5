@@ -96,10 +96,10 @@ access_control: {
     { id: "face:radio:zk:instance:ingress", permission: "deny", flows: ["ingress"],
       messages: ["declare_subscriber", "query", "declare_liveliness_subscriber", "liveliness_query"],
       key_exprs: ["zk2/*/*/@zk/instance/**"] },
-    // face_adv (radio-a): link.v1 §2.6: across a face an exposed resource is read live, never with history: advanced publication's tokens are presence of publishers, and its replay is bounded by no face's rate
+    // face_adv (radio-a): link.v1 §2.6, in link.v2 §2.6's widest spelling: across a face an exposed resource is read live, never with history, and no query on `**/@adv/**` crosses to be refused only in its replies. Every application's advanced publication stays home, one outside `zk2/` too
     { id: "face:radio:adv", permission: "deny", flows: ["egress", "ingress"],
       messages: ["put", "delete", "declare_subscriber", "query", "declare_queryable", "reply", "liveliness_token", "declare_liveliness_subscriber", "liveliness_query"],
-      key_exprs: ["zk2/**/@adv/**"] },
+      key_exprs: ["**/@adv/**"] },
     // face_admin (radio-a): link.v1 §2.6: the routers' admin space, never namespaced; a check that needs it runs on the near side, and across the face it is unobservable
     { id: "face:radio:admin", permission: "deny", flows: ["egress", "ingress"],
       messages: ["put", "delete", "declare_subscriber", "query", "declare_queryable", "reply", "liveliness_token", "declare_liveliness_subscriber", "liveliness_query"],

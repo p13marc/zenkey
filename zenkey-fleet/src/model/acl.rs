@@ -408,6 +408,12 @@ const CITE_FACE_PRESENCE_V2: &str = "link.v1 §2.6, §8.5, in link.v2 §2.6's wi
 const CITE_FACE_ADV: &str = "link.v1 §2.6: across a face an exposed resource is read live, \
      never with history: advanced publication's tokens are presence of publishers, and its \
      replay is bounded by no face's rate";
+const CITE_FACE_ADV_V2: &str = "link.v1 §2.6, in link.v2 §2.6's widest spelling: across a face an \
+     exposed resource is read live, never with history, and no query on `**/@adv/**` crosses to \
+     be refused only in its replies. Every application's advanced publication stays home, one \
+     outside `zk2/` too";
+const CITE_FACE_CALLS: &str = "link.v2 §2.9: a call the face refuses, whatever is granted. It \
+     ends at once with no reply; a call on a wider key is not included, and is not refused";
 const CITE_FACE_ADMIN: &str = "link.v1 §2.6: the routers' admin space, never namespaced; a \
      check that needs it runs on the near side, and across the face it is unobservable";
 const CITE_FACE_EXPOSURE: &str = "link.v1 §2.7: the pushes (put, delete, declare_subscriber) of \
@@ -2412,6 +2418,27 @@ fn plan_faces(
             }
         }
     }
+    // A call that leaves over a face is of a far owner's, which the policy
+    // may not list (link.v2 §2.9): its interface is read where it is given,
+    // one with no operation never, which no refused call names.
+    let listed: BTreeSet<String> = dep.interfaces.keys().cloned().collect();
+    for r in contracts.set.iter() {
+        if !(r.contract().resources.iter()).any(|res| res.token == KindToken::Op) {
+            continue;
+        }
+        let i = r.iface().to_string();
+        let named = policy.faces.values().any(|f| match &f.refuse_calls_out {
+            link::RefuseCalls::None => false,
+            link::RefuseCalls::All => true,
+            link::RefuseCalls::Named(entries) => entries
+                .iter()
+                .any(|e| e.split_once('/').is_some_and(|(of, _)| of == i)),
+        });
+        if named && !listed.contains(&i) {
+            contracts.used.insert(format!("{i}@{}", r.fingerprint()));
+            dep.add_contract(r.contract());
+        }
+    }
     link::plan(policy, &dep).map_err(|errors| {
         let deployment = errors.iter().any(|f| {
             matches!(
@@ -2461,7 +2488,11 @@ fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: &str) -> AclRule
         "zk:instance:egress" | "zk:instance:ingress" => {
             (AclGrantKind::FacePresence, CITE_FACE_CARVE)
         }
+        "adv" if d.key_exprs.iter().any(|k| k == link::ADV_DENY_V2) => {
+            (AclGrantKind::FaceAdv, CITE_FACE_ADV_V2)
+        }
         "adv" => (AclGrantKind::FaceAdv, CITE_FACE_ADV),
+        "calls" | "calls_out" => (AclGrantKind::FaceExposure, CITE_FACE_CALLS),
         "admin" => (AclGrantKind::FaceAdmin, CITE_FACE_ADMIN),
         _ => (AclGrantKind::FaceExposure, CITE_FACE_EXPOSURE),
     };
@@ -2758,7 +2789,8 @@ pub fn link_says(code: link::Code) -> &'static str {
              core §11.3)"
         }
         C::CallUnknown => {
-            "an entry of the face's refuse_calls names no operation of a listed interface \
+            "an entry of the face's refuse_calls names no operation of a listed interface, or \
+             one of its refuse_calls_out names none of an interface given (--contracts) \
              (link.v2 §2.9)"
         }
         C::TrunkFaces => {
@@ -6660,6 +6692,51 @@ link_bps     = 2400
         assert!(ground.rules.contains(&"deny-write:ground".to_owned()));
         assert!(ground.rules.contains(&DENY_ADMIN_SPACE.to_owned()));
         let _ = e;
+    }
+
+    /// `refuse_calls_out = "all"` reads each interface given that has an
+    /// operation, listed or not (link.v2 §2.9: its owner is far): what fans
+    /// out is warned of. One with none is not read, and the plan does not
+    /// say it was.
+    #[test]
+    fn refused_calls_out_read_no_contract_without_an_operation() {
+        let (e, mut set, _) = radio();
+        for (name, resource) in [
+            (
+                "tune",
+                "[resources.retune]\nkind = \"operation\"\nfanout = \"allowed\"\n\
+                 request = { raw = \"text/plain\" }\nresponse = { raw = \"text/plain\" }",
+            ),
+            (
+                "dial",
+                "[resources.level]\nkind = \"stream\"\ntype = { raw = \"text/plain\" }",
+            ),
+        ] {
+            with(
+                &mut set,
+                &format!("[interface]\nname = \"{name}\"\nmajor = 1\nminor = 0\n\n{resource}\n"),
+            );
+        }
+        let rf = std::fs::read_to_string(examples().join("link/media/rf.face.toml")).unwrap();
+        let plan = plan_acl(
+            &e,
+            &set,
+            &face_opts(
+                AclPermission::Deny,
+                link::parse(&format!("{rf}\nrefuse_calls_out = \"all\"\n")),
+            ),
+        )
+        .unwrap();
+        let read: Vec<&str> = (plan.contracts.iter())
+            .map(|c| c.split('@').next().unwrap())
+            .collect();
+        assert_eq!(read, ["radio.v1", "tune.v1"]);
+        assert!(
+            (plan.faces[0].findings.iter())
+                .any(|f| f.code == link::Code::CallFansOut && f.at == "tune.v1/@op/retune"),
+            "{:?}",
+            plan.faces[0].findings
+        );
     }
 
     /// Two faces naming one far principal (link.v1 §2.4, 0.7, F-125): each

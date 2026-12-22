@@ -929,8 +929,11 @@ def plan_face(policy: Policy, face: Face, implements: dict[str, list[str]],
     # generator MUST write zk's key expression as **/@zk/**, in place of
     # link.v1's zk2/**/@zk/**."
     zk = "**/@zk/**" if v2 is not None else "zk2/**/@zk/**"
+    # link.v2 0.43 §2.6 (#1268): "On every face, a generator MUST write adv's
+    # key expression as **/@adv/**, in place of link.v1's zk2/**/@adv/**."
+    adv = "**/@adv/**" if v2 is not None else "zk2/**/@adv/**"
     deny = [{"id": i, "flows": list(FLOWS), "messages": list(MESSAGES), "key_exprs": [k]}
-            for i, k in (("zk", zk), ("adv", "zk2/**/@adv/**"), ("admin", "@/**"))]
+            for i, k in (("zk", zk), ("adv", adv), ("admin", "@/**"))]
     if face.attach == "device":
         # link.v2 0.7 §2.6: "On a device face, a generator MUST derive three
         # denies in place of link.v1's zk, in this order, before adv".

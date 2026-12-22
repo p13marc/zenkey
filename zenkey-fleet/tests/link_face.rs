@@ -3691,6 +3691,103 @@ async fn v2_s6_a_face_refuses_a_call() {
     );
 }
 
+/// link.v2 scenarios §6, step 6 (0.43, #1273): a face that states
+/// `refuse_calls_out` keeps the call it names off its link. The caller on
+/// the near side is answered nothing, at once, and no byte of the call
+/// crosses. The other direction is served.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn v2_s6_a_face_keeps_a_call_home() {
+    const FAR_RESET: &str = "zk2/lab/radio-b/radio.v1/@op/reset";
+    let within = Duration::from_secs(5);
+    let keeping = V2_POLICY.replace(
+        "reply_timeout_ms = 1000\n",
+        "reply_timeout_ms = 1000\nrefuse_calls_out = [\"radio.v1/reset\"]\n",
+    );
+    assert_ne!(keeping, V2_POLICY);
+    // `lab/radio-b` is the far side's here: `ground` answers for it.
+    let mut enrolled = enrollment();
+    enrolled
+        .principal
+        .retain(|p| p.user.as_deref() != Some("radio-b"));
+    for p in &mut enrolled.principal {
+        if p.user.as_deref() == Some("ground") {
+            p.services = vec!["lab/radio-b".to_owned()];
+        }
+    }
+    let plan_of = |policy: &str| {
+        let opts = AclOptions {
+            default_permission: AclPermission::Allow,
+            face_policy: Some(link::parse(policy)),
+            ..AclOptions::default()
+        };
+        plan_acl(&enrolled, &contracts(), &opts).expect("the plan")
+    };
+    let planned = plan_of(&keeping);
+    let last = planned.faces[0].deny.last().expect("a deny");
+    assert_eq!(
+        (last.id.as_str(), &last.flows[..]),
+        ("calls_out", &["egress"][..])
+    );
+    assert_eq!(last.messages, ["query"]);
+    assert_eq!(last.key_exprs, ["zk2/*/*/radio.v1/@op/reset"]);
+    let control = plan_of(V2_POLICY);
+
+    for (p, name, crosses) in [
+        (&control, "v2-s6-out-control", true),
+        (&planned, "v2-s6-out", false),
+    ] {
+        let (n, _) = v2_near(&acl_plan_json5(p), name, None).await;
+        let t = tap(&n.face, &format!("{name}-tap.sock")).await;
+        let _near = owner(&n.tcp, "radio-a").await;
+        // The far owner, with a key of its own beside the call's: once it is
+        // answered there, its queryables are routed.
+        let far = client(&t.endpoint(), "ground").await;
+        let _qs = [
+            far.declare_queryable(FAR_RESET)
+                .callback(|q| {
+                    let _ = q.reply(FAR_RESET, "done").wait();
+                })
+                .await
+                .unwrap(),
+            far.declare_queryable("zk2/lab/radio-b/ping")
+                .callback(|q| {
+                    let _ = q.reply("zk2/lab/radio-b/ping", "pong").wait();
+                })
+                .await
+                .unwrap(),
+        ];
+        let l = client(&n.tcp, "local").await;
+        assert!(answered(&l, "zk2/lab/radio-b/ping", false, within).await);
+        // N to F: what the near side sends over the face.
+        // The far queryable's key is numbered there, so the call is known by
+        // its payload.
+        const CALL: &str = "a call to keep home";
+        let t0 = Instant::now();
+        let mut got = 0;
+        let mut quickest = Duration::MAX;
+        for _ in 0..3 {
+            let t1 = Instant::now();
+            let rx = l.get(FAR_RESET).payload(CALL).timeout(T).await.unwrap();
+            while let Ok(r) = rx.recv_async().await {
+                got += usize::from(r.result().is_ok());
+            }
+            quickest = quickest.min(t1.elapsed());
+        }
+        let took = t0.elapsed();
+        assert_eq!(got, if crosses { 3 } else { 0 }, "{name}, in {took:?}");
+        assert!(quickest < T / 2, "{name}: it ends at once: {quickest:?}");
+        assert_eq!(
+            t.carried(1, CALL) > 0,
+            crosses,
+            "{name}: whether the call crossed the face"
+        );
+        assert!(
+            answered(&far, RESET, true, within).await,
+            "{name}: a call that arrives is served"
+        );
+    }
+}
+
 // ── link.v2 scenarios §7, §8: routers across a face (§2.5, §2.23) ────────
 
 /// A tap between a far router and N's face, over unix sockets. It forwards

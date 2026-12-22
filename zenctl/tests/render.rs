@@ -2232,6 +2232,17 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
         ),
         "{t}"
     );
+    // 0.43's `refuse_calls_out`, a line of its own.
+    let out = refusing.faces[0].deny.last_mut().expect("the calls");
+    (out.id, out.flows) = ("calls_out".into(), vec!["egress"]);
+    let t = table(&refusing);
+    assert!(
+        t.contains(
+            "  calls refused before they leave over the face, whatever is granted (link.v2 \
+             §2.9): zk2/*/*/radio.v1/@op/reset\n"
+        ),
+        "{t}"
+    );
     // link.v2 0.38's trunk: a line of the face's section, and the far
     // router's shape in its heading; a face with none says no word of it.
     assert!(!t.contains("trunk"), "{t}");

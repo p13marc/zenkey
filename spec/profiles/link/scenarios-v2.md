@@ -246,6 +246,11 @@ key. Each call waits 1 s for its replies.
    `default_permission: allow`, and N runs that block. F GETs
    `peers/x`, calls `reset` three times, and calls
    `zk2/lab/radio-a/radio.v1/@op/*`.
+6. **The calls that leave:** the policy states
+   `refuse_calls_out = ["radio.v1/reset"]` in place of `refuse_calls`,
+   under `allow`. The owner `radio-b` attaches to N over the face. L
+   calls `radio-b`'s `reset`, three times. F calls `radio-a`'s. The
+   control is the policy with neither member.
 
 **Expected.**
 1. The face's last deny is `calls`: `query` on `ingress`, on
@@ -260,6 +265,10 @@ key. Each call waits 1 s for its replies.
 5. F's GET is answered, and none of its three calls is, each ending at
    once. The call on the wider key is answered: the deny's key does not
    include it, and under `allow` nothing else holds it.
+6. The plan's last deny is `calls_out`: `query` on `egress`, on the same
+   key. L's calls draw no reply, and the quickest ends in under half its
+   wait. No byte of the call's key crosses the face. F's call of the
+   near owner is answered, and so is L's call in the control.
 
 ## §7 A link router's trunk (§2.5, §2.23)
 

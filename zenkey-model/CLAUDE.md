@@ -960,7 +960,10 @@ reads, every refusal; every accepted read writes back).
   text says so, and an operation that forbids fan-out answers it
   `fanout_forbidden`. `v2/lints.json` 88–100, `v2/plan.json` 64–69, and
   `zenkey-fleet/tests/link_face.rs::v2_s6_a_face_refuses_a_call` on a
-  real router.
+  real router. `refuse_calls_out` (0.43, #1273) is the same type for calls
+  that leave, `calls_out` on `egress`; `calls_named` reads its entries over
+  every interface `Deployment` holds, so a caller must give it the far
+  side's (`zenkey-fleet`'s `plan_faces` adds those an entry names).
 - **A late delivery across a face** (#1213; `link.v2` 0.33 §2.22,
   `freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5). `link::Face`,
   `FarSide` and `FacePlan` carry `clocks_agree` (a link.v2 face's
