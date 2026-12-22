@@ -59,6 +59,7 @@ use crate::error::{Error, Result, zenoh};
 use crate::operation::{
     CallMetadata, OpError, SUMMARY, decode_value, find_resource, operation, values_of,
 };
+use crate::wait::Waited;
 use crate::writer::encode_value;
 
 /// The reply timeout when neither the client nor the contract's
@@ -678,19 +679,22 @@ impl Client {
         op: &Operation,
         request: ZBytes,
         attachment: Option<Vec<u8>>,
-    ) -> Result<flume::Receiver<Reply>> {
-        self.session
+    ) -> Result<Waited<Reply>> {
+        let timeout = self.settings.timeout(op);
+        let replies = self
+            .session
             .get(key)
             .payload(request)
             .encoding(Encoding::ZENOH_BYTES)
             .attachment(attachment)
             .target(target)
             .consolidation(ConsolidationMode::None)
-            .timeout(self.settings.timeout(op))
+            .timeout(timeout)
             .priority(crate::qos::priority(op.priority))
             .with(flume::unbounded::<Reply>())
             .await
-            .map_err(zenoh)
+            .map_err(zenoh)?;
+        Ok(Waited::new(replies, timeout))
     }
 
     /// Calls a one-reply operation at `addr` (O1): `request` is already
@@ -730,7 +734,7 @@ impl Client {
                 break;
             }
             made += 1;
-            let rx = self
+            let mut rx = self
                 .get(
                     key.clone().into_keyexpr(),
                     QueryTarget::BestMatching,
@@ -739,7 +743,7 @@ impl Client {
                     attachment.clone(),
                 )
                 .await?;
-            while let Ok(reply) = rx.recv_async().await {
+            while let Some(reply) = rx.next().await {
                 match reply.into_result() {
                     // O3: a value reply goes on the call's own key; another
                     // key is not this call's answer.
@@ -806,7 +810,7 @@ impl Client {
                 break;
             }
             out = Replies::new(&op);
-            let rx = self
+            let mut rx = self
                 .get(
                     key.clone().into_keyexpr(),
                     QueryTarget::BestMatching,
@@ -815,7 +819,7 @@ impl Client {
                     attachment.clone(),
                 )
                 .await?;
-            while let Ok(reply) = rx.recv_async().await {
+            while let Some(reply) = rx.next().await {
                 out.push(reply, &self.contract.iface, &r);
             }
             if !out.is_silent() {
@@ -1137,8 +1141,9 @@ impl Fleet {
         // Every query goes out before any is drained, so they run together.
         let started = std::time::Instant::now();
         let mut receivers = Vec::new();
+        let timeout = self.settings.timeout(&op);
         for ke in self.selectors_of(&r, &values)? {
-            receivers.push(
+            receivers.push(Waited::new(
                 self.session
                     .get(ke)
                     .payload(request.clone())
@@ -1146,20 +1151,21 @@ impl Fleet {
                     .attachment(attachment.clone())
                     .target(QueryTarget::All)
                     .consolidation(ConsolidationMode::None)
-                    .timeout(self.settings.timeout(&op))
+                    .timeout(timeout)
                     .priority(crate::qos::priority(op.priority))
                     .with(flume::unbounded::<Reply>())
                     .await
                     .map_err(zenoh)?,
-            );
+                timeout,
+            ));
         }
         // Each query's replies are drained by a task of its own and stamped
         // on arrival, so one slow replier does not delay another's time.
         let (tx, rx) = flume::unbounded::<(Reply, Duration)>();
-        for q in receivers {
+        for mut q in receivers {
             let tx = tx.clone();
             tokio::spawn(async move {
-                while let Ok(reply) = q.recv_async().await {
+                while let Some(reply) = q.next().await {
                     if tx.send((reply, started.elapsed())).is_err() {
                         break;
                     }

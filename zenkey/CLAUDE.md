@@ -30,7 +30,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `Error::Descriptor`. Its warning names the rest, over the 512 B that
   lets a descriptor exceed 1 KB. `presence`
   reads liveliness on an unbounded flume handler (zenoh#2678), and
-  `retrieval` is §8.4. `writer` puts with the contract's QoS, every
+  `retrieval` is §8.4. Every wait on a GET's replies, a call's included,
+  goes through `wait::Waited`, which ends it 1 s after the GET's timeout
+  where zenoh's own timer does not run (#1280: a process that blocks the
+  session's `net` thread waited for ever); a read it cuts is incomplete. `writer` puts with the contract's QoS, every
   `stream`, `state` and `@state` sample sealed in §7.5's envelope under
   `zenoh/bytes` (an `@stream` sample keeps its record alone under its
   predefined `Encoding`, `Writer::record_encoding` the record's; core
@@ -179,7 +182,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   Operations (#621, FH): `operation` serves a `complete` queryable that
   refuses fan-out (O2) and answers `unavailable` with its cause before any
   handler runs (O3), and a call left without its reply gets `internal`,
-  never silence; `client`'s `Client` calls one explicit address
+  never silence, as does one whose handler panicked, or ran past the bound
+  `OperationServer::within` states (each handler is a task of its own,
+  `operation::ended`; no bound unless stated, since past it the handler is
+  aborted at its await, #1280); `client`'s `Client` calls one explicit address
   (`BestMatching`, retrying only idempotent operations, O4), and its
   `Outcome` keeps a value, an envelope and silence apart (O5); `Fleet` fans
   out only to `fanout = "allowed"` (`All` + `None`), attributing each reply

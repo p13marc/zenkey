@@ -54,7 +54,8 @@ pub async fn fetch_bundle(
             .with(flume::unbounded::<Reply>())
             .await
             .map_err(zenoh)?;
-        while let Ok(reply) = rx.recv_async().await {
+        let mut rx = crate::wait::Waited::new(rx, timeout);
+        while let Some(reply) = rx.next().await {
             let Ok(sample) = reply.result() else {
                 refused.push("error_reply".to_owned());
                 continue;

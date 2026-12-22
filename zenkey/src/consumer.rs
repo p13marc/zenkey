@@ -99,6 +99,7 @@ use zenoh::time::Timestamp;
 use crate::error::{Error, Result, zenoh};
 use crate::state::{ConditionalAnswer, Current, Minter, StateAnswer, StateGet};
 use crate::timing::{self, LifespanSample, MemberState, OwnerState, TimingEvent};
+use crate::wait::Waited;
 
 /// One bound provider address: a position is `None` for `*`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -342,7 +343,7 @@ pub(crate) trait ReplyGate: Send + Sync {
 /// One GET's replies, as a state read takes them: as they arrive, or once
 /// a gate admitted them.
 enum Replies {
-    Stream(flume::Receiver<zenoh::query::Reply>),
+    Stream(Waited<zenoh::query::Reply>),
     Held(std::vec::IntoIter<Sample>),
 }
 
@@ -350,13 +351,16 @@ impl Replies {
     /// The next reply's sample; an error reply makes the read incomplete.
     async fn next(&mut self, complete: &mut bool) -> Option<Sample> {
         match self {
-            Replies::Stream(rx) => loop {
-                let reply = rx.recv_async().await.ok()?;
-                match reply.into_result() {
-                    Ok(sample) => return Some(sample),
-                    Err(_) => *complete = false,
+            Replies::Stream(rx) => {
+                while let Some(reply) = rx.next().await {
+                    match reply.into_result() {
+                        Ok(sample) => return Some(sample),
+                        Err(_) => *complete = false,
+                    }
                 }
-            },
+                *complete &= !rx.cut();
+                None
+            }
             Replies::Held(it) => it.next(),
         }
     }
@@ -2242,7 +2246,8 @@ impl Consumer {
                 .with(flume::unbounded::<zenoh::query::Reply>())
                 .await
                 .map_err(zenoh)?;
-            while let Ok(reply) = rx.recv_async().await {
+            let mut rx = Waited::new(rx, timeout);
+            while let Some(reply) = rx.next().await {
                 let Ok(sample) = reply.into_result() else {
                     continue;
                 };
@@ -2561,16 +2566,18 @@ impl Consumer {
                 .with(flume::unbounded::<zenoh::query::Reply>())
                 .await
                 .map_err(zenoh)?;
+            let mut rx = Waited::new(rx, timeout);
             let mut replies = match gate {
                 None => Replies::Stream(rx),
                 Some(g) => {
                     let mut all = Vec::new();
-                    while let Ok(reply) = rx.recv_async().await {
+                    while let Some(reply) = rx.next().await {
                         match reply.into_result() {
                             Ok(sample) => all.push(sample),
                             Err(_) => complete = false,
                         }
                     }
+                    complete &= !rx.cut();
                     Replies::Held(g.admit(all).await.into_iter())
                 }
             };
@@ -2891,10 +2898,9 @@ impl Consumer {
     /// Across a face a read that asks a first-hop device for its descriptor
     /// so waits for the reply, where a 1 s wait would time out and ask
     /// again about every second (#1264). It declares no liveliness
-    /// subscriber: a
-    /// session that reads presence holds none (core §8.1, 0.37; #830),
-    /// and this consumer's session goes on reading it ([`Consumer::present`],
-    /// [`Consumer::liveness`]). A tokenless provider is found by its
+    /// subscriber: a session that reads presence holds none (core §8.1,
+    /// 0.37; #830), and this consumer's session goes on reading it
+    /// ([`Consumer::present`], [`Consumer::liveness`]). A tokenless provider is found by its
     /// instance token and descriptor (#1015). A read possibly incomplete
     /// that shows no provider, and a read through a session cut off from
     /// every other zenoh node, which is not made, leave the wait going on.
@@ -3846,7 +3852,8 @@ async fn reread(
         zenkey_model::heartbeat::base_relative(k)
             .is_some_and(|b| f.layout.collection_of(b) == Some(f.index))
     };
-    while let Ok(reply) = rx.recv_async().await {
+    let mut rx = Waited::new(rx, timeout);
+    while let Some(reply) = rx.next().await {
         let Ok(sample) = reply.into_result() else {
             errors += 1;
             continue;
@@ -3915,7 +3922,9 @@ async fn reread(
             (k.clone(), stamp)
         })
         .collect();
-    let why = if errors > 0 {
+    let why = if rx.cut() {
+        Some("the GET did not end at its timeout".to_owned())
+    } else if errors > 0 {
         Some(format!("{errors} error replies, such as zenoh's Timeout"))
     } else if refused > 0 {
         Some(format!("{refused} snapshot pages refused"))

@@ -444,8 +444,9 @@ impl Inner {
             .with(flume::unbounded::<Reply>())
             .await
             .map_err(zenoh)?;
+        let mut rx = crate::wait::Waited::new(rx, timeout);
         let mut out = Vec::new();
-        while let Ok(r) = rx.recv_async().await {
+        while let Some(r) = rx.next().await {
             if let Ok(s) = r.into_result() {
                 out.push(s);
             }
@@ -1077,7 +1078,7 @@ pub async fn last_known_through(
     // Consolidation `None` (core S4; #977's E3): an archive's records are
     // per key, and two replies on the origin (one archive reached twice)
     // keep the newer, the later where nothing orders them.
-    let rx = session
+    let replies = session
         .get(archive_key(archive, origin))
         .target(QueryTarget::All)
         .consolidation(ConsolidationMode::None)
@@ -1087,7 +1088,8 @@ pub async fn last_known_through(
         .map_err(zenoh)?;
     let mut kept: Option<(LastKnown, Option<Mark>)> = None;
     let mut through = Through::new(held);
-    while let Ok(r) = rx.recv_async().await {
+    let mut rx = crate::wait::Waited::new(replies, timeout);
+    while let Some(r) = rx.next().await {
         let Ok(s) = r.into_result() else { continue };
         let Some((lk, mark)) = recorded(
             origin.to_owned(),
@@ -1151,7 +1153,7 @@ pub async fn last_known_all_through(
     timeout: Duration,
 ) -> Result<Vec<LastKnown>> {
     let selector = OwnedKeyExpr::try_from(pattern.to_owned()).map_err(zenoh)?;
-    let rx = session
+    let replies = session
         .get(archive_key(archive, pattern))
         .target(QueryTarget::All)
         .consolidation(ConsolidationMode::None)
@@ -1161,7 +1163,8 @@ pub async fn last_known_all_through(
         .map_err(zenoh)?;
     let mut out: BTreeMap<String, (LastKnown, Option<Mark>)> = BTreeMap::new();
     let mut through = Through::new(held);
-    while let Ok(r) = rx.recv_async().await {
+    let mut rx = crate::wait::Waited::new(replies, timeout);
+    while let Some(r) = rx.next().await {
         let Ok(s) = r.into_result() else { continue };
         let Some(origin) = peer_origin(&selector, s.key_expr().as_str()) else {
             continue;

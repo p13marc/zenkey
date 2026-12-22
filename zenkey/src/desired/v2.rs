@@ -439,8 +439,9 @@ impl TargetInner {
         if let Some(v2) = &self.v2 {
             v2.gets.fetch_add(1, Ordering::Relaxed);
         }
+        let mut rx = crate::wait::Waited::new(rx, timeout);
         let mut got = Got::default();
-        while let Ok(r) = rx.recv_async().await {
+        while let Some(r) = rx.next().await {
             let s = match r.into_result() {
                 // R6: a reply on any key but the slice's is discarded.
                 Ok(s) if s.key_expr().as_str() == key => s,

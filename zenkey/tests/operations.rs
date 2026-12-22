@@ -1074,6 +1074,123 @@ async fn s5_silence() {
     assert_eq!(out.silence().unwrap().presence, Attribution::Absent);
 }
 
+/// Counts itself when it is dropped.
+struct CountsItsDrop(Arc<AtomicU64>);
+
+impl Drop for CountsItsDrop {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// #1280 (O3): a handler that panics, one that hangs and one that blocks its
+/// thread are each answered `internal` well inside the caller's timeout, the
+/// hung one's future dropped; and the server answers its next call.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_handler_that_panics_or_hangs_is_answered_internal() {
+    const BOUND: Duration = Duration::from_millis(300);
+    let (_r1, ep) = router(None).await;
+    let (owner, tool) = (client(&ep).await, client(&ep).await);
+    let mut b = ServiceBuilder::new(&owner, config("h1/tc"));
+    b.implement(imp("tc.v1")).unwrap();
+    // A typed handler that panics with its request's words.
+    let _set = b
+        .serve_value(
+            &tc(),
+            SET,
+            None,
+            |_call: Call, req: SetRequest| async move {
+                assert!(!req.up, "a word of the request: hunter2");
+                Ok(SetResponse { up: req.up })
+            },
+        )
+        .await
+        .unwrap();
+    // One that never returns, its first two calls.
+    let (asked, dropped) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
+    let (a, d) = (Arc::clone(&asked), Arc::clone(&dropped));
+    let _diagnostics = b
+        .serve_value(&tc(), DIAGNOSTICS, None, move |_call: Call, _req: Value| {
+            let hangs = a.fetch_add(1, Ordering::SeqCst) < 2;
+            let held = CountsItsDrop(Arc::clone(&d));
+            async move {
+                let _held = held;
+                if hangs {
+                    std::future::pending::<()>().await;
+                }
+                Ok(json!({"ok": true}))
+            }
+        })
+        .await
+        .unwrap()
+        .within(BOUND);
+    // One of many replies that panics after two of them.
+    let _listing = b
+        .serve(&tc(), LISTING, None, |call: Call| async move {
+            for i in 0..5 {
+                assert!(i < 2, "the third entry does not read");
+                call.reply_value(&json!({"name": format!("eth{i}")}))
+                    .await?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+    // One that blocks its thread, which no abort reaches.
+    let _reset = b
+        .serve(&tc(), RESET, None, |_call: Call| async move {
+            std::thread::sleep(BOUND * 5);
+            Ok(())
+        })
+        .await
+        .unwrap()
+        .within(BOUND);
+    let _svc = b.start().await.unwrap();
+    wait_present(&tool, "h1/tc", 1).await;
+
+    let c = caller(&tool);
+    let h1 = addr("h1/tc");
+    let internal = |out: Outcome, why: &str| {
+        let Outcome::Refused(e) = out else {
+            panic!("answered, never silence: {out:?}")
+        };
+        assert_eq!((e.code.as_str(), e.message.as_str()), ("internal", why));
+    };
+    let started = Instant::now();
+    let eth0 = member("eth0");
+    let set = async |up| c.call_value(&h1, SET, &eth0, &SetRequest { up }).await;
+    internal(set(true).await.unwrap(), "the handler panicked");
+    let out = set(false).await.unwrap();
+    assert!(matches!(out, Outcome::Value(_)), "served still: {out:?}");
+
+    let past = "the handler did not return within 300ms";
+    let none = Bindings::new();
+    let empty = json!({});
+    let diagnose = async || c.call_value(&h1, DIAGNOSTICS, &none, &empty).await;
+    let (one, two) = tokio::join!(diagnose(), diagnose());
+    internal(one.unwrap(), past);
+    internal(two.unwrap(), past);
+    eventually("each hung handler's future is dropped", || async {
+        count(&dropped) == 2
+    })
+    .await;
+    let out = diagnose().await.unwrap();
+    assert!(matches!(out, Outcome::Value(_)), "served still: {out:?}");
+
+    let reset = c.call_value(&h1, RESET, &member("eth0"), &json!({})).await;
+    internal(reset.unwrap(), past);
+
+    let replies = c.call_many(&h1, LISTING, &none, &b"{}"[..]).await.unwrap();
+    assert_eq!(replies.repliers[0].values.len(), 2, "what it sent");
+    let codes: Vec<&str> = replies.refusals.iter().map(|e| e.code.as_str()).collect();
+    assert_eq!(codes, ["internal"], "then internal, never silence");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "none waited the caller's 10 s: {:?}",
+        started.elapsed()
+    );
+}
+
 /// §6: two servers each reply 5 values and a summary to one call: with
 /// consolidation `None`, 10 values and 2 summaries, where `Latest` or
 /// `Auto` lose values. A server whose handler returns before its summary
