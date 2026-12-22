@@ -1270,6 +1270,11 @@ async fn s7_an_owner_keeps_its_rate() {
         said.contains("beyond its rate burst(3/h), which allows 3 within an hour"),
         "{said}"
     );
+    let wait = a.next_allowed();
+    assert!(
+        wait > Duration::from_secs(3500) && wait <= Duration::from_secs(3600),
+        "the rest of the first one's hour: {wait:?}"
+    );
     alarm(&o, "b")
         .put("ok")
         .await

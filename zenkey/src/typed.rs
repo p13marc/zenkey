@@ -451,6 +451,72 @@ impl<C: Codec> EventWriter<C> {
     }
 }
 
+impl<C: Codec> EventWriter<C> {
+    /// This writer, folding what its rate does not allow into the next
+    /// occurrence it does ([`crate::pace`]).
+    #[must_use]
+    pub fn paced(self) -> PacedWriter<C> {
+        PacedWriter {
+            wire: self.wire,
+            epoch: self.epoch,
+            inner: self.inner.paced(),
+            _codec: PhantomData,
+        }
+    }
+}
+
+/// [`crate::pace::PacedWriter`], typed.
+pub struct PacedWriter<C> {
+    inner: crate::pace::PacedWriter,
+    wire: Option<WireEncoding>,
+    epoch: i64,
+    _codec: PhantomData<fn() -> C>,
+}
+
+impl<C: Codec> PacedWriter<C> {
+    /// Offers one occurrence that happens now, `value` built from the
+    /// number of occurrences folded into it when it is published
+    /// ([`crate::pace::PacedWriter::put`]). A held one's value that does
+    /// not encode is counted then ([`crate::pace::PacedWriter::failed`]).
+    pub async fn put(
+        &self,
+        value: impl FnOnce(u64) -> C::Value + Send + 'static,
+    ) -> Result<crate::pace::Paced> {
+        let time = self.inner.writer().now();
+        self.offer(value, time).await
+    }
+
+    /// Offers one observed at `at` (core §2.6).
+    pub async fn put_at(
+        &self,
+        value: impl FnOnce(u64) -> C::Value + Send + 'static,
+        at: SystemTime,
+    ) -> Result<crate::pace::Paced> {
+        let time = self.inner.writer().time_at(at);
+        self.offer(value, time).await
+    }
+
+    async fn offer(
+        &self,
+        value: impl FnOnce(u64) -> C::Value + Send + 'static,
+        time: zenkey_model::collection::Time,
+    ) -> Result<crate::pace::Paced> {
+        let (wire, epoch) = (self.wire, self.epoch);
+        let record = move |n| {
+            C::encode_in(&value(n), wire, epoch)
+                .map(Into::into)
+                .map_err(Error::Payload)
+        };
+        self.inner.offer(Box::new(record), time).await
+    }
+
+    /// The untyped writer.
+    #[must_use]
+    pub fn inner(&self) -> &crate::pace::PacedWriter {
+        &self.inner
+    }
+}
+
 /// One delivered sample, decoded and attributed. A payload that does not
 /// decode as the declared type is delivered as such, with the reason:
 /// neither garbage nor nothing (§7.1).

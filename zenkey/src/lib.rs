@@ -159,6 +159,8 @@ pub mod inband;
 pub mod operation;
 #[cfg(feature = "zenoh")]
 pub mod ownership;
+#[cfg(feature = "zenoh")]
+pub mod pace;
 pub mod packed;
 #[cfg(feature = "zenoh")]
 pub mod presence;

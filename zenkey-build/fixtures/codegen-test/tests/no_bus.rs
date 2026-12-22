@@ -21,6 +21,19 @@ fn examples() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/zk2")
 }
 
+/// #1274: a contract's events have their rates beside their names, so no
+/// adopter copies the number out of its contract.
+#[test]
+fn an_events_rate_is_a_constant() {
+    use zenkey::model::contract::Rate;
+    use zenkey_codegen_test::zk2::{modem_v3, tc_netem_v1};
+    assert_eq!(modem_v3::rate::IDENTITY_CHANGE, Rate::Rare);
+    assert_eq!(modem_v3::rate::ACTION_EVENT, Rate::Burst(600));
+    assert_eq!(tc_netem_v1::rate::APPLIED, Rate::Low);
+    let (most, period) = tc_netem_v1::rate::APPLIED.limit();
+    assert_eq!((most, period.as_secs()), (1, 60));
+}
+
 /// A double of the thruster's operations: `thruster-l` arms, `thruster-r`
 /// refuses, anything else is silent.
 #[derive(Default)]

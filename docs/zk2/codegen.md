@@ -62,6 +62,7 @@ pub mod thruster_v1 {
 
     pub mod types { /* protobuf: prost; JSON Schema: generated serde types or name hints */ }
     pub mod resource { pub const ARM: &str = "@op/arm"; /* … */ }   // descriptor names
+    pub mod rate { /* one contract::Rate per event: what bounds each of its members */ }
     pub mod role { pub const CMD: &str = "cmd"; }                 // the contract's requirements
 
     // Serving (an owner)

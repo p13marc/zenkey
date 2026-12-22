@@ -33,7 +33,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `retrieval` is §8.4. Every wait on a GET's replies, a call's included,
   goes through `wait::Waited`, which ends it 1 s after the GET's timeout
   where zenoh's own timer does not run (#1280: a process that blocks the
-  session's `net` thread waited for ever); a read it cuts is incomplete. `writer` puts with the contract's QoS, every
+  session's `net` thread waited for ever); a read it cuts is incomplete. `pace` (#1274) is `EventWriter::paced`: what the
+  rate allows is put as it comes, past it the latest alone is held and put when
+  the rate allows (`Budget::wait`, `Refusal::retry_after`), its record built then
+  from the number folded into it, its time the offer's. `writer` puts with the contract's QoS, every
   `stream`, `state` and `@state` sample sealed in §7.5's envelope under
   `zenoh/bytes` (an `@stream` sample keeps its record alone under its
   predefined `Encoding`, `Writer::record_encoding` the record's; core
@@ -485,7 +488,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   string or a number) → `Act::{Raised, Escalated, Refreshed, Deferred,
   Unchanged}`: a refresh within half the horizon of the last one put is
   `Deferred`, nothing put, the reading kept for the next act (§2.5's
-  SHOULD NOT; no timer puts it later). `resolve` is the resolved
+  SHOULD NOT); no timer puts it later unless
+  `Startup::with_deferred_put` (#1274): one task a slot then puts the
+  latest reading at the window's end, never with the alarm's
+  confirmation off. `resolve` is the resolved
   record, severity kept, argument the latest reading, bit cleared
   first, and no delete; the slot is free and keeps the record.
   Confirmation is the heartbeat's bit (`set_vouched`), set again after

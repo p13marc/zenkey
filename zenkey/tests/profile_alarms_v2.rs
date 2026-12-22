@@ -1048,6 +1048,71 @@ async fn escalate_refresh_confirm(imp: Implementation, quiet: Duration, bound: D
     svc.close().await.unwrap();
 }
 
+/// §2.5 (#1274): with `with_deferred_put`, the latest of the readings a
+/// window deferred is put when it ends, `at` kept, and the window then
+/// runs from that put; a reading back at the record's puts nothing, nor
+/// does one whose confirmation is off by then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s2_a_deferred_refresh_is_put_when_its_window_ends() {
+    const WINDOW: Duration = Duration::from_secs(2);
+    let dir = tempfile::tempdir().unwrap();
+    let (_r1, ep) = router(None).await;
+    let (os, rs) = (client(&ep).await, client(&ep).await);
+    let s = record(&rs, SVC).await;
+    let (b, a) = owner(
+        &os,
+        SVC,
+        fast(4),
+        Startup::default().with_deferred_put(),
+        &run_file(dir.path(), "svc"),
+        Some(tc()),
+    )
+    .await;
+    let svc = b.start().await.unwrap();
+    let raise = async |reading: &str| {
+        let done = a.raise(alarm_h(Severity::Warning, reading)).await.unwrap();
+        done.act
+    };
+    let argument = |r: &Rec| r.record().argument;
+
+    assert_eq!(raise("85.5").await, Act::Raised);
+    assert_eq!(raise("86.0").await, Act::Refreshed);
+    // Deferred twice: one put, the latest's.
+    assert_eq!(raise("86.5").await, Act::Deferred);
+    assert_eq!(raise("87.0").await, Act::Deferred);
+    let recs = at_least(&s.log, 3).await;
+    assert_eq!(argument(&recs[1]), Argument::Code(1260));
+    assert_eq!(argument(&recs[2]), Argument::Code(1270), "87.0's");
+    assert_eq!(recs[2].record().at, recs[0].record().at, "`at` kept");
+    let apart = recs[2].at.duration_since(recs[1].at);
+    assert!(apart + JITTER >= WINDOW, "once a window at most: {apart:?}");
+    assert_eq!(
+        a.get(H_KEY).await.unwrap().record,
+        recs[2].record(),
+        "the slot holds what was put"
+    );
+
+    // The window runs again from that put. Back at the record's reading by
+    // its end: nothing to say.
+    assert_eq!(raise("87.5").await, Act::Deferred);
+    assert_eq!(raise("87.0").await, Act::Unchanged);
+    tokio::time::sleep(WINDOW + Duration::from_millis(500)).await;
+    assert_eq!(records(&snapshot(&s.log)).len(), 3);
+
+    // Past it a raise is a refresh; the next is deferred, and its rule is
+    // evaluated no more before its window ends.
+    assert_eq!(raise("88.0").await, Act::Refreshed);
+    assert_eq!(raise("88.5").await, Act::Deferred);
+    assert!(a.set_confirming(H_KEY, false).await);
+    tokio::time::sleep(WINDOW + Duration::from_millis(500)).await;
+    assert_eq!(
+        records(&snapshot(&s.log)).len(),
+        4,
+        "88.5 is not put: a put would confirm what the owner no longer sees"
+    );
+    svc.close().await.unwrap();
+}
+
 /// §2, fast: the copy's ttl 4 s, a heartbeat every 1.9 s, a refresh
 /// window of 2 s.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
