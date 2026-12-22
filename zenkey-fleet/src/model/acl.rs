@@ -445,6 +445,12 @@ const CITE_ROUTER_FACE: &str = "§8.5, §11.3: on a router-to-router link, a den
 /// §2.23).
 const TRUNK: &str = "trunk";
 const CITE_TRUNK: &str = "link.v2 §2.23";
+/// The id of the revoked certificates' subject, rule and policy (§11.2,
+/// #1283).
+const REVOKED: &str = "revoked";
+const CITE_REVOKED: &str = "§11.2: zenoh's TLS and QUIC links read no revocation list, so a \
+     revoked certificate still opens a session; every message of one is denied, both ways, on \
+     every key a zk2 deployment spells";
 
 // ── Key expressions ───────────────────────────────────────────────────────
 
@@ -491,6 +497,34 @@ fn own_patterns(addr: &str, adv: bool) -> Vec<String> {
         out.push(format!("zk2/{addr}/*/state/**/@adv/**"));
     }
     out
+}
+
+/// The key expressions that together include every key a zk2 deployment
+/// spells, under any namespace, and every selector of one (§11.2, #1283):
+/// `**` crosses no verbatim chunk (§1.3), so each run of them a key may hold
+/// is written out. They are the kind tokens and `@zk`, advanced
+/// publication's `@adv` alone or after a data kind's, and none; each also
+/// under the admin space, whose records name declared keys.
+fn every_key() -> Vec<String> {
+    let runs = [
+        "",
+        "@stream",
+        "@state",
+        "@op",
+        "@zk",
+        "@adv",
+        "@stream/**/@adv",
+        "@state/**/@adv",
+    ];
+    ["**", "@/**"]
+        .into_iter()
+        .flat_map(|at| {
+            runs.map(|run| match run {
+                "" => at.to_owned(),
+                run => format!("{at}/{run}/**"),
+            })
+        })
+        .collect()
 }
 
 fn push_unique(v: &mut Vec<String>, s: String) {
@@ -1542,6 +1576,35 @@ pub fn plan_acl(
             ),
         ));
     }
+    // A revoked name stands for nobody (§11.1, #1283). The input is refused,
+    // not the row: it says of one certificate that it is good and that it
+    // is not, and whoever wrote it knows which.
+    // zenoh matches a CN as it is written: a blank at an end is a slip that
+    // would leave the certificate its access.
+    if let Some(cn) = (enrollment.revoked.iter()).find(|cn| cn.is_empty() || cn.trim() != *cn) {
+        return Err(Error::unaskable(
+            "--enrollment",
+            format!(
+                "`revoked` lists {cn:?}: it lists certificate CNs as the certificates write \
+                 them, none empty and none with a blank at an end (§11.1)"
+            ),
+        ));
+    }
+    if let Some((i, p)) =
+        enrollment.principal.iter().enumerate().find(|(_, p)| {
+            nonempty(&p.cn).is_some_and(|cn| enrollment.revoked.iter().any(|r| r == cn))
+        })
+    {
+        return Err(Error::unaskable(
+            "--enrollment",
+            format!(
+                "principal {:?} is bound by the CN {:?}, which `revoked` lists: bind it by its \
+                 new certificate's CN, or take the principal out (§11.1)",
+                principal_name(i, p),
+                p.cn.as_deref().unwrap_or_default(),
+            ),
+        ));
+    }
     let policy = opts.face_policy.as_ref().map(face_policy).transpose()?;
     let mut contracts = Contracts {
         set: contracts,
@@ -2262,6 +2325,54 @@ pub fn plan_acl(
             runs: Vec::new(),
         });
     }
+    // The revoked certificates (§11.2, #1283): one subject that lists their
+    // names, in a policy of its own that denies everything, in either
+    // posture. Kept off the faces as any near principal's is (link.v1 §2.4).
+    let mut revoked_subject: Option<AclSubject> = None;
+    if !enrollment.revoked.is_empty() {
+        if placed.iter().any(|pl| pl.subject.id == REVOKED) {
+            return Err(Error::unaskable(
+                "--enrollment",
+                format!(
+                    "the revoked certificates' subject would be {REVOKED:?}, a principal's id \
+                     already: give that principal another `id` (§11.2)"
+                ),
+            ));
+        }
+        let mut names: Vec<String> = Vec::new();
+        for cn in &enrollment.revoked {
+            push_unique(&mut names, cn.clone());
+        }
+        let id = rules.push(AclRule {
+            id: REVOKED.to_owned(),
+            permission: AclPermission::Deny,
+            flows: vec![AclFlow::Ingress, AclFlow::Egress],
+            messages: AclMessage::ALL.to_vec(),
+            key_exprs: every_key(),
+            grant: AclGrantKind::DenyRevoked,
+            holder: None,
+            cite: CITE_REVOKED.to_owned(),
+        });
+        policies.push(AclPolicy {
+            id: REVOKED.to_owned(),
+            rules: vec![id],
+            subjects: vec![REVOKED.to_owned()],
+        });
+        revoked_subject = Some(AclSubject {
+            id: REVOKED.to_owned(),
+            cert_common_names: names,
+            usernames: Vec::new(),
+            link_protocols: policy
+                .and_then(|p| link::narrowed(p, |_| false))
+                .unwrap_or_default(),
+            runs: Vec::new(),
+        });
+        warnings.extend(revoked_still_matched(
+            &placed,
+            policy,
+            opts.default_permission,
+        ));
+    }
     // The near router's region, where a far router holds it south
     // (link.v2 §2.5): a router names one region.
     let mut region_name: Option<String> = None;
@@ -2331,6 +2442,7 @@ pub fn plan_acl(
             .map(|p| p.subject)
             .chain(face_subjects)
             .chain(trunk_subject)
+            .chain(revoked_subject)
             .collect(),
         policies,
         downsampling,
@@ -2342,6 +2454,66 @@ pub fn plan_acl(
 }
 
 // ── Faces (link.v1) ───────────────────────────────────────────────────────
+
+/// The subjects of the plan, beside the revoked one, that a session showing
+/// a revoked certificate can match too (§11.2, #1283): zenoh gives a session
+/// what any one of its subjects allows, so there the deny does not hold it.
+///
+/// They are a principal's, bound by a user name on a link that carries a
+/// certificate; and, under `allow`, a face's own and the trunk's, selected
+/// by such a link's protocol alone (`link.v1` §2.4, `link.v2` §2.23).
+fn revoked_still_matched(
+    placed: &[Placed],
+    policy: Option<&FacePolicy>,
+    posture: AclPermission,
+) -> Vec<AclWarning> {
+    const CITE: &str = "§11.2: a session is allowed what any subject it matches allows";
+    let certified = |l: &[String]| l.iter().any(|p| link::CERT_PROTOCOLS.contains(&p.as_str()));
+    let mut out = Vec::new();
+    let users: Vec<&str> = placed
+        .iter()
+        .map(|pl| &pl.subject)
+        .filter(|s| !s.usernames.is_empty())
+        .filter(|s| s.link_protocols.is_empty() || certified(&s.link_protocols))
+        .map(|s| s.id.as_str())
+        .collect();
+    if !users.is_empty() {
+        out.push(warn(
+            AclWarningKind::RevokedStillMatched,
+            None,
+            CITE,
+            format!(
+                "a session that shows a revoked certificate and a user name is let through as \
+                 the principal of that name ({}): take each user name a revoked node held out \
+                 of the router's dictionary too, or bind the principals by CN",
+                users.join(", ")
+            ),
+        ));
+    }
+    let Some(p) = policy.filter(|_| posture == AclPermission::Allow) else {
+        return out;
+    };
+    let whole = p
+        .faces
+        .iter()
+        .map(|(name, f)| (name.as_str(), &f.link_protocols))
+        .chain(p.trunk.iter().map(|t| (TRUNK, &t.link_protocols)));
+    for (name, protocols) in whole {
+        if certified(protocols) {
+            out.push(warn(
+                AclWarningKind::RevokedStillMatched,
+                Some(name),
+                CITE,
+                format!(
+                    "its own subject matches every session over {}, so one that shows a revoked \
+                     certificate there carries what this subject's policy does not deny",
+                    protocols.join(", ")
+                ),
+            ));
+        }
+    }
+    out
+}
 
 /// The policy a linter accepted, or its error findings as a refusal, cited
 /// by the profile the file asked for (`link.v1` or `link.v2` §2.1; a file
@@ -3307,7 +3479,12 @@ fn block_json5(plan: &AclPlan) -> String {
                 js_list(s.link_protocols.iter().map(String::as_str))
             );
         }
-        if s.id == TRUNK {
+        if s.id == REVOKED && s.runs.is_empty() {
+            let _ = writeln!(
+                out,
+                " }},  // revoked certificates: their sessions open and carry nothing (§11.2)"
+            );
+        } else if s.id == TRUNK {
             let _ = writeln!(
                 out,
                 " }},  // every session over the trunk's transports: the router's link to its \
@@ -7390,6 +7567,149 @@ link_bps     = 2400
         let blank = with_cn("local", "  ");
         let plan = plan_acl(&blank, &set, &AclOptions::default()).unwrap();
         assert!(plan.refusals.is_empty(), "{:?}", plan.refusals);
+    }
+
+    /// The names a revoked list is planned for are denied everything, in
+    /// either posture, by one subject of their own (§11.2, #1283); and a
+    /// router whose file was not written again since is told so by `check`.
+    #[test]
+    fn a_revoked_certificate_is_denied_everything() {
+        let (base, set, _) = radio();
+        for posture in [AclPermission::Deny, AclPermission::Allow] {
+            let of = |revoked: &[&str]| {
+                let mut e = base.clone();
+                e.revoked = revoked.iter().map(|r| (*r).to_owned()).collect();
+                plan_acl(&e, &set, &opts(posture)).unwrap()
+            };
+            // Listed twice, it is one name.
+            let plan = of(&["node-7", "node-9", "node-7"]);
+            let subject = plan.subjects.last().unwrap();
+            assert_eq!(subject.id, REVOKED);
+            assert_eq!(subject.cert_common_names, ["node-7", "node-9"]);
+            assert!(subject.usernames.is_empty() && subject.link_protocols.is_empty());
+            let policy = policy_of(&plan, REVOKED);
+            assert_eq!(policy.subjects, [REVOKED]);
+            assert_eq!(policy.rules, [REVOKED]);
+            let rule = rule_of(&plan, REVOKED);
+            assert_eq!(rule.permission, AclPermission::Deny);
+            assert_eq!(rule.messages, AclMessage::ALL);
+            assert_eq!(rule.flows, [AclFlow::Ingress, AclFlow::Egress]);
+            for key in [
+                "zk2/h1/tc/tc.netif.v1/state/links/eth0",
+                "zk2/h1/tc/tc.netif.v1/@state/links/eth0/@adv/pub/abc/1/_",
+                "zk2/h1/tc/tc.netif.v1/@stream/frames",
+                "fleet/a/zk2/h1/tc/tc.netif.v1/stream/rates/@adv/pub/abc/1/_",
+                "zk2/h1/tc/tc.netif.v1/@op/reset",
+                "zk2/*/tc/@zk/**",
+                "zk2/@zk/contract/abc",
+                "@/*/router",
+                "@/abc/router/subscriber/zk2/h1/tc/@zk/**",
+                "**/@state/**",
+                "another/application",
+                "**",
+            ] {
+                assert!(
+                    rule.key_exprs.iter().any(|e| includes(e, key)),
+                    "{key} is in none of {:?}",
+                    rule.key_exprs
+                );
+            }
+
+            // `check`: the router that runs the plan of before.
+            let stale = zenoh::Config::from_json5(&format!("{{ {} }}", to_json5(&of(&["node-7"]))));
+            let stale: AclConfigDoc =
+                serde_json::from_str(&stale.unwrap().get_json("access_control").unwrap()).unwrap();
+            let check = check_acl(&plan, &config(&stale, &[], None), "router.json5");
+            let found: Vec<_> = check
+                .findings
+                .iter()
+                .map(|f| (f.kind, f.id.as_str()))
+                .collect();
+            assert_eq!(found, [(AclFindingKind::SubjectDiffers, REVOKED)]);
+            assert!(
+                !to_json5(&of(&[])).contains(REVOKED),
+                "an empty list plans nothing"
+            );
+        }
+    }
+
+    /// Where the denial does not hold, the plan says so (§11.2, #1283): a
+    /// session is allowed what any subject it matches allows. Principals
+    /// bound by a user name can match one on a link that carries a
+    /// certificate; under `allow`, so does the own subject of a face there.
+    #[test]
+    fn a_revoked_certificate_that_another_subject_matches_is_said() {
+        let (mut e, set, policy) = radio();
+        e.revoked = vec!["node-7".to_owned()];
+        let still = |e: &Enrollment, opts: &AclOptions| -> Vec<(Option<String>, String)> {
+            let plan = plan_acl(e, &set, opts).unwrap();
+            plan.warnings
+                .into_iter()
+                .filter(|w| w.kind == AclWarningKind::RevokedStillMatched)
+                .map(|w| (w.about, w.text))
+                .collect()
+        };
+        let by_cn = {
+            let mut e = e.clone();
+            for p in &mut e.principal {
+                p.cn = p.user.take();
+            }
+            e
+        };
+        let over = |protocol: &str| {
+            let text = policy.replace("[\"unixsock-stream\"]", &format!("[{protocol:?}]"));
+            link::parse(&text)
+        };
+        for posture in [AclPermission::Deny, AclPermission::Allow] {
+            let users = still(&e, &opts(posture));
+            assert_eq!(users.len(), 1, "{users:?}");
+            assert!(
+                users[0].0.is_none()
+                    && users[0]
+                        .1
+                        .contains("(radio-a, radio-b, local, ground, ground-router)"),
+                "{users:?}"
+            );
+            assert!(still(&by_cn, &opts(posture)).is_empty());
+            let on_tls = still(&by_cn, &face_opts(posture, over("tls")));
+            match posture {
+                AclPermission::Deny => assert!(on_tls.is_empty(), "{on_tls:?}"),
+                AclPermission::Allow => {
+                    assert_eq!(on_tls.len(), 1, "{on_tls:?}");
+                    assert_eq!(on_tls[0].0.as_deref(), Some("radio"));
+                }
+            }
+            assert!(still(&by_cn, &face_opts(posture, over("udp"))).is_empty());
+        }
+    }
+
+    /// A name that is revoked and a principal's is refused, and so are an
+    /// empty name and a principal of the revoked subject's id (§11.1,
+    /// §11.2, #1283).
+    #[test]
+    fn a_revoked_list_that_contradicts_the_enrollment_is_refused() {
+        let (base, set, _) = radio();
+        let refused = |edit: &dyn Fn(&mut Enrollment)| {
+            let mut e = base.clone();
+            e.revoked = vec!["node-7".to_owned()];
+            edit(&mut e);
+            let err = plan_acl(&e, &set, &AclOptions::default()).unwrap_err();
+            assert!(matches!(err, Error::Unaskable { .. }), "{err}");
+            err.to_string()
+        };
+        let both = refused(&|e| {
+            e.principal[0].user = None;
+            e.principal[0].cn = Some("node-7".to_owned());
+        });
+        assert!(both.contains("which `revoked` lists"), "{both}");
+        // zenoh matches a CN as it is written, so one with a blank at an end
+        // would revoke nothing.
+        for name in ["", " ", " node-9", "node-9\n"] {
+            let blank = refused(&|e| e.revoked.push(name.to_owned()));
+            assert!(blank.contains(&format!("lists {name:?}")), "{blank}");
+        }
+        let taken = refused(&|e| e.principal[0].id = Some(REVOKED.to_owned()));
+        assert!(taken.contains("a principal's id already"), "{taken}");
     }
 
     /// A face names its far principal by user name or CN (link.v1 §2.1),

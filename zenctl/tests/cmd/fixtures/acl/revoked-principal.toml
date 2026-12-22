@@ -1,0 +1,7 @@
+# A certificate that is revoked and a principal's at once (spec §11.1, #1283).
+
+revoked = ["node-7.fleet"]
+
+[[principal]]
+id = "node-7"
+cn = "node-7.fleet"

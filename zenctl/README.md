@@ -135,6 +135,10 @@ wire (RFC 09 §5). The router's side of the same credentials — its
 `access_control` block, keyed on each principal's certificate CN or usrpwd
 user — is what `zenctl acl gen` writes.
 
+On a `tls/` endpoint, also run zenctl, and every other zenoh 1.10.2 process
+with one, under `ZENOH_RUNTIME='(tx: (worker_threads: 1), rx: (handover:
+tx))'`: without it a link can drop, and the process can crash (#1299).
+
 **2. A named context**, so no command line has to carry the base and the file:
 
 ```bash
@@ -1329,6 +1333,24 @@ call. `examples/zk2/acl/` holds the walkthrough's and the tcgui pilot's.
 Under `--default-permission allow` zenoh evaluates no allow rule, so each
 grant becomes denies of its complement, enumerated from the contracts, and
 every principal is denied queryables in the admin space (#684).
+
+**`revoked = ["node-7.fleet"]`** at the top of the enrollment (#1283) lists
+certificates that stand for nobody any more, a lost node's first. zenoh's
+TLS link reads no revocation list, so the block denies those names every
+message, both ways, in either posture, between routers as from a client
+(spec §11.2). An enrollment may hold that alone, for a mesh of routers that
+runs no other access control:
+
+```
+$ zenctl acl gen --enrollment revoked.toml --contracts <dir> --default-permission allow --into router.json5
+$ zenctl acl gen … --check --against router.json5      # does this router's file have the list as it is now?
+```
+
+Run it for every router: one whose block lacks a name relays what it sends.
+The link itself stays up, and a route may still go through a revoked router,
+so take its endpoint out of `connect` too. The plan warns
+(`revoked_still_matched`) of each other subject such a session can match,
+since zenoh allows what any of them allows.
 
 With `--face-policy <FILE>` (`link.v1`, #769) the block also guards the
 router's constrained faces. The face policy names each face's far

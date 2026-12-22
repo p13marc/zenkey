@@ -86,6 +86,11 @@ ADMIN = "@/**"
 #: reply, never namespaced": S4's two reads (observer §4.2) and every node's root
 #: document, which a mesh view reads.
 ADMIN_READ = ["@/*/router", "@/*/router/status/plugins/storage_manager/storages/**", "@/*/*"]
+#: §11.2 (0.133): the runs of verbatim chunks a key may hold, "none, `@stream`,
+#: `@state`, `@op`, `@zk` or `@adv` alone, and `@adv` after `@stream` or `@state`",
+#: each also behind the admin space's own.
+REVOKED_KEYS = [f"{at}/{run}/**" if run else at for at in ("**", ADMIN)
+                for run in ("", "@stream", "@state", "@op", "@zk", "@adv", "@stream/**/@adv", "@state/**/@adv")]
 #: 0.15's admin read, "@/*/router and @/*/router/**", which 0.50 narrowed: it
 #: admitted a GET of every record of a router's, and refused @/*/*, which
 #: neither key includes. Compiled only for security.md §4 step 4.
@@ -358,7 +363,7 @@ def _rules_for(subject: str, grouped: dict[tuple[str, ...], set[tuple[str, str]]
 def generate(principals: list[Principal], posture: str, *, egress_selectors: bool = True,
              reply_selectors: bool = True, allow_rules_under_allow: bool = False,
              presence_egress: bool = True, admin_read: list[str] | None = None,
-             hazard_ok: bool = False) -> Generated:
+             hazard_ok: bool = False, revoked: list[str] | None = None) -> Generated:
     """The ``access_control`` block for ``posture`` (``deny`` or ``allow``).
     ``allow_rules_under_allow`` compiles the allow rules but sets
     ``default_permission: allow``: security.md §2's "Allow rules alone,
@@ -377,7 +382,14 @@ def generate(principals: list[Principal], posture: str, *, egress_selectors: boo
     flow over every key of the deployment (:func:`universe`) its grants do
     not name for that message and flow, its own services' keys included:
     core §11.2's stricter branch (0.31, "A generator that denies them too,
-    per message and flow, is stricter, and conforms")."""
+    per message and flow, is stricter, and conforms").
+
+    ``revoked`` lists the revoked certificate CNs (§11.1, 0.133). Under either
+    posture they are one subject, whose own policy denies every message on
+    both flows on :data:`REVOKED_KEYS`. Every principal here is bound by a
+    user name, so none is bound by a revoked CN; and a session showing both
+    is that principal's, which a warning says ("a session is allowed what
+    any subject it matches allows")."""
     grants = compile_grants(principals, egress_selectors=egress_selectors, reply_selectors=reply_selectors,
                             presence_egress=presence_egress, admin_read=admin_read)
     out = Generated({}, grants={k: sorted(v) for k, v in grants.items()})
@@ -422,6 +434,19 @@ def generate(principals: list[Principal], posture: str, *, egress_selectors: boo
                       "permission": "deny", "key_exprs": [ADMIN]})
         for pol in policies:
             pol["rules"].append("admin-space-deny")
+    if revoked:
+        # The reference refuses both too: a name no certificate matches as
+        # written, and an id its own subject would share.
+        if any(not cn or cn.strip() != cn for cn in revoked):
+            raise ValueError(f"revoked names a CN that is empty or has a blank at an end: {revoked}")
+        if any(p.id == "revoked" for p in principals):
+            raise ValueError("a principal's id is 'revoked', the revoked certificates' own subject")
+        rules.append({"id": "revoked", "messages": list(MESSAGES), "flows": [INGRESS, EGRESS],
+                      "permission": "deny", "key_exprs": list(REVOKED_KEYS)})
+        subjects.append({"id": "revoked", "cert_common_names": list(dict.fromkeys(revoked))})
+        policies.append({"id": "revoked", "rules": ["revoked"], "subjects": ["revoked"]})
+        if principals:
+            out.warnings.append(f"revoked_still_matched: {', '.join(p.id for p in principals)}")
     out.block = {
         "enabled": True,
         "default_permission": "allow" if posture == "allow" or allow_rules_under_allow else "deny",

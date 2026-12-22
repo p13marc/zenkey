@@ -1,0 +1,5 @@
+# A fleet's routers under one certificate authority, with two certificates
+# that no longer stand for a node (spec §11.2, #1283). It enrolls nobody:
+# every other certificate of the authority keeps what it had.
+
+revoked = ["node-7.fleet", "node-12.fleet"]

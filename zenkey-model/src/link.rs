@@ -6254,7 +6254,7 @@ pub fn check_narrowing(policy: &FacePolicy, block: &BlockSubjects) -> Vec<Findin
 
 /// The link protocols whose links carry a certificate, so that a session
 /// over one may present a CN (zenoh's `LinkAuthId`: `tls` and `quic`).
-const CERT_PROTOCOLS: [&str; 2] = ["tls", "quic"];
+pub const CERT_PROTOCOLS: [&str; 2] = ["tls", "quic"];
 
 /// The far principals a face with several cannot tell from another (v2
 /// §2.5, 0.46): a user name, where the near router opens the face, since

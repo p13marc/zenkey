@@ -728,6 +728,10 @@ Claude Code loads this file when working in `zenctl/`; the root `CLAUDE.md` is t
   delivery's time. The reader's clock is this host's; zenctl has no flag
   that calls it unknown.
 
+- **`revoked` in an enrollment** (core §11.2, #1283) is a list of CNs, planned
+  as one subject, rule and policy named `revoked`; `--contracts` is still
+  asked, and an enrollment may hold the list alone. `--check` tells a router
+  whose file lacks a name (`subject_differs`).
 - **`acl gen --into <router.json5>`** (#1276): the plan written into the
   router's own file (`zenkey_fleet::acl_into_json5`), judged by `check_acl`
   first and left alone where a difference would remain, then written beside

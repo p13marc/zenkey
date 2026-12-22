@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.132** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.133** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -5747,6 +5747,9 @@ Ownership (§6) reduces access control to a few grant shapes.
 - the services a tool inspects without binding or calling them, and
   whether it reads the admin space;
 - the archives: what each records, and its peers;
+- the **revoked** certificate CNs: those that stand for nobody any more,
+  such as a lost node's (§11.2). A generator MUST refuse an input that
+  revokes the CN of one of its principals `[Sc: security.md §5]`;
 - the namespace (§1.6).
 
 The format is the generator's own. The reference reads an enrollment file
@@ -5937,6 +5940,33 @@ The format is the generator's own. The reference reads an enrollment file
   lose their denies. This was measured. The `@/**` queryable deny (§11.1)
   is therefore a rule in each principal's policy, never one catch-all
   subject's.
+- **A revoked certificate.** Zenoh's TLS and QUIC links read no revocation
+  list. A certificate opens sessions until it expires, or until every end
+  has another authority. Its CN is what a deployment can refuse. Under
+  either posture, a generator MUST compile the revoked CNs (§11.1) into one
+  subject, with a policy of its own that denies every message on both flows.
+  Zenoh matches a CN between two routers as it does for a client, whichever
+  end opened the link. `[Sc: security.md §5]`
+  - **On every key.** `**` crosses no verbatim chunk (§1.3), so the rule
+    names `**` and `@/**`, each alone and before each run of verbatim chunks
+    a key may hold: `@stream`, `@state`, `@op`, `@zk` or `@adv` alone, and
+    `@adv` after `@stream` or `@state`. Under `allow`, a key of another
+    application with a verbatim chunk of its own stays open.
+  - **Where another subject matches, it does not hold.** Zenoh allows a
+    session what any subject it matches allows. A session that shows a
+    revoked certificate beside a principal's user name is let through as
+    that principal, so a deployment also takes the user names a lost node
+    held out of its routers' dictionaries. A generator SHOULD name each
+    subject of its block that such a session can match.
+    `[Sc: security.md §5]`
+  - **In every router's block.** Access control is per hop (§11.3): a router
+    whose block does not list the CN lets it in, and relays what it sends.
+  - **Its link stays up.** The session opens, and a revoked router still
+    takes part in its region's link state. A route between two other routers
+    may go through it, though another path costs the same, and what takes
+    that route is lost. A deployment also takes a revoked router's endpoint
+    out of the others' `connect`, and closes the network path it links in
+    by. `[Sc: security.md §5]`
 
 `[Sc: security.md §2]`
 

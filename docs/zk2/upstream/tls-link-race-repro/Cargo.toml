@@ -1,0 +1,16 @@
+[package]
+name = "tls-race"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace: this is evidence, not a crate of the repository.
+[workspace]
+
+[dependencies]
+rcgen = "0.14"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+zenoh = { version = "=1.10.2", default-features = false, features = ["unstable", "transport_quic", "transport_tcp", "transport_tls"] }
+
+[profile.release]
+debug = "line-tables-only"

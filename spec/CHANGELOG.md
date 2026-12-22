@@ -3,6 +3,29 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.133 — 2026-12-22: §11.1, §11.2, a revoked certificate (#1283)
+
+Rules: 324 → 327. Nothing on the wire moves.
+
+**Why.** A fleet's routers link to each other over mTLS under one authority.
+Any certificate of it opens a session, and zenoh's TLS link reads no
+revocation list. A lost node could be shut out only by a new authority at
+every end. The CN is what access control can refuse, and §11 said nothing
+of it.
+
+- **§11.1, the input:** the revoked CNs, and an input that revokes a
+  principal's own is refused.
+- **§11.2, "A revoked certificate":** one subject for them all, denied every
+  message on every key, under either posture. Measured on zenoh 1.10.2: a
+  CN is matched between two routers, whichever end opened the link. A
+  revoked router's link stays up, and a route may still go through it.
+- **`scenarios/security.md` §5**, new.
+
+**What did not.** Routers as principals. On a mesh, a router sees its
+neighbour's certificate and never the origin's, so a grant by CN would have
+to know which systems are reached through which neighbour. No text plans
+that yet.
+
 ## 0.132 — 2026-12-22: §8.5, a put northward carries its whole key (#1262)
 
 Editorial: 324 rules, and nothing on the wire moves.
