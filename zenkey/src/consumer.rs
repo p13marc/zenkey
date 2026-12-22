@@ -83,8 +83,8 @@ use std::time::{Duration, Instant, SystemTime};
 use zenkey_model::authoring::Kind;
 use zenkey_model::contract::{Body, Contract, Resource};
 use zenkey_model::freshness::{
-    Applied, ClockMeasure, ClockTrust, Evidence, Horizon, Judged, Last, Observation, SectionRead,
-    StampAge, View, Views,
+    Applied, Arrived, ClockMeasure, ClockTrust, Delivered, Evidence, Horizon, Judged, Last,
+    Observation, SectionRead, StampAge, View, Views,
 };
 use zenkey_model::grammar::{Addr, IfaceId, KindToken, ZkKey, parse};
 use zenkey_model::packed::Layout;
@@ -506,24 +506,6 @@ fn own_time_ms(sample: &Sample, frame: Option<&FrameRead>, epoch: i64) -> Option
     }
 }
 
-/// One member's deliveries, as a subscription keeps them (`freshness.v1`
-/// §2.5).
-#[derive(Debug, Clone, Copy)]
-struct MemberSeen {
-    /// Its last delivery's arrival, on this host's monotonic clock.
-    at: Instant,
-    /// Whether that delivery was a delete.
-    deleted: bool,
-    /// Its last confirmation's arrival: its last delivery's, unless that
-    /// one arrived late, which restarts no age. `None` for a value only
-    /// late deliveries showed.
-    confirmed: Option<Instant>,
-    /// Where its wait for a confirmation runs from: the first put with no
-    /// time since a delivery last confirmed it (`freshness.v2` §2.5, "A
-    /// put with no time"). `None` once one did.
-    waiting: Option<Instant>,
-}
-
 /// The members of a state or a stream a subscription holds, and the
 /// deletions among them in the order they were heard: a deletion is held
 /// for [`Consumer::with_deletions_kept`]'s time and then forgotten, so a
@@ -532,7 +514,7 @@ struct MemberSeen {
 /// delete it forgot").
 #[derive(Default)]
 struct Members {
-    held: BTreeMap<String, MemberSeen>,
+    held: BTreeMap<String, Delivered<Instant>>,
     deletions: VecDeque<Deletion>,
     forgotten: u64,
 }
@@ -545,11 +527,11 @@ struct Deletion {
 }
 
 impl Members {
-    /// Holds what the delivery of `key` heard at `m.at` showed.
-    fn insert(&mut self, provider: &Addr, key: &str, m: MemberSeen) {
-        if m.deleted {
+    /// Holds what the last delivery of `key` showed.
+    fn insert(&mut self, provider: &Addr, key: &str, m: Delivered<Instant>) {
+        if m.deleted() {
             self.deletions.push_back(Deletion {
-                at: m.at,
+                at: m.at(),
                 provider: provider.clone(),
                 key: key.to_owned(),
             });
@@ -572,7 +554,7 @@ impl Members {
             if self
                 .held
                 .get(&d.key)
-                .is_some_and(|m| m.deleted && m.at == d.at)
+                .is_some_and(|m| m.deleted() && m.at() == d.at)
             {
                 self.held.remove(&d.key);
                 self.forgotten += 1;
@@ -1951,14 +1933,18 @@ impl Consumer {
                 // whose heartbeat this subscription follows, such a put is
                 // no confirmation either. Its heartbeat is, read by its
                 // time.
-                let unconfirmed = read_as == Evidence::NoTime && followed.is_some();
+                let how = if deleted {
+                    Arrived::Delete
+                } else {
+                    Arrived::put(read_as, followed.is_some())
+                };
+                let (late, unconfirmed) = (how == Arrived::Late, how == Arrived::NoTime);
                 if unconfirmed {
                     seen.unconfirmed.fetch_add(1, Ordering::Relaxed);
                 }
-                let late = read_as == Evidence::Late;
                 // Neither is evidence that its provider is live now
                 // (`freshness.v1` §2.9).
-                if !late && !unconfirmed {
+                if how.restarts() {
                     seen.last
                         .lock()
                         .expect("not poisoned")
@@ -1967,7 +1953,7 @@ impl Consumer {
                 // A heartbeat's confirmation of the value a late put
                 // replaces, which the view forgets with that value.
                 let vouched = match &followed {
-                    Some(f) if late || unconfirmed => {
+                    Some(f) if !how.restarts() => {
                         let views = seen.views.lock().expect("not poisoned");
                         views
                             .get(&addr)
@@ -1980,47 +1966,14 @@ impl Consumer {
                     Vec::new()
                 } else {
                     let mut members = seen.members.lock().expect("not poisoned");
-                    // A late put restarts no age: the last confirmation of
-                    // the value held before it stands, its delivery's or a
-                    // heartbeat's, where one was held.
-                    let live = members.held.get(key).filter(|m| !m.deleted);
-                    let confirmed = if late || unconfirmed {
-                        live.and_then(|m| m.confirmed).max(vouched)
-                    } else {
-                        Some(now)
-                    };
-                    // The wait for a heartbeat runs from the first put
-                    // with no time, and a late put changes nothing of it.
-                    let waiting = match (unconfirmed, late) {
-                        _ if confirmed.is_some() => None,
-                        (true, _) => live.and_then(|m| m.waiting).or(Some(now)),
-                        (false, true) => live.and_then(|m| m.waiting),
-                        (false, false) => None,
-                    };
-                    members.insert(
-                        &addr,
-                        key,
-                        MemberSeen {
-                            at: now,
-                            deleted,
-                            confirmed,
-                            waiting,
-                        },
-                    );
+                    let held = members.held.get(key).copied();
+                    members.insert(&addr, key, Delivered::next(held, how, vouched, now));
                     members.forget(now, deletions_kept)
                 };
                 if let Some(f) = &followed {
                     let mut views = seen.views.lock().expect("not poisoned");
                     let view = f.view_in(&mut views, &addr);
-                    if deleted {
-                        view.delete(key, inband, now);
-                    } else if late {
-                        view.put_late(key, inband, now);
-                    } else if unconfirmed {
-                        view.put_unconfirmed(key, inband, now);
-                    } else {
-                        view.put(key, inband, now);
-                    }
+                    view.take(key, inband, how, now);
                     // A provider with no view held has nothing to forget.
                     for d in &forgotten {
                         if let Some(v) =
@@ -3451,18 +3404,7 @@ impl Subscription {
         let now = Instant::now();
         let members = self.seen.members.lock().expect("not poisoned");
         let forgot = members.forgotten > 0;
-        let delivered = members
-            .held
-            .get(key)
-            .map(|m| match (m.deleted, m.confirmed, m.waiting) {
-                (true, _, _) => Last::Delete(now.saturating_duration_since(m.at)),
-                (false, Some(c), _) => Last::Put(now.saturating_duration_since(c)),
-                // A put with no time showed its value, and nothing has
-                // confirmed it yet (`freshness.v2` §2.5).
-                (false, None, Some(w)) => Last::Unconfirmed(now.saturating_duration_since(w)),
-                // Only late deliveries showed its value (§2.5).
-                (false, None, None) => Last::Late,
-            });
+        let delivered = members.held.get(key).map(|m| m.last(now));
         drop(members);
         // A heartbeat that vouched for the value held. A read's answer is
         // no delivery: it is judged as a GET's reply is (§2.6).
@@ -4396,11 +4338,13 @@ mod tests {
         let at = |s: u64| t0 + Duration::from_secs(s);
         let kept = Duration::from_secs(10);
         let a: Addr = "lab/x".parse().unwrap();
-        let seen = |s, deleted| MemberSeen {
-            at: at(s),
-            deleted,
-            confirmed: Some(at(s)),
-            waiting: None,
+        let seen = |s, deleted| {
+            let how = if deleted {
+                Arrived::Delete
+            } else {
+                Arrived::Put
+            };
+            Delivered::next(None, how, None, at(s))
         };
         let mut m = Members::default();
         m.insert(&a, "live", seen(0, false));

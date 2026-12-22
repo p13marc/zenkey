@@ -218,6 +218,76 @@ def confirms_followed(evidence_token: str) -> bool:
     return evidence_token not in ("late", "no_time")
 
 
+@dataclass
+class FaceWord:
+    """§2.5 "A late delivery" and ``freshness.v2`` §2.5 "A put with no
+    time", as a live subscriber keeps them: the word of a face whose policy
+    states ``clocks_agree = true`` (``link.v2`` §2.22), and the clock it
+    reads each delivery's own time against. One object is one subscriber's:
+    its counts are "the deliveries it refused as late", "those that carried
+    a time" read with a clock it does not trust, and "the puts it took as no
+    confirmation, apart from the late ones".
+
+    - ``horizon_of``: a key's horizon, by the contract the subscriber
+      holds. A subscriber that holds its layout's own needs none.
+    - ``unknown``: its application's word that its clock is unknown, which
+      it may take back.
+    - ``epoch``: the deployment epoch its heartbeats' times count from. A
+      put's Zenoh timestamp counts from the Unix epoch, whatever it is."""
+
+    horizon_of: Any = None
+    tolerance_ms: int = 500
+    epoch: int = 0
+    unknown: bool = False
+    late: int = 0
+    untrusted: int = 0
+    unconfirmed: int = 0
+
+    def clock(self) -> int | str:
+        """Its clock now, in ms since the Unix epoch, or ``unknown``."""
+        return "unknown" if self.unknown else time.time_ns() // 1_000_000
+
+    def put(self, h: Horizon, stamp_ns: int | None, followed: bool) -> str:
+        """What a put's own time says of it (:func:`evidence`), counted.
+        ``followed``: a heartbeat vouches for its member."""
+        got = evidence(True, "state", h, None if stamp_ns is None else stamp_ns // 1_000_000, self.clock(),
+                       self.tolerance_ms)
+        self.late += got == "late"
+        self.untrusted += got == "clock_untrusted"
+        self.unconfirmed += got == "no_time" and followed
+        return got
+
+
+def last_delivery(heard: Iterable[tuple[str, int, bool, bool]], now_ns: int) -> Delivery | None:
+    """§2.5's last delivery of one member at ``now_ns``, from what a
+    subscriber heard of it in order, each ``(kind, arrival, confirms,
+    untimed)``. "A late put restarts no age": the last confirmation of the
+    value held before it stands, until a delete. With none, a value only
+    late puts showed is ``late``, and one a put with no time showed is
+    ``unconfirmed`` from the first such put."""
+    at: int | None = None
+    deleted = seen = False
+    confirmed: int | None = None
+    waiting: int | None = None
+    for kind, at, ok, untimed in heard:
+        seen = True
+        if kind == "delete":
+            deleted, confirmed, waiting = True, None, None
+            continue
+        deleted = False
+        if ok:
+            confirmed, waiting = at, None
+        elif untimed and confirmed is None and waiting is None:
+            waiting = at
+    if not seen:
+        return None
+    if deleted:
+        return Delivery("delete", now_ns - at)
+    if confirmed is not None:
+        return Delivery("put", now_ns - confirmed)
+    return Delivery("late") if waiting is None else Delivery("unconfirmed", now_ns - waiting)
+
+
 @dataclass(frozen=True)
 class Subscription:
     """§2.5: what a subscriber knows of one member at the instant it judges.
@@ -556,6 +626,11 @@ class Received:
     #: judgement is v1's with a heartbeat counted as a confirmation"
     #: (:meth:`Subscriber.follow`, round 97)
     confirmation: bool = False
+    #: §2.5 "A late delivery": what its own time said of it, by a subscriber
+    #: across a face on its word (:class:`FaceWord`), and whether it confirms
+    #: its member
+    evidence: str = "no_word"
+    confirms: bool = True
 
 
 class Subscriber:
@@ -580,15 +655,23 @@ class Subscriber:
     forgetting (``forgot_ns``), never from the declaration. "No delivery in
     the window" then stays true of what it held, and a silence it forgot
     never reads as one it heard: a judge can only say less, never more
-    (observer §4.1, F-398)."""
+    (observer §4.1, F-398).
+
+    **Across a face on its word** (``across``, a :class:`FaceWord`; §2.5 "A
+    late delivery"; #1217): each put's own time is read at its arrival. One
+    that is late is kept with its value and confirms nothing, and so is one
+    with no time of a member whose heartbeat it follows (``freshness.v2``
+    §2.5). A heartbeat late for a collection confirms nothing of it. With no
+    ``across`` no delivery's time is read, as before."""
 
     def __init__(self, session: Any, selectors: str | list[str], trust: ClockTrust | None = None,
-                 max_keys: int | None = None):
+                 max_keys: int | None = None, across: FaceWord | None = None):
         import zenoh
 
         from . import seed
 
         self.trust = trust
+        self.across = across
         self.lock = threading.Lock()
         self.deliveries: OrderedDict[str, list[Received]] = OrderedDict()
         self.max_keys = seed.MAX_KEYS if max_keys is None else max_keys
@@ -680,7 +763,10 @@ class Subscriber:
         payload = sample.payload.to_bytes()
         with self.lock:
             reader = self._owner_readers[address]
-            answer = reader.owner_heartbeat_put(cls, payload, arrival, zk2c.envelope_encoding(sample.encoding))
+            answer = reader.owner_heartbeat_put(cls, payload, arrival, zk2c.envelope_encoding(sample.encoding),
+                                                self._reads_with())
+            for g in answer.get("read", {}).get("groups", []):
+                self._count_late(g.get("sections") or {})
             time_ = None
             if "read" in answer:
                 time_ = oh.read(payload, "stream").body.time
@@ -714,6 +800,21 @@ class Subscriber:
                                                 "no_group": True}))
             self.owner_beats.setdefault(address, []).append((arrival, cls, answer, time_))
 
+    def _reads_with(self) -> Any:
+        """What a heartbeat's time is read with at its arrival
+        (:class:`zk2py.freshness_v2.Across`), None across no face on its
+        word."""
+        from . import freshness_v2
+
+        a = self.across
+        return None if a is None else freshness_v2.Across(a.clock(), a.epoch, a.tolerance_ms)
+
+    def _count_late(self, sections: dict[str, Any]) -> None:
+        """"A subscriber counts the heartbeats it read late for a collection
+        it follows, with the deliveries it refused" (``freshness.v2`` §2.5)."""
+        if self.across is not None and "late" in sections.values():
+            self.across.late += 1
+
     def _view_of(self, key: str) -> Any:
         chunks = key.split("/")
         return None if len(chunks) < 4 else self.views.get(("/".join(chunks[1:3]), chunks[3]))
@@ -732,7 +833,8 @@ class Subscriber:
         with self.lock:
             view = self.views[k]
             if env is not None:
-                answer = view.heartbeat(env.tag, env.stamp, env.record or b"", arrival)
+                answer = view.heartbeat(env.tag, env.stamp, env.record or b"", arrival, self._reads_with())
+                self._count_late(answer.get("read", {}).get("sections", {}))
                 if "read" in answer:
                     # health.v1 §2.5 (0.9): the clock question reads "the
                     # time of each heartbeat", the ahead time while the
@@ -802,10 +904,17 @@ class Subscriber:
         rec = Received(kind, arrival, utc, record, str(sample.encoding), stamp_ns, sid, text,
                        read.stamp, read.refusal)
         with self.lock:
-            self._record(key, rec)
             view = self._view_of(key)
-            if view is not None and not read.refused and view.collection_of(key) is not None:
-                view.mutate(key, read.stamp, arrival, kind == "put")
+            collection = None if view is None else view.collection_of(key)
+            if self.across is not None and kind == "put":
+                h = Horizon("within", collection.ttl_s) if collection is not None else (
+                    Horizon("none") if self.across.horizon_of is None else self.across.horizon_of(key))
+                rec.evidence = self.across.put(h, stamp_ns, collection is not None)
+                rec.confirms = (confirms if collection is None else confirms_followed)(rec.evidence)
+            self._record(key, rec)
+            if collection is not None and not read.refused:
+                view.mutate(key, read.stamp, arrival, kind == "put", rec.evidence == "late",
+                            rec.evidence == "no_time")
         if self.trust is not None and kind == "put" and stamp_ns is not None and sid is not None:
             self.trust.measure(sid, stamp_ns, utc)
 
@@ -846,7 +955,7 @@ class Subscriber:
         with self.lock:
             got = list(self.deliveries.get(key, []))
             forgot = self.forgot_ns
-        last = None if not got else Delivery(got[-1].kind, now - got[-1].arrival_ns)
+        last = last_delivery(((r.kind, r.arrival_ns, r.confirms, r.evidence == "no_time") for r in got), now)
         # A key it holds nothing of may be one the bound forgot: it has
         # listened for it, knowing nothing, only since the last forgetting.
         since = self.declared_ns if got or forgot is None else max(self.declared_ns, forgot)

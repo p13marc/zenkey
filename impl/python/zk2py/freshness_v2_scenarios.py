@@ -22,7 +22,10 @@ S, H and G its clients, the owner's session with timestamping off (core
 allows. §4's R2 is a router linked to R1 through a TCP relay the run cuts
 (:class:`zk2py.budget_scenarios.Link`); §7's R1 also listens on a
 ``unixsock-stream`` path, the face, runs the plan's downsampling block,
-and F is its client there.
+and F is its client there. §9's and §10's R2 is linked to R1 through the
+same relay, stalled and let go within the transport's lease; A and B are
+zk2py's subscribers there, A with its face's word
+(:class:`zk2py.freshness.FaceWord`), so ``py-zenctl`` runs neither.
 
 **The contract** is ``beacon.v2``, copied from the text into
 ``impl/python/interop/freshness/beacon.v2.toml``. Since ``freshness.v2``
@@ -346,9 +349,10 @@ def zget_reading(ep: str, key: str) -> tuple[fr.GetReading, dict[str, Any] | Non
 # -- zk2py as a reader ----------------------------------------------------------------------
 
 def subscriber(session: Any, follows: list[str], seed: bool = False, service: str = "beacon",
-               contract: Path = BEACON) -> fv2.Subscriber:
+               contract: Path = BEACON, across: fr.FaceWord | None = None) -> fv2.Subscriber:
     c = _contract(contract)
-    return fv2.Subscriber(session, f"lab/{service}", c.canonical, c.fingerprint, follows=follows, seed=seed)
+    return fv2.Subscriber(session, f"lab/{service}", c.canonical, c.fingerprint, follows=follows, seed=seed,
+                          across=across)
 
 
 def _judge_rows(w: ZWatch, key: str, ttl_s: int, at: int, since: int) -> fr.Verdict:
@@ -1346,7 +1350,200 @@ def section7(report: Report, pairing: str) -> None:
         r1.close()
 
 
-SECTIONS = {1: section1, 2: section2, 3: section3, 4: section4, 5: section5, 6: section6, 7: section7}
+# -- §9, §10 -----------------------------------------------------------------------------------
+
+class Held:
+    """§9's bus: R1 and R2, a link between them that the run stalls, the
+    owner R1's client, and A and B R2's, each following ``state/status``.
+    A's face states ``clocks_agree = true``, and B's states none. They
+    subscribe once the owner is up (:meth:`far`): an owner puts each of its
+    states as it starts, and the scenario's puts are the run's own."""
+
+    def __init__(self, impl: str, timestamping: bool):
+        import zenoh
+
+        from . import live
+        from .budget_scenarios import Link
+        from .live_interop import _r1
+        from .owner import free_loopback_port
+
+        self.closers: list[Any] = []
+        r1, near, _ = _r1(timestamping=timestamping)
+        self.closers.append(r1)
+        self.link = Link(near)
+        self.closers.append(self.link)
+        port = free_loopback_port()
+        conf = zenoh.Config()
+        conf.insert_json5("mode", json.dumps("router"))
+        conf.insert_json5("listen/endpoints", json.dumps([f"tcp/127.0.0.1:{port}"]))
+        conf.insert_json5("connect/endpoints", json.dumps([self.link.endpoint]))
+        conf.insert_json5("scouting/multicast/enabled", "false")
+        conf.insert_json5("timestamping/enabled", "true" if timestamping else "false")
+        self.closers.append(zenoh.open(conf))
+        self.word = fr.FaceWord()
+        self.far_sessions = [live.open_client(f"tcp/127.0.0.1:{port}") for _ in range(2)]
+        self.closers += self.far_sessions
+        self.o = make_owner(impl, near)
+        self.closers.append(self.o)
+        time.sleep(0.5)
+
+    def far(self) -> list[fv2.Subscriber]:
+        """A and B, declared across the link."""
+        both = [subscriber(s, ["state/status"], across=w) for s, w in zip(self.far_sessions, (self.word, None))]
+        self.closers += both
+        return both
+
+    def written_after(self, s: fv2.Subscriber, utc_ms: int, vouched: bool | None = None,
+                      timeout: float = 15.0) -> bool:
+        """Waits until ``s`` has read a heartbeat written after ``utc_ms``
+        whose own section vouches for ``status``, or does not."""
+        def read() -> bool:
+            for r in s.answers():
+                t = (r.value or {}).get("time")
+                sec = (r.value or {}).get("sections", {}).get("state/status")
+                if isinstance(t, dict) and t["s"] * 1000 + t["ms"] > utc_ms and sec is not None \
+                        and (vouched is None or bool(sec["vouched"]) == vouched):
+                    return True
+            return False
+
+        return _until(read, timeout)
+
+    def close(self) -> None:
+        self.link.resume()
+        for c in reversed(self.closers):
+            try:
+                c.close()
+            except Exception:  # noqa: BLE001 - closing anyway
+                pass
+
+
+def _until(cond: Any, timeout: float = 15.0) -> bool:
+    end = time.monotonic() + timeout
+    while not cond():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.01)
+    return True
+
+
+def _utc_ms() -> int:
+    return time.time_ns() // 1_000_000
+
+
+def _confirmed_since(s: fv2.Subscriber, since: int) -> bool:
+    return any(isinstance(x, dict) for r in s.answers(since)
+               for x in r.answer.get("read", {}).get("sections", {}).values())
+
+
+def section9(report: Report, pairing: str) -> None:
+    sec = "§9 a heartbeat a face held"
+    owner_impl, reader = pairing.split("-")
+    if reader != "py":
+        return
+    bus = Held("rust" if owner_impl == "rust" else "py", timestamping=True)
+    try:
+        o, (a, b), word = bus.o, bus.far(), bus.word
+        o.put("status", b"up")
+        ok = _until(lambda: _confirmed_since(a, 0) and _confirmed_since(b, 0))
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        report.check(pairing, sec, "step 1: a heartbeat in time confirms status for both, and neither counts a late "
+                                   "one", ok and va.verdict == vb.verdict == fr.FRESH and word.late == 0,
+                     f"A {va.pair()}, B {vb.pair()}, {word.late} late")
+        stalled = time.monotonic_ns()
+        bus.link.stall()
+        time.sleep(1.5)
+        o.vouch("status", False)
+        cleared = _utc_ms()
+        _sleep_until(stalled + 6 * NS)
+        bus.link.resume()
+        healed = time.monotonic_ns()
+        ok = all([bus.written_after(s, cleared, False) for s in (a, b)])
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        held = [r for r in a.answers(healed) if r.value is not None and r.value["sections"]["state/status"]["vouched"]]
+        read = [r.answer["read"]["sections"]["state/status"] for r in held if "read" in r.answer]
+        gaps = [r.answer["read"]["gap"] for r in a.answers(healed) if "read" in r.answer]
+        report.check(pairing, sec, "step 3: A reads each heartbeat written before the bit was cleared as late, none "
+                                   "as a gap or a divergence, counts it, and judges status stale",
+                     ok and read and set(read) == {"late"} and not any(gaps) and word.late >= len(read)
+                     and va.verdict == fr.STALE, f"{len(read)} held that vouched, read {sorted(set(map(str, read)))}, "
+                                                 f"{word.late} late, A {va.pair()}")
+        report.check(pairing, sec, "step 3: B confirms status by each at its arrival, and judges it fresh",
+                     ok and _confirmed_since(b, healed) and vb.verdict == fr.FRESH, f"B {vb.pair()}")
+        late, again = word.late, time.monotonic_ns()
+        o.vouch("status", True)
+        ok = _until(lambda: _confirmed_since(a, again) and _confirmed_since(b, again))
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        report.check(pairing, sec, "step 4: vouched for again, both judge status fresh, and A's count stays",
+                     ok and va.verdict == vb.verdict == fr.FRESH and word.late == late,
+                     f"A {va.pair()}, B {vb.pair()}, {word.late} late, {late} before")
+    finally:
+        bus.close()
+
+
+def section10(report: Report, pairing: str) -> None:
+    sec = "§10 a put a face held"
+    owner_impl, reader = pairing.split("-")
+    if reader != "py":
+        return
+    bus = Held("rust" if owner_impl == "rust" else "py", timestamping=False)
+
+    def puts(s: fv2.Subscriber) -> list[Any]:
+        return [x for x in s.samples if x[1] == STATUS and x[2] == "put"]
+
+    try:
+        o, word = bus.o, bus.word
+        o.vouch("status", False)
+        a, b = bus.far()
+        o.put("status", b"up")
+        ok = _until(lambda: puts(a) and puts(b))
+        first = puts(a)[0][0] if puts(a) else time.monotonic_ns()
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        report.check(pairing, sec, "step 1: a put reaches both with no time: A takes it as no confirmation, counts it, "
+                                   "and judges status unobservable, unconfirmed; B judges it fresh",
+                     ok and [x[4] for x in puts(a) + puts(b)] == [None, None] and word.unconfirmed == 1
+                     and va.pair() == {"verdict": fr.UNOBSERVABLE, "reason": "unconfirmed"}
+                     and vb.verdict == fr.FRESH, f"A {va.pair()}, {word.unconfirmed} counted, B {vb.pair()}")
+        _sleep_until(first + 2_500_000_000)
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        report.check(pairing, sec, "step 2: 2.5 s later, no heartbeat having vouched for it, both judge it stale",
+                     va.verdict == vb.verdict == fr.STALE, f"A {va.pair()}, B {vb.pair()}")
+        since = time.monotonic_ns()
+        o.vouch("status", True)
+        ok = _until(lambda: _confirmed_since(a, since) and _confirmed_since(b, since))
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        report.check(pairing, sec, "step 3: vouched for, both judge it fresh by a heartbeat in time",
+                     ok and va.verdict == vb.verdict == fr.FRESH, f"A {va.pair()}, B {vb.pair()}")
+        stalled = time.monotonic_ns()
+        bus.link.stall()
+        time.sleep(1.0)
+        o.put("status", b"down")
+        time.sleep(0.5)
+        o.vouch("status", False)
+        withdrawn = _utc_ms()
+        _sleep_until(stalled + 6 * NS)
+        bus.link.resume()
+        ok = all([bus.written_after(s, withdrawn, False) for s in (a, b)])
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        report.check(pairing, sec, "step 5: the held put gives A its value and no confirmation, a second counted, and "
+                                   "at least one held heartbeat is read late: A judges status stale",
+                     ok and len(puts(a)) == 2 and word.unconfirmed == 2 and word.late >= 1
+                     and va.verdict == fr.STALE, f"{len(puts(a))} puts, {word.unconfirmed} counted, {word.late} late, "
+                                                 f"A {va.pair()}")
+        report.check(pairing, sec, "step 5: B confirms status by the put at its arrival, and judges it fresh",
+                     ok and len(puts(b)) == 2 and vb.verdict == fr.FRESH, f"B {vb.pair()}")
+        again = time.monotonic_ns()
+        o.vouch("status", True)
+        ok = _until(lambda: _confirmed_since(a, again) and _confirmed_since(b, again))
+        va, vb = a.judge(STATUS), b.judge(STATUS)
+        report.check(pairing, sec, "step 6: vouched for again, both judge it fresh, and A's count of puts stays at two",
+                     ok and va.verdict == vb.verdict == fr.FRESH and word.unconfirmed == 2,
+                     f"A {va.pair()}, B {vb.pair()}, {word.unconfirmed} counted")
+    finally:
+        bus.close()
+
+
+SECTIONS = {1: section1, 2: section2, 3: section3, 4: section4, 5: section5, 6: section6, 7: section7,
+            9: section9, 10: section10}
 
 
 def main(argv: list[str] | None = None) -> int:

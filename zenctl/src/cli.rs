@@ -4030,13 +4030,15 @@ pub(crate) struct AlarmsArgs {
     /// `clocks_agree = true` (`link.v2` §2.22), a heartbeat whose time is
     /// behind this host's clock by more than the alarms' ttl plus 500 ms
     /// confirms nothing, so an alarm it would have vouched for ages on
-    /// from what confirmed it last (`freshness.v2` §2.5). A policy with
-    /// one face needs no name. One with several, read with --across-face
-    /// and no --face, is refused, exit 2.
+    /// from what confirmed it last (`freshness.v2` §2.5). A put that late,
+    /// or one with no time, brings its document and confirms nothing
+    /// either. A policy with one face needs no name. One with several,
+    /// read with --across-face and no --face, is refused, exit 2.
     #[arg(long = "face", value_name = "NAME", requires_all = ["face_policy", "across_face"])]
     pub(crate) face: Option<String>,
-    /// This host's clock reads no time to trust: no heartbeat is then
-    /// read as late across the face, whatever the face's policy states.
+    /// This host's clock reads no time to trust: no heartbeat and no put
+    /// is then read as late across the face, whatever the face's policy
+    /// states. A put with no time still confirms nothing.
     #[arg(long = "clock-unknown")]
     pub(crate) clock_unknown: bool,
     /// Contracts known offline, repeatable: an authoring file (`*.toml`), a

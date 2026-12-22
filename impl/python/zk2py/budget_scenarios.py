@@ -181,6 +181,11 @@ class Link:
     def stall(self) -> None:
         self.flowing.clear()
 
+    def resume(self) -> None:
+        """The end of a stall shorter than the transport's lease: its
+        connections stand, and what they held goes on its way."""
+        self.flowing.set()
+
     def heal(self) -> None:
         """After a stall, the connections zenoh gave up on are dropped too."""
         if not self.flowing.is_set():

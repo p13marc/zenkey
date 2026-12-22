@@ -410,6 +410,14 @@ pub struct AlarmsReport {
     /// `freshness.v2` §2.5; #1217): what the face held through an outage.
     #[serde(default, skip_serializing_if = "super::asked::u64_is_zero")]
     pub heartbeats_late: u64,
+    /// Puts heard across such a face that confirmed nothing of their alarm,
+    /// their time being late (`freshness.v1` §2.5).
+    #[serde(default, skip_serializing_if = "super::asked::u64_is_zero")]
+    pub puts_late: u64,
+    /// Puts heard across such a face that confirmed nothing of their alarm,
+    /// carrying no time: a heartbeat in time does (`freshness.v2` §2.5).
+    #[serde(default, skip_serializing_if = "super::asked::u64_is_zero")]
+    pub puts_untimed: u64,
     /// Set when something in scope could not be read — a presence read or a
     /// GET that could not be made, or an archive whose last-known could know
     /// an absent owner — with why. The run is then no verdict unless an
@@ -603,6 +611,8 @@ mod tests {
             alarms: vec![],
             lost: 0,
             heartbeats_late: 0,
+            puts_late: 0,
+            puts_untimed: 0,
             unobservable: None,
         }
     }
@@ -617,6 +627,8 @@ mod tests {
         r.window_s = Some(31.0);
         r.lost = 2;
         r.heartbeats_late = 3;
+        r.puts_late = 4;
+        r.puts_untimed = 5;
         r.owners = vec![AlarmOwnerRow {
             address: "lab/svc".into(),
             known_by: vec![KnownBy::Presence, KnownBy::Archive],
@@ -667,6 +679,10 @@ mod tests {
         assert_eq!(v["lost"], 2);
         assert_eq!(v["heartbeats_late"], 3);
         assert_eq!(
+            (&v["puts_late"], &v["puts_untimed"]),
+            (&json!(4), &json!(5))
+        );
+        assert_eq!(
             v["any_firing"],
             json!({"at_least": "warning", "answer": "yes", "reason": "any_firing", "says": "s",
                    "firing": 1, "established": 1, "unobservable": 0, "not_asked": 0})
@@ -712,6 +728,8 @@ mod tests {
             "window_s",
             "lost",
             "heartbeats_late",
+            "puts_late",
+            "puts_untimed",
             "unobservable",
         ] {
             assert!(v.get(absent).is_none(), "{absent}: {v}");

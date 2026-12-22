@@ -1867,6 +1867,8 @@ pub fn alarms_v2_report() -> AlarmsReport {
         alarms: vec![old, a, w, k, u, c],
         lost: 0,
         heartbeats_late: 0,
+        puts_late: 0,
+        puts_untimed: 0,
         unobservable: None,
     }
 }
@@ -2144,6 +2146,8 @@ pub fn alarms_report() -> AlarmsReport {
         },
         lost: 0,
         heartbeats_late: 0,
+        puts_late: 0,
+        puts_untimed: 0,
         unobservable: None,
     }
 }

@@ -3641,9 +3641,9 @@ impl Members {
     /// Sets the bit of the state member of `resource` the values bind
     /// (`freshness.v2` §2.4; under `freshness.v1`, its re-puts): one put at
     /// the start (`states`), or by a `put`. Answers its key.
-    fn vouch(
-        &self,
-        svc: &Service,
+    async fn vouch(
+        &mut self,
+        svc: &mut Service,
         states: &[(IfaceId, Arc<StateWriter>)],
         iface: &str,
         resource: &str,
@@ -3658,21 +3658,30 @@ impl Members {
             .resources
             .iter()
             .find(|r| zenkey::implementation::resource_name(r) == resource)
-            .ok_or_else(|| format!("{iface} has no resource {resource:?}"))?;
+            .ok_or_else(|| format!("{iface} has no resource {resource:?}"))?
+            .clone();
+        let bound = bind(&r, values)?;
         let key = svc
-            .key(&iface, resource, &bind(r, values)?)
+            .key(&iface, resource, &bound)
             .map_err(|e| e.to_string())?
             .to_string();
-        let w = states
-            .iter()
+        // A state put at the start has a writer of its own beside the one
+        // `put` writes by, and each write carries its own writer's vouch:
+        // both are told, the second made here where no `put` made it yet. A
+        // writer publishes nothing until its first put.
+        let first = (states.iter())
             .map(|(_, w)| w.as_ref())
-            .find(|w| w.key_expr().as_str() == key)
-            .or_else(|| match self.writers.get(&key) {
-                Some(Held::State(w)) => Some(w),
-                _ => None,
-            })
-            .ok_or_else(|| format!("{key} is no state member written here"))?;
-        w.set_vouched(on);
+            .find(|w| w.key_expr().as_str() == key);
+        if let Some(w) = first {
+            w.set_vouched(on);
+            if let Held::State(w) = self.held(svc, &iface, &r, &bound, &key).await? {
+                w.set_vouched(on);
+            }
+        } else if let Some(Held::State(w)) = self.writers.get(&key) {
+            w.set_vouched(on);
+        } else {
+            return Err(format!("{key} is no state member written here"));
+        }
         Ok(key)
     }
 
@@ -4729,7 +4738,10 @@ async fn command(line: &str, up: &mut Up, device: Option<&config::SimDevice>) ->
             _ => return refuse("usage: vouch <iface> <resource> [<value>...] on|off"),
         };
         let values: Vec<String> = values.iter().map(|v| (*v).to_owned()).collect();
-        return match members.vouch(svc, &up._states, iface, resource, &values, on) {
+        return match members
+            .vouch(svc, &up._states, iface, resource, &values, on)
+            .await
+        {
             Ok(key) => format!("vouch {key} {}", if on { "on" } else { "off" }),
             Err(why) => refuse(&why),
         };

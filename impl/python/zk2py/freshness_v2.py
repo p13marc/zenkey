@@ -459,7 +459,8 @@ class Reader:
 
     # -- one owner heartbeat --------------------------------------------------------------
 
-    def owner_heartbeat_put(self, cls: str, payload: bytes, at: int, enveloped: bool = True) -> dict[str, Any]:
+    def owner_heartbeat_put(self, cls: str, payload: bytes, at: int, enveloped: bool = True,
+                            across: Across | None = None) -> dict[str, Any]:
         """A put's payload on the class ``cls``'s key. Step 1 holds the
         envelope's parse too, and the put's form: "The envelope's parse
         comes first (above), then the put's form (``form``, below)" (core
@@ -472,7 +473,7 @@ class Reader:
             put = oh.read(payload, enveloped=enveloped)
         except oh.Refused as e:
             return {"refused": e.token}
-        return self._read(cls, put.stamp, put.body, at)
+        return self._read(cls, put.stamp, put.body, at, across)
 
     def owner_heartbeat(self, cls: str, tag: int, stamp: zk2c.InBand, body: bytes, at: int,
                         across: Across | None = None) -> dict[str, Any]:
@@ -607,15 +608,21 @@ class Reader:
 
 def apply_case(layout: heartbeat.Layout, case: dict[str, Any]) -> list[tuple[str, Any, Any]]:
     """One ``apply.json`` case through a :class:`View`: each heartbeat's
-    answer and each check, as (what, got, want)."""
+    answer and each check, as (what, got, want). A check that gives ``last``
+    is read a second way too, by :func:`zk2py.freshness.last_delivery` over
+    what a live subscriber keeps of each key (#1217)."""
     v = View(layout, case["follows"])
     out = []
+    heard: dict[str, list[tuple[str, int, bool, bool]]] = {}
     for i, step in enumerate(case["steps"]):
         if "put" in step:
-            v.mutate(step["put"]["key"], _stamp(step["put"]["stamp"]), step["at"], True,
-                     late=bool(step["put"].get("late")), unconfirmed=bool(step["put"].get("unconfirmed")))
+            p = step["put"]
+            late, untimed = bool(p.get("late")), bool(p.get("unconfirmed"))
+            if v.mutate(p["key"], _stamp(p["stamp"]), step["at"], True, late=late, unconfirmed=untimed):
+                heard.setdefault(p["key"], []).append(("put", step["at"], not (late or untimed), untimed))
         elif "delete" in step:
-            v.mutate(step["delete"]["key"], _stamp(step["delete"]["stamp"]), step["at"], False)
+            if v.mutate(step["delete"]["key"], _stamp(step["delete"]["stamp"]), step["at"], False):
+                heard.setdefault(step["delete"]["key"], []).append(("delete", step["at"], False, False))
         elif "read" in step:
             r = step["read"]
             v.read(r["collection"], r["asked"], step["at"], [(m["key"], _stamp(m["stamp"])) for m in r["live"]])
@@ -624,12 +631,25 @@ def apply_case(layout: heartbeat.Layout, case: dict[str, Any]) -> list[tuple[str
             got = v.heartbeat(h["tag"], _stamp(h["stamp"]), bytes.fromhex(h["body"]), step["at"],
                               _across(case, h))
             out.append((f"step {i}: the heartbeat at {step['at']}", got, step["expect"]))
+            for sec in got.get("read", {}).get("sections", {}).values():
+                for k in sec["confirmed"] if isinstance(sec, dict) else []:
+                    heard.setdefault(k, []).append(("put", step["at"], True, False))
         elif "check" in step:
             want = step["check"]
             out.append((f"step {i}: the check", v.check(want["confirmed"], want.get("last")), want))
+            if "last" in want:
+                got = {k: _last_heard(heard.get(k, [])) for k in want["last"]}
+                out.append((f"step {i}: the last delivery, from what a live subscriber keeps", got, want["last"]))
         else:
             out.append((f"step {i}", sorted(step), "a step apply.json defines"))
     return out
+
+
+def _last_heard(heard: list[tuple[str, int, bool, bool]]) -> Any:
+    """:func:`zk2py.freshness.last_delivery` in ``apply.json``'s spelling:
+    an instant in place of an age."""
+    d = freshness.last_delivery(heard, 0)
+    return None if d is None else "late" if d.kind == "late" else {d.kind: -d.age_ns}
 
 
 def _across(case: dict[str, Any], h: dict[str, Any]) -> Across | None:
@@ -775,11 +795,18 @@ class Subscriber:
     It ages each member from its last confirmation, a put it heard or a
     heartbeat that confirmed it, on its monotonic clock (§2.5), and reads
     every member unobservable past ttl while the last heartbeat followed a
-    gap ("as v1 §2.5 rule 3 reads a lost delivery")."""
+    gap ("as v1 §2.5 rule 3 reads a lost delivery").
+
+    ``across`` (#1217) is the word of a face whose policy states
+    ``clocks_agree = true`` (:class:`zk2py.freshness.FaceWord`): each put's
+    and each heartbeat's own time is then read against its clock. A late
+    one confirms nothing, and neither does a put with no time, whose
+    member waits for a heartbeat."""
 
     def __init__(self, session: Any, address: str, canonical: dict[str, Any], fingerprint: str,
                  follows: Iterable[str] | None = None, seed: bool = False, reread: bool = True,
-                 get_timeout: float = 1.0, wait_s: float = 0.2, reader: "Reader | None" = None):
+                 get_timeout: float = 1.0, wait_s: float = 0.2, reader: "Reader | None" = None,
+                 across: "freshness.FaceWord | None" = None):
         import zenoh
 
         from . import seed_snapshot as ss
@@ -787,6 +814,7 @@ class Subscriber:
 
         self.session = session
         self.address = address
+        self.across = across
         self.layout = heartbeat.layout_of(canonical, fingerprint)
         #: the revision the reader holds, by which a stray reply_del is told
         #: (core 0.102 §4.2)
@@ -857,12 +885,25 @@ class Subscriber:
                                  None if sample.timestamp is None else str(sample.timestamp)))
             if read.refused:
                 return
-            self.view.mutate(key, read.stamp, at, live)
-            if live:
+            got, followed = "no_word", False
+            c = self.view.collection_of(key)
+            if live and self.across is not None and c is not None:
+                # "A collection it does not follow has no heartbeat read for
+                # it. A put of one of its members confirms at its arrival":
+                # a selector of one it follows may hear it (W101).
+                followed = c.resource in self.follows
+                ns = None if sample.timestamp is None else freshness.stamp_ns_of(sample.timestamp)
+                got = self.across.put(freshness.Horizon("within", c.ttl_s), ns, followed)
+            confirms = live and (freshness.confirms_followed if followed else freshness.confirms)(got)
+            self.view.mutate(key, read.stamp, at, live, got == "late", got == "no_time" and followed)
+            if confirms:
                 self.last_conf[key] = at
+            elif not live:
+                # the confirmation was of the value deleted
+                self.last_conf.pop(key, None)
             prev = self.heard.get(key)
             self.heard[key] = Heard("put" if live else "delete", at if live else (prev.put_at if prev else None),
-                                    at if live else (prev.last_confirmation if prev else at))
+                                    at if confirms else (prev.last_confirmation if prev else at))
 
     def _beat(self, sample: Any) -> None:
         at = time.monotonic_ns()
@@ -881,7 +922,11 @@ class Subscriber:
             return
         due: list[str] = []
         with self.lock:
-            answer = self.view.heartbeat(env.tag, env.stamp, env.record or b"", at)
+            a = self.across
+            answer = self.view.heartbeat(env.tag, env.stamp, env.record or b"", at,
+                                         None if a is None else Across(a.clock(), a.epoch, a.tolerance_ms))
+            if a is not None and "late" in answer.get("read", {}).get("sections", {}).values():
+                a.late += 1
             value = None
             try:
                 value = heartbeat.read(self.layout, env.record or b"")
@@ -963,10 +1008,16 @@ class Subscriber:
                 c = self.view.collection_of(key)
                 gap = gap or (c is not None and self.reader.lost_delivery(self.layout.interface, c.resource))
             last = self.last_conf.get(key)
+            shown = self.view.last_of(key)
         if (m is not None and not m.live) or (m is None and h is not None and h.kind == "delete"):
             return freshness.Subscription(now - self.declared_ns, not gap, freshness.Delivery("delete", 0))
         if last is None:
-            return freshness.Subscription(now - self.declared_ns, not gap, None)
+            # a value no delivery confirmed: only late puts showed it, or a
+            # put with no time did, whose wait runs from the first (v1 §2.5)
+            d = freshness.Delivery("late") if shown == "late" else (
+                freshness.Delivery("unconfirmed", now - shown["unconfirmed"])
+                if isinstance(shown, dict) and "unconfirmed" in shown else None)
+            return freshness.Subscription(now - self.declared_ns, not gap, d)
         return freshness.Subscription(now - self.declared_ns, not gap, freshness.Delivery("put", now - last))
 
     def judge(self, key: str, now_ns: int | None = None) -> freshness.Verdict:
