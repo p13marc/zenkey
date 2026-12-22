@@ -2222,6 +2222,53 @@
       "expect": [],
       "note": "a 2,400 bit/s radio hop at a 60 s lease with 4 keep-alives and 5 % loss, `arq = true` (zenoh-modem #302): about 1.4 false closes a day if keep-alives were lost, none since the medium repairs them: no finding (§2.16, #1259)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 60000\nkeep_alive           = 4\nwait_before_close_ms = 60000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "expect": [],
+      "note": "an entry of `refuse_calls_out`: read as `refuse_calls` reads one, and no finding is the policy's (§2.1). Case 89, the key renamed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nrefuse_calls_out = [\"radio.v1/reset\"]\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "refuse_calls_out",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "an entry of `refuse_calls_out` whose path holds `**`: `bad_value`, at its own key (§2.1). Case 97, the key renamed",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nrefuse_calls_out = [\"radio.v1/**\"]\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "refuse_calls_out",
+          "code": "unknown_field",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "a link.v1 policy knows no `refuse_calls_out`: `unknown_field` (§2.1). Case 100, the key renamed",
+      "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"client\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\nrefuse_calls_out = \"all\"\n"
+    },
+    {
+      "expect": [
+        {
+          "at": "refuse_calls",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        },
+        {
+          "at": "refuse_calls_out",
+          "code": "bad_value",
+          "face": "radio",
+          "severity": "error"
+        }
+      ],
+      "note": "`refuse_calls` and `refuse_calls_out` each with an entry whose first chunk is no interface id: `bad_value` at each (§2.1). Case 99, a key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nrefuse_calls     = [\"Radio/reset\"]\nrefuse_calls_out = [\"Radio/reset\"]\n"
     }
   ],
   "description": "link.v2's linter (v2.md §2.1, §2.4, §2.10, §2.11, §2.16), a face's `frames`, `events` and `horizon_s` among it. Each case is a face policy, `policy`, and `expect`, every finding of it, sorted by face (none first), `at`, then `code`, as link.v1's lints.json writes them. A policy with no `profile` is link.v1's, read finding for finding as link.v1 §2.1 says. A device face (§2.5) is `attach = \"device\"` with `devices`. A case may carry link.v1's `block`, read as link.v1's lints.json reads it, `zk_not_denied` on a device face read as §2.15 says. The device cases, from case 40, and the `events` cases, from case 63, were written by reading the text, not derived by the reference. A case may give a deployment and its windows as link.v1's lints.json does (`implements`, `contracts` or `interfaces`, `windows`): the plan is derived, and `window_under_outage` reads §2.11's floor. `clocks_agree` (§2.22): the cases from 78 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. A boolean draws no finding, on any face; any other value is `bad_value` at `clocks_agree`; a link.v1 policy knows no such key, `unknown_field`. `refuse_calls` (§2.1, §2.9): the cases from 88 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.35, not derived by the reference. `\"all\"` and a non-empty array of entries `<iface>/<path>` draw no finding of the policy's, on any face; any other value is `bad_value` at `refuse_calls`, reported once; a link.v1 policy knows no such key, `unknown_field`. Routers across a face (§2.1, §2.5, §2.23): the cases from 101 on are each an earlier case, named in its note, with keys changed, written by reading link.v2 0.38, not derived by the reference. `region` may be an array on a `south-region` face; `attach` takes `\"north-region\"`, and `\"router\"` in a policy with a `[trunk]`; a `[trunk]` is read key by key as a face's `select`, and draws `trunk_on_face` and `trunk_faces`; a link.v1 policy knows none of it."

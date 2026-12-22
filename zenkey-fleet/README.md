@@ -201,7 +201,8 @@ library consumer of this crate does not pay for `dirs` and `toml`.
     that holds the face's denies with their flows reversed, and
     `region_name` for a router a far one holds south
     (`AclPlan::region_name`);
-  - `refuse_calls`: one deny of the calls that arrive across a face;
+  - `refuse_calls`: one deny of the calls that arrive across a face, and
+    `refuse_calls_out` (0.43) one of those that would leave over it;
   - `zm-1.10.2-r3` as a binding of its own;
   - the warning `clocks_unstated`;
   - **Breaking:** `AclPlan` gains `region_name`, and the plan types it

@@ -7,6 +7,38 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.43 — 2026-12-22: §2.6, §2.9: `adv` by its widest spelling, and the calls a face refuses to send (#1268, #1273)
+
+**§2.6, `adv` as `**/@adv/**`** (#1268). 0.39 widened `zk`, so that a
+query on every `@zk` key stops at the face, and kept `adv` at
+`zk2/**/@adv/**`. The like query on `@adv` still crossed, and an advanced
+subscriber on a wide key sends one as it starts and at each miss. A generator now writes
+`adv` as wide, on a device face too.
+
+- **This reverses 0.39's "Not changed".** Its reason stands as a cost:
+  other applications write `@adv` under their own keys, and the default
+  `allow` let those cross. They no longer do. No key expression includes
+  the wide query and leaves them out. A constrained face is where a
+  replay costs most, and an application's samples still cross.
+- `v2/plan.json`: 78 `adv` denies respelled, a trunk's among them. Its two
+  `link.v1` policies keep `link.v1`'s.
+
+**§2.1, §2.9, `refuse_calls_out`** (#1273). `refuse_calls` holds the calls
+that arrive. An operator's call toward a vehicle over a satellite link was
+sent, billed, and refused by the vehicle's router. The new member, with the
+same value, is one deny `calls_out`: `query` on `egress`. A trunk carries
+it reversed, so the call ends one hop earlier.
+
+- **Its entries read every interface given**, where `refuse_calls` reads
+  the listed ones: the owner of a call that leaves is on the far side,
+  which the policy may not list.
+- **What the caller sees** is what a refused arriving call's does: zenoh
+  1.10.2 ends a query its access control denies at once, on egress too.
+
+`v2/lints.json` holds 156 cases, 4 new (152 to 155). `v2/plan.json` holds
+91, 6 new (85 to 90). A policy that states no `refuse_calls_out` plans as
+before but for `adv`: a deployment regenerates its blocks.
+
 ## link.v2 0.42 — 2026-12-22: Appendix B's price table says which face it leaves out (#1262)
 
 Editorial, no rule changed. The table prices a put under the scope its far

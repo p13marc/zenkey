@@ -1863,12 +1863,24 @@ async fn s10_the_whole_zk_hides_a_first_hop_device() {
 /// a query whose key expression it includes (core §11.2). A far session's
 /// query on `**/@zk/**` is in no deny that `link.v1`'s `zk2/**/@zk/**`
 /// states: it crosses, a near queryable is asked, and only the reply is
-/// denied. `link.v2`'s `**/@zk/**` holds the query at the face.
+/// denied. `link.v2`'s `**/@zk/**` holds the query at the face. `adv` the
+/// same (0.43, #1268): `**/@adv/**` holds what an advanced subscriber on a
+/// wide key asks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_widest_zk_holds_a_query_the_narrow_one_lets_cross() {
     use zenkey::model::link;
     use zenoh::Wait;
-    for (spelling, crosses) in [(link::ZK_DENY, true), (link::ZK_DENY_V2, false)] {
+    const ZK: (&str, &str) = ("**/@zk/**", "zk2/lab/probe-a/@zk/instance/x");
+    const ADV: (&str, &str) = (
+        "**/@adv/**",
+        "zk2/lab/probe-a/beacon.v2/state/status/@adv/pub/x",
+    );
+    for (spelling, (query, key), crosses) in [
+        (link::ZK_DENY, ZK, true),
+        (link::ZK_DENY_V2, ZK, false),
+        (link::ADV_DENY, ADV, true),
+        (link::ADV_DENY_V2, ADV, false),
+    ] {
         let block = serde_json::json!({
             "enabled": true,
             "default_permission": "allow",
@@ -1883,13 +1895,13 @@ async fn the_widest_zk_holds_a_query_the_narrow_one_lets_cross() {
         let (_r1, ep) = common::router_with(None, &[("access_control", &block)]).await;
         let near = client(&ep).await;
         let (asked, heard) = flume::unbounded::<String>();
-        let _zk = near
-            .declare_queryable("zk2/lab/probe-a/@zk/instance/x")
+        let _held = near
+            .declare_queryable(key)
             .callback(move |q| {
                 let _ = asked.send(q.key_expr().to_string());
-                // On its own key: a reply on the query's `**/@zk/**` would be
-                // in no deny either.
-                let _ = q.reply("zk2/lab/probe-a/@zk/instance/x", "x").wait();
+                // On its own key: a reply on the query's own expression would
+                // be in no deny either.
+                let _ = q.reply(key, "x").wait();
             })
             .await
             .unwrap();
@@ -1909,7 +1921,7 @@ async fn the_widest_zk_holds_a_query_the_narrow_one_lets_cross() {
         })
         .await;
         let replies = far
-            .get("**/@zk/**")
+            .get(query)
             .timeout(Duration::from_secs(2))
             .await
             .unwrap();
@@ -1935,7 +1947,7 @@ async fn the_widest_zk_holds_a_query_the_narrow_one_lets_cross() {
         }
         assert_eq!(
             answered, 0,
-            "{spelling}: a reply under @zk is denied either way"
+            "{spelling}: a reply under it is denied either way"
         );
     }
 }

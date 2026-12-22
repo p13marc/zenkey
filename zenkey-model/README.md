@@ -164,6 +164,13 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   (`Code::CallUnknown`), and a named operation that allows fan-out is
   warned of (`Code::CallFansOut`). `link::call_names` says whether a path
   can be a key of an operation's template. `Res` gains `fans_out`.
+  - `link.v2` 0.43 adds `link::Face::refuse_calls_out`, the same value for
+    the calls that would leave over the face: one deny, `calls_out`,
+    `query` on `egress`. Its entries read every interface the deployment
+    gives, since the owner is on the far side.
+- **`adv` by its widest spelling** (`link.v2` 0.43 §2.6): a link.v2 face's
+  `adv` deny is `link::ADV_DENY_V2`, `**/@adv/**`. `link.v1`'s keeps
+  `ADV_DENY`.
 ## Changes since 0.25
 
 - **A late delivery across a face** (`link.v2` 0.33 §2.22,

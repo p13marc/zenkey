@@ -565,12 +565,16 @@ fn face_table(t: &mut Table, f: &FacePlan) {
              delivery as a confirmation (freshness.v1 §2.5)",
         );
     }
-    if let Some(calls) = f.deny.iter().find(|d| d.id == "calls") {
-        t.line(format!(
-            "  calls refused when they arrive across the face, whatever is granted (link.v2 \
-             §2.9): {}",
-            calls.key_exprs.join(", ")
-        ));
+    for (id, when) in [
+        ("calls", "when they arrive across the face"),
+        ("calls_out", "before they leave over the face"),
+    ] {
+        if let Some(calls) = f.deny.iter().find(|d| d.id == id) {
+            t.line(format!(
+                "  calls refused {when}, whatever is granted (link.v2 §2.9): {}",
+                calls.key_exprs.join(", ")
+            ));
+        }
     }
     if let Some(trunk) = &f.trunk {
         t.line(format!(

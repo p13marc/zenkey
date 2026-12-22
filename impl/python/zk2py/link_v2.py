@@ -152,7 +152,7 @@ DEFAULTS = {
 }
 FACE_KEYS = ("far", "attach", "region", "select", "class", "expose", "interval_s", "max_outage_s", "link_bps",
              "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "owners",
-             "opens", "clocks_agree", "refuse_calls")
+             "opens", "clocks_agree", "refuse_calls", "refuse_calls_out")
 #: §2.1 (0.15): ``opens``'s two values, and its default.
 OPENS = ("far", "near")
 #: §2.1 (0.3): an entry of ``frames``'s own keys.
@@ -204,6 +204,8 @@ class FaceV2:
     #: ``<system>/<service>``, "read as devices are"; None where it lists
     #: none, and on any other face.
     owners: list[str] | None = None
+    #: §2.1 (0.43): the same value, for the calls that leave over the face.
+    refuse_calls_out: Any = None
 
 
 @dataclass
@@ -514,9 +516,12 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     # *. A string other than "all", an empty array, an entry of another form
     # and an entry repeated are each bad_value at refuse_calls, reported
     # once. It is read on any face, whatever its attach and its expose."
-    refuse_calls = body.get("refuse_calls")
-    if "refuse_calls" in body and not _refuse_calls_ok(refuse_calls):
-        bad("refuse_calls")
+    # §2.1 (0.43): "refuse_calls_out takes the same value, and is checked the
+    # same way at its own key."
+    refuse_calls, refuse_calls_out = body.get("refuse_calls"), body.get("refuse_calls_out")
+    for at in ("refuse_calls", "refuse_calls_out"):
+        if at in body and not _refuse_calls_ok(body[at]):
+            bad(at)
     protocols: list[str] | None = None
     if "select" not in body:
         bad("select", "missing_field")
@@ -605,7 +610,8 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
                   body["max_outage_s"], t["batch_bytes"], bps, t["lease_ms"])
     return FaceV2(f, loss, body["arq"], rt, frames, horizon, list(devices) if attach == "device" else None,
                   events, opens, clocks_agree, refuse_calls, "clocks_agree" in body,
-                  sorted(owners, key=link._bytes) if attach == "south-region" and "owners" in body else None), protocols
+                  sorted(owners, key=link._bytes) if attach == "south-region" and "owners" in body else None,
+                  refuse_calls_out=refuse_calls_out), protocols
 
 
 def _refuse_calls_ok(v: Any) -> bool:
@@ -645,42 +651,50 @@ def call_names(path: str, template: str) -> bool:
 
 
 def refused_calls(f: FaceV2, listed: list[str], interfaces: dict[str, Any]) -> tuple[
-        dict[str, Any] | None, list[dict[str, Any]], list[dict[str, Any]]]:
-    """§2.9 (0.35) "Calls a face refuses": the face's ``calls`` deny (None
-    for a face with no ``refuse_calls``), its ``call_unknown`` refusals and
-    its ``call_fans_out`` warnings. "one deny calls in the far principal's
-    policy: the message query, the flow ingress, on the keys below, sorted
-    by their bytes"; "refuse_calls = "all": the one key zk2/*/*/*/@op/**";
-    "An entry <iface>/<path>: the key zk2/*/*/<iface>/@op/<path>". An
-    operation is read "as allowing fan-out where any revision does"."""
-    if f.refuse_calls is None:
-        return None, [], []
-    # each listed interface's operations: template -> fans out in any revision
-    ops: dict[str, dict[str, bool]] = {}
-    for i in listed:
-        for rev in link.revisions_of(interfaces[i]):
-            for r in rev:
-                if r["token"] == "@op":
-                    mine = ops.setdefault(i, {})
-                    mine[r["template"]] = mine.get(r["template"], False) or r.get("fanout") == "allowed"
-    errors, fan = [], set()
-    if f.refuse_calls == "all":
-        keys = ["zk2/*/*/*/@op/**"]
-        fan = {f"{i}/@op/{t}" for i, m in ops.items() for t, a in m.items() if a}
-    else:
-        keys = []
-        for e in f.refuse_calls:
-            iface, _, path = e.partition("/")
-            named = [(t, a) for t, a in ops.get(iface, {}).items() if call_names(path, t)]
-            if not named:
-                # "A generator MUST refuse an entry that names no operation
-                # of a listed interface (call_unknown)."
-                errors.append(link.finding("call_unknown", f.face.name, e))
-            fan |= {f"{iface}/@op/{t}" for t, a in named if a}
-            keys.append(f"zk2/*/*/{iface}/@op/{path}")
-        keys = sorted(set(keys), key=link._bytes)
-    deny = {"id": "calls", "flows": ["ingress"], "messages": ["query"], "key_exprs": keys}
-    return deny, errors, [link.finding("call_fans_out", f.face.name, at, "warning") for at in fan]
+        list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """§2.9 (0.35, 0.43) "Calls a face refuses": the face's denies ``calls``
+    and ``calls_out``, each only for its member, their ``call_unknown``
+    refusals and their ``call_fans_out`` warnings, each said once. "one deny
+    calls in the far principal's policy: the message query, the flow ingress,
+    on the keys below, sorted by their bytes"; "one deny calls_out, after it:
+    the message query, the flow egress"; ""all": the one key
+    zk2/*/*/*/@op/**"; "An entry <iface>/<path>: the key
+    zk2/*/*/<iface>/@op/<path>". An operation is read "as allowing fan-out
+    where any revision does". The interfaces are the listed ones for
+    ``refuse_calls``, and every one given for ``refuse_calls_out``."""
+    denies: list[dict[str, Any]] = []
+    unknown: set[str] = set()
+    fan: set[str] = set()
+    for i, flow, refused, among in (("calls", "ingress", f.refuse_calls, listed),
+                                    ("calls_out", "egress", f.refuse_calls_out, list(interfaces))):
+        if refused is None:
+            continue
+        # each interface's operations: template -> fans out in any revision
+        ops: dict[str, dict[str, bool]] = {}
+        for iface in among:
+            for rev in link.revisions_of(interfaces[iface]):
+                for r in rev:
+                    if r["token"] == "@op":
+                        mine = ops.setdefault(iface, {})
+                        mine[r["template"]] = mine.get(r["template"], False) or r.get("fanout") == "allowed"
+        if refused == "all":
+            keys = ["zk2/*/*/*/@op/**"]
+            fan |= {f"{iface}/@op/{t}" for iface, m in ops.items() for t, a in m.items() if a}
+        else:
+            keys = []
+            for e in refused:
+                iface, _, path = e.partition("/")
+                named = [(t, a) for t, a in ops.get(iface, {}).items() if call_names(path, t)]
+                if not named:
+                    # "A generator MUST refuse an entry that names no
+                    # operation of them (call_unknown)."
+                    unknown.add(e)
+                fan |= {f"{iface}/@op/{t}" for t, a in named if a}
+                keys.append(f"zk2/*/*/{iface}/@op/{path}")
+            keys = sorted(set(keys), key=link._bytes)
+        denies.append({"id": i, "flows": [flow], "messages": ["query"], "key_exprs": keys})
+    return denies, [link.finding("call_unknown", f.face.name, e) for e in sorted(unknown)], \
+        [link.finding("call_fans_out", f.face.name, at, "warning") for at in sorted(fan)]
 
 
 def _events(body: dict[str, Any], expose: Any, bad: Any) -> list[str] | None:
@@ -1133,13 +1147,12 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
             fp["clocks_agree"] = True
         # §2.3 (0.35): "A face's refused calls are one more deny, calls,
         # after every other of the face (§2.9). A face that states no
-        # refuse_calls has none."
+        # refuse_calls has none." And calls_out after it (0.43).
         calls, unknown, fans = refused_calls(f, listed, interfaces)
         errors += unknown
-        if calls is not None:
-            fp["deny"] = fp["deny"] + [calls]
-            if fans:
-                fp["findings"] = link.sort_findings(fp["findings"] + fans)
+        fp["deny"] = fp["deny"] + calls
+        if fans:
+            fp["findings"] = link.sort_findings(fp["findings"] + fans)
         if f.devices:
             # §2.5 (0.7): "The plan warns of each template of a device's
             # interface that declares epoch (epoch_on_device)."

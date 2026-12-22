@@ -41,7 +41,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -309,7 +309,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -578,7 +578,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -1017,7 +1017,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -1263,7 +1263,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -1560,7 +1560,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -1771,7 +1771,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -2009,7 +2009,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -2490,7 +2490,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -2870,7 +2870,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -3299,7 +3299,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -3723,7 +3723,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -4148,7 +4148,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -4539,7 +4539,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -4821,7 +4821,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -5066,7 +5066,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -5404,7 +5404,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -5671,7 +5671,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -5865,7 +5865,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -6211,7 +6211,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -6412,7 +6412,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -6608,7 +6608,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -6804,7 +6804,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -7002,7 +7002,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -7200,7 +7200,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -7403,7 +7403,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -7606,7 +7606,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -7807,7 +7807,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -8028,7 +8028,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -8212,7 +8212,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -8403,7 +8403,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -8605,7 +8605,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -8846,7 +8846,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -9102,7 +9102,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -9381,7 +9381,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -9637,7 +9637,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -9883,7 +9883,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -10120,7 +10120,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -10450,7 +10450,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -10774,7 +10774,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -11137,7 +11137,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -11335,7 +11335,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -11541,7 +11541,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -11806,7 +11806,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -12010,7 +12010,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -12343,7 +12343,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -12872,7 +12872,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -13295,7 +13295,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -13622,7 +13622,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -13862,7 +13862,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -14133,7 +14133,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -14396,7 +14396,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -14658,7 +14658,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -14920,7 +14920,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -15188,7 +15188,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -15468,7 +15468,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -15745,7 +15745,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -15962,7 +15962,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -16253,7 +16253,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -16479,7 +16479,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -16741,7 +16741,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -17009,7 +17009,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -17272,7 +17272,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -17571,7 +17571,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -17870,7 +17870,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -18134,7 +18134,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -18397,7 +18397,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -18616,7 +18616,7 @@
                   ],
                   "id": "adv",
                   "key_exprs": [
-                    "zk2/**/@adv/**"
+                    "**/@adv/**"
                   ],
                   "messages": [
                     "put",
@@ -18805,7 +18805,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -19018,7 +19018,7 @@
                   ],
                   "id": "adv",
                   "key_exprs": [
-                    "zk2/**/@adv/**"
+                    "**/@adv/**"
                   ],
                   "messages": [
                     "put",
@@ -19202,7 +19202,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -19427,7 +19427,7 @@
                   ],
                   "id": "adv",
                   "key_exprs": [
-                    "zk2/**/@adv/**"
+                    "**/@adv/**"
                   ],
                   "messages": [
                     "put",
@@ -19646,7 +19646,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -19859,7 +19859,7 @@
                   ],
                   "id": "adv",
                   "key_exprs": [
-                    "zk2/**/@adv/**"
+                    "**/@adv/**"
                   ],
                   "messages": [
                     "put",
@@ -20094,7 +20094,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -20288,7 +20288,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -20550,7 +20550,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -20797,7 +20797,7 @@
                 ],
                 "id": "adv",
                 "key_exprs": [
-                  "zk2/**/@adv/**"
+                  "**/@adv/**"
                 ],
                 "messages": [
                   "put",
@@ -20952,6 +20952,1528 @@
       },
       "note": "case 26's owner as a far owner `vessel/tracker-a` on a `south-region` face: no `epoch_on_device`: the warning is a device face's, whose carve denies the member tokens that cross it; a far owner's face denies `zk` whole, and its member tokens stay behind its router (§2.5). Case 26, its face's `attach` changed and the key added",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = []\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\n\n[face.radio]\nfar              = \"tracker-a\"\nattach           = \"south-region\"\nregion           = \"vessel\"\nowners           = [\"vessel/tracker-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress"
+                ],
+                "id": "calls_out",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@op/reset"
+                ],
+                "messages": [
+                  "query"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 3600,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "an entry of `refuse_calls_out`: one deny more, `calls_out`, the face's last: `query` on `egress`, on the operation's key (§2.9). Case 0, the key added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nrefuse_calls_out = [\"radio.v1/reset\"]\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "ingress"
+                ],
+                "id": "calls",
+                "key_exprs": [
+                  "zk2/*/*/*/@op/**"
+                ],
+                "messages": [
+                  "query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress"
+                ],
+                "id": "calls_out",
+                "key_exprs": [
+                  "zk2/*/*/*/@op/**"
+                ],
+                "messages": [
+                  "query"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": [
+              {
+                "min_s": 3600,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "narrowed": {
+          "ground": null,
+          "local": [
+            "tcp",
+            "udp",
+            "tls",
+            "quic",
+            "serial",
+            "unixpipe",
+            "vsock",
+            "ws"
+          ]
+        },
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "narrow": [
+        "ground",
+        "local"
+      ],
+      "note": "`refuse_calls` and `refuse_calls_out`, each `\"all\"`: two denies on the one key of every call, `calls` on `ingress` and then `calls_out` on `egress` (§2.9). Case 0, two keys added",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nrefuse_calls     = \"all\"\nrefuse_calls_out = \"all\"\n"
+    },
+    {
+      "contracts": [
+        "examples/zk2/link/radio.v1.toml"
+      ],
+      "default_permission": "allow",
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": "50a01c11",
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@stream/raw/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "state:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/state/peers/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events:radio.v1",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/events/change/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress"
+                ],
+                "id": "calls_out",
+                "key_exprs": [
+                  "zk2/*/*/radio.v1/@op/reset"
+                ],
+                "messages": [
+                  "query"
+                ]
+              }
+            ],
+            "downsampling": {
+              "flows": [
+                "egress"
+              ],
+              "id": "radio",
+              "link_protocols": [
+                "unixsock-stream"
+              ],
+              "messages": [
+                "put"
+              ],
+              "rules": [
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/@stream/frames"
+                },
+                {
+                  "freq": 0.016666666666666666,
+                  "key_expr": "zk2/lab/radio-a/radio.v1/stream/air/dropped_total"
+                }
+              ]
+            },
+            "far": "ground",
+            "findings": [
+              {
+                "at": "clocks_agree",
+                "code": "clocks_unstated",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/@stream/frames",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/events/fault",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/state/oper",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "interval_over_horizon",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "radio.v1/stream/air/dropped_total",
+                "code": "not_packed",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [
+                  "radio.v1/state/oper",
+                  "radio.v1/stream/air/dropped_total"
+                ],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "trunk": {
+              "deny": [
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "zk",
+                  "key_exprs": [
+                    "**/@zk/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber",
+                    "query",
+                    "declare_queryable",
+                    "reply",
+                    "liveliness_token",
+                    "declare_liveliness_subscriber",
+                    "liveliness_query"
+                  ]
+                },
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "adv",
+                  "key_exprs": [
+                    "**/@adv/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber",
+                    "query",
+                    "declare_queryable",
+                    "reply",
+                    "liveliness_token",
+                    "declare_liveliness_subscriber",
+                    "liveliness_query"
+                  ]
+                },
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "admin",
+                  "key_exprs": [
+                    "@/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber",
+                    "query",
+                    "declare_queryable",
+                    "reply",
+                    "liveliness_token",
+                    "declare_liveliness_subscriber",
+                    "liveliness_query"
+                  ]
+                },
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "stream:radio.v1",
+                  "key_exprs": [
+                    "zk2/*/*/radio.v1/stream/air/frames_total/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber"
+                  ]
+                },
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "@stream:radio.v1",
+                  "key_exprs": [
+                    "zk2/*/*/radio.v1/@stream/raw/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber"
+                  ]
+                },
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "state:radio.v1",
+                  "key_exprs": [
+                    "zk2/*/*/radio.v1/state/peers/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber"
+                  ]
+                },
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "@state",
+                  "key_exprs": [
+                    "zk2/*/*/*/@state/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber"
+                  ]
+                },
+                {
+                  "flows": [
+                    "egress",
+                    "ingress"
+                  ],
+                  "id": "events:radio.v1",
+                  "key_exprs": [
+                    "zk2/*/*/radio.v1/events/change/**"
+                  ],
+                  "messages": [
+                    "put",
+                    "delete",
+                    "declare_subscriber"
+                  ]
+                },
+                {
+                  "flows": [
+                    "ingress"
+                  ],
+                  "id": "calls_out",
+                  "key_exprs": [
+                    "zk2/*/*/radio.v1/@op/reset"
+                  ],
+                  "messages": [
+                    "query"
+                  ]
+                }
+              ],
+              "link_protocols": [
+                "tcp",
+                "unixpipe"
+              ]
+            },
+            "windows": [
+              {
+                "min_s": 3600,
+                "service": "lab/radio-a"
+              }
+            ]
+          }
+        ],
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "radio.v1"
+        ]
+      },
+      "note": "case 85 with a `[trunk]`: the trunk carries `calls_out` on `ingress`, so a call bound for the face ends one hop earlier (§2.23)",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\ncatalog  = \"50a01c11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nrefuse_calls_out = [\"radio.v1/reset\"]\n\n[trunk]\nselect = { link_protocols = [\"tcp\", \"unixpipe\"] }\n"
+    },
+    {
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": null,
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream",
+                "key_exprs": [
+                  "zk2/*/*/*/stream/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream",
+                "key_exprs": [
+                  "zk2/*/*/*/@stream/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events",
+                "key_exprs": [
+                  "zk2/*/*/*/events/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress"
+                ],
+                "id": "calls_out",
+                "key_exprs": [
+                  "zk2/*/*/turret.v1/@op/aim/*",
+                  "zk2/*/*/turret.v1/@op/aim/pan",
+                  "zk2/*/*/turret.v1/@op/halt"
+                ],
+                "messages": [
+                  "query"
+                ]
+              }
+            ],
+            "downsampling": null,
+            "far": "ground",
+            "findings": [
+              {
+                "at": "turret.v1/@op/aim/{axis}",
+                "code": "call_fans_out",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": []
+          }
+        ],
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "probe.v1"
+        ]
+      },
+      "interfaces": {
+        "probe.v1": [
+          {
+            "annotations": {},
+            "fanout": "allowed",
+            "template": "set/{group}",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "reset",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "logs/{path...}",
+            "token": "@op"
+          },
+          {
+            "annotations": {
+              "link.exposure": "link"
+            },
+            "template": "oper",
+            "token": "state",
+            "type": "packed"
+          }
+        ],
+        "turret.v1": [
+          {
+            "annotations": {},
+            "fanout": "allowed",
+            "template": "aim/{axis}",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "halt",
+            "token": "@op"
+          }
+        ]
+      },
+      "note": "entries of `refuse_calls_out` over an interface no listed service implements, whose owner is on the far side: read where the deployment gives it, and `aim/{axis}`, which allows fan-out, is warned of once (`call_fans_out`, §2.9). The interface no entry names draws nothing",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nrefuse_calls_out = [\"turret.v1/aim/*\", \"turret.v1/aim/pan\", \"turret.v1/halt\"]\n"
+    },
+    {
+      "expect": {
+        "refused": [
+          {
+            "at": "turret.v1/halt",
+            "code": "call_unknown",
+            "face": "radio",
+            "severity": "error"
+          },
+          {
+            "at": "turret.v1/nothing",
+            "code": "call_unknown",
+            "face": "radio",
+            "severity": "error"
+          }
+        ]
+      },
+      "implements": {
+        "radio-a": [
+          "probe.v1"
+        ]
+      },
+      "interfaces": {
+        "probe.v1": [
+          {
+            "annotations": {},
+            "fanout": "allowed",
+            "template": "set/{group}",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "reset",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "logs/{path...}",
+            "token": "@op"
+          },
+          {
+            "annotations": {
+              "link.exposure": "link"
+            },
+            "template": "oper",
+            "token": "state",
+            "type": "packed"
+          }
+        ],
+        "turret.v1": [
+          {
+            "annotations": {},
+            "fanout": "allowed",
+            "template": "aim/{axis}",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "halt",
+            "token": "@op"
+          }
+        ]
+      },
+      "note": "the same entry in both members, of an interface no listed service implements: `call_unknown` once, for `refuse_calls`, which reads the listed interfaces alone; and an entry of `refuse_calls_out` that names no operation of an interface given (§2.9)",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nrefuse_calls     = [\"turret.v1/halt\"]\nrefuse_calls_out = [\"turret.v1/halt\", \"turret.v1/nothing\"]\n"
+    },
+    {
+      "expect": {
+        "binding": "zenoh-1.10.1",
+        "catalog": null,
+        "faces": [
+          {
+            "attach": {
+              "shape": "client"
+            },
+            "deny": [
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "zk",
+                "key_exprs": [
+                  "**/@zk/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "adv",
+                "key_exprs": [
+                  "**/@adv/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "admin",
+                "key_exprs": [
+                  "@/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber",
+                  "query",
+                  "declare_queryable",
+                  "reply",
+                  "liveliness_token",
+                  "declare_liveliness_subscriber",
+                  "liveliness_query"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "stream",
+                "key_exprs": [
+                  "zk2/*/*/*/stream/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@stream",
+                "key_exprs": [
+                  "zk2/*/*/*/@stream/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "@state",
+                "key_exprs": [
+                  "zk2/*/*/*/@state/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress",
+                  "ingress"
+                ],
+                "id": "events",
+                "key_exprs": [
+                  "zk2/*/*/*/events/**"
+                ],
+                "messages": [
+                  "put",
+                  "delete",
+                  "declare_subscriber"
+                ]
+              },
+              {
+                "flows": [
+                  "egress"
+                ],
+                "id": "calls_out",
+                "key_exprs": [
+                  "zk2/*/*/*/@op/**"
+                ],
+                "messages": [
+                  "query"
+                ]
+              }
+            ],
+            "downsampling": null,
+            "far": "ground",
+            "findings": [
+              {
+                "at": "probe.v1/@op/set/{group}",
+                "code": "call_fans_out",
+                "face": "radio",
+                "severity": "warning"
+              },
+              {
+                "at": "turret.v1/@op/aim/{axis}",
+                "code": "call_fans_out",
+                "face": "radio",
+                "severity": "warning"
+              }
+            ],
+            "liveness": [
+              {
+                "evidence": [],
+                "service": "lab/radio-a"
+              }
+            ],
+            "name": "radio",
+            "reply_timeout_ms": 15000,
+            "windows": []
+          }
+        ],
+        "transport": {
+          "accept_timeout_ms": 10000,
+          "batch_bytes": 222,
+          "interests_timeout_ms": 10000,
+          "keep_alive": 4,
+          "lease_ms": 240000,
+          "open_timeout_ms": 10000,
+          "sequence": "16bit",
+          "wait_before_close_ms": 240000
+        }
+      },
+      "implements": {
+        "radio-a": [
+          "probe.v1"
+        ]
+      },
+      "interfaces": {
+        "probe.v1": [
+          {
+            "annotations": {},
+            "fanout": "allowed",
+            "template": "set/{group}",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "reset",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "logs/{path...}",
+            "token": "@op"
+          },
+          {
+            "annotations": {
+              "link.exposure": "link"
+            },
+            "template": "oper",
+            "token": "state",
+            "type": "packed"
+          }
+        ],
+        "turret.v1": [
+          {
+            "annotations": {},
+            "fanout": "allowed",
+            "template": "aim/{axis}",
+            "token": "@op"
+          },
+          {
+            "annotations": {},
+            "template": "halt",
+            "token": "@op"
+          }
+        ]
+      },
+      "note": "`refuse_calls_out = \"all\"` with an interface given that no listed service implements: each operation given that allows fan-out is warned of, on either side of the face (§2.9)",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = false\nreply_timeout_ms = 15000\nrefuse_calls_out = \"all\"\n"
     }
   ],
   "description": "link.v2's plan (v2.md §2.3, §2.4, §2.7, §2.8, §2.11, §2.12, §2.16, §2.17, §2.18). Each case is a face policy, `policy`, and a deployment as link.v1's plan.json writes it (`implements`, `contracts` loaded from the repository's root, or `interfaces` inline). A case may give `owner_heartbeats`, as link.v1's plan.json does: a link.v2 plan draws nothing from it (§0, §2.9). A case may give `users`, the principals the deployment binds by a user name (§2.5): `near_opens_user` reads them, and a case that gives none binds no principal by one. `expect` is `{refused}`, the findings that refuse it (a policy's linter's, warnings included, or a deployment's errors alone, link.v1 §2.3), or the plan: `binding`, `catalog` (null when the policy names none), `transport` (null for a link.v1 policy) and `faces`, each face as link.v1's plan.json writes it with `reply_timeout_ms` for a link.v2 face. A face's plan carries `frames` for a link.v2 face with `frames`: each listed frame that crosses, `{resource, every_s, keyframe_s}`, and none for an empty `frames` (§2.3). A case's own `catalog`, where it gives one, is the core §8.6 catalog the far side holds (§2.18); an inline revision has no fingerprint, so a case about the catalog loads contracts. An inline resource may state `type`, its type's kind: `packed` is packed, and any other or none is not (§2.17). `narrow` names principals: `expect.narrowed` gives, for each, the link protocols a subject bound to it is selected by (link.v1 §2.4 over the binding's list), null when no face excludes any. A device face (§2.5) names its devices by address: `implements` maps a listed service's name, or a device's `<system>/<service>`, to its interfaces, and its plan's `attach` is `{shape: \"device\", devices}`. An inline interface may state `uses`, which a device's `presence_required` reads for `redundancy.v1`, and an inline resource `epoch`, the parameter its template declares as its epoch (`epoch_on_device`). The device cases, from case 22, were written by reading the text, not derived by the reference. A link.v2 face's `windows` is §2.11's floor: each listed service that owns a state or @state resource whose deletes only a tombstone proves, a per-key resource (core §4.2) or a template whose first chunk is a parameter, read from its revisions' kinds, templates, resolved annotations and `uses`. A device's address is its window's `service`, as it is a listed service's. An inline revision uses what its `uses` lists, and none where it states none. An inline resource may state `cardinality`, a templated one's (core §2.2), which an owner heartbeat's longest put reads of a collection (§2.16); a templated one that states none is read there as no ceiling. Since 0.19 a link.v2 face that a heartbeat crosses denies the `host` class's owner heartbeat key by name and lists the `link` class's as evidence (§2.9); cases 46 and 47, an owner heartbeat's longest put on both sides of the batch, were written by reading the text, not derived by the reference. Case 48, a listed interface with no heartbeat that an owner heartbeat's plan does not count, was derived by the reference and then read by hand. Case 49, a `desired.v2` desired resource with no floor (§2.11, 0.23), is case 31 with its revision's `uses` moved: derived by the reference into a copy, read by hand, and inserted as text. Case 50, the same resource at a template whose first chunk is a parameter (§2.11), keeps its floor: derived by the reference into a copy, read by hand against cases 31 and 49, and inserted as text. Case 52, the same resource of a revision that also uses `redundancy.v1` (§2.11), keeps its floor: written by reading link.v2 0.26 against cases 33 and 50, and inserted as text. Case 54, a collection two revisions disagree on (§2.9, F-573), is case 48 with a second revision of quiet.v1 that reads `note` `link`: written by reading link.v2 0.28 and the reference's merge, its plan case 48's with one warning by hand, not derived by the reference, and inserted as text. Case 55, a device implementing an interface whose revision uses `redundancy.v2` (§2.5), is refused `presence_required` as case 25's `gov.v1` is: written by reading link.v2 0.29, and inserted as text. A put's allowance (link.v1 §2.8, §2.16; 0.30): cases 56 and 57, case 14 at the bound of `frames/fast`'s 216 bytes and their 10-byte allowance, and cases 58 and 59, case 5 at the bound of `config`'s 232 bytes and a `block` put's 12-byte allowance, were computed twice by two readings of the text sharing no code, not derived by the reference; cases 46 to 48, 53 and 54 moved their batches by 10 bytes to keep the owner heartbeat's bound. A case may give `default_permission`, the routers' posture (core §11.2): `allow` reads §2.5's near-opened face as a warning, and a case that gives none reads as `deny`. Case 60, case 41 under `allow`, was derived by the reference and read by hand (0.32). A face's plan carries `clocks_agree: true` where its face states it true, and omits the member otherwise (§2.3, §2.22): cases 61 and 62, case 0 with the key added, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. `refuse_calls` (§2.9): the cases from 64 on were written by reading link.v2 0.35. Each is an earlier case's plan, or an inline deployment's, with the `calls` deny as the face's last and its `call_fans_out` warnings added, or the `call_unknown` refusals. An inline operation, token `@op`, may state `fanout`: `allowed`, or forbidden where it states none. `clocks_unstated` (§2.22, link.v2 0.36, #1218): every case whose face states no `clocks_agree` and holds traffic longer than something crossing it stays fresh gained that one warning, at `clocks_agree`, and nothing else of its plan moved. The cases from 70 on are case 0 with its `max_outage_s` at its shortest crossing horizon and one second above, and the latter with `clocks_agree` stated false and true; their plans were written by zk2py and are checked by the reference. Routers across a face (§2.5, §2.23): the cases from 74 on are each an earlier case, named in its note, with keys changed. What link.v2 0.38 adds to the expectation is written by hand from the text: the `attach` of several south regions, of `north-region` and of `router`, the face's `trunk` (its denies with each flow reversed), `trunk_under_deny`, and the narrowing off the trunk's protocols. The rest of each plan is the earlier case's."
