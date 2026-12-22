@@ -695,6 +695,13 @@ fn emit_type(s: &mut String, name: &str, module: &str, layout: &Layout, record: 
         layout.max_bits()
     );
 
+    // Its declaration, read once when a value is fitted to it (#1281).
+    let _ = writeln!(
+        s,
+        "        fn layout() -> &'static ::zenkey::packed::Layout {{\n            static LAYOUT: ::std::sync::LazyLock<::zenkey::packed::Layout> = ::std::sync::LazyLock::new(|| ::zenkey::packed::layout_of({name:?}, {:?}));\n            &LAYOUT\n        }}\n",
+        record.to_string()
+    );
+
     // encode
     s.push_str("        fn encode(&self, epoch: ::std::option::Option<i64>) -> ::std::result::Result<::zenkey::packed::Record, ::zenkey::packed::WriteRefusal> {\n            let mut w = ::zenkey::packed::BitWriter::new();\n");
     emit_encode(s, &slots, 0, 3);

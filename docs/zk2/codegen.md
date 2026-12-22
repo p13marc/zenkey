@@ -118,7 +118,10 @@ none has `Server::declare(b)`.
   reader sees the record's wire; a table handed to the model's
   interpreted codec would make the vectors check the model twice.
   `codegen-test/tests/packed.rs` runs `spec/conformance/packed/vectors.json`
-  through it.
+  through it. `encode` refuses a record for one value out of its range. An
+  owner of hardware readings calls `value.fit(epoch)` first: such a value
+  becomes `out_of_range`, or the nearest bound where its field reserves no
+  such code, and `Fitted::replaced` names each one.
 - **raw:** `Vec<u8>` in the typed API; the untyped writer stays reachable
   (`inner()`) for a zero-copy `ZBytes` (SHM, §7.4). The `Encoding` comes
   from the contract (§7.2), a raw family's from its `media_param` value.

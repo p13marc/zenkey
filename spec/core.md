@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.130** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.131** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -3556,6 +3556,8 @@ width.
   and an implementation refuses it (below). The application that holds
   such a value gives the name `out_of_range` instead, where the field
   declares it. An implementation never puts the code in a value's place.
+  An application may have a library fit its values before it writes them.
+  That act is the application's, and it is told of each value replaced.
 - **`enum`:** the value at index i of `values` is written as i. With
   `escape`, the all-ones code is the escape, a value this revision does
   not name. A reader reads every code from n up as the escape, so a later

@@ -740,8 +740,7 @@ fn time_of_json(v: &Value) -> Option<i64> {
 /// reads 1970, which a catalog's later epoch does not code.
 #[must_use]
 pub fn time_at(unix_ms: i128, epoch: i64) -> Option<i64> {
-    packed::time_code(unix_ms, Some(epoch), false).ok()?;
-    i64::try_from(unix_ms.div_euclid(1000)).ok()
+    packed::coded_time(unix_ms, Some(epoch)).map(|t| t.div_euclid(1000))
 }
 
 /// What a reader reads a record's level as (§2.6): the level of a record

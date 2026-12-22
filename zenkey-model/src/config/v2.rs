@@ -2057,7 +2057,7 @@ pub fn apply_at(device: Time) -> Time {
 /// owner refuses a change whose deadline or `apply_at` has none.
 #[must_use]
 pub fn coded(t: Time, epoch: i64) -> bool {
-    packed::time_code(t.millis().into(), Some(epoch), false).is_ok()
+    packed::coded_time(t.millis().into(), Some(epoch)).is_some()
 }
 
 // --- validation (§2.5, §2.10, §2.13, §2.18) ---------------------------------------------

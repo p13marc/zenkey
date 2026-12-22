@@ -3,6 +3,22 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.131 — 2026-12-22: §7.6, who fits a value to its range (#1281)
+
+Editorial: 324 rules, and nothing on the wire moves.
+
+**Why.** A record is refused whole for one value out of its range. That is
+right for a typed owner, and it costs an owner of hardware readings every
+good reading beside a bad one. Such an owner parsed its own schema again
+to give `out_of_range`, or the bound, in the bad one's place. The text
+gives that act to the application, and never to the implementation. It
+now says that a library may do it when the application asks.
+
+**What did not.** A writer still refuses a value with no code. The
+reference's `fit` is a step before the write, and returns what it
+replaced. It replaces neither a count nor a required time, since no other
+value stands for one.
+
 ## 0.130 — 2026-12-22: §4.3, two 16-bit runs are not ordered either (#1266)
 
 Editorial: 324 rules, and nothing on the wire moves.
