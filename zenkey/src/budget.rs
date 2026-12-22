@@ -101,6 +101,12 @@ impl Refusal {
     }
 }
 
+/// `wait` in tenths of a second, rounded up: what was refused is not
+/// allowed in 0.0 s.
+fn tenths(wait: Duration) -> u128 {
+    wait.as_nanos().div_ceil(100_000_000)
+}
+
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
@@ -129,9 +135,10 @@ impl fmt::Display for Refusal {
                 f,
                 "{iface} {resource:?}: an occurrence of {member} beyond its rate {rate}, which \
                  allows {allowed} within {}: refused, nothing published (core §2.7); the next is \
-                 allowed in {:.1} s",
+                 allowed in {}.{} s",
                 period_words(*period),
-                retry_after.as_secs_f64()
+                tenths(*retry_after) / 10,
+                tenths(*retry_after) % 10
             ),
         }
     }
@@ -532,6 +539,15 @@ mod tests {
         assert_eq!(b.wait("a", t + s(3600)), Duration::ZERO);
         b.admit("a", t + s(3600)).expect("an hour after the first");
         assert_eq!(b.wait("a", t + s(3600)), s(1), "the second's hour ends");
+        let e = b
+            .admit("a", t + Duration::from_millis(3_600_980))
+            .unwrap_err();
+        assert!(e.to_string().ends_with("allowed in 0.1 s"), "{e}");
+        // An exact tenth is itself.
+        let e = b
+            .admit("a", t + Duration::from_millis(3_600_700))
+            .unwrap_err();
+        assert!(e.to_string().ends_with("allowed in 0.3 s"), "{e}");
     }
 
     #[test]

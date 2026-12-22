@@ -92,7 +92,9 @@
 //! `deadline` are instants on it (§2.8). Every window is counted on the
 //! time elapsed since the owner started, which a step of the system clock
 //! does not move (#1278): a deadline, an `apply_at`, the 300 s a key is held
-//! and the hour of the event's rate. A step, as a node that sets its time
+//! and the hour of the event's rate. The time the host is suspended counts
+//! (#1287, Linux's `CLOCK_BOOTTIME`): a window that ends while it sleeps is
+//! acted on within a second of its resuming. A step, as a node that sets its time
 //! after it starts makes ([`Configuration::simulate_step`] in a test),
 //! moves the instants stated after it, and an instant stated before it is
 //! off by the step.
@@ -378,18 +380,69 @@ pub(crate) fn time_of(t: SystemTime) -> Time {
     Time::from_millis(ms)
 }
 
+/// The time since this host booted, the time it was suspended counted;
+/// `None` where the host has no such clock.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn since_boot() -> Option<Duration> {
+    let mut t = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `clock_gettime` writes one `timespec` through a valid pointer.
+    let rc = unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &raw mut t) };
+    if rc != 0 {
+        return None;
+    }
+    Some(Duration::new(
+        u64::try_from(t.tv_sec).ok()?,
+        u32::try_from(t.tv_nsec).ok()?,
+    ))
+}
+
+/// No clock of this host is known here to count a suspend.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn since_boot() -> Option<Duration> {
+    None
+}
+
+/// The instant an owner started, on a clock that counts the time its host
+/// is suspended where the host has one (§2.8, #1287).
+enum Started {
+    Boot(Duration),
+    Monotonic(std::time::Instant),
+}
+
+impl Started {
+    fn now() -> Self {
+        since_boot().map_or_else(|| Self::Monotonic(std::time::Instant::now()), Self::Boot)
+    }
+
+    fn elapsed(&self) -> Duration {
+        match self {
+            Self::Boot(at) => since_boot().unwrap_or(*at).saturating_sub(*at),
+            Self::Monotonic(at) => at.elapsed(),
+        }
+    }
+}
+
+/// The longest an owner sleeps before it reads its clock again: a timer
+/// stops while the host is suspended, and the clock does not.
+const SLICE: Duration = Duration::from_secs(1);
+
 /// The owner's two clocks (§2.8, #1278): the time elapsed since it
 /// started, counted from this host's system clock at the start, on which
 /// every window is counted (the `now` [`Owner`] is given), and the wall
 /// clock, this host's system clock, on which the instants it states are.
-/// A step of the system clock moves the wall clock alone. Both are shifted
+/// A step of the system clock moves the wall clock alone, and a suspend of
+/// the host both (#1287). Both are shifted
 /// by [`Configuration::simulate_offset`], as time passing would; only the
-/// wall clock by [`Configuration::simulate_step`]. `config.v2`'s owner
+/// wall clock by [`Configuration::simulate_step`]. A tokio runtime whose
+/// time is paused moves neither: its timers alone. `config.v2`'s owner
 /// keeps one too ([`crate::config_v2`]).
 pub(crate) struct OwnerClock {
     /// The system clock at the start.
     origin: Time,
-    started: tokio::time::Instant,
+    started: Started,
     offset_ms: AtomicI64,
     step_ms: AtomicI64,
 }
@@ -397,7 +450,7 @@ pub(crate) struct OwnerClock {
 impl OwnerClock {
     pub(crate) fn new() -> Self {
         Self {
-            started: tokio::time::Instant::now(),
+            started: Started::now(),
             origin: time_of(SystemTime::now()),
             offset_ms: AtomicI64::new(0),
             step_ms: AtomicI64::new(0),
@@ -416,6 +469,18 @@ impl OwnerClock {
             .shifted(offset)
             .shifted(self.step_ms.load(Ordering::Relaxed));
         (now, wall.millis().saturating_sub(now.millis()))
+    }
+
+    /// Waits until the time elapsed reads `t`, reading it again at least
+    /// once a [`SLICE`]: after a suspend, a timer still has all it had left.
+    pub(crate) async fn until(&self, t: Time) {
+        loop {
+            let left = t.millis().saturating_sub(self.read().0.millis());
+            let Ok(left @ 1..) = u64::try_from(left) else {
+                return;
+            };
+            tokio::time::sleep(Duration::from_millis(left).min(SLICE)).await;
+        }
     }
 
     /// The wall clock now.
@@ -1549,15 +1614,10 @@ impl Inner {
                 let c = self.core.lock().await;
                 (!c.owner.in_flight()).then(|| c.owner.next_due()).flatten()
             };
-            let now = self.clock.read().0;
-            let sleep = async move {
+            let sleep = async {
                 match next {
-                    Some(t) => {
-                        let ms =
-                            u64::try_from(t.millis().saturating_sub(now.millis())).unwrap_or(0);
-                        tokio::time::sleep(Duration::from_millis(ms)).await;
-                    }
-                    None => std::future::pending::<()>().await,
+                    Some(t) => self.clock.until(t).await,
+                    None => std::future::pending().await,
                 }
             };
             tokio::select! {
@@ -1578,7 +1638,54 @@ impl Inner {
 
 #[cfg(test)]
 mod tests {
-    use super::{FINGERPRINT, implementation};
+    use super::{FINGERPRINT, OwnerClock, SLICE, Started, implementation};
+    use std::time::Duration;
+
+    /// §2.8 (#1287): a window that ends while the host is suspended is
+    /// acted on as it resumes. The time elapsed jumps, as `CLOCK_BOOTTIME`
+    /// does over a suspend, and the timer under the wait does not.
+    #[tokio::test]
+    async fn a_wait_ends_when_the_clock_jumps_past_it() {
+        let clock = OwnerClock::new();
+        let end = clock.read().0.shifted(60_000);
+        tokio::select! {
+            biased;
+            () = clock.until(end) => {}
+            () = async {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                clock.simulate_offset(60_000);
+                tokio::time::sleep(SLICE * 5).await;
+            } => panic!("the wait slept on"),
+        }
+        // Its end already past: no wait at all.
+        clock.until(end).await;
+    }
+
+    /// An owner on Linux counts on the clock a suspend does not stop. No
+    /// test suspends its host, so this holds the choice of the clock, which
+    /// is never behind the monotonic one.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_owner_counts_on_the_boot_clock() {
+        let started = Started::now();
+        let Started::Boot(at) = started else {
+            panic!("Linux has the clock")
+        };
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(started.elapsed() >= Duration::from_millis(20));
+        let mut t = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: `clock_gettime` writes one `timespec` through a valid pointer.
+        let rc = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &raw mut t) };
+        assert_eq!(rc, 0);
+        let monotonic = Duration::new(
+            u64::try_from(t.tv_sec).unwrap(),
+            u32::try_from(t.tv_nsec).unwrap(),
+        );
+        assert!(at + started.elapsed() >= monotonic);
+    }
 
     /// The embedded bundle is the published revision, and names every
     /// resource the runtime serves.

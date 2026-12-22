@@ -1439,6 +1439,19 @@ fn a_clock_before_the_epoch_refuses_a_window_and_takes_the_rest() {
         "{:?}",
         reply.note
     );
+    // An extend with nothing pending has no change to look a deadline up
+    // for: `not_found`, §2.10's own check, which comes before row 15
+    // (#1287).
+    let w = call_at(
+        &mut owner,
+        &mut runs,
+        before,
+        "extend",
+        "",
+        &json!({"token": 1, "confirm_s": 30}),
+    );
+    assert_eq!(answered(&w), ("not_found".to_owned(), None));
+    assert!(w.acts.is_empty() && w.out.puts.is_empty() && w.out.events.is_empty());
     // A reach set: its apply_at and its deadline have no code.
     let w = call_at(
         &mut owner,

@@ -1213,6 +1213,8 @@ impl Alarms {
             ..e.record
         };
         let words = e.words.clone();
+        // No longer confirmed: the reading is dropped, and not kept for when
+        // confirming starts again. The next raise carries the one of then.
         let Some(writer) = st.writers.get(&slot).filter(|w| w.is_vouched()).cloned() else {
             return Ok(None);
         };

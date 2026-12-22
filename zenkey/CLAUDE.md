@@ -395,7 +395,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   at `Owner::next_due`, and converges desired state; its clock
   (`config_v1::OwnerClock`, `config_v2`'s too) counts every window on the
   time elapsed since the start and sets the model's wall offset before
-  each call, so a step of the system clock moves no window (#1278):
+  each call, so a step of the system clock moves no window (#1278). The
+  time elapsed is `CLOCK_BOOTTIME`'s on Linux, which counts a suspend, and
+  `OwnerClock::until` reads it again every second, since a tokio timer
+  stops with the host (#1287):
   `simulate_offset` moves both clocks, as time passing would,
   `simulate_step` the wall clock alone, and both suites'
   `a_{forward,backward}_clock_step_moves_no_window` step it across a
