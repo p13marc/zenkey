@@ -2845,6 +2845,20 @@ async fn a_standby_interface_never_stalls_the_groups_beside_it() {
             .collect()
     };
 
+    // B's first heartbeats may leave before `b_pulse.put`, when its group
+    // has no member yet and so vouches for none, and one of them may still
+    // be in flight here: the wait above asks nothing of the host key.
+    eventually("B's owner heartbeat vouches for the member put", || async {
+        host.lock().unwrap().iter().any(|x| {
+            x.stamp.run != a_run
+                && indices(&x.hb).contains(&1)
+                && group_of(&x.hb, &cat, "pulse.v1")[0]
+                    .as_ref()
+                    .is_some_and(|s| matches!(s.members, Members::One { vouched: true }))
+        })
+    })
+    .await;
+
     // 5 s standing by: B's class key at its period, pulse.v1's group alone.
     let standing = Instant::now();
     until(standing, Duration::from_secs(5)).await;

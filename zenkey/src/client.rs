@@ -369,6 +369,13 @@ impl Settings {
         })
     }
 
+    /// How long a presence read given `timeout` waits: at least the face's
+    /// reply timeout, across which it asks a first-hop device for its
+    /// descriptor (core §8.1).
+    fn read_wait(&self, timeout: Duration) -> Duration {
+        self.face.map_or(timeout, |f| timeout.max(f))
+    }
+
     /// The deadline a call to `op` made now states (core §5.1, O8), in
     /// whole seconds since the Unix epoch: the soonest of the operation's
     /// `expires_ms` from now, the caller's expiry from now and the
@@ -531,7 +538,8 @@ impl Client {
     /// face's `reply_timeout_ms`, over the contract's `timeout_ms` and
     /// [`DEFAULT_TIMEOUT`]. A reply later than the query's timeout is
     /// dropped by the router, so no router setting makes up for a caller
-    /// that gave up first (core Appendix B). The session is the caller's,
+    /// that gave up first (core Appendix B). A presence read waits at least
+    /// as long, whatever timeout it is given. The session is the caller's,
     /// opened with the face's transport ([`zenkey_model::link::FarSide::session_keys`]).
     #[must_use]
     pub fn across(mut self, far: &zenkey_model::link::FarSide) -> Self {
@@ -851,14 +859,15 @@ impl Client {
 
     /// [`Client::present`], with whether the reads were complete (§8.1):
     /// a provider missing from a possibly incomplete read is not absent
-    /// (O5, #671; observer §3.6).
+    /// (O5, #671; observer §3.6). Across a face ([`Client::across`]) it
+    /// waits at least the face's reply timeout.
     pub async fn presence(&self, timeout: Duration) -> Result<Present> {
         crate::presence::serving(
             &self.session,
             &self.providers,
             &self.contract.iface,
             &self.settings.held(&self.contract),
-            timeout,
+            self.settings.read_wait(timeout),
             None,
         )
         .await
@@ -1192,14 +1201,15 @@ impl Fleet {
 
     /// [`Fleet::present`], with whether the reads were complete (§8.1): a
     /// service missing from a possibly incomplete read is not one that sent
-    /// nothing (O5, #671).
+    /// nothing (O5, #671). Across a face ([`Fleet::across`]) it waits at
+    /// least the face's reply timeout.
     pub async fn presence(&self, timeout: Duration) -> Result<Present> {
         crate::presence::serving(
             &self.session,
             &self.selection,
             &self.contract.iface,
             &self.settings.held(&self.contract),
-            timeout,
+            self.settings.read_wait(timeout),
             None,
         )
         .await

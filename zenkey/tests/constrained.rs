@@ -629,6 +629,136 @@ async fn an_incomplete_re_read_is_counted_and_asked_again_after_a_back_off() {
     );
 }
 
+/// Presence across a slow face (core §8.1, `link.v2` §2.20; #1264): a
+/// device holds its instance token alone, so each read of its presence
+/// asks for its descriptor, a GET across the face. Here the face's round
+/// trip is 1.5 s. A consumer across it waits the face's 5 s on every
+/// presence read: `wait_for_provider` asks once and finds the device,
+/// where a 1 s read would time out and ask again about every second until
+/// its deadline, and `presence` and `liveness` given 1 s find it too, as
+/// a `Client`'s and a `Fleet`'s presence do.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn presence_across_a_slow_face_asks_for_the_descriptor_once() {
+    use common::compact_owner;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use zenkey::consumer::Consumer;
+    use zenoh::Wait;
+    let (_r1, ep) = router(None).await;
+    let link = common::delayed_link_to(&ep, Duration::from_millis(1500)).await;
+    let (_r2, far_ep) = common::router_via(&link).await;
+    let device = client(&ep).await;
+    let tool = client(&far_ep).await;
+    let faced = contract("faced.v1");
+    let at = common::addr("v/slow");
+    let catalog = compact_owner::catalog(&[&faced]);
+    let d = compact_owner::descriptor(
+        "v/slow",
+        "00000000000000c5",
+        &catalog,
+        &[&faced],
+        false,
+        &[],
+        None,
+    );
+    let key = format!("zk2/v/slow/@zk/instance/{}", d.instance);
+    let body = serde_json::to_vec(&d).unwrap();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&asked);
+    let reply = key.clone();
+    // The descriptor's queryable, declared before the token, so a reader
+    // that sees the token can ask.
+    let _descriptor = device
+        .declare_queryable(key.as_str())
+        .complete(true)
+        .callback(move |q| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            let _ = q
+                .reply(reply.as_str(), body.clone())
+                .encoding(zenoh::bytes::Encoding::APPLICATION_JSON)
+                .wait();
+        })
+        .await
+        .unwrap();
+    let _token = device
+        .liveliness()
+        .declare_token(key.as_str())
+        .await
+        .unwrap();
+    eventually("the instance token crossed", || async {
+        presence::liveliness_keys(&tool, "zk2/v/slow/@zk/**", T)
+            .await
+            .unwrap()
+            == [key.clone()]
+    })
+    .await;
+    assert_eq!(asked.load(Ordering::SeqCst), 0, "nobody asked yet");
+    let faced = Arc::new(faced);
+    let consumer = Consumer::for_tool(&tool, Arc::clone(&faced), &["v/slow"], &Default::default())
+        .unwrap()
+        .across(&far(5000, true));
+
+    // 1. The wait asks once, and its one GET is answered.
+    let t = Instant::now();
+    assert_eq!(
+        consumer
+            .wait_for_provider(Duration::from_secs(8))
+            .await
+            .unwrap(),
+        Some(at.clone()),
+        "found within the deadline, after {:?} and {} descriptor GETs",
+        t.elapsed(),
+        asked.load(Ordering::SeqCst)
+    );
+    assert!(
+        t.elapsed() >= Duration::from_millis(1400),
+        "the reply took the round trip: {:?}",
+        t.elapsed()
+    );
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        1,
+        "one descriptor GET crossed the face"
+    );
+
+    // 2. A presence read given 1 s waits the face's 5 s.
+    let read = consumer.presence(Duration::from_secs(1)).await.unwrap();
+    assert_eq!(read.providers, std::slice::from_ref(&at), "{read:?}");
+    assert_eq!(
+        consumer.present(Duration::from_secs(1)).await.unwrap(),
+        std::slice::from_ref(&at)
+    );
+
+    // 3. So does the presence a liveness reads.
+    let sub = consumer.subscribe("stream/level", |_| {}).await.unwrap();
+    assert_eq!(
+        consumer
+            .liveness(&sub, &at, Duration::from_secs(1), Duration::from_secs(1))
+            .await
+            .unwrap(),
+        Liveness::Present
+    );
+
+    // 4. And the presence a caller across it reads, one service or a fleet.
+    let caller = zenkey::Client::new(&tool, Arc::clone(&faced), &["v/slow"])
+        .unwrap()
+        .across(&far(5000, true));
+    for read in [
+        caller.presence(Duration::from_secs(1)).await.unwrap(),
+        caller
+            .fleet()
+            .presence(Duration::from_secs(1))
+            .await
+            .unwrap(),
+    ] {
+        assert_eq!(read.providers, std::slice::from_ref(&at), "{read:?}");
+    }
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        6,
+        "one descriptor GET a read, none repeated"
+    );
+}
+
 /// A stream owner putting `faced.v1`'s `stream/level` (a 1 s horizon)
 /// every 100 ms, a client of `ep`; the task that puts.
 async fn level_owner(ep: &str) -> (zenkey::Service, tokio::task::JoinHandle<()>) {

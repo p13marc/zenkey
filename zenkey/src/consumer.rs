@@ -915,7 +915,12 @@ impl Consumer {
     ///   GET and a seed ([`Consumer::get`], [`Consumer::get_answer`]), an
     ///   event's replay, a re-read of a diverged collection, and the read
     ///   of an owner's descriptor for the catalog it names, where it is
-    ///   read ([`Consumer::with_owner_catalog_timeout`]). A reply later
+    ///   read ([`Consumer::with_owner_catalog_timeout`]), and every read of
+    ///   presence ([`Consumer::presence`], [`Consumer::present`],
+    ///   [`Consumer::wait_for_provider`]'s rounds, [`Consumer::liveness`]),
+    ///   each GET of a descriptor it asks among them: a device on a first
+    ///   hop holds its instance token alone (§8.1), so a read of its
+    ///   presence asks for its descriptor across the face. A reply later
     ///   than the query's timeout is dropped by the router (core Appendix
     ///   B);
     /// - **where the medium repairs no lost frame** (`arq = false`), each
@@ -938,8 +943,9 @@ impl Consumer {
     ///   [`Subscription::deliveries_read_untrusted`]).
     ///
     /// The session is the application's, opened with the face's transport
-    /// ([`zenkey_model::link::FarSide::session_keys`]); presence across the
-    /// face is [`Consumer::with_presence`]'s to say.
+    /// ([`zenkey_model::link::FarSide::session_keys`]); whether presence is
+    /// observable across the face at all is [`Consumer::with_presence`]'s
+    /// to say.
     #[must_use]
     pub fn across(mut self, far: &zenkey_model::link::FarSide) -> Self {
         self.reread_timeout = far.at_least(self.reread_timeout);
@@ -2861,14 +2867,15 @@ impl Consumer {
 
     /// [`Consumer::present`], with whether the reads were complete (§8.1):
     /// a provider missing from a possibly incomplete read is not absent
-    /// (observer §3.6).
+    /// (observer §3.6). Each GET waits `timeout`, at least the face's reply
+    /// timeout across a face ([`Consumer::across`]).
     pub async fn presence(&self, timeout: Duration) -> Result<crate::Present> {
         crate::presence::serving(
             &self.session,
             &self.providers,
             &self.contract.iface,
             &self.held(),
-            timeout,
+            self.reply_wait(timeout),
             None,
         )
         .await
@@ -2877,8 +2884,14 @@ impl Consumer {
     /// Waits until a bound provider serves this interface, or `timeout`
     /// passes (R5). Returns the first one a read shows, in address order.
     ///
-    /// It reads presence again and again ([`Consumer::presence`]), backing
-    /// off from 20 ms to 250 ms, and declares no liveliness subscriber: a
+    /// It reads presence again and again ([`Consumer::presence`]), each
+    /// read's GETs waiting 1 s, or the face's reply timeout across a face
+    /// where it is longer ([`Consumer::across`]), the next read starting
+    /// once the last ended, after a pause backing off from 20 ms to 250 ms.
+    /// Across a face a read that asks a first-hop device for its descriptor
+    /// so waits for the reply, where a 1 s wait would time out and ask
+    /// again about every second (#1264). It declares no liveliness
+    /// subscriber: a
     /// session that reads presence holds none (core §8.1, 0.37; #830),
     /// and this consumer's session goes on reading it ([`Consumer::present`],
     /// [`Consumer::liveness`]). A tokenless provider is found by its
@@ -2895,7 +2908,8 @@ impl Consumer {
             if left.is_zero() {
                 return Ok(None);
             }
-            // Each read waits at most 1 s and none past the deadline, so a
+            // Each read waits 1 s, or the face's reply timeout across a
+            // face where it is longer, and none past the deadline, so a
             // round the deadline cuts short still returns what it found.
             let held = self.held();
             let read = crate::presence::serving(
@@ -2903,7 +2917,7 @@ impl Consumer {
                 &self.providers,
                 &self.contract.iface,
                 &held,
-                Duration::from_secs(1),
+                self.reply_wait(Duration::from_secs(1)),
                 Some(deadline),
             );
             match read.await {
@@ -2950,7 +2964,8 @@ impl Consumer {
     /// [`Liveness::Absent`] only when that read is complete (§8.1, observer
     /// §3.6); a possibly incomplete read that does not show it is
     /// [`Liveness::Unobservable`]. A read through a session cut off is not
-    /// made: [`Error::CutOff`].
+    /// made: [`Error::CutOff`]. Each GET waits `timeout`, at least the
+    /// face's reply timeout across a face ([`Consumer::across`]).
     pub async fn liveness(
         &self,
         sub: &Subscription,
@@ -2965,7 +2980,7 @@ impl Consumer {
                     &[Provider::exact(provider)],
                     &self.contract.iface,
                     &self.held(),
-                    timeout,
+                    self.reply_wait(timeout),
                     None,
                 )
                 .await?;

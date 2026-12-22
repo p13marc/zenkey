@@ -56,9 +56,17 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   from a complete read, `Liveness::Unobservable` otherwise, a descriptor
   not read in `Present::undescribed` with why in `errors`, and no read
   past `wait_for_provider`'s deadline, a round it cuts short keeping what
-  it found (#1015; observer 0.26 §3.6 binds it). An owner on a first hop
-  (core 0.96 §8.1, #982 H2) is `ServiceConfig::first_hop` (`first_hop:
-  true` in a config file, the owner example's `--first-hop`): `start()`
+  it found (#1015; observer 0.26 §3.6 binds it); across a face
+  (`across`) every one of the `Consumer`'s reads, and `Client`'s and
+  `Fleet`'s `present`/`presence`, waits at least the face's reply timeout
+  (`reply_wait`, `Settings::read_wait`), `wait_for_provider`'s rounds the
+  longer of 1 s and it, since a first-hop device's presence asks for its
+  descriptor across the face (#1264; `constrained.rs`'
+  `presence_across_a_slow_face_asks_for_the_descriptor_once`, through
+  `common::delayed_link_to`'s 1.5 s toward the reader, counts one GET a read).
+  An owner on a first hop (core 0.96 §8.1, #982 H2) is
+  `ServiceConfig::first_hop` (`first_hop: true` in a config file, the
+  owner example's `--first-hop`): `start()`
   refuses `archive.v1` or a governed interface first, nothing declared,
   then puts every implemented interface in the tokenless set and declares
   no contract queryable (§8.4), so it holds its instance token alone;
