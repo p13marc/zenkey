@@ -502,6 +502,9 @@ it leaves out. The other warnings differ:
     peer: false } }`. zenoh stamps every unstamped put a router routes by default, and each
     stamp, 26 B, crossed the face: #989's zk2c runs set it off by hand. A router whose
     configuration already holds a `timestamping` object merges the two.
+  - `--into <router file>` in place of `--json5` (#1276) writes all of it into the router's own
+    file, and merges the `transport` there with the file's authentication and TLS. `--check
+    --into` prints the change as a diff and writes nothing.
   - Given one `--catalog`, the plan refuses a crossing revision the catalog lacks
     (`catalog_missing`).
   - `--far-config` writes the far end's `transport`, `routing` and `timestamping`, for the

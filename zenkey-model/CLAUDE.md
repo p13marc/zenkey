@@ -1009,3 +1009,10 @@ reads, every refusal; every accepted read writes back).
   `put.late` and `check.last`; the new cases were written by one Python
   reading and checked by a second, both kept out of the repo
   (`/srv/dev/scratch/zenkey/py/1213/`), never blessed.
+
+- **A face's idle day** (#1276): `link::idle` counts what a `link.v2` face
+  carries when nothing happens, each way, into `FacePlan::idle` (never
+  serialized there, as `crossing`): keep-alives, frames, heartbeats, and the
+  `refreshes` of `freshness.v1`'s state and of a stream with a horizon. A
+  tool's arithmetic over v2 §2.16, with no rule and no fixture of its own.
+  `Res::rate` is read by it alone.

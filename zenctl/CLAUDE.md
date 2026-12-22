@@ -727,3 +727,12 @@ Claude Code loads this file when working in `zenctl/`; the root `CLAUDE.md` is t
   `Consumer::across`. The raw observers judge no freshness and read no
   delivery's time. The reader's clock is this host's; zenctl has no flag
   that calls it unknown.
+
+- **`acl gen --into <router.json5>`** (#1276): the plan written into the
+  router's own file (`zenkey_fleet::acl_into_json5`), judged by `check_acl`
+  first and left alone where a difference would remain, then written beside
+  it and renamed (`cmd::acl::replace_file`: its mode and owner kept, a link
+  still a link). `--check --into` prints a unified diff (`similar`) and exits
+  1; clap's group `compared` has `--check` take `--against` or `--into`. The
+  table and the `idle` rows carry each `link.v2` face's idle day
+  (`FacePlan::idle`). `tests/acl_into.rs` runs the binary on files.

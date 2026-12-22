@@ -1343,6 +1343,7 @@ history   = true
             trunk: None,
             findings: vec![],
             crossing: Default::default(),
+            idle: None,
             limits: None,
         }];
         plan.downsampling = vec![Downsampling {

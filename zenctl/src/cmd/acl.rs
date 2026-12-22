@@ -20,7 +20,7 @@
 //! offline, from `--contracts` (authoring files, directories of them, or a
 //! `.history` root of bundles); this verb opens no session.
 //!
-//! ## Three modes, one plan
+//! ## Four modes, one plan
 //!
 //! * **gen** renders the plan: the table for a person, the pinned shape for
 //!   a script, or, under `--json5`, the router config fragment on stdout
@@ -36,6 +36,11 @@
 //!   stock zenoh, as data (#1044, [`load_against`]). Every failure before the comparison lands on
 //!   the reserved 2 through [`ASKING`]; the verdict exits through
 //!   [`crate::exit::verdict`].
+//! * **`--into <router.json5>`** (#1276) writes the plan into that file and
+//!   keeps the rest of it ([`zenkey_fleet::acl_into_json5`]). The text is
+//!   judged by the check above before it is written. With `--check` it
+//!   writes nothing: the change is on stdout as a unified diff, and a change
+//!   is a finding.
 //! * **`--explain <principal> <key> <message>`** is pure over the plan and
 //!   exits 0; a principal the plan does not carry is an `Unaskable`.
 
@@ -160,6 +165,134 @@ pub(crate) fn load_against(path: &Path, binding: Binding) -> Result<RouterConfig
     observed.map_err(|e| unaskable!("{}: {e}", path.display()))
 }
 
+/// `--into` (#1276): the plan written into `path`, or with `check` the
+/// change it would make on stdout. True where the file changes.
+fn into_file(path: &Path, plan: &zenkey_fleet::report::AclPlan, check: bool) -> Result<bool> {
+    use zenkey_fleet::ConfigDialect;
+    use zenkey_fleet::report::AclFindingKind as Kind;
+    let at = path.display();
+    if ConfigDialect::of_path(path) != Some(ConfigDialect::Json5) {
+        return Err(unaskable!(
+            "--into {at}: it writes .json5 and .json files, and this is neither: --json5 prints \
+             the block to carry over by hand"
+        ));
+    }
+    let text = std::fs::read_to_string(path).map_err(|e| unaskable!("--into {at}: {e}"))?;
+    let new = zenkey_fleet::acl_into_json5(&text, plan)
+        .map_err(|e| unaskable!("--into {at}: {e}. The file is left as it was"))?;
+    // The check's own judgement, on the text before it is anyone's file.
+    let binding = plan.binding.unwrap_or_default();
+    let judged = |text: &str| {
+        RouterConfig::from_json5_for(text, binding)
+            .map(|c| (zenkey_fleet::check_acl(plan, &c, "").findings, c.gateway))
+    };
+    let (left, _) =
+        judged(&new).map_err(|e| unaskable!("--into {at}: {e}. The file is left as it was"))?;
+    if let Some(f) = left.first() {
+        return Err(unaskable!(
+            "--into {at}: with the plan written into it, `--check` still finds {} {}{}. The file \
+             is left as it was",
+            f.kind.as_str(),
+            f.id,
+            f.observed
+                .as_deref()
+                .map_or(String::new(), |o| format!(": it reads {o}")),
+        ));
+    }
+    if new == text {
+        return Ok(false);
+    }
+    // What the file held and the plan does not: gone, so it is said.
+    let (was, gateway) = judged(&text).unwrap_or_default();
+    let gone: Vec<String> = was
+        .iter()
+        .filter(|f| match f.kind {
+            Kind::RuleExtra | Kind::SubjectExtra | Kind::PolicyExtra | Kind::DownsamplingExtra => {
+                true
+            }
+            Kind::GatewayDiffers => gateway.is_some(),
+            _ => false,
+        })
+        .map(|f| match (&f.kind, &f.observed) {
+            (Kind::GatewayDiffers, Some(o)) => format!("{} ({o})", f.id),
+            _ => format!("{} {}", f.kind.as_str().trim_end_matches("_extra"), f.id),
+        })
+        .collect();
+    if !gone.is_empty() {
+        eprintln!(
+            "{}",
+            Note::caveat(format!(
+                "the file held what the plan does not, and the new block is without it: {}. A \
+                 face's denies and rates on the deployment's own keys are the face policy's \
+                 `local` (link.v2 §2.24)",
+                gone.join(", ")
+            ))
+            .to_line()
+        );
+    }
+    if check {
+        let diff = similar::TextDiff::from_lines(&text, &new);
+        let (from, to) = (at.to_string(), format!("{at} (planned)"));
+        print!("{}", diff.unified_diff().header(&from, &to));
+    } else {
+        replace_file(path, &new)
+            .map_err(|e| unaskable!("--into {at}: {e}. The file is left as it was"))?;
+        eprintln!("{at}: written. A running router reads its file when it starts");
+    }
+    Ok(true)
+}
+
+/// `text` in place of the file's: written beside it and renamed over it, so
+/// a router that starts meanwhile reads one or the other whole. The file
+/// keeps its mode and its owner, and a link stays a link. A user who cannot
+/// make such a file is told what it takes: writing over the old one in place
+/// would leave half a file to a router that starts meanwhile.
+fn replace_file(path: &Path, text: &str) -> std::result::Result<(), String> {
+    use std::io::Write as _;
+    let plain = |e: std::io::Error| e.to_string();
+    let path = std::fs::canonicalize(path).map_err(plain)?;
+    let meta = std::fs::metadata(&path).map_err(plain)?;
+    let mut name = std::ffi::OsString::from(".");
+    name.push(path.file_name().unwrap_or_default());
+    name.push(format!(".{}", std::process::id()));
+    let tmp = path.with_file_name(name);
+    let mut open = std::fs::OpenOptions::new();
+    open.write(true).create_new(true);
+    // A router's config may hold a password.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
+    let mut file = open.open(&tmp).map_err(|e| {
+        format!(
+            "a new file cannot be made in {}, to be renamed over the old one: {e}",
+            path.parent().unwrap_or(&path).display()
+        )
+    })?;
+    let written = (|| {
+        file.write_all(text.as_bytes()).map_err(plain)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt as _;
+            let mine = file.metadata().map_err(plain)?;
+            let (uid, gid) = (meta.uid(), meta.gid());
+            if (mine.uid(), mine.gid()) != (uid, gid) {
+                std::os::unix::fs::fchown(&file, Some(uid), Some(gid)).map_err(|e| {
+                    format!(
+                        "it is user {uid}'s and group {gid}'s, and the new file cannot be given \
+                         to them: {e}. Run this as its owner, or as root"
+                    )
+                })?;
+            }
+        }
+        file.set_permissions(meta.permissions()).map_err(plain)?;
+        file.sync_all().map_err(plain)?;
+        std::fs::rename(&tmp, &path).map_err(plain)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
+}
+
 /// The transport keys a far end's config file states (`link.v2` §2.19):
 /// the far router's, or the gateway client's session config, read as
 /// [`load_against`] reads the near router's.
@@ -269,6 +402,7 @@ pub async fn run(cli: crate::cli::AclGenArgs) -> Result<()> {
         json5,
         check,
         against,
+        into,
         explain,
         face_policy,
         far_config,
@@ -332,8 +466,22 @@ pub async fn run(cli: crate::cli::AclGenArgs) -> Result<()> {
         zenkey_fleet::plan_acl(&enrollment, &contracts, &opts).map_err(anyhow::Error::from),
     )?;
 
+    if let Some(path) = into {
+        plan_notes(&plan);
+        if !plan.refusals.is_empty() {
+            // A file is not written around a principal the plan left out.
+            eprintln!("{}: not written: see REFUSED above", path.display());
+            std::process::exit(crate::exit::FINDING);
+        }
+        let changed = ask(check, into_file(&path, &plan, check))?;
+        if check && changed {
+            std::process::exit(crate::exit::FINDING);
+        }
+        return Ok(());
+    }
+
     if check {
-        let against = against.expect("clap: --check requires --against");
+        let against = against.expect("clap: --check requires --against or --into");
         let observed = ASKING.ask(load_against(&against, plan.binding.unwrap_or_default()));
         let report = zenkey_fleet::check_acl(&plan, &observed, &against.display().to_string());
         plan_notes(&plan);

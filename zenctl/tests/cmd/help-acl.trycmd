@@ -141,9 +141,16 @@ Options:
           Compare the plan against a router config file (`--against`): missing, extra and changed rules, subjects and policies, an identity the enrollment does not know, a south region not placed. Exit 0 identical / 1 findings / 2 not asked.
           
           A file, not the bus: access control is enforced per hop and the running configuration is not observable (spec §11.3).
+          
+          With --into in its place: what --into would change in the file, as a unified diff that quotes the file's lines. Exit 0 nothing / 1 a change / 2 not asked. Nothing is written.
 
       --against <FILE>
           With --check: the router's JSON5 config file, read through zenoh's own loader so what is compared is what zenohd would run; as data under a --face-policy whose binding is not stock zenoh (#1044)
+
+      --into <FILE>
+          Write the plan into the router's own config file (JSON5), and keep everything else in it. What the plan owns whole (`access_control`, `downsampling`, and the `gateway` and `region_name` it plans) goes between two comment lines, `// zenctl acl gen: begin` and `// zenctl acl gen: end`, which the next run writes over. A `link.v2` policy's transport is set key by key where the file has it, so that its `transport` keeps its authentication and its TLS (link.v2 §2.18). Run twice, it changes nothing the second time.
+          
+          Without the two lines, it replaces the members of those names. What it takes out that the plan does not hold is named. The file is read again before it is written, as --check --against reads it, and left as it was where that finds a difference, or where a principal is refused.
 
       --explain <PRINCIPAL> <KEY> <MESSAGE>
           Does PRINCIPAL (a subject id, user or CN) hold MESSAGE on KEY (the wire key, namespace included), via which rules, in which direction? Inclusion by zenoh-keyexpr. Exit 0

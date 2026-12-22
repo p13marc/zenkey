@@ -46,6 +46,7 @@ ciborium = { workspace = true }
 tracing-subscriber = { workspace = true }
 anstyle = { workspace = true }
 anstyle-query = { workspace = true }
+similar = { workspace = true }
 
 [dev-dependencies]
 # #201: 9,272 LOC with no `tests/` directory at all. The corpus lands *before*
