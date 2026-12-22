@@ -74,7 +74,16 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   re-read's timeout), out of the view too (`View::forget_deleted`). Once
   one is forgotten, a member it holds nothing of is `Last::Forgotten`,
   unobservable; `members()` still lists a deletion it holds, which
-  `check conform` judges.
+  `check conform` judges. A state's subscription applies core §4.3's
+  consumer rule itself (#1266): `Turn` orders each delivery and writes its
+  books under one lock, then `hand_over` calls the callback with none held,
+  one at a time, so a callback may put or read. A delivery not above the
+  last of its run is dropped, counted (`deliveries_outdated`) and confirms
+  nothing; `seed` orders its answer's values as the first received.
+  `with_every_arrival` opts out: `tool_consumer` in zenkey-fleet does (a
+  tool shows what arrived), and the follower, whose fence orders. A read
+  of several providers (`read_state`, `replay`) asks them all, then merges
+  in the bindings' order, so one silent provider costs one timeout.
   An owner on a first hop (core 0.96 §8.1, #982 H2) is
   `ServiceConfig::first_hop` (`first_hop: true` in a config file, the
   owner example's `--first-hop`): `start()`

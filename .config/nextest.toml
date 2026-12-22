@@ -144,6 +144,8 @@ test-threads = 12
 #     window at most 2 s apart (#984's S2).
 #   - `profile_freshness_v2`'s §10, which reads a member inside its 2 s
 #     ttl and after it, and across a 6 s stall (#1213).
+#   - `zenkey::inband`'s read with silent providers, which must end within
+#     two of its 2 s timeouts (#1266).
 #
 # `heavy`: tests that compute where the rest wait. Two at once leaves two
 # of a lane's four cores to the tests that are waiting on a clock.
@@ -194,6 +196,7 @@ binary_id(zenkey-fleet::link_face)
 | (binary_id(zenkey::profile_redundancy_v2) & test(=s14_an_incumbents_new_run_and_a_run_another_instance_states))
 | (binary_id(zenkey::profile_freshness_v2) & test(/^(s10_a_put_a_face_held|s11_an_owner_that_does_not_trust_its_clock|an_owner_heartbeat_says_unknown_while_its_clock_is_unknown|a_forgotten_delete_leaves_no_member_and_no_stale_verdict)$/))
 | (binary_id(zenkey::frames) & test(=a_frame_says_unknown_while_its_clock_is_unknown))
+| (binary_id(zenkey::inband) & test(=a_read_with_silent_providers_lasts_one_timeout))
 """
 test-group = "timing"
 priority = 60

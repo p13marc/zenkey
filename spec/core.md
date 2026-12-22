@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.129** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.130** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -1744,6 +1744,10 @@ time a profile reads (the table below).
 - **Nothing orders two runs.** A reader compares two runs for equality,
   never as numbers: a run names a span of an owner's writing, not when it
   began. Ordering two runs is left to a later version.
+  - **Two 16-bit runs** are no exception, though one record counts up. An
+    owner cannot tell a record it lost from a first start (above), and a
+    reader cannot either. One that read the greater run as the newer would
+    refuse every value written under the new record's runs.
 - **Residual risk.** A value of an old run that is still in transit can
   arrive after the new run's first value. A consumer accepts it, as
   another run's, and a tool keeps it, as the later arrival. The key steps

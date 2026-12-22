@@ -2511,4 +2511,17 @@ impl ValueOrder {
         }
         newer
     }
+
+    /// Forgets `key` where `mark` is still the last it accepted: the key's
+    /// next value is then accepted, whatever its mark. It holds one mark a
+    /// key for as long as it lives otherwise, a deleted key's too, so a
+    /// caller whose keys come and go forgets each deletion once no older
+    /// value of its run can still arrive.
+    pub fn forget(&mut self, key: &str, mark: Mark) -> bool {
+        let held = self.last.get(key) == Some(&mark);
+        if held {
+            self.last.remove(key);
+        }
+        held
+    }
 }

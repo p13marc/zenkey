@@ -242,7 +242,8 @@ which a consumer accepts whatever its clock.*
 `s7_an_owner_ahead_stops_its_timed_state_writes`. Steps 4 and 5 are
 `s7_late_joiners_across_runs` and
 `s7_late_joiners_across_runs_inside_the_seed`: the consumer through
-`ValueOrder`, the tool's merge beside it. The fleet's two seeded
+`ValueOrder`, the tool's merge beside it. A state's subscription applies
+the rule itself (`zenkey/tests/inband.rs`). The fleet's two seeded
 subscriptions run the tool's on the bus (`zenkey-fleet/tests/seeding.rs`,
 `s7_a_tools_late_joiner_keeps_the_merge_after_its_seed`).*
 
