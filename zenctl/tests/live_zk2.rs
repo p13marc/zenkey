@@ -10372,7 +10372,7 @@ async fn config_v2_scenario_14_a_tools_answers() {
             "radio",
             "frequency_hz=869525000",
             "--confirm-s",
-            "3",
+            "10",
             "--i-know",
             "--format",
             "json",
@@ -10405,8 +10405,10 @@ async fn config_v2_scenario_14_a_tools_answers() {
     assert_eq!(doc["change"]["landed"]["answer"], "not_yet", "{run}");
 
     // 3. It rolls back at its deadline: a window across it hears the event.
+    //    The 10 s leave a loaded host the time of the two commands between
+    //    the `set` and the window, which 3 s did not (#1028).
     let mut window = asked.to_vec();
-    window.extend(["--for", "5"]);
+    window.extend(["--for", "12"]);
     let run = bus.zenctl(&window).await;
     exits(&run, 0);
     let doc = run.json();

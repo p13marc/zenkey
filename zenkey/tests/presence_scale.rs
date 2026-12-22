@@ -17,7 +17,12 @@ async fn s4_reading_presence_at_scale() {
     const N: usize = 10_000;
     let (_r1, ep) = router(None).await;
     let holder = client(&ep).await;
-    let reader = client(&ep).await;
+    // zenoh ends a liveliness GET at the session's interests timeout, 10 s
+    // by default, as if the router had answered it whole. On a loaded host
+    // the router takes longer than that over this many tokens, and every
+    // read of the 180 s below ended empty (#1028; one CPU shows it each
+    // time). This session waits longer than any of its reads.
+    let reader = client_waiting(&ep, 120_000).await;
     let mut tokens = Vec::with_capacity(N);
     for i in 0..N {
         tokens.push(
@@ -68,17 +73,17 @@ async fn s4_reading_presence_at_scale() {
     // What the rule is about is the last GET: complete, with every token.
     let deadline = tokio::time::Instant::now() + Duration::from_secs(180);
     loop {
-        let got =
-            match presence::liveliness_keys(&reader, "zk2/p4/*/@zk/**", Duration::from_secs(30))
-                .await
-            {
-                Ok(got) => got,
-                // Under the load a client's link can close: a read through a
-                // session cut off is not made (core §8.1), and the next is
-                // asked once the client has reconnected.
-                Err(zenkey::Error::CutOff { .. }) => Vec::new(),
-                Err(e) => panic!("{e}"),
-            };
+        // A read ends by the deadline, or a second after it.
+        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+        let wait = left.clamp(Duration::from_secs(1), Duration::from_secs(90));
+        let got = match presence::liveliness_keys(&reader, "zk2/p4/*/@zk/**", wait).await {
+            Ok(got) => got,
+            // Under the load a client's link can close: a read through a
+            // session cut off is not made (core §8.1), and the next is
+            // asked once the client has reconnected.
+            Err(zenkey::Error::CutOff { .. }) => Vec::new(),
+            Err(e) => panic!("{e}"),
+        };
         if got.len() == N {
             break;
         }

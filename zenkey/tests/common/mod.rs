@@ -45,7 +45,7 @@ async fn bound(s: &zenoh::Session) -> String {
         .await
         .into_iter()
         .map(|l| l.to_string())
-        .find(|l| l.starts_with("tcp/127.0.0.1:"))
+        .find(|l| l.starts_with("tcp/127."))
         .expect("a loopback tcp listener")
 }
 
@@ -631,10 +631,11 @@ pub async fn router_with(
 
 /// A peer whose only endpoint is `endpoint`, retrying fast after losing it
 /// (100 ms, at most 500 ms between attempts: `redundancy.v1`'s scenarios
-/// §5, text 0.2, F-205). With `listen`, it listens on an ephemeral loopback
-/// port too; with `gossip`, it takes part in zenoh's gossip scouting, its
-/// default, by which peers that listen learn of each other through a
-/// router.
+/// §5, text 0.2, F-205). With `listen`, it listens on an ephemeral port of
+/// `endpoint`'s own loopback address too; with `gossip`, it takes part in
+/// zenoh's gossip scouting, its default, by which peers that listen learn of
+/// each other through a router. `endpoint` is `tcp/<address>:<port>`, as
+/// [`router`] gives it.
 pub async fn peer(endpoint: &str, listen: bool, gossip: bool) -> zenoh::Session {
     zenoh::open(peer_config(endpoint, listen, gossip))
         .await
@@ -659,12 +660,15 @@ fn peer_config(endpoint: &str, listen: bool, gossip: bool) -> zenoh::Config {
         "{ period_init_ms: 100, period_max_ms: 500, period_increase_factor: 1.5 }",
     )
     .unwrap();
+    let host = (endpoint.strip_prefix("tcp/"))
+        .and_then(|e| e.rsplit_once(':'))
+        .map_or("127.0.0.1", |(host, _)| host);
     let listen = if listen {
-        "[\"tcp/127.0.0.1:0\"]"
+        format!("[\"tcp/{host}:0\"]")
     } else {
-        "[]"
+        "[]".to_owned()
     };
-    c.insert_json5("listen/endpoints", listen).unwrap();
+    c.insert_json5("listen/endpoints", &listen).unwrap();
     c.insert_json5(
         "scouting/gossip/enabled",
         if gossip { "true" } else { "false" },
