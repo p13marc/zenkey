@@ -1433,8 +1433,10 @@ pub fn decode_set(body: &Json) -> Result<SetRequest, Refusal> {
             ),
         ));
     }
+    // Without serde's words: they quote what they met, which may be a
+    // sensitive value (§2.15). Every member was read above, so none is lost.
     serde_json::from_value(body.clone())
-        .map_err(|e| Refusal::new(Code::InvalidRequest, None, format!("not a SetRequest: {e}")))
+        .map_err(|_| Refusal::new(Code::InvalidRequest, None, "not a SetRequest"))
 }
 
 /// Decodes a control operation's body as a `ControlRequest`, refusing one
@@ -1464,13 +1466,8 @@ pub fn decode_control(body: &Json) -> Result<ControlRequest, Refusal> {
     for name in names {
         member_fits(name, &members[name])?;
     }
-    serde_json::from_value(body.clone()).map_err(|e| {
-        Refusal::new(
-            Code::InvalidRequest,
-            None,
-            format!("not a ControlRequest: {e}"),
-        )
-    })
+    serde_json::from_value(body.clone())
+        .map_err(|_| Refusal::new(Code::InvalidRequest, None, "not a ControlRequest"))
 }
 
 /// [`validate_set`] over a body as it arrived: [`decode_set`], then the
@@ -4088,6 +4085,208 @@ mod tests {
             "pin starts unknown"
         );
         assert_eq!(o.restart("i2").restart_plan(), Ok(Vec::new()));
+    }
+
+    /// §2.15, for the refusals (#1285): no row's words repeat the value of a
+    /// sensitive parameter, whatever the row. `config.v2`'s owner logs them
+    /// ([`v2::Reply::note`]), and `config.v1`'s sends them.
+    #[test]
+    fn no_refusal_repeats_a_sensitive_value() {
+        const SECRET: &str = "4711-SECRET";
+        let owner = |f: &dyn Fn(&mut Schema)| {
+            let mut o = rf();
+            f(&mut o.schema);
+            o
+        };
+        let pin = |o: &mut Schema, f: &dyn Fn(&mut GroupDecl)| {
+            f(o.groups.iter_mut().find(|g| g.name == "sim").expect("sim"));
+        };
+        let t = Time::from_millis(10_000);
+        // An owner with a change pending, a set of `sim` with the pin.
+        let pending = |o: &mut Owner| {
+            let set = SetRequest {
+                values: BTreeMap::from([("pin".into(), "0000".into())]),
+                confirm_s: Some(60),
+                ..SetRequest::default()
+            };
+            let Step::Act(_) = o.set(t, "sim", &set, &Call::default()) else {
+                panic!("a hot apply")
+            };
+        };
+        let body = |more: Json| {
+            let mut b = serde_json::json!({"values": {"pin": SECRET}});
+            for (k, v) in more.as_object().expect("members") {
+                b[k] = v.clone();
+            }
+            b
+        };
+        type Case<'a> = (&'a str, Owner, &'a str, Json, &'a str);
+        let mut cases: Vec<Case<'_>> = Vec::new();
+        for (member, wrong) in [
+            ("confirm_s", serde_json::json!(0)),
+            ("dry_run", serde_json::json!("yes")),
+            ("expected_revision", serde_json::json!(1.5)),
+            ("idempotency_key", serde_json::json!("")),
+            ("token", serde_json::json!("")),
+        ] {
+            let words = member.split('_').next().expect("a word");
+            cases.push((
+                "a member outside its type",
+                rf(),
+                "sim",
+                body(serde_json::json!({ member: wrong })),
+                words,
+            ));
+        }
+        cases.push((
+            "a value outside ParamValue",
+            rf(),
+            "sim",
+            serde_json::json!({"values": {"pin": [SECRET]}}),
+            "ParamValue",
+        ));
+        cases.push((
+            "no group",
+            rf(),
+            "nope",
+            body(serde_json::json!({})),
+            "no group",
+        ));
+        cases.push((
+            "outside the allowlist",
+            owner(&|s| pin(s, &|g| g.writable = false)),
+            "sim",
+            body(serde_json::json!({})),
+            "allowlist",
+        ));
+        cases.push((
+            "a contract group",
+            owner(&|s| pin(s, &|g| g.class = Class::Contract)),
+            "sim",
+            body(serde_json::json!({})),
+            "started against",
+        ));
+        cases.push((
+            "a reach group without a window",
+            owner(&|s| pin(s, &|g| g.class = Class::Reach)),
+            "sim",
+            body(serde_json::json!({})),
+            "confirm_s",
+        ));
+        cases.push((
+            "a token that names nothing",
+            rf(),
+            "sim",
+            body(serde_json::json!({"token": "t"})),
+            "names nothing",
+        ));
+        cases.push((
+            "a stale revision",
+            rf(),
+            "sim",
+            body(serde_json::json!({"expected_revision": 9})),
+            "expects revision 9",
+        ));
+        cases.push((
+            "an undeclared parameter",
+            rf(),
+            "sim",
+            serde_json::json!({"values": {"pni": SECRET}}),
+            "declares no parameter",
+        ));
+        cases.push((
+            "too long",
+            owner(&|s| {
+                pin(s, &|g| g.parameters[0].kind = Kind::bounded_text(4));
+            }),
+            "sim",
+            body(serde_json::json!({})),
+            "longer than",
+        ));
+        for (row, value, (min, max), words) in [
+            (
+                "another kind",
+                SECRET.into(),
+                (0, 9999),
+                "expected a value of kind",
+            ),
+            (
+                "above its bounds",
+                4711.into(),
+                (0, 99),
+                "above the maximum",
+            ),
+            (
+                "below its bounds",
+                4711.into(),
+                (5000, 9999),
+                "below the minimum",
+            ),
+            (
+                "beyond 64 bits",
+                10_004_711_000_000_000_000_u64.into(),
+                (0, 9999),
+                "beyond the signed 64-bit range",
+            ),
+        ] {
+            let value: Json = value;
+            cases.push((
+                row,
+                owner(&|s| {
+                    pin(s, &|g| {
+                        g.parameters[0].kind = Kind::Integer {
+                            min: Some(min),
+                            max: Some(max),
+                            unit: None,
+                        };
+                    });
+                }),
+                "sim",
+                serde_json::json!({ "values": { "pin": value } }),
+                words,
+            ));
+        }
+        let mut busy = rf();
+        pending(&mut busy);
+        cases.push((
+            "an act in flight",
+            busy,
+            "sim",
+            body(serde_json::json!({})),
+            "in flight",
+        ));
+        let mut windowed = rf();
+        pending(&mut windowed);
+        let Step::Done(_) = windowed.finish(t, DeviceResult::Ok) else {
+            panic!("applied")
+        };
+        cases.push((
+            "a change pending",
+            windowed,
+            "sim",
+            body(serde_json::json!({})),
+            "is pending",
+        ));
+
+        for (row, mut o, group, body, words) in cases {
+            let refused = match decode_set(&body) {
+                Err(r) => r,
+                Ok(req) => match o.set(t, group, &req, &Call::default()) {
+                    Step::Done(done) => done.reply.expect("answered").expect_err(row),
+                    Step::Act(_) => panic!("{row}: taken"),
+                },
+            };
+            assert!(
+                refused.message.contains(words),
+                "{row}: another row refused it: {refused:?}"
+            );
+            // The whole refusal: its field and its error form too.
+            let said = format!("{refused:?}");
+            assert!(
+                !said.contains("4711") && !said.contains("SECRET"),
+                "{row}: {said}"
+            );
+        }
     }
 
     /// §2.15: the device's words about an act that sets a sensitive value,
