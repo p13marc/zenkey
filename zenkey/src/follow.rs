@@ -624,8 +624,9 @@ pub(crate) async fn read_descriptors(
     else {
         return Vec::new();
     };
+    let mut rx = crate::wait::Waited::new(rx, timeout);
     let mut out = Vec::new();
-    while let Ok(reply) = rx.recv_async().await {
+    while let Some(reply) = rx.next().await {
         let Ok(s) = reply.into_result() else { continue };
         if s.kind() != SampleKind::Put {
             continue;

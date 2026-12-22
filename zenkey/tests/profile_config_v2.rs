@@ -1760,6 +1760,24 @@ async fn s11_sensitive_values() {
     let p2 = control(&bus.c, RF0, config_v2::PERSIST, t2, None, "r5").await;
     keep(&p2);
     assert_eq!(refusal(&p2).code, "forbidden");
+    // (The runtime's, #1285.) Two sets the model refuses, each carrying the
+    // PIN: the log line says why, in words that may not repeat it. The
+    // model's own test holds every row's.
+    for (field, wrong, code) in [
+        ("token", 77, "not_found"),
+        ("expected_revision", 99, "invalid_request"),
+    ] {
+        let r = set(
+            &bus.c,
+            RF0,
+            "sim",
+            json!({"pin": 1234, field: wrong}),
+            field,
+        )
+        .await;
+        keep(&r);
+        assert_eq!(refusal(&r).code, code);
+    }
     tokio::time::sleep(Duration::from_millis(300)).await;
     let instance = rf0.cfg.instance();
     rf0.svc.close().await.unwrap();
@@ -1780,6 +1798,13 @@ async fn s11_sensitive_values() {
     };
     for line in &mine {
         assert!(!holds(line), "{line}");
+    }
+    for words in ["the token names nothing", "expects revision 99"] {
+        assert!(
+            mine.iter()
+                .any(|l| l.contains("config.v2: refused") && l.contains(words)),
+            "the refusal's words are logged: {mine:#?}"
+        );
     }
     assert!(
         mine.iter()

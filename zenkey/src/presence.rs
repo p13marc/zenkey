@@ -261,9 +261,10 @@ async fn get(
         .with(flume::unbounded::<Reply>())
         .await
         .map_err(zenoh)?;
+    let mut rx = crate::wait::Waited::new(rx, timeout);
     let mut keys = Vec::new();
     let mut errors = Vec::new();
-    while let Ok(reply) = rx.recv_async().await {
+    while let Some(reply) = rx.next().await {
         match reply.result() {
             Ok(sample) => keys.push(sample.key_expr().as_str().to_owned()),
             Err(e) => errors.push(format!(
@@ -272,6 +273,9 @@ async fn get(
                 String::from_utf8_lossy(&e.payload().to_bytes())
             )),
         }
+    }
+    if rx.cut() {
+        errors.push("the GET did not end at its timeout (#1280)".to_owned());
     }
     keys.sort();
     keys.dedup();
@@ -1177,7 +1181,8 @@ pub async fn descriptor_reply(
         .with(flume::unbounded::<Reply>())
         .await
         .map_err(zenoh)?;
-    while let Ok(reply) = rx.recv_async().await {
+    let mut rx = crate::wait::Waited::new(rx, timeout);
+    while let Some(reply) = rx.next().await {
         let Ok(sample) = reply.result() else { continue };
         return Ok(Some(Served::of(sample)));
     }

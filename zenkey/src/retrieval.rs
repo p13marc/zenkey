@@ -54,7 +54,8 @@ pub async fn fetch_bundle(
             .with(flume::unbounded::<Reply>())
             .await
             .map_err(zenoh)?;
-        while let Ok(reply) = rx.recv_async().await {
+        let mut rx = crate::wait::Waited::new(rx, timeout);
+        while let Some(reply) = rx.next().await {
             let Ok(sample) = reply.result() else {
                 refused.push("error_reply".to_owned());
                 continue;
@@ -64,6 +65,11 @@ pub async fn fetch_bundle(
                 Ok(b) => return Ok(Retrieved::Bundle(Box::new(b), bytes)),
                 Err(e) => refused.push(e.tag().to_owned()),
             }
+        }
+        // Zenoh ends a GET at its timeout with an error reply. One it never
+        // ended reads the same.
+        if rx.cut() {
+            refused.push("error_reply".to_owned());
         }
     }
     Ok(Retrieved::Unavailable { refused })

@@ -271,9 +271,10 @@ async fn descriptors(
         .with(flume::unbounded::<Reply>())
         .await
         .map_err(|e| format!("the GET of {selector} could not be asked: {e}"))?;
+    let mut rx = crate::wait::Waited::new(rx, timeout);
     let iface = iface.to_string();
     let mut out = Descriptors::default();
-    while let Ok(reply) = rx.recv_async().await {
+    while let Some(reply) = rx.next().await {
         let Ok(sample) = reply.result() else {
             out.failed = Some("an error reply, as at its timeout");
             continue;
@@ -286,6 +287,9 @@ async fn descriptors(
         if let Some(e) = d.interfaces.iter().find(|e| e.iface == iface) {
             out.named.push((d.run.clone(), e.contract.clone()));
         }
+    }
+    if rx.cut() {
+        out.failed = Some("a GET that did not end");
     }
     Ok(out)
 }
@@ -406,9 +410,10 @@ pub async fn owner_catalog_held(
     else {
         return OwnerCatalog::Unread;
     };
+    let mut rx = crate::wait::Waited::new(rx, timeout);
     let run = run.to_string();
     let (mut heard, mut failed, mut named) = (false, false, None);
-    while let Ok(reply) = rx.recv_async().await {
+    while let Some(reply) = rx.next().await {
         let Ok(sample) = reply.result() else {
             failed = true;
             continue;
@@ -422,6 +427,7 @@ pub async fn owner_catalog_held(
             None => failed = true,
         }
     }
+    failed |= rx.cut();
     match named {
         Some(c) => OwnerCatalog::Named(c),
         None if !heard && !failed => OwnerCatalog::Unreached,

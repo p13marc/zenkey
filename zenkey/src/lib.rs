@@ -186,6 +186,8 @@ pub mod timing;
 #[cfg(feature = "zenoh")]
 pub mod typed;
 #[cfg(feature = "zenoh")]
+mod wait;
+#[cfg(feature = "zenoh")]
 pub mod writer;
 
 /// The prost the [`codec::Protobuf`] codec is built on: generated message

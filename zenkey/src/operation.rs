@@ -13,8 +13,9 @@
 //!             summary / summary_value  O6: the replier's last reply,
 //!                                      attachment `summary`
 //!             refuse(OpError)          O3: the error form (§5.2)
-//!        ─► the handler returned: an error is refused for it, and a call
-//!           left without its reply gets `internal`, never silence
+//!        ─► the handler returned, or panicked: an error is refused for it,
+//!           and a call left without its reply gets `internal`, never silence;
+//!           so does one past the bound its server states, if any
 //! ```
 //!
 //! - **O1:** the queryable is declared on the concrete key or on the
@@ -54,9 +55,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use tokio::task::JoinHandle;
 use zenkey_model::authoring::{Encoding as WireEncoding, Kind, Serving};
 use zenkey_model::contract::{Body, Contract, Fanout, Operation, Replies, Resource};
 use zenkey_model::deadline::{self, Clock, Unjudged, Verdict};
@@ -297,6 +300,9 @@ struct OpSpec {
     /// The service's deployment epoch, which a packed record's `time`
     /// fields count from (core §7.6, §8.6).
     epoch: i64,
+    /// How long a handler may run, where its server states one
+    /// ([`OperationServer::within`]).
+    limit: Arc<OnceLock<Duration>>,
 }
 
 /// What an operation server takes of its service.
@@ -320,6 +326,7 @@ impl OpSpec {
             forms,
             minter: Arc::clone(serving.minter),
             epoch: serving.epoch,
+            limit: Arc::default(),
         })
     }
 
@@ -663,6 +670,7 @@ impl Ops {
 /// standby declares none, so a call finds no standby (§2.4, O3).
 pub struct OperationServer {
     slot: Arc<QSlot>,
+    limit: Arc<OnceLock<Duration>>,
 }
 
 impl OperationServer {
@@ -678,6 +686,25 @@ impl OperationServer {
     #[must_use]
     pub fn is_declared(&self) -> bool {
         self.slot.is_declared()
+    }
+
+    /// Bounds each handler of a call that arrives from now on: one still
+    /// running after `limit` is answered `internal` for it and aborted, so a
+    /// handler that hangs is neither silence to its caller nor a task its
+    /// owner holds for good (#1280). The first bound stated is kept.
+    ///
+    /// Unbounded unless stated, because an abort drops the handler's future
+    /// at the await it stands on. State one where the handler may be dropped
+    /// there. A caller waits the contract's `timeout_ms`, or 10 s, so a
+    /// longer bound answers a caller that has gone. Work that runs on by
+    /// design belongs to `jobs.v1` (core §5.1).
+    ///
+    /// A handler that blocks its thread is answered for too, on a
+    /// multi-thread runtime, but it runs on until it yields.
+    #[must_use]
+    pub fn within(self, limit: Duration) -> Self {
+        let _ = self.limit.set(limit);
+        self
     }
 
     pub async fn undeclare(self) -> Result<()> {
@@ -1076,6 +1103,7 @@ where
 {
     let rt = tokio::runtime::Handle::try_current()
         .map_err(|e| Error::Contract(format!("serving needs a tokio runtime: {e}")))?;
+    let limit = Arc::clone(&spec.limit);
     let spec = Arc::new(spec);
     let handler = Arc::new(handler);
     let declared: Option<KeyExpr<'static>> = (!ke.is_wild()).then(|| KeyExpr::from(ke.clone()));
@@ -1147,13 +1175,56 @@ where
         };
         let call = Call::new(q, Arc::clone(&spec), bound, member, attachment, request);
         let h = Arc::clone(&handler);
+        // The handler in a task of its own, so the one that answers for it
+        // outlives its panic, and its hang.
+        let c = call.clone();
+        let running = rt.spawn(async move { h(c).await });
+        let limit = spec.limit.get().copied();
         rt.spawn(async move {
-            let outcome = h(call.clone()).await;
+            let outcome = ended(running, limit, &call).await;
             call.finish(outcome).await;
         });
     });
     let slot = QSlot::declare(session, ke, true, callback, gate).await?;
-    Ok(OperationServer { slot })
+    Ok(OperationServer { slot, limit })
+}
+
+/// How the handler of `call` ended, `running` its task: its own outcome, or
+/// `internal` where it panicked, or where it ran past `limit` and was
+/// aborted (#1280).
+async fn ended(
+    mut running: JoinHandle<Result<(), OpError>>,
+    limit: Option<Duration>,
+    call: &Call,
+) -> Result<(), OpError> {
+    let joined = match limit {
+        None => running.await,
+        Some(limit) => match tokio::time::timeout(limit, &mut running).await {
+            Ok(joined) => joined,
+            Err(_) => {
+                running.abort();
+                tracing::error!(
+                    key = %call.key_expr(),
+                    "an operation's handler ran past its {limit:?} and was aborted"
+                );
+                return Err(OpError::internal(format!(
+                    "the handler did not return within {limit:?}"
+                )));
+            }
+        },
+    };
+    joined.unwrap_or_else(|e| {
+        // The panic's own words went to the panic hook. They stay out of
+        // the reply and of this line, which `JoinError`'s own text would put
+        // them in: they may hold what the request held (#1285).
+        let how = if e.is_panic() {
+            "the handler panicked"
+        } else {
+            "the handler was cancelled"
+        };
+        tracing::error!(key = %call.key_expr(), "an operation ended with no answer of its own: {how}");
+        Err(OpError::internal(how))
+    })
 }
 
 /// Wraps a typed one-reply handler: decode, call, encode.

@@ -936,8 +936,9 @@ async fn read_descriptors(
             return Vec::new();
         }
     };
+    let mut rx = crate::wait::Waited::new(rx, READ_TIMEOUT);
     let mut out: BTreeMap<Addr, BTreeSet<u128>> = BTreeMap::new();
-    while let Ok(reply) = rx.recv_async().await {
+    while let Some(reply) = rx.next().await {
         let Ok(s) = reply.into_result() else { continue };
         let Ok(ZkKey::Instance { addr, instance }) = parse(s.key_expr().as_str()) else {
             continue;

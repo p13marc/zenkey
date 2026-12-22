@@ -439,8 +439,9 @@ impl TargetInner {
         if let Some(v2) = &self.v2 {
             v2.gets.fetch_add(1, Ordering::Relaxed);
         }
+        let mut rx = crate::wait::Waited::new(rx, timeout);
         let mut got = Got::default();
-        while let Ok(r) = rx.recv_async().await {
+        while let Some(r) = rx.next().await {
             let s = match r.into_result() {
                 // R6: a reply on any key but the slice's is discarded.
                 Ok(s) if s.key_expr().as_str() == key => s,
@@ -481,7 +482,8 @@ impl TargetInner {
                 _ => got.items.push(Item::Entry(Incoming::of(&s, Via::Owner))),
             }
         }
-        // It ran to its timeout: zenoh ends it there, with an error reply.
+        // It ran to its timeout: zenoh ends it there, with an error reply,
+        // or the wait on it was cut, which is later still.
         got.timed_out = started.elapsed() + Duration::from_millis(50) >= timeout;
         got
     }

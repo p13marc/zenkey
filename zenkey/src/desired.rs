@@ -2709,9 +2709,10 @@ impl TargetInner {
                 return (Vec::new(), false);
             }
         };
+        let mut rx = crate::wait::Waited::new(rx, self.startup.timeout);
         let mut out = Vec::new();
         let mut complete = true;
-        while let Ok(r) = rx.recv_async().await {
+        while let Some(r) = rx.next().await {
             match r.into_result() {
                 // R6: a reply on any key but the slice's is discarded.
                 Ok(s) if s.key_expr().as_str() == key => match crate::inband::read(s.clone()) {
@@ -2730,7 +2731,7 @@ impl TargetInner {
                 Err(_) => complete = false,
             }
         }
-        (out, complete)
+        (out, complete && !rx.cut())
     }
 
     /// The author's presence, by one read on the target's session (core
