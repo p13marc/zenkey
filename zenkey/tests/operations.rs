@@ -1083,11 +1083,49 @@ impl Drop for CountsItsDrop {
     }
 }
 
+/// What this process's `zenkey::operation` logs, as text.
+#[derive(Clone, Default)]
+struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Log {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The log of the whole process: a handler runs on whichever worker takes
+/// it, so no thread's own subscriber sees its line.
+fn operation_log() -> Log {
+    static LOG: std::sync::OnceLock<Log> = std::sync::OnceLock::new();
+    LOG.get_or_init(|| {
+        let log = Log::default();
+        let w = log.clone();
+        let _ = tracing::subscriber::set_global_default(
+            tracing_subscriber::fmt()
+                .with_writer(move || w.clone())
+                .with_ansi(false)
+                .with_env_filter(tracing_subscriber::EnvFilter::new(
+                    "zenkey::operation=trace",
+                ))
+                .finish(),
+        );
+        log
+    })
+    .clone()
+}
+
 /// #1280 (O3): a handler that panics, one that hangs and one that blocks its
 /// thread are each answered `internal` well inside the caller's timeout, the
-/// hung one's future dropped; and the server answers its next call.
+/// hung one's future dropped; and the server answers its next call. The
+/// owner's log says that it panicked and none of its words (#1285).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_handler_that_panics_or_hangs_is_answered_internal() {
+    let log = operation_log();
     const BOUND: Duration = Duration::from_millis(300);
     let (_r1, ep) = router(None).await;
     let (owner, tool) = (client(&ep).await, client(&ep).await);
@@ -1160,6 +1198,9 @@ async fn a_handler_that_panics_or_hangs_is_answered_internal() {
     let eth0 = member("eth0");
     let set = async |up| c.call_value(&h1, SET, &eth0, &SetRequest { up }).await;
     internal(set(true).await.unwrap(), "the handler panicked");
+    let said = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    assert!(said.contains("the handler panicked"), "{said}");
+    assert!(!said.contains("hunter2"), "a word of the request: {said}");
     let out = set(false).await.unwrap();
     assert!(matches!(out, Outcome::Value(_)), "served still: {out:?}");
 

@@ -482,7 +482,8 @@ impl TargetInner {
                 _ => got.items.push(Item::Entry(Incoming::of(&s, Via::Owner))),
             }
         }
-        // It ran to its timeout: zenoh ends it there, with an error reply.
+        // It ran to its timeout: zenoh ends it there, with an error reply,
+        // or the wait on it was cut, which is later still.
         got.timed_out = started.elapsed() + Duration::from_millis(50) >= timeout;
         got
     }

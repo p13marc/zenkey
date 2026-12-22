@@ -1215,13 +1215,15 @@ async fn ended(
     };
     joined.unwrap_or_else(|e| {
         // The panic's own words went to the panic hook. They stay out of
-        // the reply: they may hold what the request held.
-        tracing::error!(key = %call.key_expr(), "an operation's handler ended early: {e}");
-        Err(OpError::internal(if e.is_panic() {
+        // the reply and of this line, which `JoinError`'s own text would put
+        // them in: they may hold what the request held (#1285).
+        let how = if e.is_panic() {
             "the handler panicked"
         } else {
             "the handler was cancelled"
-        }))
+        };
+        tracing::error!(key = %call.key_expr(), "an operation ended with no answer of its own: {how}");
+        Err(OpError::internal(how))
     })
 }
 

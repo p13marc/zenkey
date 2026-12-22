@@ -59,7 +59,9 @@ impl<T> Waited<T> {
     }
 
     /// Whether the wait ended with the GET still open: what came is not
-    /// known to be all of it.
+    /// known to be all of it, as when zenoh ends a GET at its timeout with an
+    /// error reply. A read that says whether it was complete asks this; one
+    /// that does not tell a timed-out GET from another has no use for it.
     pub(crate) fn cut(&self) -> bool {
         self.cut
     }

@@ -66,6 +66,11 @@ pub async fn fetch_bundle(
                 Err(e) => refused.push(e.tag().to_owned()),
             }
         }
+        // Zenoh ends a GET at its timeout with an error reply. One it never
+        // ended reads the same.
+        if rx.cut() {
+            refused.push("error_reply".to_owned());
+        }
     }
     Ok(Retrieved::Unavailable { refused })
 }
