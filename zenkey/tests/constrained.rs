@@ -635,7 +635,8 @@ async fn an_incomplete_re_read_is_counted_and_asked_again_after_a_back_off() {
 /// trip is 1.5 s. A consumer across it waits the face's 5 s on every
 /// presence read: `wait_for_provider` asks once and finds the device,
 /// where a 1 s read would time out and ask again about every second until
-/// its deadline, and `presence` and `liveness` given 1 s find it too.
+/// its deadline, and `presence` and `liveness` given 1 s find it too, as
+/// a `Client`'s and a `Fleet`'s presence do.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn presence_across_a_slow_face_asks_for_the_descriptor_once() {
     use common::compact_owner;
@@ -691,7 +692,8 @@ async fn presence_across_a_slow_face_asks_for_the_descriptor_once() {
     })
     .await;
     assert_eq!(asked.load(Ordering::SeqCst), 0, "nobody asked yet");
-    let consumer = Consumer::for_tool(&tool, Arc::new(faced), &["v/slow"], &Default::default())
+    let faced = Arc::new(faced);
+    let consumer = Consumer::for_tool(&tool, Arc::clone(&faced), &["v/slow"], &Default::default())
         .unwrap()
         .across(&far(5000, true));
 
@@ -735,9 +737,24 @@ async fn presence_across_a_slow_face_asks_for_the_descriptor_once() {
             .unwrap(),
         Liveness::Present
     );
+
+    // 4. And the presence a caller across it reads, one service or a fleet.
+    let caller = zenkey::Client::new(&tool, Arc::clone(&faced), &["v/slow"])
+        .unwrap()
+        .across(&far(5000, true));
+    for read in [
+        caller.presence(Duration::from_secs(1)).await.unwrap(),
+        caller
+            .fleet()
+            .presence(Duration::from_secs(1))
+            .await
+            .unwrap(),
+    ] {
+        assert_eq!(read.providers, std::slice::from_ref(&at), "{read:?}");
+    }
     assert_eq!(
         asked.load(Ordering::SeqCst),
-        4,
+        6,
         "one descriptor GET a read, none repeated"
     );
 }
