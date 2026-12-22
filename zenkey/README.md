@@ -28,12 +28,12 @@ default `zenoh` feature, this crate builds with no zenoh crate but
 
 ```toml
 [dependencies]
-zenkey = "0.30"
+zenkey = "0.31"
 zenoh = "1.10"
 tokio = { version = "1", features = ["full"] }
 
 [build-dependencies]
-zenkey-build = "0.30"
+zenkey-build = "0.31"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code is
@@ -89,6 +89,40 @@ The walkthrough is the worked example: its contracts are in
 [`examples/zk2/walkthrough/`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/examples/zk2/walkthrough),
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
+
+## Changes since 0.30
+
+- **A clock the owner does not trust, or that steps:**
+  - An owner whose application says its clock is unknown
+    (`Minter::set_clock_unknown`) writes the unknown time in its
+    heartbeats, owner heartbeats and frames (freshness.v2 0.17, core
+    0.129, [#1272](https://git.marcpardo.eu/marcpardo/zenkey/issues/1272)). `Minter::unknown_times_written` and
+    `Service::unknown_times_written` count them.
+  - A collection's times are the clock's reading, not minted (core 0.128
+    §4.3, [#1279](https://git.marcpardo.eu/marcpardo/zenkey/issues/1279)). After a step back they used to run ahead of true
+    time for as long as the step was.
+  - Both config runtimes count a window as elapsed time
+    ([#1278](https://git.marcpardo.eu/marcpardo/zenkey/issues/1278)): a step moves none. `Configuration::simulate_step` is
+    new, for tests.
+- **Across a face:**
+  - A subscription's re-read is complete by what it got, not by the
+    session's `routing/interests/timeout` ([#1263](https://git.marcpardo.eu/marcpardo/zenkey/issues/1263)). Where a face's
+    round trip was over that timeout, no re-read ever replaced the view.
+    `Subscription::rereads_incomplete` counts those that replaced
+    nothing, and each backs off.
+  - Every presence read of a `Consumer`, a `Client` and a `Fleet` waits
+    the face's reply timeout at least ([#1264](https://git.marcpardo.eu/marcpardo/zenkey/issues/1264)).
+- **A call always ends:**
+  - A handler that panics is answered `internal` ([#1280](https://git.marcpardo.eu/marcpardo/zenkey/issues/1280)).
+    `OperationServer::within` is new and off by default: past its bound
+    the handler is aborted and the call answered `internal`.
+  - A wait on a GET's replies ends one second past the GET's own
+    timeout, on the caller's runtime. It used to end only when a Zenoh
+    timer closed the channel.
+- **`config.v2` refusals:** a deadline or an `apply_at` the catalog's epoch
+  has no code for is refused `unavailable` ([#1277](https://git.marcpardo.eu/marcpardo/zenkey/issues/1277)); it used to be a
+  panic, and silence for the caller. A refusal's reason is logged, and no
+  refusal repeats a value sent for a sensitive parameter ([#1285](https://git.marcpardo.eu/marcpardo/zenkey/issues/1285)).
 
 ## Changes since 0.29
 
@@ -321,11 +355,11 @@ No change of its own. A contract with no resource and an annotation on
   - `archive::LastKnown` gains `unresolved`.
 - **A subscription across a face that re-declaring cannot repair is repaired** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)). Where another reader of the key shares the far router, a re-declaration sends nothing across. The consumer declares a repair subscription on a key new at that router, the last literal chunk with `$*`, at most three for a subscription's life, and filters its samples locally. An event's subscription is re-declared with the others. `Subscription::repaired()` counts them.
 
-## What 0.30 does not promise
+## What 0.31 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.30, and a 0.31 may break them:
+finished. These are still moving under 0.31, and a 0.32 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -341,10 +375,10 @@ finished. These are still moving under 0.30, and a 0.31 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.30 may need editing under 0.31,
+  over. A contract that builds under 0.31 may need editing under 0.32,
   and its fingerprint may change.
 
-A 0.30.x patch release changes none of them. The rules are the spec's
+A 0.31.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

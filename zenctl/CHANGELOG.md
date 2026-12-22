@@ -6,6 +6,22 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## 0.31.0 (2026-12-22)
+
+Released with zenkey 0.31.0 at the `0.31.0` tag. No flag is spelled
+differently, no exit code means something else, and what `acl gen` writes
+for a policy does not change.
+
+- **A refused face policy is reported as refused, `--catalog` or not**
+  ([#1258](https://git.marcpardo.eu/marcpardo/zenkey/issues/1258)). `acl gen --catalog … --face-policy <p>` on a link.v2
+  policy that the linter refuses printed "--catalog needs a link.v2
+  --face-policy", not the refusal. The refusal now cites the text the
+  file asks for: `link.v2 §2.1` for a link.v2 file, where it said
+  `link.v1 §2.1` for every one.
+- **`keep_alive_flaps` reads no loss where a face states `arq = true`**
+  (link.v2 0.41 §2.16, [#1259](https://git.marcpardo.eu/marcpardo/zenkey/issues/1259)), so there it warns only at a
+  `keep_alive` of 1.
+
 ## 0.30.0 (2026-12-15)
 
 Released with zenkey 0.30.0 at the `0.30.0` tag. Two changes to what

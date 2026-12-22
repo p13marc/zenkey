@@ -18,7 +18,7 @@ something is *wrong* (`judge/`), does it turn a stream into a recording or
 back (`tape/`)? A new serde-pinned struct is not a module question at all —
 it goes to `report/`, by the rule that module's docs state.
 
-It reads a deployment through the zk2 runtime (`zenkey` 0.30) and its
+It reads a deployment through the zk2 runtime (`zenkey` 0.31) and its
 session-free model (`zenkey-model`): presence from instance and interface
 tokens, descriptors, contract bundles retrieved by fingerprint, and every
 payload rendered through the contract that declares it. **`main` is the zk2
@@ -132,6 +132,16 @@ sees the wire as it really is. Do not "fix" that.
 Explorer *configuration* — named connection contexts, `~/.config`, the
 completion cache — is not here; it lives in `zenkey-explorer-config`, so a
 library consumer of this crate does not pay for `dirs` and `toml`.
+
+## Changes since 0.30
+
+- **The flap lint reads no loss where the medium repairs** (link.v2 0.41
+  §2.16, [#1259](https://git.marcpardo.eu/marcpardo/zenkey/issues/1259)): a face with `arq = true` draws
+  `keep_alive_flaps` only at a `keep_alive` of 1. What `plan_acl` writes
+  does not change.
+- **A refused policy's refusal cites the text its file asks for**
+  ([#1258](https://git.marcpardo.eu/marcpardo/zenkey/issues/1258)): `link.v2 §2.1` for a link.v2 file, where it said
+  `link.v1` for every one.
 
 ## Changes since 0.29
 
@@ -333,11 +343,11 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   checks.
 - **A watch across a face is repaired as the runtime's is** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `Monitor::repaired()` counts the repair subscriptions.
 
-## What 0.30 does not promise
+## What 0.31 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.30, and a 0.31 may break them:
+finished. These are still moving under 0.31, and a 0.32 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -356,10 +366,10 @@ finished. These are still moving under 0.30, and a 0.31 may break them:
   texts above.
 - **The authoring format** and the canonical form a fingerprint is taken
   over, which the lens and the contract retrieval read. A contract that
-  lints under 0.30 may need editing under 0.31, and its fingerprint may
+  lints under 0.31 may need editing under 0.32, and its fingerprint may
   change.
 
-A 0.30.x patch release changes none of them. The rules are the spec's
+A 0.31.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

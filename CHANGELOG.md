@@ -7,17 +7,66 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own | 0.29.0 — no change of its own | 0.30.0 — no change of its own |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | **0.31.0** |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own |
 
 ---
+
+## 0.31.0 — clocks that step or are not trusted, reads across a slow face, and calls that always end (2026-12-22)
+
+**Release commit** on 2026-12-22, with the `0.31.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.31.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.31.0.
+
+Mostly what a review of the workspace found on 2026-12-19. The last two items were met by
+zenoh-modem's face policies.
+- **An owner's clock that steps, or that it does not trust.**
+  - A `config` change's window is elapsed time (config.v1 0.15, config.v2 0.9, [#1278](https://git.marcpardo.eu/marcpardo/zenkey/issues/1278)). A
+    step forward undid a change before it applied; a step back left one that cut the only link
+    standing for as long as the step was.
+  - A collection's times are the clock's reading, not minted (core 0.128, [#1279](https://git.marcpardo.eu/marcpardo/zenkey/issues/1279)). After a
+    step back they stayed ahead of true time for as long as the step was.
+  - An owner that does not trust its clock writes the unknown time in its heartbeats and frames
+    (freshness.v2 0.17, core 0.129, [#1272](https://git.marcpardo.eu/marcpardo/zenkey/issues/1272)). Across a face whose clocks agree, a reader
+    judged them by the time they carried.
+- **Reads across a slow face.**
+  - A subscription's re-read is complete by what it got, not by the session's interests timeout
+    ([#1263](https://git.marcpardo.eu/marcpardo/zenkey/issues/1263)): on such a face none ever replaced the view. One that replaced nothing is
+    counted, logged and backed off.
+  - Every presence read waits the face's reply timeout at least ([#1264](https://git.marcpardo.eu/marcpardo/zenkey/issues/1264)).
+    `wait_for_provider` waited one second a round, and sent a query about once a second until its
+    deadline.
+- **A call always ends.**
+  - A deadline or an `apply_at` with no code under the catalog's epoch is refused `unavailable`
+    (config.v2 0.9 §2.8, [#1277](https://git.marcpardo.eu/marcpardo/zenkey/issues/1277)): a node that booted before the epoch panicked, and every
+    later `set` was `busy`.
+  - A handler that panics is answered `internal`, and a wait on a GET's replies ends one second
+    past the GET's timeout, on the caller's runtime ([#1280](https://git.marcpardo.eu/marcpardo/zenkey/issues/1280)).
+- **No refusal repeats a value sent for a sensitive parameter** ([#1285](https://git.marcpardo.eu/marcpardo/zenkey/issues/1285)), on the wire or in
+  the owner's log.
+- **The flap lint reads no loss where the medium repairs** (link.v2 0.41, [#1259](https://git.marcpardo.eu/marcpardo/zenkey/issues/1259)), and
+  `zenctl acl gen` reports a refused policy as refused beside `--catalog` ([#1258](https://git.marcpardo.eu/marcpardo/zenkey/issues/1258)).
+
+**Breaking from 0.30, at the source: two of `zenkey-model`'s public structs. No contract's wire
+moved.** A 0.30 service and a 0.31 one understand each other. One write changes: an owner told
+that its clock is unknown now writes the unknown time, which a 0.30 reader already reads as never
+late.
+- **`config::v2::Reply::note` and `link::Parsed::profile`** are new public fields of structs that
+  are not `#[non_exhaustive]`: a struct literal of either adds the field.
+- **`config::Owner::deadline()` and `apply_at()`** return the instants the owner states. They
+  differ from the ones it acts on only after `set_wall_offset`.
+- **A caller that read silence reads an answer**: `internal` for a handler that panicked,
+  `unavailable` for a time the epoch has no code for.
+- **A presence read across a face takes longer to say "nobody"**: the face's reply timeout, where
+  it was the caller's timeout or one second.
+- No block needs regenerating: what `zenctl acl gen` writes is what 0.30 wrote.
 
 ## 0.30.0 — `zk` denied by its widest spelling, far owners on a `south-region` face, and the flaky tests' cause (2026-12-15)
 
