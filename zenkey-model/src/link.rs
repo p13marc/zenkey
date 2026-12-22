@@ -1327,6 +1327,10 @@ pub enum Code {
     /// A key of a face's `local` that can be zk2's, under the deployment's
     /// namespace too: the plan's to deny or slow (v2 §2.24).
     LocalInZk2,
+    /// A face with several far principals, one of which no session over the
+    /// face can present: the near router cannot tell it from the others (v2
+    /// §2.5, 0.46). `at` is its name.
+    FarShared,
 }
 
 impl Code {
@@ -1399,6 +1403,7 @@ impl Code {
             Self::TrunkOnFace => "trunk_on_face",
             Self::TrunkUnderDeny => "trunk_under_deny",
             Self::LocalInZk2 => "local_in_zk2",
+            Self::FarShared => "far_shared",
         }
     }
 
@@ -1432,7 +1437,8 @@ impl Code {
             | Self::EpochOnDevice
             | Self::CallFansOut
             | Self::ClocksUnstated
-            | Self::NearOpensUnauthenticated => Severity::Warning,
+            | Self::NearOpensUnauthenticated
+            | Self::FarShared => Severity::Warning,
             _ => Severity::Error,
         }
     }
@@ -1572,8 +1578,9 @@ pub enum Opens {
 /// One constrained face of a router (§2.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Face {
-    /// The far principal: a user name or a certificate CN (core §11.1).
-    pub far: String,
+    /// The far principal, a user name or a certificate CN (core §11.1), or
+    /// each of the several a link.v2 face may have (v2 §2.1, 0.46).
+    pub far: Far,
     pub attach: Attach,
     /// A `south-region` face's far owners (v2 §2.5, 0.40, #1230): owners
     /// of the far side behind its router, by address, sorted by their
@@ -1673,6 +1680,90 @@ pub fn may_be_zk2(key: &str, ns: &str) -> bool {
         }
     }
     true
+}
+
+/// A face's far principals (§2.1; v2 §2.1, §2.5, 0.46): who attaches at its
+/// far side, each a user name or a certificate CN. One where the policy
+/// gives `far` a string, as every link.v1 policy does. In the policy's
+/// order, and never none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Far(Vec<FarPrincipal>);
+
+/// One of a face's far principals.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FarPrincipal {
+    /// Its user name or its certificate's CN.
+    pub name: String,
+    /// The owners its entry of `far` says are its own, `owners` or
+    /// `devices`, sorted. Empty where `far` is a string: the face's
+    /// `owners` and `devices` are then its one principal's.
+    pub owners: Vec<String>,
+}
+
+impl Far {
+    /// The face's principals, in the policy's order.
+    #[must_use]
+    pub fn principals(&self) -> &[FarPrincipal] {
+        &self.0
+    }
+
+    /// Their names.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(|p| p.name.as_str())
+    }
+
+    /// Whether `name` is one of them.
+    #[must_use]
+    pub fn holds(&self, name: &str) -> bool {
+        self.names().any(|n| n == name)
+    }
+
+    /// The face's one far principal, or `None` where it has several.
+    #[must_use]
+    pub fn sole(&self) -> Option<&str> {
+        match &self.0[..] {
+            [one] => Some(&one.name),
+            _ => None,
+        }
+    }
+}
+
+impl From<String> for Far {
+    fn from(name: String) -> Far {
+        Far(vec![FarPrincipal {
+            name,
+            owners: Vec::new(),
+        }])
+    }
+}
+
+impl From<&str> for Far {
+    fn from(name: &str) -> Far {
+        name.to_owned().into()
+    }
+}
+
+/// The names, joined by `, `.
+impl fmt::Display for Far {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (i, name) in self.names().enumerate() {
+            if i > 0 {
+                f.write_str(", ")?;
+            }
+            f.write_str(name)?;
+        }
+        Ok(())
+    }
+}
+
+/// One name as a string, several as an array of them (v2 §2.3).
+impl Serialize for Far {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self.sole() {
+            Some(one) => s.serialize_str(one),
+            None => s.collect_seq(self.names()),
+        }
+    }
 }
 
 /// The value of a link.v2 face's `refuse_calls` and `refuse_calls_out`
@@ -2362,7 +2453,7 @@ pub fn parse(text: &str) -> Parsed {
     if profile == Profile::V2 {
         north_region_lints(&table, &mut out);
     }
-    shared_far(&table, &mut out);
+    shared_far(profile, &table, &mut out);
     if profile == Profile::V2 {
         device_listed(&table, system.as_deref(), services.as_deref(), &mut out);
     }
@@ -2750,6 +2841,77 @@ fn device_list(v: &toml::Value) -> Option<Vec<String>> {
     Some(seen.into_iter().map(str::to_owned).collect())
 }
 
+/// An array `far` as read (v2 §2.1, 0.46), what its entries state together.
+struct FarList {
+    far: Far,
+    /// A `south-region` face's regions, in the entries' order.
+    regions: Vec<String>,
+    /// Its far owners, or a `device` face's devices, sorted.
+    owners: Vec<String>,
+    devices: Vec<String>,
+}
+
+/// A face's `far` given as an array (v2 §2.1, 0.46): non-empty, each entry a
+/// table of `principal`, a name no other entry has, and of what `attach`
+/// asks: with `south-region` a `region`, as the face's, and `owners` or
+/// none; with `device` its `devices`; with any other shape nothing more. No
+/// region, owner or device twice. Its keys are checked against `attach`
+/// only when `attach` is valid. `None` when it is not one: it is one value.
+fn far_list(v: &toml::Value, attach: Option<AttachKind>) -> Option<FarList> {
+    let entries = v.as_array().filter(|a| !a.is_empty())?;
+    let mut far: Vec<FarPrincipal> = Vec::with_capacity(entries.len());
+    let (mut regions, mut owners, mut devices) = (Vec::new(), Vec::new(), Vec::new());
+    for e in entries {
+        let e = e.as_table()?;
+        let name = e.get("principal")?.as_str().filter(|n| !n.is_empty())?;
+        if far.iter().any(|p| p.name == name) {
+            return None;
+        }
+        for k in e.keys() {
+            let known = match k.as_str() {
+                "principal" => true,
+                "region" | "owners" => matches!(attach, None | Some(AttachKind::South)),
+                "devices" => matches!(attach, None | Some(AttachKind::Device)),
+                _ => false,
+            };
+            if !known {
+                return None;
+            }
+        }
+        match e.get("region") {
+            None if attach == Some(AttachKind::South) => return None,
+            None => {}
+            Some(toml::Value::String(s)) if !s.is_empty() && s.len() <= MAX_REGION => {
+                regions.push(s.clone());
+            }
+            Some(v) => regions.extend(region_list(v)?),
+        }
+        let own = |key: &str| e.get(key).map_or(Some(Vec::new()), device_list);
+        let (o, d) = (own("owners")?, own("devices")?);
+        if attach == Some(AttachKind::Device) && d.is_empty() {
+            return None;
+        }
+        far.push(FarPrincipal {
+            name: name.to_owned(),
+            owners: if d.is_empty() { o.clone() } else { d.clone() },
+        });
+        owners.extend(o);
+        devices.extend(d);
+    }
+    let once = |l: &[String]| l.iter().collect::<BTreeSet<_>>().len() == l.len();
+    if ![&regions, &owners, &devices].into_iter().all(|l| once(l)) {
+        return None;
+    }
+    owners.sort_unstable();
+    devices.sort_unstable();
+    Some(FarList {
+        far: Far(far),
+        regions,
+        owners,
+        devices,
+    })
+}
+
 /// A face's `frames` (v2 §2.1): a table of entries, each keyed
 /// `<iface>/<template>`, an interface id and a template with no parameter,
 /// and valued `{every_s, keyframe_s}`. Each wrong entry is reported once,
@@ -2977,12 +3139,16 @@ fn parse_face(
             bad(out, Code::UnknownField, k);
         }
     }
-    let far = match t.get("far") {
+    // `far`: a name, or in a link.v2 policy an array of entries, one for
+    // each far principal (v2 §2.1, 0.46), checked against `attach` below.
+    let several = v2 && matches!(t.get("far"), Some(toml::Value::Array(_)));
+    let mut far: Option<Far> = match t.get("far") {
         None => {
             bad(out, Code::MissingField, "far");
             None
         }
-        Some(toml::Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        Some(toml::Value::String(s)) if !s.is_empty() => Some(s.as_str().into()),
+        Some(_) if several => None,
         Some(_) => {
             bad(out, Code::BadValue, "far");
             None
@@ -3012,6 +3178,27 @@ fn parse_face(
             None
         }
     };
+    // An array `far` states what the far side of each principal is: its
+    // region and owners, or its devices. The face then states none of them
+    // but a `north-region` face's own region.
+    let listed = t.get("far").filter(|_| several).and_then(|v| {
+        let read = far_list(v, attach);
+        if read.is_none() {
+            bad(out, Code::BadValue, "far");
+        }
+        read
+    });
+    if several {
+        for key in ["region", "owners", "devices"] {
+            let own = key == "region" && !matches!(attach, Some(AttachKind::South));
+            if t.contains_key(key) && !own {
+                bad(out, Code::BadValue, key);
+            }
+        }
+    }
+    if let Some(l) = &listed {
+        far = Some(l.far.clone());
+    }
     // `region`: a name, or in a link.v2 policy an array of them, which
     // only `south-region` takes (v2 §2.1). It is one value, reported once.
     let region = match t.get("region") {
@@ -3023,6 +3210,8 @@ fn parse_face(
         Some(_) => None,
     };
     let region_ok = match (attach, &region, t.contains_key("region")) {
+        // An array `far`'s entries hold it, checked above.
+        (Some(AttachKind::South), _, _) if several => true,
         (Some(AttachKind::South | AttachKind::North), _, false) => {
             bad(out, Code::MissingField, "region");
             true
@@ -3036,10 +3225,18 @@ fn parse_face(
     if !region_ok {
         bad(out, Code::BadValue, "region");
     }
+    let region = match &listed {
+        Some(l) if attach == Some(AttachKind::South) => Some(match &l.regions[..] {
+            [one] => Region::One(one.clone()),
+            all => Region::Several(all.to_vec()),
+        }),
+        _ => region,
+    };
     // `devices` (v2 §2.1): one value, required with `device` and refused
     // with any other `attach`, each checked against `attach` only when
     // `attach` is valid. A link.v1 face's is `unknown_field`, above.
     let devices = match t.get("devices") {
+        _ if several => listed.as_ref().map(|l| l.devices.clone()),
         Some(v) if v2 => {
             let l = device_list(v);
             if l.is_none()
@@ -3059,13 +3256,14 @@ fn parse_face(
         }
         _ => None,
     };
-    if attach == Some(AttachKind::Device) && !t.contains_key("devices") {
+    if attach == Some(AttachKind::Device) && !t.contains_key("devices") && !several {
         bad(out, Code::MissingField, "devices");
     }
     // `owners` (v2 §2.1, §2.5, 0.40): read as `devices` is, and refused
     // with any `attach` but `south-region`, checked against `attach` only
     // when `attach` is valid. A link.v1 face's is `unknown_field`, above.
     let owners = match t.get("owners") {
+        _ if several => listed.as_ref().map(|l| l.owners.clone()),
         Some(v) if v2 => {
             let l = device_list(v);
             if l.is_none()
@@ -3308,7 +3506,7 @@ fn parse_face(
                 (AttachKind::Router, _) => Attach::Router,
                 (AttachKind::Device, _) => Attach::Device { devices: devices? },
             },
-            owners: if t.contains_key("owners") {
+            owners: if several || t.contains_key("owners") {
                 owners?
             } else {
                 Vec::new()
@@ -3478,16 +3676,26 @@ fn shared_protocols(table: &toml::Table, known: &[&str], out: &mut Vec<Finding>)
 /// two or more faces name, with no face, `at` its name. Its policy carries
 /// every one of their plans' denies, and no zenoh rule is limited to a link
 /// protocol, so each of its faces carries them all.
-fn shared_far(table: &toml::Table, out: &mut Vec<Finding>) {
+fn shared_far(profile: Profile, table: &toml::Table, out: &mut Vec<Finding>) {
     let Some(toml::Value::Table(faces)) = table.get("face") else {
         return;
     };
     let mut named: BTreeMap<&str, usize> = BTreeMap::new();
     for v in faces.values() {
-        if let Some(toml::Value::String(far)) = v.get("far")
-            && !far.is_empty()
-        {
-            *named.entry(far.as_str()).or_default() += 1;
+        let names: Vec<&str> = match v.get("far") {
+            Some(toml::Value::String(far)) => vec![far],
+            // An array `far` whose entries are ones (v2 §2.1). A link.v1
+            // policy has none: there an array names nobody.
+            Some(l) if profile == Profile::V2 && far_list(l, None).is_some() => l
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|e| e.get("principal")?.as_str())
+                .collect(),
+            _ => Vec::new(),
+        };
+        for far in names.into_iter().filter(|n| !n.is_empty()) {
+            *named.entry(far).or_default() += 1;
         }
     }
     for (far, n) in named {
@@ -3519,6 +3727,16 @@ fn device_listed(
                 Some("south-region") => "owners",
                 _ => return None,
             };
+            // An array `far`'s entries list them, and `far` is their key.
+            if let Some(l @ toml::Value::Array(_)) = v.get("far") {
+                let l = far_list(l, None)?;
+                let listed = if key == "devices" {
+                    l.devices
+                } else {
+                    l.owners
+                };
+                return Some((name, "far", listed));
+            }
             Some((name, key, device_list(v.get(key)?)?))
         })
         .collect();
@@ -4201,7 +4419,7 @@ pub struct Liveness {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FacePlan {
     pub name: String,
-    pub far: String,
+    pub far: Far,
     pub attach: AttachPlan,
     pub deny: Vec<Deny>,
     pub downsampling: Option<Downsampling>,
@@ -4359,7 +4577,8 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
     // subject and nobody across the face is authenticated.
     let mut unauthenticated: BTreeSet<&str> = BTreeSet::new();
     for (name, face) in &policy.faces {
-        if face.opens == Opens::Near && deployment.users.contains(&face.far) {
+        let user = face.far.names().any(|n| deployment.users.contains(n));
+        if face.opens == Opens::Near && user {
             if deployment.default_allow {
                 unauthenticated.insert(name.as_str());
             } else {
@@ -4417,8 +4636,14 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
                 Some(&p.name),
                 "opens",
             ));
-            sort_findings(&mut p.findings);
         }
+        // Several far principals, one of which no session over the face can
+        // be told by (v2 §2.5, 0.46).
+        for name in far_shared(&policy.faces[&p.name], &deployment.users) {
+            p.findings
+                .push(Finding::new(Code::FarShared, Some(&p.name), name));
+        }
+        sort_findings(&mut p.findings);
     }
     if v2 {
         // An exposed frame no face lets across (v2 §2.7).
@@ -5679,6 +5904,13 @@ impl BlockSubject {
         }
     }
 
+    /// Whether it is one of `far`'s: one of the face's far principals',
+    /// and no other's (v2 §2.15, 0.46). A subject that names two of them
+    /// gives each the other's grants.
+    fn one_far(&self, far: &Far) -> bool {
+        far.names().any(|n| self.far_alone(n))
+    }
+
     /// Whether it answers for the name `name` of the kind `kind` (§2.15,
     /// `narrowed_too_far`, 0.5): it names no interface and no zid, and
     /// either names no user name and no CN, or names `name` in the list of
@@ -5874,13 +6106,13 @@ pub fn check_subjects(name: &str, face: &Face, block: &BlockSubjects) -> Vec<Fin
     // the face.
     let far_policies: BTreeSet<usize> = on_face
         .iter()
-        .filter(|s| s.far_alone(&face.far))
+        .filter(|s| s.one_far(&face.far))
         .flat_map(|s| block.listing(&s.id))
         .collect();
     for s in &on_face {
         let mut found = |code: Code| out.push(Finding::new(code, Some(name), s.id.clone()));
         if s.bound() {
-            if !s.far_alone(&face.far) {
+            if !s.one_far(&face.far) {
                 found(Code::NearSubjectOnFace);
             }
             continue;
@@ -5949,20 +6181,22 @@ pub fn check_narrowing(policy: &FacePolicy, block: &BlockSubjects) -> Vec<Findin
     for f in policy.faces.values() {
         // Named in either list, by any subject, interfaces and zids
         // included: it is then read by the kinds those lists give it.
-        let bound = block.subjects.iter().any(|s| {
-            s.usernames
-                .iter()
-                .chain(&s.cert_common_names)
-                .any(|x| *x == f.far)
-        });
-        if !bound {
-            names.insert((f.far.as_str(), NameKind::Unbound));
+        for far in f.far.names() {
+            let bound = block.subjects.iter().any(|s| {
+                s.usernames
+                    .iter()
+                    .chain(&s.cert_common_names)
+                    .any(|x| x == far)
+            });
+            if !bound {
+                names.insert((far, NameKind::Unbound));
+            }
         }
     }
     let mut bare_names: BTreeSet<&str> = BTreeSet::new();
     for (name, kind) in names {
-        let kept: Vec<String> =
-            narrowed(policy, |f| policy.faces[f].far == name).unwrap_or_else(|| {
+        let kept: Vec<String> = narrowed(policy, |f| policy.faces[f].far.holds(name))
+            .unwrap_or_else(|| {
                 policy
                     .binding
                     .protocols()
@@ -5985,6 +6219,33 @@ pub fn check_narrowing(policy: &FacePolicy, block: &BlockSubjects) -> Vec<Findin
     }
     sort_findings(&mut out);
     out
+}
+
+/// The link protocols whose links carry a certificate, so that a session
+/// over one may present a CN (zenoh's `LinkAuthId`: `tls` and `quic`).
+const CERT_PROTOCOLS: [&str; 2] = ["tls", "quic"];
+
+/// The far principals a face with several cannot tell from another (v2
+/// §2.5, 0.46): a user name, where the near router opens the face, since
+/// usrpwd binds the opener alone; or a CN, where the face selects a link
+/// protocol that carries no certificate. A session of theirs there matches
+/// the face's own subject alone. None of a face with one.
+fn far_shared<'a>(face: &'a Face, users: &BTreeSet<String>) -> Vec<&'a str> {
+    if face.far.sole().is_some() {
+        return Vec::new();
+    }
+    let certified = face
+        .link_protocols
+        .iter()
+        .all(|p| CERT_PROTOCOLS.contains(&p.as_str()));
+    let told = |name: &&str| {
+        if users.contains(*name) {
+            face.opens == Opens::Far
+        } else {
+            certified
+        }
+    };
+    face.far.names().filter(|n| !told(n)).collect()
 }
 
 /// The link protocols a subject bound to a principal is selected by, on the
@@ -6441,7 +6702,7 @@ mod tests {
 
     fn face(far: &str, protocols: &[&str]) -> Face {
         Face {
-            far: far.to_owned(),
+            far: far.into(),
             attach: Attach::Client,
             owners: Vec::new(),
             link_protocols: protocols.iter().map(|p| (*p).to_owned()).collect(),
@@ -6485,7 +6746,7 @@ mod tests {
             ("radio", face("ground", &["unixsock-stream"])),
             ("sat", face("sat", &["serial", "unixpipe"])),
         ]);
-        let of = |p: &str| narrowed(&two, |name| two.faces[name].far == p);
+        let of = |p: &str| narrowed(&two, |name| two.faces[name].far.holds(p));
         assert_eq!(
             of("local").unwrap(),
             ["tcp", "udp", "tls", "quic", "vsock", "ws"]

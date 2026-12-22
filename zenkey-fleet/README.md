@@ -203,6 +203,9 @@ library consumer of this crate does not pay for `dirs` and `toml`.
     (`AclPlan::region_name`);
   - `refuse_calls`: one deny of the calls that arrive across a face, and
     `refuse_calls_out` (0.43) one of those that would leave over it;
+  - a face with several far principals (0.46): its denies in each one's
+    policy, and a refusal of an entry whose owner the enrollment gives to
+    another. **Breaking:** `FaceBlock::far` is a `link::Far`;
   - a face's `local` (0.44): the deployment's own keys, denied and slowed
     as the router routes them, never under the namespace, so that
     `check face` finds the router that runs them clean;

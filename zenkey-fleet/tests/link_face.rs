@@ -3874,6 +3874,183 @@ async fn v2_s9_the_deployments_own_keys() {
     }
 }
 
+/// link.v2 scenarios §10's enrollment: two vehicles' radios and a console,
+/// each radio a principal of its own, or both of them `ground`'s.
+fn two_vehicles(apart: bool) -> Enrollment {
+    let principals = if apart {
+        "[[principal]]\nuser = \"radio-a\"\nservices = [\"lab/radio-a\"]\n\
+         [[principal]]\nuser = \"radio-b\"\nservices = [\"lab/radio-b\"]\n"
+    } else {
+        "[[principal]]\nuser = \"ground\"\nservices = [\"lab/radio-a\", \"lab/radio-b\"]\n"
+    };
+    toml::from_str(&format!(
+        "{principals}\
+         [[principal]]\nuser = \"local\"\ntools = [\"console\"]\n\
+         [[service]]\naddress = \"lab/radio-a\"\nimplements = [\"radio.v1\"]\n\
+         [[service]]\naddress = \"lab/radio-b\"\nimplements = [\"radio.v1\"]\n\
+         [[tool]]\nname = \"console\"\n\
+         [tool.bindings.radio]\ninterface = \"radio.v1\"\nproviders = [\"lab/*\"]\n\
+         [[tool.calls]]\ninterface = \"radio.v1\"\nproviders = [\"lab/*\"]\n\
+         operations = [\"reset\"]\n"
+    ))
+    .expect("the enrollment reads")
+}
+
+/// link.v2 scenarios §10 (§2.5, 0.46, #1282): one face, two far principals.
+/// Each vehicle's session writes and answers for its own radio, and not
+/// for the other's; one principal for both lets each do both. Under either
+/// posture, and a session the router can tell for neither writes nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn v2_s10_two_far_principals_on_one_face() {
+    let within = Duration::from_secs(5);
+    let one = V2_POLICY
+        .replace("services = [\"radio-a\"]", "services = []")
+        .replace(
+            "attach           = \"client\"\n",
+            "attach           = \"device\"\ndevices = [\"lab/radio-a\", \"lab/radio-b\"]\n",
+        );
+    let two = one
+        .replace("devices = [\"lab/radio-a\", \"lab/radio-b\"]\n", "")
+        .replace(
+            "far              = \"ground\"\n",
+            "far = [{ principal = \"radio-a\", devices = [\"lab/radio-a\"] }, \
+             { principal = \"radio-b\", devices = [\"lab/radio-b\"] }]\n",
+        );
+    assert_ne!(one, two);
+    let set = contracts();
+    for posture in [AclPermission::Deny, AclPermission::Allow] {
+        let opts = |policy: &str| AclOptions {
+            default_permission: posture,
+            face_policy: Some(link::parse(policy)),
+            ..AclOptions::default()
+        };
+        let shared = plan_acl(&two_vehicles(false), &set, &opts(&one)).expect("one principal");
+        let apart = plan_acl(&two_vehicles(true), &set, &opts(&two)).expect("two principals");
+        assert!(shared.refusals.is_empty() && apart.refusals.is_empty());
+        // 1. The face's denies are in each one's policy, and under `allow`
+        //    the face's own subject too.
+        for far in ["radio-a", "radio-b"] {
+            let p = apart.policies.iter().find(|p| p.id == far).expect(far);
+            for d in &apart.faces[0].deny {
+                let id = format!("face:radio:{}", d.id);
+                assert_eq!(p.rules.iter().filter(|r| **r == id).count(), 1, "{far}");
+                assert_eq!(apart.rules.iter().filter(|r| r.id == id).count(), 1, "{id}");
+            }
+            assert_eq!(
+                p.subjects.contains(&"face:radio".to_owned()),
+                posture == AclPermission::Allow,
+                "{far}"
+            );
+        }
+        let clean = check_against(&apart, &apart, &two, None);
+        assert!(clean.findings.is_empty(), "{:?}", clean.findings);
+        assert!(clean.comparison.findings.is_empty());
+
+        for (p, users, separate) in [
+            (&shared, ["ground", "ground"], false),
+            (&apart, ["radio-a", "radio-b"], true),
+        ] {
+            let name = format!("v2-s10-{}-{separate}", posture.as_str());
+            let (n, _) = v2_near(&acl_plan_json5(p), &name, None).await;
+            let a = client(&n.face, users[0]).await;
+            let b = client(&n.face, users[1]).await;
+            let l = client(&n.tcp, "local").await;
+            let at_l = subscribed(&l, vec!["zk2/lab/*/radio.v1/state/oper".to_owned()]).await;
+            let key = |radio: &str| format!("zk2/lab/{radio}/radio.v1/state/oper");
+            let call = |radio: &str| format!("zk2/lab/{radio}/radio.v1/@op/reset");
+            // 2. Each vehicle's own: B answers its own call, and its puts
+            //    arrive.
+            let answer = |s: &zenoh::Session, key: String, by: &'static str| {
+                let s = s.clone();
+                async move {
+                    s.declare_queryable(key.clone())
+                        .callback(move |q| {
+                            let _ = q.reply(&key, by).wait();
+                        })
+                        .await
+                        .unwrap()
+                }
+            };
+            let _own = answer(&b, call("radio-b"), "b").await;
+            assert!(answered(&l, &call("radio-b"), true, within).await, "{name}");
+            let deadline = Instant::now() + within;
+            while at_l.seen.puts("radio-a/") == 0 || at_l.seen.puts("radio-b/") == 0 {
+                assert!(Instant::now() < deadline, "{name}: each writes its own");
+                a.put(key("radio-a"), "a").await.unwrap();
+                b.put(key("radio-b"), "b").await.unwrap();
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            // 3. B's put on A's key, and B's answer to a call of A.
+            at_l.seen.clear();
+            let _others = answer(&b, call("radio-a"), "b").await;
+            for _ in 0..5 {
+                b.put(key("radio-a"), "b").await.unwrap();
+            }
+            b.put(key("radio-b"), "last").await.unwrap();
+            let done = Instant::now() + within;
+            while at_l.seen.puts("radio-b/") == 0 {
+                assert!(Instant::now() < done, "{name}: B's own put arrives");
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            tokio::time::sleep(SILENCE).await;
+            assert_eq!(
+                at_l.seen.puts("radio-a/"),
+                if separate { 0 } else { 5 },
+                "{name}: B's puts on A's key"
+            );
+            assert_eq!(
+                values(&l, &call("radio-a"), true).await,
+                usize::from(!separate),
+                "{name}: B's answer to a call of A"
+            );
+            // 4. A near principal's credentials over the face write for
+            //    neither.
+            at_l.seen.clear();
+            let x = client(&n.face, "local").await;
+            for radio in ["radio-a", "radio-b"] {
+                x.put(key(radio), "x").await.unwrap();
+            }
+            b.put(key("radio-b"), "last").await.unwrap();
+            let done = Instant::now() + within;
+            while at_l.seen.puts("radio-b/") == 0 {
+                assert!(Instant::now() < done, "{name}: B's own put arrives");
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            tokio::time::sleep(SILENCE).await;
+            let expected = if separate || posture == AclPermission::Deny {
+                (0, 1)
+            } else {
+                (1, 2)
+            };
+            assert_eq!(
+                (at_l.seen.puts("radio-a/"), at_l.seen.puts("radio-b/")),
+                expected,
+                "{name}: another credential over the face"
+            );
+        }
+    }
+
+    // 5. An entry the enrollment disagrees with is refused, by name.
+    let swapped = two.replace("devices = [\"lab/radio-b\"]", "devices = [\"lab/radio-c\"]");
+    let mut e = two_vehicles(true);
+    e.service
+        .push(toml::from_str("address = \"lab/radio-c\"\nimplements = [\"radio.v1\"]\n").unwrap());
+    let refused = plan_acl(
+        &e,
+        &set,
+        &AclOptions {
+            face_policy: Some(link::parse(&swapped)),
+            ..AclOptions::default()
+        },
+    )
+    .expect_err("radio-c is not radio-b's");
+    let said = refused.to_string();
+    assert!(
+        said.contains("lab/radio-c") && said.contains("radio-b") && said.contains("§2.5"),
+        "{said}"
+    );
+}
+
 // ── link.v2 scenarios §7, §8: routers across a face (§2.5, §2.23) ────────
 
 /// A tap between a far router and N's face, over unix sockets. It forwards

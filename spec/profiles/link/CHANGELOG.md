@@ -7,6 +7,33 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.46 — 2026-12-22: §2.1, §2.3, §2.5, §2.15: a face may have several far principals (#1282)
+
+A face named one far principal, so a ground station's face toward several
+vehicles had one subject for them all. Within it each vehicle might write
+every other's keys and answer its calls. §2.5's answer, a face for each
+principal, did not fit: zenoh selects a face by link protocol, and the
+vehicles arrive over one.
+
+- **§2.1:** `far` may be an array, an entry for each principal with its
+  `region` and `owners`, or its `devices`. A string reads as it did, and
+  an array of one entry reads as the string.
+- **§2.5:** every deny of the face goes into each one's policy, and the
+  enrollment's own denies then separate them. A generator refuses an
+  entry the enrollment disagrees with.
+- **`far_shared`,** a warning: a principal no session over the face can be
+  told by, a user name where the near router opens, or a CN over a link
+  with no certificate.
+- **§2.15:** the checks read each. A subject that names two is
+  `near_subject_on_face`.
+- **Not changed:** `refuse_calls` stays the face's, for every one of its
+  far principals.
+
+`v2/lints.json` holds 172 cases, 9 new (163 to 171). `v2/plan.json` holds
+99, 5 new (94 to 98). `scenarios-v2.md` §10 runs a face with two.
+`link.v1`'s `lints.json` holds 130 cases, 1 new (129): an array `far` is
+one value there, and names nobody.
+
 ## link.v2 0.45 — 2026-12-22: §2.5, §2.15: a check reads the router's region and an unplanned gateway (#1269)
 
 A `north-region` face's pair is the near router's `region_name` and the

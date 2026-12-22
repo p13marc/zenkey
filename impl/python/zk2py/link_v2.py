@@ -294,7 +294,7 @@ def parse_policy(text: str) -> tuple[PolicyV2 | None, list[dict[str, Any]]]:
                 good[name] = protos
             if f is not None:
                 faces.append(f)
-    out += link.far_of_two_faces(doc.get("face"))
+    out += link.far_of_two_faces(doc.get("face"), lambda v: [e["principal"] for e in _far_list(v, None) or []])
     out += _device_listed(doc)
     names = sorted(good)
     for i, a in enumerate(names):
@@ -387,6 +387,13 @@ def _device_listed(doc: dict[str, Any]) -> list[dict[str, Any]]:
     for name, body in faces.items():
         attach = body.get("attach") if isinstance(body, dict) else None
         key = {"device": "devices", "south-region": "owners"}.get(attach) if isinstance(attach, str) else None
+        if key is not None and isinstance(body.get("far"), list):
+            # 0.46: "device_listed is at far there, the key that lists the
+            # owner."
+            listed = _far_list(body["far"], None)
+            if listed is not None:
+                lists[name], keys[name] = {d for e in listed for d in e.get(key, [])}, "far"
+            continue
         if key is not None and isinstance(body.get(key), list):
             lists[name], keys[name] = {d for d in body[key] if isinstance(d, str)}, key
     out = []
@@ -437,6 +444,60 @@ def _region_ok(region: Any) -> bool:
     return type(region) is str and 1 <= len(link._bytes(region)) <= 32
 
 
+def _addresses_ok(v: Any) -> bool:
+    return type(v) is list and bool(v) and all(
+        type(d) is str and len(d.split("/")) == 2 and all(is_plain_chunk(c) for c in d.split("/")) for d in v) \
+        and len(set(v)) == len(v)
+
+
+def _far_list(v: Any, attach: str | None) -> list[dict[str, Any]] | None:
+    """§2.1 (0.46) "An array far is one value": its entries, each
+    ``{principal, region?, owners?, devices?}``, or None for an empty array,
+    an entry of another form, or a principal, region, owner or device given
+    twice. ``attach`` None checks no key against it."""
+    if type(v) is not list or not v:
+        return None
+    regions: list[str] = []
+    for e in v:
+        if type(e) is not dict or type(e.get("principal")) is not str or not e["principal"]:
+            return None
+        allowed = {"south-region": {"region", "owners"}, "device": {"devices"},
+                   None: {"region", "owners", "devices"}}.get(attach, set())
+        if set(e) - {"principal"} - allowed:
+            return None
+        if (attach == "south-region" and "region" not in e) or (attach == "device" and "devices" not in e):
+            return None
+        if "region" in e:
+            r = e["region"]
+            if not (_region_ok(r) or (type(r) is list and r and all(map(_region_ok, r)))):
+                return None
+            regions += [r] if type(r) is str else r
+        if any(k in e and not _addresses_ok(e[k]) for k in ("owners", "devices")):
+            return None
+    for given in ([e["principal"] for e in v], regions, [o for e in v for o in e.get("owners", [])],
+                  [d for e in v for d in e.get("devices", [])]):
+        if len(set(given)) != len(given):
+            return None
+    return v
+
+
+def _spread(body: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """A face of an array ``far`` as one of what its entries state together
+    (§2.3, 0.46: "The face's attach then has every entry's regions, in that
+    order, and every entry's owners or devices")."""
+    out = {k: v for k, v in body.items() if k != "far"}
+    names = [e["principal"] for e in entries]
+    out["far"] = names[0]
+    regions = [r for e in entries if "region" in e for r in ([e["region"]] if type(e["region"]) is str else e["region"])]
+    if regions:
+        out["region"] = regions[0] if len(regions) == 1 else regions
+    for k in ("owners", "devices"):
+        given = [x for e in entries for x in e.get(k, [])]
+        if given:
+            out[k] = given
+    return out
+
+
 def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, transport: dict[str, Any] | None,
           out: list[dict[str, Any]], trunk: bool = False) -> tuple[FaceV2 | None, list[str] | None]:
     before = len(out)
@@ -449,6 +510,27 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
             bad(k, "moved_field")
         elif k not in FACE_KEYS:
             bad(k, "unknown_field")
+    fars_of: list[str] | None = None
+    if type(body.get("far")) is list:
+        # 0.46: "beside an array the face's own owners and devices are each
+        # bad_value, and so is its region with "south-region""; then the
+        # face reads as one whose keys are the entries'.
+        a = body.get("attach")
+        known = a in ("client", "south-region", "device", "north-region") or (a == "router" and trunk)
+        for k in ("owners", "devices", *(["region"] if a == "south-region" else [])):
+            if k in body:
+                bad(k)
+        body = {k: v for k, v in body.items() if k not in ("owners", "devices")
+                and not (k == "region" and a == "south-region")}
+        entries = _far_list(body["far"], a if known else None)
+        if entries is None:
+            bad("far")
+            # What the entries would have stated is not missing too.
+            body = {**body, "far": "-", **({"region": "-"} if a == "south-region" else {}),
+                    **({"devices": ["a/b"]} if a == "device" else {})}
+        else:
+            fars_of = [e["principal"] for e in entries]
+            body = _spread(body, entries) if known else {**body, "far": fars_of[0]}
     far, attach, region = body.get("far"), body.get("attach"), body.get("region")
     if "far" not in body:
         bad("far", "missing_field")
@@ -611,6 +693,8 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     if any(f["severity"] == "error" for f in out[before:]) or transport is None \
             or not {"lease_ms", "batch_bytes"} <= set(t):
         return None, protocols
+    if fars_of is not None and len(fars_of) > 1:
+        far = fars_of
     f = link.Face(name, far, attach, region, protocols or [], expose, interval if expose == "link" else None,
                   body["max_outage_s"], t["batch_bytes"], bps, t["lease_ms"])
     return FaceV2(f, loss, body["arq"], rt, frames, horizon, list(devices) if attach == "device" else None,
@@ -1251,6 +1335,10 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
             # warns near_opens_unauthenticated".
             fp["findings"] = link.sort_findings(
                 fp["findings"] + [link.finding("near_opens_unauthenticated", f.face.name, "opens", "warning")])
+        shared = far_shared(f, users)
+        if shared:
+            fp["findings"] = link.sort_findings(
+                fp["findings"] + [link.finding("far_shared", f.face.name, p, "warning") for p in shared])
         faces.append(fp)
     errors += _face_errors(policy, readings, listed, faces)
     if catalog_doc is not None:
@@ -1268,6 +1356,18 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
     return {"binding": policy.binding, "catalog": policy.catalog, "transport": policy.transport, "faces": faces}
 
 
+def far_shared(f: FaceV2, users: list[str] | None) -> list[str]:
+    """§2.5 (0.46) "Where nothing tells them apart": of a face with several
+    far principals, each "user name, on a face the near router opens", and
+    each "CN, on a face that selects a link protocol other than tls and
+    quic, whose links carry no certificate"."""
+    names = link.fars(f.face)
+    if len(names) < 2:
+        return []
+    certified = set(f.face.link_protocols) <= {"tls", "quic"}
+    return [p for p in names if (f.opens == "near" if p in (users or []) else not certified)]
+
+
 def near_opens_user(policy: PolicyV2, users: list[str] | None) -> list[dict[str, Any]]:
     """§2.5 (0.15): "A generator MUST refuse a deployment whose face the near
     router opens, when it binds the face's far principal by a user name
@@ -1277,7 +1377,7 @@ def near_opens_user(policy: PolicyV2, users: list[str] | None) -> list[dict[str,
     if not users:
         return []
     return [link.finding("near_opens_user", f.face.name, "opens") for f in policy.faces
-            if f.opens == "near" and f.face.far in users]
+            if f.opens == "near" and set(link.fars(f.face)) & set(users)]
 
 
 def _lets_cross(rd: FaceReading, r: link.Resource) -> bool:
@@ -1354,7 +1454,7 @@ def narrowed(policy: PolicyV2, principal: str) -> list[str] | None:
     """§2.4 "The narrowing": "A subject bound to a principal P is selected by
     the binding's list, in its order, less the link protocols of every face
     whose far principal is not P"; None when no face excludes any."""
-    off = {lp for f in policy.faces if f.face.far != principal for lp in f.face.link_protocols}
+    off = {lp for f in policy.faces if principal not in link.fars(f.face) for lp in f.face.link_protocols}
     # §2.23 (0.38): "The trunk's link protocols are left out of every
     # principal's subject."
     off |= set(policy.trunk or ())
@@ -1419,7 +1519,7 @@ def far_user(policy: PolicyV2, users: list[str] | None) -> str | None:
     where they share none, where the one they share is bound by a CN, or
     where the policy holds device faces alone: "A device's session presents
     its own principal's user." """
-    fars = {f.face.far for f in policy.faces if f.face.attach != "device"}
+    fars = {p for f in policy.faces if f.face.attach != "device" for p in link.fars(f.face)}
     if len(fars) != 1 or not users:
         return None
     far = next(iter(fars))

@@ -202,13 +202,14 @@ impl Render for AclPlan {
                 .map(|l| l.service.as_str())
                 .collect();
             notes.push(Note::caveat(format!(
-                "face {} to {} ({}): its policy carries the face's denies and no presence, \
+                "face {} to {} ({}): {} policy carries the face's denies and no presence, \
                  history, admin-space or contract grant; every other principal's subject is kept \
                  off the face's link protocols{}; requests cross by grant, never by exposure \
                  (link.v1 §2.4, §2.9){}",
                 f.name,
                 f.far,
                 attach_word(&f.attach),
+                whose(f),
                 match self.default_permission {
                     AclPermission::Deny => "",
                     AclPermission::Allow => ", and the face's own subject rides that policy",
@@ -482,6 +483,14 @@ fn transport_table(
     }
 }
 
+/// Whose policy a face's denies are in: its far principal's, or each one's.
+fn whose(f: &FacePlan) -> &'static str {
+    match f.far.sole() {
+        Some(_) => "its",
+        None => "each one's",
+    }
+}
+
 fn attach_word(a: &AttachPlan) -> String {
     match a {
         AttachPlan::Client => "client".to_owned(),
@@ -506,11 +515,12 @@ fn attach_word(a: &AttachPlan) -> String {
 /// denies are rules above, `face:<face>:<id>`.
 fn face_table(t: &mut Table, f: &FacePlan) {
     t.blank().line(format!(
-        "face {}: far {} ({}), {} deny rule(s) in its policy",
+        "face {}: far {} ({}), {} deny rule(s) in {} policy",
         f.name,
         f.far,
         attach_word(&f.attach),
-        f.deny.len()
+        f.deny.len(),
+        whose(f)
     ));
     match &f.downsampling {
         None => {
