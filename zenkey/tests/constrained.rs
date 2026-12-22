@@ -434,6 +434,201 @@ async fn s8_a_caller_across_a_face_waits_its_reply_timeout() {
     late.abort();
 }
 
+/// `beacon.v2`'s owner ([`beacon_owner`]): its service and its writers,
+/// held for as long as the test runs.
+struct Beacon {
+    _svc: zenkey::Service,
+    _states: [zenkey::state::StateWriter; 5],
+    _level: zenkey::writer::Writer,
+}
+
+/// `beacon.v2`'s owner at `lab/beacon` (`freshness.v2`: a heartbeat every
+/// 0.95 s), a client of `ep`, its collection `peer/{peer}` holding `a` and
+/// `b`: the owner, and the keys of both.
+async fn beacon_owner(ep: &str) -> (Beacon, Vec<String>) {
+    let os = client(ep).await;
+    let v2: IfaceId = "beacon.v2".parse().unwrap();
+    let none = Bindings::new();
+    let peer = |p: &str| -> Bindings { [("peer".to_owned(), vec![p.to_owned()])].into() };
+    let mut b = ServiceBuilder::new(&os, config("lab/beacon"));
+    b.implement(imp("beacon.v2")).unwrap();
+    let status = b
+        .declare_state_writer(&v2, "state/status", &none)
+        .await
+        .unwrap();
+    let a = b
+        .declare_state_writer(&v2, "state/peer/{peer}", &peer("a"))
+        .await
+        .unwrap();
+    let bw = b
+        .declare_state_writer(&v2, "state/peer/{peer}", &peer("b"))
+        .await
+        .unwrap();
+    let intent = b
+        .declare_state_writer(&v2, "state/intent", &none)
+        .await
+        .unwrap();
+    let note = b
+        .declare_state_writer(&v2, "state/note", &none)
+        .await
+        .unwrap();
+    let level = b.declare_writer(&v2, "stream/level", &none).await.unwrap();
+    let svc = b.start().await.unwrap();
+    a.put("1").await.unwrap();
+    bw.put("1").await.unwrap();
+    (
+        Beacon {
+            _svc: svc,
+            _states: [status, a, bw, intent, note],
+            _level: level,
+        },
+        vec![
+            "zk2/lab/beacon/beacon.v2/state/peer/a".to_owned(),
+            "zk2/lab/beacon/beacon.v2/state/peer/b".to_owned(),
+        ],
+    )
+}
+
+/// A late joiner's subscription to `beacon.v2`'s `peer/{peer}` that does
+/// not seed, so its first heartbeats diverge and it re-reads (`freshness.v2`
+/// §2.5): the subscription, and the confirmations it was handed.
+async fn late_joiner(
+    c: &zenkey::consumer::Consumer,
+) -> (
+    zenkey::consumer::Subscription,
+    Arc<std::sync::Mutex<Vec<zenkey::consumer::Confirmation>>>,
+) {
+    let confirmed: Arc<std::sync::Mutex<Vec<zenkey::consumer::Confirmation>>> = Arc::default();
+    let k = Arc::clone(&confirmed);
+    let sub = c
+        .subscribe_confirmed(
+            "state/peer/{peer}",
+            |_: zenkey::consumer::Delivery| {},
+            move |x: zenkey::consumer::Confirmation| k.lock().unwrap().push(x),
+        )
+        .await
+        .unwrap();
+    (sub, confirmed)
+}
+
+/// #1263 (`freshness.v2` §2.5, §2.9; core §8.1): a re-read across a face
+/// whose answer takes longer than the reader's session's
+/// `routing/interests/timeout`, and less than the face's reply timeout. The
+/// link delays everything toward the reader by 1 s; the reader's session
+/// states an interests timeout of 300 ms, as a session opened by
+/// `FarSide::session_keys` states the face's; the face's reply timeout is
+/// 3 s. zenoh ends no data GET at the interests timeout, so the snapshot
+/// comes back complete after about 1 s: it replaces the view, once, and
+/// both members are confirmed. It was thrown away, uncounted, and asked
+/// again at every heartbeat.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_re_read_slower_than_the_interests_timeout_replaces_the_view() {
+    let (_r1, ep1) = router(None).await;
+    let link = common::delayed_link_to(&ep1, Duration::from_secs(1)).await;
+    let (_r2, ep2) = common::router_via(&link).await;
+    let (_owner, both) = beacon_owner(&ep1).await;
+    let rs = common::client_with(&ep2, &[("routing/interests/timeout", "300")]).await;
+    assert_eq!(
+        presence::interests_timeout(&rs),
+        Duration::from_millis(300),
+        "the reader's session states it"
+    );
+    let c = zenkey::consumer::Consumer::for_tool(
+        &rs,
+        Arc::new(contract("beacon.v2")),
+        &["lab/beacon"],
+        &Default::default(),
+    )
+    .unwrap()
+    .with_presence(Presence::Unavailable)
+    .across(&far(3000, true));
+    let (sub, confirmed) = late_joiner(&c).await;
+
+    eventually("the late joiner re-reads once", || async {
+        sub.rereads() == 1
+    })
+    .await;
+    let reread = sub.last_reread().unwrap();
+    eventually("then confirms both", || async {
+        confirmed
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|x| x.arrival > reread && x.keys == both)
+    })
+    .await;
+    assert_eq!(sub.rereads(), 1, "once");
+    assert_eq!(sub.rereads_incomplete(), 0, "none replaced nothing");
+}
+
+/// #1263 (`freshness.v2` §2.5): a re-read that comes back incomplete
+/// replaces nothing, is counted, and the next waits a back-off of the
+/// re-read's timeout after it ended. A queryable beside the owner hears
+/// each re-read and holds it past the re-read's 2.5 s timeout, so each ends
+/// with zenoh's `Timeout` error reply, while the owner's heartbeats keep
+/// diverging every 0.95 s. Without the back-off the next was asked at the
+/// first heartbeat after the last ended, within 3.5 s of the one before;
+/// with it, no sooner than 5 s.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_incomplete_re_read_is_counted_and_asked_again_after_a_back_off() {
+    let timeout = Duration::from_millis(2500);
+    let (_r1, ep) = router(None).await;
+    let (_owner, _both) = beacon_owner(&ep).await;
+    let holder = client(&ep).await;
+    let asks: Arc<std::sync::Mutex<Vec<Instant>>> = Arc::default();
+    let a = Arc::clone(&asks);
+    let _held = holder
+        .declare_queryable("zk2/lab/beacon/beacon.v2/**")
+        .callback(move |q| {
+            if q.key_expr().as_str().contains("/peer") {
+                a.lock().unwrap().push(Instant::now());
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_secs(10)).await;
+                    drop(q);
+                });
+            }
+        })
+        .await
+        .unwrap();
+    let rs = client(&ep).await;
+    let probe = rs
+        .declare_querier("zk2/lab/beacon/beacon.v2/state/peer/**")
+        .await
+        .unwrap();
+    eventually("the holder's queryable is routed", || async {
+        probe.matching_status().await.unwrap().matching()
+    })
+    .await;
+    drop(probe);
+    let c = zenkey::consumer::Consumer::for_tool(
+        &rs,
+        Arc::new(contract("beacon.v2")),
+        &["lab/beacon"],
+        &Default::default(),
+    )
+    .unwrap()
+    .with_presence(Presence::Unavailable)
+    .with_reread_timeout(timeout);
+    let (sub, _confirmed) = late_joiner(&c).await;
+
+    eventually("a second re-read is asked", || async {
+        asks.lock().unwrap().len() >= 2
+    })
+    .await;
+    let at = asks.lock().unwrap().clone();
+    let gap = at[1] - at[0];
+    assert!(
+        gap >= 2 * timeout - Duration::from_millis(200),
+        "the second re-read waited the first's timeout and a back-off as long: {gap:?}"
+    );
+    assert_eq!(sub.rereads(), 0, "neither replaced the view");
+    assert!(
+        sub.rereads_incomplete() >= 1,
+        "the first is counted: {}",
+        sub.rereads_incomplete()
+    );
+}
+
 /// A stream owner putting `faced.v1`'s `stream/level` (a 1 s horizon)
 /// every 100 ms, a client of `ep`; the task that puts.
 async fn level_owner(ep: &str) -> (zenkey::Service, tokio::task::JoinHandle<()>) {
