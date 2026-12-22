@@ -1764,6 +1764,7 @@ impl World {
         let state: zenkey_model::config::v2::State =
             serde_json::from_value(state).expect("a record");
         let size = target
+            .revision
             .interface
             .write_record(&state, 0)
             .expect("the record writes")
@@ -1796,7 +1797,7 @@ impl World {
             spec,
             presence: Some(Ok(self.observed_with_config())),
             get: Ok(zenkey_fleet::ConfigGet {
-                selector: target.record_key(&addr),
+                selector: target.revision.record_key(&addr),
                 read_at: config_read_at(),
                 complete: true,
                 services: [(addr, docs)].into(),

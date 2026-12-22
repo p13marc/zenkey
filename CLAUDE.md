@@ -259,7 +259,8 @@ and every renderer is source-agnostic. A payload renders as its declared type
 when a contract resolves one, else structurally (JSON / CBOR→JSON diagnostic
 / text / hex), with the rung where resolution stopped named. Bus discipline
 (core §5.1, `zenkey-fleet/src/bus/query.rs`): every fleet GET goes through
-`zenkey_fleet::fleet_get`
+`zenkey_fleet::fleet_get`, or, for a profile's state, the runtime's
+`zenkey::reader::collect`
 (target `All`, consolidation `None`, attribution by reply key). Silence is
 never a verdict. Scouting is opt-in.
 

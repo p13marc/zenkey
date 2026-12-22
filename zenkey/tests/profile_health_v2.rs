@@ -2197,3 +2197,72 @@ async fn under_a_catalog_every_time_counts_from_its_epoch() {
     assert!(reading.is_one_instant());
     svc.close().await.unwrap();
 }
+
+// --- the reader (#1270) ----------------------------------------------------------
+
+/// [`v2::Reader`], a program with this crate alone, reads three services in
+/// one call: one whose reason is a word of its own contract, its table
+/// retrieved by the fingerprint its descriptor names, one on the profile's
+/// words, and one that is not there (§2.10, §2.11, §5). Across a face the
+/// contracts given stand for the descriptors.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reader_reads_why_in_words() {
+    let (_r1, ep) = router(None).await;
+    let (tc_s, plain_s, ts) = (client(&ep).await, client(&ep).await, client(&ep).await);
+    let tc_v1 = imp("health/tc.v1");
+    let (mut b, tc) = owner(&tc_s, config("lab/tc"), None).await;
+    b.implement(tc_v1.clone()).unwrap();
+    b.expose(&tc_v1.iface().clone(), "state/qdisc").unwrap();
+    let tc_up = b.start().await.unwrap();
+    let (b, plain) = owner(&plain_s, config("lab/plain"), None).await;
+    let plain_up = b.start().await.unwrap();
+    descriptor_of(&ts, "lab/tc").await;
+    descriptor_of(&ts, "lab/plain").await;
+    tc.set_status(Level::Degraded, "tc_netns_gone")
+        .await
+        .unwrap();
+    plain.set_status(Level::Ok, "ok").await.unwrap();
+    plain.set_check("disk", Level::Ok, "ok").await.unwrap();
+
+    let reader = v2::Reader::new(&ts, &["lab/*", "lab/gone"])
+        .unwrap()
+        .with_clocks_synced();
+    let read = reader.read().await.unwrap();
+    let of_tc = &read[&addr("lab/tc")];
+    assert_eq!(
+        (of_tc.judged.verdict, of_tc.judged.level),
+        (Verdict::Unhealthy, Some(Level::Degraded))
+    );
+    assert_eq!(of_tc.reason(), m2::Named::Service("tc_netns_gone"));
+    let of_plain = &read[&addr("lab/plain")];
+    assert_eq!(of_plain.judged.verdict, Verdict::Healthy);
+    let checks = of_plain.checks().expect("its checks");
+    let disk = checks["disk"].as_ref().expect("a record that reads");
+    assert_eq!(disk.level, Some(Level::Ok));
+    assert_eq!(of_plain.detail(disk), m2::Named::Profile("ok"));
+    let gone = &read[&addr("lab/gone")];
+    assert_eq!(gone.judged.reason, Reason::Absent);
+    assert!(gone.status().is_none());
+
+    let far = zenkey::model::link::FarSide {
+        face: "rf".into(),
+        reply_timeout_ms: 1000,
+        arq: true,
+        clocks_agree: true,
+        transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+        link_protocols: vec!["tcp".into()],
+    };
+    let across = v2::Reader::new(&ts, &["lab/tc"]).unwrap().across(&far);
+    let read = across.read().await.unwrap();
+    let o = &read[&addr("lab/tc")];
+    assert_eq!(o.judged.verdict, Verdict::Unhealthy);
+    assert_eq!(o.reason(), m2::Named::Number(32), "no contract was given");
+    let told = across.with_contracts([tc_v1.shared_contract()]);
+    let read = told.read().await.unwrap();
+    assert_eq!(
+        read[&addr("lab/tc")].reason(),
+        m2::Named::Service("tc_netns_gone")
+    );
+    tc_up.close().await.unwrap();
+    plain_up.close().await.unwrap();
+}

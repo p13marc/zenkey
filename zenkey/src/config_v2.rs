@@ -76,8 +76,11 @@ use zenkey_model::grammar::IfaceId;
 use zenkey_model::template::Bindings;
 use zenkey_model::wire::{Run, Seq, Stamp};
 
+mod client;
+
 pub use crate::config_v1::{Device, UndoFailed, Values};
-pub use zenkey_model::config::v2::{Interface, State};
+pub use client::{Answered, AppError, Client, Outcome, RecordRead, Revision};
+pub use zenkey_model::config::v2::{Control, Interface, Set, State};
 pub use zenkey_model::config::{Class, DesiredConfig, DesiredReport, Kind, Schema, Value};
 
 use crate::call::OpError;

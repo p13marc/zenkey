@@ -80,6 +80,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
+use zenkey::alarms::v2::ReadBy;
 use zenkey_model::grammar::{IfaceId, ZkKey};
 use zenoh::Session;
 use zenoh::sample::{Sample, SampleKind};
@@ -403,27 +404,14 @@ pub async fn get_v2(
     selector: &str,
     timeout: Duration,
 ) -> Result<SlotRead, String> {
-    let asked_at = Instant::now();
-    let replies =
-        crate::bus::query::state_get(session, selector, &crate::bus::query::GetOpts::new(timeout))
-            .await
-            .map_err(|e| format!("GET {selector}: {}", crate::one_line(&e)))?;
-    let mut out = SlotRead {
-        asked_at,
-        complete: true,
-        replies: Vec::new(),
-    };
-    while let Ok(reply) = replies.recv_async().await {
-        let Ok(sample) = reply.result() else {
-            out.complete = false;
-            continue;
-        };
-        out.replies.push((
-            sample.key_expr().as_str().to_owned(),
-            sample.payload().to_bytes().into_owned(),
-        ));
-    }
-    Ok(out)
+    let read = zenkey::reader::collect(session, selector, timeout)
+        .await
+        .map_err(|e| format!("GET {selector}: {}", crate::one_line(&e)))?;
+    Ok(SlotRead {
+        asked_at: read.asked_at,
+        complete: read.complete,
+        replies: read.pages(),
+    })
 }
 
 /// The `alarms.v2` owners' tables and epochs (`alarms.v2` §4, core §8.6):
@@ -450,26 +438,13 @@ pub(crate) async fn words_v2(
     presence: Option<&Observed>,
     epochs: &crate::bus::query::EntryEpochs,
 ) -> V2Words {
-    use zenkey_model::alarms::v2 as m2;
-    let held: Vec<Option<Vec<m2::Rule>>> = spec
-        .contracts
-        .iter()
-        .map(|r| m2::table_of(r.contract()))
-        .collect();
     let probe = |a: &zenkey_model::grammar::Addr| format!("zk2/{a}/alarms.v2/state/alarms/0");
-    let standard = V2Revision::standard();
+    let word = ReadBy::word(spec.contracts.iter().map(|r| r.shared_contract()));
     let mut out = V2Words {
-        word: m2::instance_table(held.iter().map(Option::as_deref))
-            .table()
-            .map(<[m2::Rule]>::to_vec),
+        word: word.table,
         default_epoch: crate::bus::query::EntryEpochs::of_catalogs(&spec.catalogs)
             .of("zk2/_/_/alarms.v2/state/alarms/0"),
-        word_revision: V2Revision::soonest(
-            spec.contracts
-                .iter()
-                .filter(|r| *r.iface() == standard.layout.iface)
-                .map(|r| V2Revision::of(r.contract())),
-        ),
+        word_revision: word.revision,
         ..V2Words::default()
     };
     let Some(o) = presence else {
@@ -478,12 +453,7 @@ pub(crate) async fn words_v2(
     let catalog = Catalog::new(o);
     let mut named: std::collections::BTreeMap<
         zenkey_model::grammar::Addr,
-        BTreeSet<(IfaceId, zenkey_model::canonical::Fingerprint)>,
-    > = Default::default();
-    // Each owner's `alarms.v2` revisions, as its descriptors name them.
-    let mut own: std::collections::BTreeMap<
-        zenkey_model::grammar::Addr,
-        BTreeSet<(IfaceId, zenkey_model::canonical::Fingerprint)>,
+        BTreeSet<zenkey::reader::Named>,
     > = Default::default();
     for ((a, _), read) in o.descriptors.iter().flatten() {
         let Some(d) = read.descriptor() else {
@@ -493,28 +463,23 @@ pub(crate) async fn words_v2(
         if major != Some(zenkey_model::alarms::Major::V2) {
             continue;
         }
-        let revisions = named.entry(a.clone()).or_default();
-        for e in &d.interfaces {
-            let (Ok(i), Ok(f)) = (
-                IfaceId::from_str(&e.iface),
-                zenkey_model::canonical::Fingerprint::parse(&e.contract),
-            ) else {
-                continue;
-            };
-            if e.iface == m2::IFACE {
-                own.entry(a.clone()).or_default().insert((i, f));
-                continue;
-            }
-            revisions.insert((i, f));
-        }
+        named
+            .entry(a.clone())
+            .or_default()
+            .extend((d.interfaces.iter()).filter_map(|e| {
+                Some((
+                    IfaceId::from_str(&e.iface).ok()?,
+                    zenkey_model::canonical::Fingerprint::parse(&e.contract).ok()?,
+                ))
+            }));
     }
     let store = crate::bus::contracts::BundleStore::new(spec.timeout);
     store.seed(&spec.contracts);
+    let standard = &V2Revision::standard().layout.fingerprint;
     let wanted: Vec<_> = named
         .values()
-        .chain(own.values())
         .flatten()
-        .filter(|(_, f)| *f != standard.layout.fingerprint)
+        .filter(|(_, f)| f != standard)
         .cloned()
         .collect::<BTreeSet<_>>()
         .into_iter()
@@ -523,35 +488,12 @@ pub(crate) async fn words_v2(
     let in_hand: std::collections::BTreeMap<_, _> = wanted
         .into_iter()
         .zip(got)
-        .filter_map(|(w, g)| Some((w, g.ok()?.revision()?.clone())))
+        .filter_map(|(w, g)| Some((w, g.ok()?.revision()?.shared_contract())))
         .collect();
-    let tables: std::collections::BTreeMap<_, Option<Vec<m2::Rule>>> = in_hand
-        .iter()
-        .map(|(w, r)| (w.clone(), m2::table_of(r.contract())))
-        .collect();
-    for (a, fingerprints) in own {
-        let each: Option<Vec<V2Revision>> = fingerprints
-            .iter()
-            .map(|w| {
-                if w.1 == standard.layout.fingerprint {
-                    Some(standard.clone())
-                } else {
-                    in_hand.get(w).map(|r| V2Revision::of(r.contract()))
-                }
-            })
-            .collect();
-        out.revisions.insert(a, each.and_then(V2Revision::soonest));
-    }
     for (a, revisions) in named {
-        let of: Vec<Option<&[m2::Rule]>> = revisions
-            .iter()
-            .filter_map(|w| tables.get(w))
-            .map(Option::as_deref)
-            .collect();
-        out.tables.insert(
-            a.clone(),
-            m2::instance_table(of).table().map(<[m2::Rule]>::to_vec),
-        );
+        let by = ReadBy::named(&revisions, |n| in_hand.get(n).cloned());
+        out.tables.insert(a.clone(), by.table);
+        out.revisions.insert(a, by.revision);
     }
     for a in catalog.addresses() {
         out.epochs.insert(a.clone(), epochs.of(&probe(a)));

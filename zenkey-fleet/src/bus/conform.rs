@@ -1720,7 +1720,11 @@ async fn config_suite(
                 .and_then(|r| r.value.as_ref())
                 .and_then(|v| v.as_ref().ok())
                 .map(|g| {
-                    crate::model::config::view_of(&target.interface, &g.state, &address.to_string())
+                    crate::model::config::view_of(
+                        &target.revision.interface,
+                        &g.state,
+                        &address.to_string(),
+                    )
                 }),
         });
     let cspec = crate::bus::config::ConfigSpec {

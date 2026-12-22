@@ -463,7 +463,7 @@ async fn set_v2(
             .and_then(|r| r.value.clone());
         match record {
             Some(Ok(g)) => Some(zenkey_fleet::model::config::view_of(
-                &target.interface,
+                &target.revision.interface,
                 &g.state,
                 &address.to_string(),
             )),
@@ -471,7 +471,7 @@ async fn set_v2(
                 return Err(unaskable!(
                     "config set: `{}` answered a record that does not read: {why} — nothing \
                      sent",
-                    target.record_key(&address)
+                    target.revision.record_key(&address)
                 ));
             }
             None => {
@@ -479,7 +479,7 @@ async fn set_v2(
                     "config set: `{}` answered no record within {}s: the values are typed by \
                      the contract's kinds, nothing else is checked here, and the owner judges \
                      the rest",
-                    target.record_key(&address),
+                    target.revision.record_key(&address),
                     t.as_secs_f64()
                 );
                 None
@@ -490,7 +490,7 @@ async fn set_v2(
     // values are its kinds', and the class is its.
     let schema_view = view.clone().unwrap_or_else(|| {
         zenkey_fleet::model::config::view_of(
-            &target.interface,
+            &target.revision.interface,
             &zenkey_model::config::v2::State {
                 instance: 0,
                 revision: 0,
@@ -515,7 +515,7 @@ async fn set_v2(
         dry_run: a.dry_run,
     };
     let secrets = secrets(&a.given, &typed.read);
-    zenkey_fleet::model::config::set_of(&target.interface, &group, &request)
+    zenkey_fleet::model::config::set_of(&target.revision.interface, &group, &request)
         .map_err(|e| unaskable!("refused here, nothing sent — {e}"))?;
     if let Some(v) = &view
         && let Err(refusal) = mc::precheck(v, &group, &request)

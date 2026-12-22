@@ -1275,3 +1275,19 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `simulate_offset(-4000)`) and `profile_freshness_v2.rs`'s
   `s9_a_heartbeat_a_face_held` (scenarios-v2.md §9, two routers and
   `common::Link::stall`).
+- **The profiles' readers** (#1270; `reader`, `alarms::v2::Reader`,
+  `health::v2::Reader`, `config_v2::Client`). `reader::collect` is the one
+  collection read kept page by page (target `All`, consolidation `None`),
+  and the fleet engine's alarms, health and config reads are it. `Scope`
+  is what the two readers share: the presence read with its descriptors
+  (none across a face: `Seen::AcrossFace`), one read a provider with the
+  pages by owner, and the revisions a descriptor names, held, embedded or
+  retrieved once. A read answers one question and keeps nothing but those
+  bundles. `Revision::of` refuses a contract the `config.v2` lint finds
+  fault with; `Client` over a `crate::Client` keeps that one's settings,
+  and writes a request without its CH, which `Client::call` adds. Tests:
+  `a_reader_names_what_fires` and
+  `a_reader_across_a_face_takes_the_deployments_word`
+  (`profile_alarms_v2.rs`), `a_reader_reads_why_in_words`
+  (`profile_health_v2.rs`), `a_client_changes_and_reads_a_configuration`
+  (`profile_config_v2.rs`).

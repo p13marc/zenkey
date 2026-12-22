@@ -754,14 +754,14 @@ fn reading_v2(obs: &ConfigObservation) -> ConfigReading {
         (None, Some(_)) => Got::Silent,
         _ => Got::NotMade,
     };
-    let key = target.record_key(&obs.address);
+    let key = target.revision.record_key(&obs.address);
     let unheard = |w: &crate::bus::config::ConfigWindow| Observation::Subscribed {
         last: None,
         listened: w.listened,
         complete: true,
     };
     let record = doc_read_within(
-        &target.horizon(),
+        &target.revision.horizon(),
         got,
         window.map(|w| {
             (
@@ -779,7 +779,7 @@ fn reading_v2(obs: &ConfigObservation) -> ConfigReading {
     let view = DocRead {
         value: record.value.as_ref().map(|v| {
             v.as_ref()
-                .map(|g| view_of(&target.interface, &g.state, &service))
+                .map(|g| view_of(&target.revision.interface, &g.state, &service))
                 .map_err(Clone::clone)
         }),
         via: record.via,
@@ -818,7 +818,7 @@ fn record_read(obs: &ConfigObservation) -> Option<ConfigRecordRead> {
     Some(ConfigRecordRead {
         iface: target.iface.to_string(),
         contract: target.fingerprint.to_string(),
-        key: target.record_key(&obs.address),
+        key: target.revision.record_key(&obs.address),
         epoch: target.epoch,
         epoch_assumed: target.epoch_assumed,
         record: got.map(|g| g.state.clone()),
