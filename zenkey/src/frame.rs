@@ -15,8 +15,10 @@
 //!   sent.
 //! - **Record 0's time** is the owner's wall clock when it was measured,
 //!   from the deployment epoch (core §7.6, §8.6), and unknown while the
-//!   clock guard holds. A later record's is its offset on the monotonic
-//!   clock, or scheduled within `jitter_ms`.
+//!   clock guard holds and while the application says its clock is
+//!   unknown ([`crate::state::Minter::set_clock_unknown`], core §7.7). A
+//!   later record's is its offset on the monotonic clock, or scheduled
+//!   within `jitter_ms`.
 //! - **Never a mutation.** A plain writer of a frame resource is refused
 //!   ([`crate::writer::Writer`]), so no mutation reaches its key.
 //! - **No Zenoh timestamp**: a frame resource is on no row of core §4.3's
@@ -349,9 +351,12 @@ impl FrameWriter {
     }
 
     /// The owner's wall clock at `at`, from the deployment epoch: unknown
-    /// while the clock guard holds (core §4.3, "Ahead").
+    /// while the clock guard holds (core §4.3, "Ahead"), a frame's time
+    /// having no ahead code, and while its application says its clock is
+    /// unknown ([`crate::state::Minter::set_clock_unknown`], core §7.7,
+    /// "Times").
     fn wall(&self, at: Instant) -> Option<Time> {
-        if self.minter.is_ahead() {
+        if self.minter.is_ahead() || self.minter.clock_unknown() {
             return None;
         }
         let now = Instant::now();
@@ -411,6 +416,9 @@ impl FrameWriter {
             .await
         {
             Ok(()) => {
+                if encoded.frame.time.is_none() {
+                    self.minter.count_unknown_time();
+                }
                 framer.sent(encoded);
                 Ok(stamped.stamp)
             }

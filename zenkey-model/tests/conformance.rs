@@ -3032,11 +3032,13 @@ fn utc_of(ms: i128) -> String {
 
 /// `spec/conformance/heartbeat/times.json` (core §7.5, §7.6, §8.6;
 /// `freshness.v2` §2.4, §2.10; #1080, and core 0.113's ahead time, #986
-/// Q0): a deployment epoch, an instant and whether the owner's clock guard
-/// holds → the time `heartbeat::Time::written` gives, the ahead time under
-/// the guard whatever the clock reads, else the unknown time where the
-/// instant has no code (before the epoch, or 2^32 s or more after it) or
-/// the clock reads none, and `bare.v1`'s body; an epoch and bytes → the
+/// Q0): a deployment epoch, an instant, whether the owner's clock guard
+/// holds and whether the owner trusts its clock (`freshness.v2` 0.17,
+/// #1272) → the time `heartbeat::Time::written` gives, the ahead time
+/// under the guard whatever the clock reads, else the unknown time where
+/// the owner does not trust its clock (it hands no instant), the instant
+/// has no code (before the epoch, or 2^32 s or more after it) or the clock
+/// reads none, and `bare.v1`'s body; an epoch and bytes → the
 /// instant `Time::unix_ms` reads, the unknown time, the ahead time, or the
 /// refusal. No epoch given is E = 0, as an owner with no catalog counts
 /// from the Unix epoch. Every known write reads back to its `at`. Written
@@ -3054,7 +3056,7 @@ fn heartbeat_time_vectors() {
         e => e.as_i64().expect("epoch"),
     };
     let writes = doc["writes"].as_array().expect("writes");
-    let mut held = 0;
+    let (mut held, mut untrusting) = (0, 0);
     for case in writes {
         let note = &case["note"];
         let l = &layouts[case["layout"].as_str().expect("layout")];
@@ -3075,6 +3077,17 @@ fn heartbeat_time_vectors() {
                 let at = i128::from(at.as_i64().expect("at"));
                 assert_eq!(case["utc"], json!(utc_of(at)), "{note}: utc is at");
                 Some(at)
+            }
+        };
+        // `untrusted`: `true` while the owner does not trust its clock,
+        // absent otherwise (`freshness.v2` §2.4, "A clock it does not
+        // trust"). Such an owner hands no instant.
+        let at = match case.get("untrusted") {
+            None => at,
+            Some(u) => {
+                assert_eq!(u, &json!(true), "{note}: untrusted is true or absent");
+                untrusting += 1;
+                None
             }
         };
         // What an owner writes: the ahead time under the guard, whatever
@@ -3104,9 +3117,9 @@ fn heartbeat_time_vectors() {
     }
     let reads = doc["reads"].as_array().expect("reads");
     assert_eq!(
-        (writes.len(), held, reads.len()),
-        (16, 3, 18),
-        "writes, those under the guard, and reads"
+        (writes.len(), held, untrusting, reads.len()),
+        (18, 4, 2, 18),
+        "writes, those under the guard, those not trusting the clock, and reads"
     );
     for case in reads {
         let note = &case["note"];

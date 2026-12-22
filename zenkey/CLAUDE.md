@@ -1173,6 +1173,21 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `operations.rs`'s `s10_a_calls_deadline` (operations.md §10, contract
   `tests/contracts/orders.v1.toml`).
 
+- **An owner that does not trust its clock** (#1272; `freshness.v2`
+  0.17 §2.4, core 0.129 §7.7). `Minter::set_clock_unknown(true)` now
+  also writes the unknown time in heartbeats and owner heartbeats
+  (`heartbeat::owner_time`: the guard's ahead time first, then unknown,
+  then the instant; `time_at` takes `Option<SystemTime>`) and all ones
+  as a frame's record 0 (`FrameWriter::wall`). Each such put that went
+  is counted (`Minter::unknown_times_written`,
+  `Service::unknown_times_written`), a heartbeat or a frame written
+  unknown for any cause, a frame under the guard included. Events and
+  snapshots are unchanged (`put_untimed` stays the caller's). Tests:
+  `profile_freshness_v2.rs`'s `s11_an_owner_that_does_not_trust_its_clock`
+  (scenarios-v2.md §11, an owner under `simulate_offset(-10000)` across
+  a `clocks_agree` face) and
+  `an_owner_heartbeat_says_unknown_while_its_clock_is_unknown`,
+  `frames.rs`'s `a_frame_says_unknown_while_its_clock_is_unknown`.
 - **A put with no time across a face** (#1213's rest; `freshness.v2` 0.16
   §2.5, `freshness.v1` 0.8 §2.5). `on_sample`'s late check yields the
   put's `Evidence` (`NoWord` when the consumer has no check, and for a

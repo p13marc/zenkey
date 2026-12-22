@@ -7,6 +7,30 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `health.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## health.v2 0.4 — 2026-12-20: editorial: an unknown heartbeat time also says the owner does not trust its clock, no rule changed (#1272)
+
+`freshness.v2` 0.17 §2.4 and core 0.129 §7.5 gave the unknown time a
+second cause. An owner that does not trust its clock now writes it,
+whatever its clock reads. §2.5 explained `time_unknown` by the first
+cause alone.
+
+**What changed.**
+- **§2.5's "How a reader reads it."** An unknown time says the owner's
+  clock reads no instant the epoch codes, or that the owner does not
+  trust it. Neither says anything of ahead.
+- **`conformance/v2/clock.json`.** The note of the case that reads an
+  unknown time says the same. No case, payload or expectation moves.
+
+**Deliberately not changed.**
+- **No rule and no verdict.** An unknown time is unobservable,
+  `time_unknown`, for either cause.
+- **The header** is still written against core 0.113 and `freshness.v2`
+  0.12. The sentence cites 0.17's §2.4 for the second cause. The rest
+  of the text was not re-read against 0.17.
+- **The optional `since`, `at` and fault `at`** still say "absent while
+  that clock reads no instant the deployment epoch codes". A record's
+  time is not the heartbeat's, and #1272 did not change it.
+
 ## Scenarios — 2026-11-28: editorial: a copy of the standard contract with a short horizon, for the waits, no keyword changed (#1151)
 
 Neither text's version moves: `v1.md` and `v2.md` are unchanged. This

@@ -1073,6 +1073,20 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   `tasking.v1` (`desired.v1`'s scenarios), and the conformance corpus's
   contracts (`conformance/contracts/`, `link/conformance/contracts/
   sampler.v1.toml`: streams alone, no collection).
+- **An owner that does not trust its clock** (#1272; `freshness.v2`
+  0.17 §2.4, core 0.129 §7.5 and §7.7, no core rule added): it MUST
+  write all ones as its heartbeat's (and owner heartbeat's) time,
+  whatever its clock reads, the ahead time still first while its guard
+  holds, and SHOULD count those written unknown; a frame's record 0 is
+  all ones too. The reader's rules did not move: an unknown time is
+  never late, so it confirms. zenoh-modem#421's "no confirmation" was
+  not adopted: it misread §2.5's "A put with no time" (a state put) and
+  would leave a clockless owner's members stale for good. Evidence:
+  `heartbeat/times.json`'s writes under `untrusted` (18 writes, 4 under
+  the guard, 2 untrusted), `scenarios-v2.md` §11. `health.v2` 0.4,
+  editorial: §2.5's `time_unknown` and `v2/clock.json`'s note name both
+  causes of the unknown time, its header still at core 0.113 and
+  `freshness.v2` 0.12.
 - **A put with no time across a face** (#1213's rest; `freshness.v2`
   0.16, `freshness.v1` 0.8, `alarms.v1` 0.15, `alarms.v2` 0.3): it
   reverses 0.15's "confirms at its arrival" for a reader across a

@@ -3,6 +3,33 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.129 — 2026-12-20: §7.5 and §7.7, an owner that does not trust its clock writes the unknown time (#1272)
+
+No rule added: 324 rules. It goes with `freshness.v2` 0.17, which holds
+the owner's MUST for a heartbeat.
+
+- **§7.5, a heartbeat's unknown time.** All 42 bits set say the owner's
+  clock is unknown. The text now says what that covers: a clock that
+  reads no instant the epoch codes, and one the owner does not trust to
+  read the time.
+- **§7.7, a frame's record 0.** "All ones while its clock is unknown"
+  names the same two cases.
+  - §5.1's "A clock it cannot trust" already read an unknown clock as
+    one the owner does not trust, for a deadline.
+  - The reference's owner that said so still wrote its clock's instant
+    in its frames. It now writes all ones.
+
+**What did not.**
+- **The codes.** The unknown time and the ahead time are as they were.
+- **The reader's rules.** A frame whose record 0's time is unknown has
+  no own time, so across a face whose clocks agree it confirms at its
+  arrival (`freshness.v1` §2.5).
+- **An event's time.** §2.6 already says it is unknown where the owner
+  does not trust its clock.
+- **0.128's reading.** An owner that trusts its clock writes its
+  reading, not minted (§4.3, "A collection's times"). This covers only
+  an owner that does not.
+
 ## 0.128 — 2026-12-20: §4.3: a collection's times are the owner's clock as it reads it, not minted (#1279)
 
 A collection's times were minted as §4.3's Zenoh timestamps are: the

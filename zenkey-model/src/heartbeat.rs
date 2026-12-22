@@ -483,8 +483,9 @@ impl std::fmt::Display for Digest {
 /// time as one of the three, and never the ahead time as either other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Time {
-    /// All 42 bits set: the owner's clock reads no instant the epoch codes
-    /// (`freshness.v2` §2.4). It says nothing of the clock guard.
+    /// All 42 bits set: the owner's clock reads no instant the epoch codes,
+    /// or the owner does not trust it to read the time (`freshness.v2`
+    /// §2.4, core §7.5). It says nothing of the clock guard.
     Unknown,
     /// The seconds all ones with the millisecond code 1022, the unknown
     /// time with its last bit clear: the owner's clock guard holds (core
@@ -549,6 +550,8 @@ impl Time {
     /// otherwise the instant `at`, in milliseconds since the Unix epoch,
     /// under the deployment epoch `epoch` in seconds, or the unknown time
     /// for a clock that reads none (`None`) or one the epoch does not code.
+    /// An owner that does not trust its clock hands `None`, whatever it
+    /// reads (§2.4, "A clock it does not trust").
     #[must_use]
     pub fn written(guard: bool, at: Option<i128>, epoch: i64) -> Time {
         if guard {

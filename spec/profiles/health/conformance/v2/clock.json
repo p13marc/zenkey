@@ -410,7 +410,7 @@
       }
     },
     {
-      "note": "a heartbeat whose time is unknown: the owner's clock reads no instant, which says nothing of ahead",
+      "note": "a heartbeat whose time is unknown: the owner's clock reads no instant the epoch codes, or the owner does not trust it, and neither says anything of ahead",
       "presence": "present",
       "descriptor": {
         "interfaces": [

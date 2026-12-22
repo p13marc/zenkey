@@ -633,3 +633,62 @@ async fn s6_a_late_joiner() {
     assert!(h[10].frame().records[0].full);
     assert!(all_known(&h[10], 0));
 }
+
+/// core §7.7, "Times" (#1272): while its application says its clock is
+/// unknown, O writes all ones as record 0's time, whatever its clock reads,
+/// and counts the frame (`Service::unknown_times_written`). S reads the
+/// frame and its fields as at any other time. Said known again, record 0's
+/// time is the wall clock again, and the count rises no more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_frame_says_unknown_while_its_clock_is_unknown() {
+    let w = World::new().await;
+    let (_l, link) = w.subscribe(LINK, &["lab/modem"]).await;
+    matched(&w.link).await;
+    let unix_ms = || {
+        i128::try_from(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis(),
+        )
+        .unwrap()
+    };
+
+    // Trusted: record 0's time is the wall clock.
+    let before = unix_ms();
+    w.link.record_json(&base()).await.unwrap().expect("a frame");
+    let h = heard(&link, 1).await;
+    let at = h[0].frame().time.expect("a known time").unix_ms(0);
+    assert!((before - 1_000..=unix_ms() + 1_000).contains(&at), "{at}");
+    assert_eq!(w.svc.unknown_times_written(), 0);
+
+    // Unknown by the application's word: all ones, whatever the clock reads.
+    w.svc.minter().set_clock_unknown(true);
+    for i in 1..=2u64 {
+        w.link
+            .record_json(&with(json!({"queue_depth": 12 + 10 * i})))
+            .await
+            .unwrap()
+            .expect("a frame");
+    }
+    let h = heard(&link, 3).await;
+    for x in &h[1..] {
+        assert_eq!(x.frame().time, None, "record 0's time is unknown");
+        assert!(all_known(x, 0), "read as at any other time");
+    }
+    assert_eq!(h[2].state(0, "queue_depth"), FieldState::Known(32));
+    assert_eq!(w.svc.unknown_times_written(), 2, "each frame counted");
+
+    // Known again: the wall clock again, and no more counted.
+    w.svc.minter().set_clock_unknown(false);
+    let before = unix_ms();
+    w.link
+        .record_json(&with(json!({"queue_depth": 50})))
+        .await
+        .unwrap()
+        .expect("a frame");
+    let h = heard(&link, 4).await;
+    let at = h[3].frame().time.expect("a known time again").unix_ms(0);
+    assert!((before - 1_000..=unix_ms() + 1_000).contains(&at), "{at}");
+    assert_eq!(w.svc.unknown_times_written(), 2);
+}

@@ -270,7 +270,8 @@ def heartbeat_of(key: str, read: Any, size: int, held: "Held | None") -> dict[st
         out["clock"] = heartbeat.reading_of(out["vouches"]["time"])
         out["says"] = (f"read with the held revision of {covers}'s collections (observer §7.3); its time is "
                        + {"instant": "an instant", "unknown": "unknown: its owner's clock reads no instant the "
-                          "epoch codes", "ahead": "ahead: its owner's clock guard held when it wrote it"}
+                          "epoch codes, or its owner does not trust it", "ahead": "ahead: its owner's clock guard "
+                          "held when it wrote it"}
                        [out["clock"]] + " (core §7.5)")
     except heartbeat.Refused as e:
         out["says"] = f"undecodable: the body is refused ({e.token}, core §7.5)"

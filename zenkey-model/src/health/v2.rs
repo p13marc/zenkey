@@ -1378,8 +1378,9 @@ pub enum ClockHeard {
 /// §5's last question from the time of the last heartbeat a reader read
 /// (§2.5), `None` where it read none: ahead is *yes*, an instant *no*
 /// (the owner's guard did not hold when it wrote it), unknown
-/// unobservable (its clock reads no instant, which says nothing of
-/// ahead), and none read unobservable. Not asked as the first question's:
+/// unobservable (its clock reads no instant the epoch codes, or its owner
+/// does not trust it: neither says anything of ahead), and none read
+/// unobservable. Not asked as the first question's:
 /// absent, or a descriptor that lists neither major. In every other case
 /// the heartbeats answer: a descriptor not read and a face closed to the
 /// status change nothing.

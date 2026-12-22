@@ -45,7 +45,7 @@
 //! the clock guard holds writes (§2.10).
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -184,6 +184,9 @@ pub struct Minter {
     /// The application's word that this owner's clock reads no instant it
     /// trusts ([`Minter::set_clock_unknown`]).
     clock_unknown: AtomicBool,
+    /// The heartbeats, owner heartbeats and frames written with the
+    /// unknown time ([`Minter::unknown_times_written`]).
+    unknown_times: AtomicU64,
     /// The guard's hold, for what reports it (`health.v1` §2.5): the offset
     /// last measured while it holds, `None` while it does not. Receivers
     /// are woken on a change of hold only; the offset is kept current.
@@ -247,6 +250,7 @@ impl Minter {
             offset_ms: AtomicI64::new(0),
             ahead: AtomicBool::new(false),
             clock_unknown: AtomicBool::new(false),
+            unknown_times: AtomicU64::new(0),
             held: tokio::sync::watch::Sender::new(None),
             session_hlc: timestamping(session),
             runs: Mutex::new(Runs::default()),
@@ -715,11 +719,23 @@ impl Minter {
 
     /// Says whether this owner's clock is unknown: a clock its application
     /// does not trust to read the time, one never set since power-up among
-    /// them. While it is, the owner refuses no call `expired` (core §5.1,
-    /// O8, "A clock it cannot trust"): a call that states a deadline runs,
-    /// and is counted apart (`Service::calls_run_untrusted`). It changes
-    /// nothing else: an event's time is the caller's to leave unknown
-    /// (`EventWriter::put_untimed`), and stamps are minted as before.
+    /// them. While it is:
+    ///
+    /// - **Deadlines.** The owner refuses no call `expired` (core §5.1, O8,
+    ///   "A clock it cannot trust"): a call that states a deadline runs,
+    ///   and is counted apart (`Service::calls_run_untrusted`).
+    /// - **Heartbeats and frames.** Its heartbeats and owner heartbeats
+    ///   carry the unknown time (`freshness.v2` §2.4, "A clock it does not
+    ///   trust"), but the ahead time while the clock guard holds (§2.10),
+    ///   and its frames' record 0 the unknown time (core §7.7, "Times").
+    ///   A reader across a face whose clocks agree then reads none of them
+    ///   late: each confirms at its arrival, a held one too. Each is
+    ///   counted ([`Minter::unknown_times_written`]).
+    ///
+    /// It changes nothing else: an event's time is the caller's to leave
+    /// unknown (`EventWriter::put_untimed`), stamps are minted as before,
+    /// and a snapshot's times are read from the clock as before (core
+    /// §4.3, "A collection's times").
     pub fn set_clock_unknown(&self, unknown: bool) {
         self.clock_unknown.store(unknown, Ordering::Relaxed);
     }
@@ -729,6 +745,24 @@ impl Minter {
     #[must_use]
     pub fn clock_unknown(&self) -> bool {
         self.clock_unknown.load(Ordering::Relaxed)
+    }
+
+    /// The heartbeats, owner heartbeats and frames this owner has put with
+    /// the unknown time since it started (`freshness.v2` §2.4, core §7.5,
+    /// §7.7): while its application said its clock is unknown
+    /// ([`Minter::set_clock_unknown`]), or while its clock read an instant
+    /// the deployment epoch does not code; a frame also while the clock
+    /// guard held, since a frame's time has no ahead code. A reader across
+    /// a face whose clocks agree reads none of them late.
+    #[must_use]
+    pub fn unknown_times_written(&self) -> u64 {
+        self.unknown_times.load(Ordering::Relaxed)
+    }
+
+    /// One more put with the unknown time
+    /// ([`Minter::unknown_times_written`]).
+    pub(crate) fn count_unknown_time(&self) {
+        self.unknown_times.fetch_add(1, Ordering::Relaxed);
     }
 
     /// The clock a call's deadline is judged by (core §5.1, O8): unknown

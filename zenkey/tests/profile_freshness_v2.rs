@@ -1,8 +1,9 @@
-//! `spec/profiles/freshness/scenarios-v2.md` §1–§10 (`freshness.v2`, #978's
+//! `spec/profiles/freshness/scenarios-v2.md` §1–§11 (`freshness.v2`, #978's
 //! F3; §8 is #1110's H3, an owner sending owner heartbeats; §10 a put with
 //! no time that a face held, #1213's too; §9 is #1213's,
-//! a heartbeat a face held, the last test), one test per section, named
-//! after it. §2's step 6, a candidate's, has a test of its
+//! a heartbeat a face held; §11, #1272's, an owner that does not trust its
+//! clock, is last, beside its owner heartbeat's test), one test per
+//! section, named after it. §2's step 6, a candidate's, has a test of its
 //! own, and so have §8's steps 3 and 4, which run a face's plan on R1.
 //! #1080's heartbeat time under a catalog's epoch, beside the same owner's
 //! frames, follows §7; three tests of the owner heartbeat that are no
@@ -3276,4 +3277,249 @@ async fn s10_a_put_a_face_held() {
         .await;
     }
     assert_eq!(a.deliveries_unconfirmed(), 2, "6. no put since");
+}
+
+/// §11 (#1272): an owner whose clock reads 10 s behind, as a clock saved
+/// before days powered off reads at boot. Across a face whose policy
+/// states `clocks_agree = true` each heartbeat that carries that instant
+/// is late, so `status` reads stale while its owner vouches for it. Once
+/// its application says its clock is unknown, each heartbeat carries the
+/// unknown time and confirms at its arrival, and the owner counts it; said
+/// known again, an instant again, late again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s11_an_owner_that_does_not_trust_its_clock() {
+    const BEHIND: i64 = 10_000;
+    let (_r1, ep) = router(None).await;
+    let os = client(&ep).await;
+    let rs = client(&ep).await;
+    let hs = client(&ep).await;
+    let (_h, beats) = heartbeats(&hs, HB_KEY).await;
+    let (s, reads) = listen_across(&rs, &far(true)).await;
+    let o = owner(&os, "lab/beacon", &[], -BEHIND, None).await;
+    matched(o.status.writer()).await;
+    let h = ttl(2);
+    let judged = || verdict(&h, &s.freshness(STATUS_KEY));
+    let (fresh, stale) = (
+        (Verdict::Fresh, Reason::WithinHorizon),
+        (Verdict::Stale, Reason::BeyondHorizon),
+    );
+    let confirms =
+        |r: &HeartbeatRead| r.section == HeartbeatSection::Confirmed(vec![STATUS_KEY.to_owned()]);
+    let reads_after = |t: Instant| -> Vec<HeartbeatRead> {
+        reads
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|r| r.arrival > t)
+            .cloned()
+            .collect()
+    };
+    let behind = |b: &Beat| {
+        let at = b.hb.time.unix_ms(0).expect("an instant");
+        // The host's clock at the heartbeat's arrival.
+        let wall = i128::try_from(
+            (SystemTime::now() - b.at.elapsed())
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_millis(),
+        )
+        .unwrap();
+        let lag = wall - at;
+        assert!(
+            (i128::from(BEHIND) - 1_500..=i128::from(BEHIND) + 1_500).contains(&lag),
+            "the owner's clock, {lag} ms behind"
+        );
+    };
+
+    // 1. A clock 10 s behind: every heartbeat late for status.
+    o.status.put("up").await.unwrap();
+    let t1 = Instant::now();
+    until(t1, Duration::from_millis(3000)).await;
+    let heard = beats_after(&beats, t1);
+    assert!(heard.len() >= 2, "1. heartbeats: {}", heard.len());
+    heard.iter().for_each(behind);
+    let read = reads_after(t1);
+    assert!(
+        read.len() >= 2 && read.iter().all(|r| r.section == HeartbeatSection::Late),
+        "1. each read late: {read:#?}"
+    );
+    assert!(s.deliveries_late() >= 2, "1. counted");
+    assert_eq!(judged(), stale, "1. no heartbeat confirms status");
+    assert_eq!(o.svc.unknown_times_written(), 0, "1. none unknown");
+
+    // 2. The application says its clock is unknown: the unknown time, and
+    // each heartbeat confirms at its arrival.
+    o.svc.minter().set_clock_unknown(true);
+    let said = Instant::now();
+    eventually("a heartbeat confirms status", || async {
+        judged() == fresh
+    })
+    .await;
+    let settled = Instant::now() + JITTER;
+    until(settled, Duration::ZERO).await;
+    let late = s.deliveries_late();
+    until(settled, Duration::from_millis(2500)).await;
+    let heard = beats_after(&beats, said + JITTER);
+    assert!(heard.len() >= 2, "2. heartbeats: {}", heard.len());
+    for b in &heard {
+        assert_eq!(b.hb.time, Time::Unknown, "2. the unknown time (§2.4)");
+    }
+    let read = reads_after(settled);
+    assert!(read.len() >= 2, "2. read: {}", read.len());
+    for r in &read {
+        assert_eq!(r.owner_time, Some(Time::Unknown), "2. read as unknown");
+        assert!(confirms(r), "2. never late (§2.5): {r:?}");
+    }
+    assert_eq!(s.deliveries_late(), late, "2. none late");
+    assert_eq!(judged(), fresh, "2. still fresh");
+    let counted = o.svc.unknown_times_written();
+    assert!(
+        counted >= heard.len() as u64,
+        "2. the owner counts each: {counted} of {}",
+        heard.len()
+    );
+
+    // 3. Said known again: an instant 10 s behind, late again, and the
+    // count rises no more.
+    o.svc.minter().set_clock_unknown(false);
+    let known = Instant::now();
+    until(known, JITTER).await;
+    let counted = o.svc.unknown_times_written();
+    until(known, Duration::from_millis(3000)).await;
+    let heard = beats_after(&beats, known + JITTER);
+    assert!(heard.len() >= 2, "3. heartbeats: {}", heard.len());
+    heard.iter().for_each(behind);
+    assert!(
+        reads_after(known + JITTER)
+            .iter()
+            .all(|r| r.section == HeartbeatSection::Late),
+        "3. each read late again"
+    );
+    assert_eq!(judged(), stale, "3. stale again");
+    assert_eq!(o.svc.unknown_times_written(), counted, "3. none counted");
+    o.svc.close().await.unwrap();
+}
+
+/// v2 §2.4 and §2.10 (#1272): while its application says its clock is
+/// unknown, an owner writes the unknown time as its owner heartbeat's
+/// time, one time for every group, and counts each. While its clock guard
+/// holds as well the time is the ahead time, the guard first. A subscriber
+/// reads each group as under any other time: it confirms (§2.5). Said
+/// known again, the time is an instant again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_owner_heartbeat_says_unknown_while_its_clock_is_unknown() {
+    let (_r1, ep) = router(None).await;
+    let os = client(&ep).await;
+    let hs = client(&ep).await;
+    let ss = client(&ep).await;
+    let tick = client(&ep).await;
+    let cat = w2_catalog();
+    let (_hh, host) = owner_heartbeats(&hs, W2_HOST).await;
+    let none = Bindings::new();
+    let mut cfg = config(W2).owner_heartbeat();
+    cfg.clock_reference = Some("clock/heartbeat".to_owned());
+    let mut b = ServiceBuilder::new(&os, cfg);
+    b.catalog(cat.clone()).unwrap();
+    for name in ["dial.v1", "pulse.v1"] {
+        b.implement(imp(name)).unwrap();
+    }
+    let dial = b
+        .declare_state_writer(&"dial.v1".parse().unwrap(), "state/config", &none)
+        .await
+        .unwrap();
+    let pulse = b
+        .declare_state_writer(&"pulse.v1".parse().unwrap(), STATUS, &none)
+        .await
+        .unwrap();
+    let svc = b.start().await.unwrap();
+    let s_pulse = follow(&ss, "pulse.v1", STATUS, &cat).await;
+    following(&s_pulse, "S follows pulse.v1's status").await;
+    dial.put("x").await.unwrap();
+    pulse.put("ok").await.unwrap();
+    let pulse_key = "zk2/lab/w2/pulse.v1/state/status";
+    let confirms = |h: &HeartbeatRead| matches!(&h.section, HeartbeatSection::Confirmed(keys) if keys == &[pulse_key.to_owned()]);
+    let groups = |b: &OwnerBeat| indices(&b.hb) == [1, 2];
+    let times = |after: Instant| -> Vec<Time> {
+        owner_beats_after(&host, after)
+            .iter()
+            .map(|b| {
+                assert!(groups(b), "one time for both groups: {:?}", b.hb);
+                b.hb.time
+            })
+            .collect()
+    };
+
+    // Trusted: an instant, none counted.
+    let t0 = Instant::now();
+    eventually("an owner heartbeat", || async {
+        !owner_beats_after(&host, t0).is_empty()
+    })
+    .await;
+    assert!(times(t0).iter().all(|t| t.is_instant()), "{:?}", times(t0));
+    assert_eq!(svc.unknown_times_written(), 0);
+
+    // Unknown by the application's word: the unknown time, each counted,
+    // each group confirming.
+    svc.minter().set_clock_unknown(true);
+    let said = Instant::now();
+    until(said, Duration::from_millis(2500)).await;
+    let got = times(said + JITTER);
+    assert!(got.len() >= 2, "owner heartbeats go on: {got:?}");
+    assert!(got.iter().all(|t| *t == Time::Unknown), "{got:?}");
+    assert!(svc.unknown_times_written() >= got.len() as u64);
+    let read = s_pulse.reads_after(said + JITTER);
+    assert!(read.len() >= 2, "S reads them: {}", read.len());
+    for h in &read {
+        assert_eq!(h.owner_time, Some(Time::Unknown), "read as unknown");
+        assert!(confirms(h), "it confirms as under any time (§2.5): {h:?}");
+    }
+
+    // The guard holds as well: the ahead time, none counted.
+    svc.minter().simulate_offset(2000);
+    eventually("the drift is detected", || async {
+        tick.put("clock/heartbeat", "tick").await.unwrap();
+        svc.minter().is_ahead()
+    })
+    .await;
+    let detected = Instant::now();
+    until(detected, JITTER).await;
+    let counted = svc.unknown_times_written();
+    until(detected, Duration::from_millis(2700)).await;
+    let got = times(detected + JITTER);
+    assert!(got.len() >= 2, "{got:?}");
+    assert!(
+        got.iter().all(|t| *t == Time::Ahead),
+        "the guard first (§2.10): {got:?}"
+    );
+    assert_eq!(svc.unknown_times_written(), counted);
+
+    // The guard releases: unknown again; then said known: an instant.
+    svc.minter().simulate_offset(0);
+    eventually("the drift is gone", || async {
+        tick.put("clock/heartbeat", "tick").await.unwrap();
+        !svc.minter().is_ahead()
+    })
+    .await;
+    let released = Instant::now();
+    until(released, Duration::from_millis(2500)).await;
+    let got = times(released + JITTER);
+    assert!(
+        got.len() >= 2 && got.iter().all(|t| *t == Time::Unknown),
+        "{got:?}"
+    );
+    svc.minter().set_clock_unknown(false);
+    let known = Instant::now();
+    until(known, Duration::from_millis(2500)).await;
+    let got = times(known + JITTER);
+    assert!(
+        got.len() >= 2 && got.iter().all(|t| t.is_instant()),
+        "{got:?}"
+    );
+    let read = s_pulse.reads_after(known + JITTER);
+    assert!(
+        read.iter()
+            .all(|h| h.owner_time.is_some_and(Time::is_instant) && confirms(h)),
+        "{read:?}"
+    );
+    svc.close().await.unwrap();
 }
