@@ -7,6 +7,12 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.42 — 2026-12-22: Appendix B's price table says which face it leaves out (#1262)
+
+Editorial, no rule changed. The table prices a put under the scope its far
+reader declared. On a `north-region` face no such scope exists on zenoh
+1.10.2, and a stream's put carries its whole key (core 0.132 §8.5).
+
 ## link.v2 0.41 — 2026-12-15: §2.1, §2.16: the flap lint reads no loss where the medium repairs (#1259)
 
 `keep_alive_flaps` counted a false close as `keep_alive` − 1 keep-alives

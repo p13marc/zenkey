@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.131** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.132** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -4407,6 +4407,17 @@ facts.
   - **What it buys.** Each put toward such a consumer carries a scope id
     of 1 or 2 bytes, plus the member's chunks under a template. Under
     `zk2/**` it carries every chunk after `zk2` as text.
+  - **Not toward the north.** Between a region and the router that holds
+    it south, that saving is one way on zenoh 1.10.2. A put northward
+    rides no key expression the reader declared, so a stream's, a frame's
+    or an event's carries its whole key. A state's rides the prefix its
+    owner's queryable declared, where that crossed before its first put
+    (Appendix B). For a 40-byte put on a 61-byte key, the link carried
+    137 bytes northward and 73 southward.
+  - **Not made up for.** An owner could declare a token on each key, only
+    to have it numbered. This text asks for none. It serves only a put
+    routed after it, and a medium can lose it for good. A face would
+    have to admit one more key a stream. The saving is zenoh's to give.
   - **What no subscription shortens.** A reply carries its whole key as
     text through every router: an S4 reply, a re-read and a call's reply
     alike.
@@ -6327,6 +6338,16 @@ each with its file and line:
    propagates a publisher, so none declares a stream's key toward the far
    side. Under link.v1's two attachments the far side is south or a
    client, and its own declarations are the prefixes that exist there.
+   - **From the north there are none.** A router asks for no key
+     expression: it passes no interest on (1.10.2,
+     `hat/router/interests.rs:39–50`). So a north router's subscription
+     reaches a south region as text. A put back carries its whole key,
+     unless the south router declared a prefix of it, north-bound, for a
+     queryable or a token of its own.
+   - Measured by zenoh-modem on 1.10.2, its two routers over loopback TLS
+     (its issue 285): 137 bytes a put northward and 73 southward. On a
+     key a queryable was declared on, 75 where the declaration came
+     before the first put, and 137 where it came after (fact 4).
 4. **Cached routes.** A prefix the far side declares disables the cached
    data and query routes of its resource and its matches (`register_expr`,
    `resource.rs:1004`). So does a subscriber's registration

@@ -90,6 +90,11 @@ router through a TCP proxy. The proxy counts what crosses toward it.
 2. It subscribes to the template's selector, `…/stream/axis/*`.
 3. It subscribes to `zk2/**`.
 4. It subscribes to `…/state/mode`, its exact key, then GETs it.
+5. A second pair of routers, the owner behind one in a region the other
+   holds south. A client of the north router subscribes to
+   `…/stream/level`, its exact key. The proxy, between the routers,
+   counts what crosses north.
+6. That client subscribes to `…/state/mode`, its exact key.
 
 **Expected.**
 1. Each put rides the scope its subscription declared. It carries none
@@ -98,6 +103,8 @@ router through a TCP proxy. The proxy counts what crosses toward it.
 3. Each put carries every chunk of its key after `zk2` as text. It is
    larger than step 1's by that text and a byte of length.
 4. The reply carries its whole key as text.
+5. Each put carries its whole key as text.
+6. Each put carries `/mode`, and no more of its key.
 
 *The reference: 45–46 B a put in step 1, 52 B in step 2, and 82 B in step
 3, its key's 35 B after `zk2` and a byte of length more.*
