@@ -533,7 +533,7 @@ def _freshness_observation(o: dict[str, Any]):
         last = o.get("last")
         # text 0.7: `{"kind": "late"}` has no age
         return f.Subscription(f.seconds_to_ns(o["listened_s"]), bool(o.get("complete", True)),
-                              None if last is None else f.Delivery("late") if last["kind"] == "late"
+                              None if last is None else f.Delivery(last["kind"]) if last["kind"] in ("late", "forgotten")
                               # text 0.8: `unconfirmed` has the age of its first put with no time
                               else f.Delivery(last["kind"], f.seconds_to_ns(last["age_s"])))
     if o["via"] == "get":
@@ -7906,8 +7906,9 @@ def _round98_readings(root: Path) -> list[tuple[str, Any, Any]]:
          + missing(v1, "| **Status** | experimental |")
          # freshness.v1 0.6 (round 107): editorial, no rule; 0.7 (#1213): a
          # late delivery across a face whose clocks agree; 0.8 (#1213): the
-         # judgement of an unconfirmed member
-         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.8 | experimental | none |"),
+         # judgement of an unconfirmed member; 0.9 (#1267): of a member
+         # nothing is held of, once a delete was forgotten
+         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.9 | experimental | none |"),
          [True]),
     ]
     # core §4.3 "Ahead" (0.88): what the guard holds is a write that carries a Zenoh timestamp.

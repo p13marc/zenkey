@@ -5,6 +5,35 @@ entry naming its text. Each entry records what changed, what deliberately
 did not, and why. A breaking change is a new major, a new file, never an
 entry here ([`../README.md`](../README.md)).
 
+## `v2.md` 0.18 and `v1.md` 0.9 — 2026-12-22: a subscriber may forget a delete, and then reads what it holds nothing of unobservable (#1267)
+
+**Why.** §2.5 judges a member by its last delivery, a delete among them.
+So a subscriber that follows it holds every member it ever heard deleted,
+for ever. A collection whose members come and go (alarms, jobs, one entry
+per peer) grows with every key it ever had. Forgetting a delete was not
+allowed for, and is not free. The member then has no delivery, so rule 5
+read it stale once the subscriber had listened for ttl, and the ttl-0
+line read it fresh. Both are wrong of a deleted member.
+
+**What changed.**
+- **v1 §2.5, "A delete it forgot",** new: a subscriber MAY forget a
+  member it heard deleted, once it has held the delete for ttl or longer.
+  From then on it MUST judge each member it holds nothing of
+  unobservable, `incomplete`, at ttl 0 too. The ttl-0 line says so.
+- **`judgements.json`:** a subscription's `last` may be
+  `{"kind": "forgotten"}`, with six cases.
+- **v2** restates v1 0.9. Its view may forget a delete as well: no digest
+  counts a deleted member (core §7.5). A late put older than a forgotten
+  delete is taken, the digest diverges, and the re-read after two
+  divergences drops the member (§2.5).
+
+**What did not.**
+- **No reason is new.** The subscriber knows it is missing a delivery,
+  which is rule 3's `incomplete`.
+- **A subscriber that forgets nothing** reads as before.
+- **How long** past ttl is the subscriber's choice. The reference holds a
+  delete for the longest of 60 s, its re-read's timeout and ttl.
+
 ## `v2.md` 0.17 — 2026-12-20: a heartbeat's time and a snapshot's are the clock's reading, not minted (#1279), and an owner that does not trust its clock writes the unknown time (#1272)
 
 Two changes, one revision. #1279 is editorial here: it restates core

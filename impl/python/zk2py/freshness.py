@@ -157,7 +157,8 @@ class Delivery:
     value and no confirmation" (§2.5). It has no age. Since text 0.8 it may
     be ``unconfirmed``: "a put with no time showed it, and no heartbeat has
     vouched for it yet"; its age is how long ago "its first such put
-    arrived"."""
+    arrived". Since text 0.9 (#1267) it may be ``forgotten``, with no age:
+    nothing held of the member, by a subscriber that forgot a delete."""
 
     kind: str
     age_ns: int = 0
@@ -291,6 +292,10 @@ def judge_subscription(h: Horizon, obs: Subscription) -> Verdict:
     observation, whose silence since is the evidence (0.2): the caller
     judges a subscription with no delivery only for such a member."""
     last = obs.last
+    if last is not None and last.kind == "forgotten":
+        # 0.9: "it MUST judge each member it holds nothing of unobservable
+        # (incomplete), at ttl 0 too, never by rules 5 and 6"
+        return Verdict(UNOBSERVABLE, "incomplete", "a delete was forgotten, and may have been the member's")
     if h.horizon == "never":
         # "At ttl 0, a member is fresh unless its last delivery is a delete."
         if last is not None and last.kind == "delete":

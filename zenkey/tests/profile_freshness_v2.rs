@@ -624,6 +624,82 @@ async fn s2_a_candidates_held_put_clears_its_bit() {
     svc.close().await.unwrap();
 }
 
+/// `freshness.v1` §2.5, "A delete it forgot" (#1267): a subscription holds
+/// a deleted member until its deletion is forgotten, and a member it holds
+/// nothing of then reads unobservable, never stale; the heartbeats go on
+/// confirming what is live, by the same digest.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_forgotten_delete_leaves_no_member_and_no_stale_verdict() {
+    let (_r1, ep) = router(None).await;
+    let (os, rs) = (client(&ep).await, client(&ep).await);
+    let mut o = owner(&os, "lab/beacon", &["a", "b"], 0, None).await;
+    let c = reader(&rs, "lab/beacon")
+        .with_reread_timeout(Duration::from_secs(1))
+        .with_deletions_kept(Duration::ZERO);
+    let (sub, log, confirmed) = listen(&c, PEER).await;
+    let (ka, kb) = (peer_key("a"), peer_key("b"));
+    eventually("both peers are heard", || async {
+        o.peers["a"].put("1").await.unwrap();
+        o.peers["b"].put("1").await.unwrap();
+        sub.members().len() == 2
+    })
+    .await;
+
+    // Deleted: held as deleted for ttl (4 s), however short the time asked.
+    o.peers.remove("a").unwrap().delete().await.unwrap();
+    let gone = Instant::now();
+    eventually("the delete is heard", || async {
+        verdict(&ttl(4), &sub.freshness(&ka)) == (Verdict::NotAsked, Reason::Deleted)
+    })
+    .await;
+    until(gone, Duration::from_secs(3)).await;
+    o.peers["b"].put("2").await.unwrap();
+    assert_eq!(sub.members(), [ka.clone(), kb.clone()], "within ttl");
+    assert_eq!(sub.deletions_forgotten(), 0);
+
+    // Past ttl, the next delivery forgets it.
+    until(gone, Duration::from_millis(4500)).await;
+    let n = log.lock().unwrap().len();
+    o.peers["b"].put("3").await.unwrap();
+    eventually("b's put is heard", || async {
+        log.lock().unwrap().len() > n
+    })
+    .await;
+    assert_eq!(
+        sub.members(),
+        std::slice::from_ref(&kb),
+        "a's key is held no more"
+    );
+    assert_eq!(sub.deletions_forgotten(), 1);
+    for (h, what) in [
+        (ttl(4), "never stale"),
+        (Horizon::Never, "nor fresh at ttl 0"),
+    ] {
+        assert_eq!(
+            verdict(&h, &sub.freshness(&ka)),
+            (Verdict::Unobservable, Reason::Incomplete),
+            "{what}"
+        );
+    }
+
+    // The view forgot it too, and its digest is still the owner's.
+    let since = Instant::now();
+    eventually("a heartbeat confirms b", || async {
+        confirmed
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|x| x.arrival > since && x.keys == [kb.clone()])
+    })
+    .await;
+    assert_eq!(sub.rereads(), 0, "no divergence");
+    assert_eq!(
+        verdict(&ttl(4), &sub.freshness(&kb)),
+        (Verdict::Fresh, Reason::WithinHorizon)
+    );
+    o.svc.close().await.unwrap();
+}
+
 /// §3: the put carries no owner's Zenoh timestamp; the reply carries the
 /// last confirmation, which ages it for a GET reader, its instant a
 /// heartbeat's time to the millisecond (core §4.3, "Minting").

@@ -67,6 +67,14 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   descriptor across the face (#1264; `constrained.rs`'
   `presence_across_a_slow_face_asks_for_the_descriptor_once`, through
   `common::delayed_link_to`'s 1.5 s toward the reader, counts one GET a read).
+  What a subscription holds is bounded by what is live (#1267,
+  `freshness.v1` 0.9 §2.5): `Members` holds a state's and a stream's keys,
+  never an event's occurrences, and forgets a deletion at the first
+  delivery past `with_deletions_kept` (60 s, floored by the ttl and the
+  re-read's timeout), out of the view too (`View::forget_deleted`). Once
+  one is forgotten, a member it holds nothing of is `Last::Forgotten`,
+  unobservable; `members()` still lists a deletion it holds, which
+  `check conform` judges.
   An owner on a first hop (core 0.96 §8.1, #982 H2) is
   `ServiceConfig::first_hop` (`first_hop: true` in a config file, the
   owner example's `--first-hop`): `start()`
