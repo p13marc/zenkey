@@ -75,7 +75,7 @@
 //! layout refuses, a mutation on a frame resource and a frame on any other
 //! are undecodable, refused as any other sample.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
@@ -394,6 +394,9 @@ pub struct Consumer {
     /// How long a re-read of a diverged collection waits for its replies
     /// (`freshness.v2` §2.5; core §8.1: timeouts are the caller's).
     reread_timeout: Duration,
+    /// How long a subscription holds a deletion, at least
+    /// ([`Consumer::with_deletions_kept`]).
+    deletions_kept: Duration,
     /// How long a read of an owner's descriptor waits for its replies, to
     /// learn the catalog it names (core §8.6, §8.1).
     catalog_timeout: Duration,
@@ -518,6 +521,65 @@ struct MemberSeen {
     waiting: Option<Instant>,
 }
 
+/// The members of a state or a stream a subscription holds, and the
+/// deletions among them in the order they were heard: a deletion is held
+/// for [`Consumer::with_deletions_kept`]'s time and then forgotten, so a
+/// collection whose members come and go holds its live members and its
+/// recent deletions, never every key it ever had (`freshness.v1` §2.5, "A
+/// delete it forgot").
+#[derive(Default)]
+struct Members {
+    held: BTreeMap<String, MemberSeen>,
+    deletions: VecDeque<Deletion>,
+    forgotten: u64,
+}
+
+/// One delete heard: when, whose, and of which key.
+struct Deletion {
+    at: Instant,
+    provider: Addr,
+    key: String,
+}
+
+impl Members {
+    /// Holds what the delivery of `key` heard at `m.at` showed.
+    fn insert(&mut self, provider: &Addr, key: &str, m: MemberSeen) {
+        if m.deleted {
+            self.deletions.push_back(Deletion {
+                at: m.at,
+                provider: provider.clone(),
+                key: key.to_owned(),
+            });
+        }
+        self.held.insert(key.to_owned(), m);
+    }
+
+    /// Forgets each deletion heard more than `kept` before `now`, unless
+    /// its member was delivered since, and returns those forgotten.
+    fn forget(&mut self, now: Instant, kept: Duration) -> Vec<Deletion> {
+        let mut out = Vec::new();
+        while self
+            .deletions
+            .front()
+            .is_some_and(|d| now.saturating_duration_since(d.at) > kept)
+        {
+            let Some(d) = self.deletions.pop_front() else {
+                break;
+            };
+            if self
+                .held
+                .get(&d.key)
+                .is_some_and(|m| m.deleted && m.at == d.at)
+            {
+                self.held.remove(&d.key);
+                self.forgotten += 1;
+                out.push(d);
+            }
+        }
+        out
+    }
+}
+
 /// How long a re-read waits unless [`Consumer::with_reread_timeout`] says
 /// otherwise: a GET's timeout, the caller's choice (core §8.1).
 pub const REREAD_TIMEOUT: Duration = Duration::from_secs(5);
@@ -604,8 +666,10 @@ struct Seen {
     undecodable: AtomicU64,
     last: Mutex<BTreeMap<Addr, Instant>>,
     /// Each member's last delivery and last confirmation, on this host's
-    /// monotonic clock (`freshness.v1` §2.5).
-    members: Mutex<BTreeMap<String, MemberSeen>>,
+    /// monotonic clock (`freshness.v1` §2.5): a state's and a stream's. An
+    /// event's occurrences are not held: each has a key of its own, no
+    /// horizon and no confirmation to keep.
+    members: Mutex<Members>,
     /// Deliveries refused as late, heartbeats among them, and those that
     /// carried a time this reader could not judge, its clock not trusted
     /// (`freshness.v1` §2.5, "A late delivery").
@@ -807,7 +871,7 @@ impl Named {
 /// one read at a time.
 #[derive(Default)]
 struct Outbox {
-    queue: std::collections::VecDeque<HeartbeatRead>,
+    queue: VecDeque<HeartbeatRead>,
     delivering: bool,
 }
 
@@ -904,6 +968,7 @@ impl Consumer {
             declaring: None,
             refused: None,
             reread_timeout: REREAD_TIMEOUT,
+            deletions_kept: crate::state::DEFAULT_WINDOW,
             catalog_timeout: OWNER_CATALOG_TIMEOUT,
             epoch: zenkey_model::catalog::EPOCH_WITHOUT_CATALOG,
             far: None,
@@ -1037,6 +1102,28 @@ impl Consumer {
     pub fn with_reread_timeout(mut self, timeout: Duration) -> Self {
         self.reread_timeout = self.reply_wait(timeout);
         self
+    }
+
+    /// How long a subscription holds a member's deletion after it heard it,
+    /// before it forgets the member (`freshness.v1` §2.5, "A delete it
+    /// forgot"): [`crate::state::DEFAULT_WINDOW`], S3's window, unless set.
+    /// Never less than the resource's ttl, within which a delete is news,
+    /// nor than the re-read's timeout ([`Consumer::with_reread_timeout`]),
+    /// whose answer is merged with what was heard since it was asked.
+    ///
+    /// Until then the member reads deleted, and an older put of its run
+    /// that arrives late is refused by the view its heartbeats confirm.
+    #[must_use]
+    pub fn with_deletions_kept(mut self, kept: Duration) -> Self {
+        self.deletions_kept = kept;
+        self
+    }
+
+    /// How long a subscription to a resource of `horizon` holds a deletion.
+    fn deletions_kept_for(&self, horizon: &Horizon) -> Duration {
+        self.deletions_kept
+            .max(self.reread_timeout)
+            .max(horizon.ttl().unwrap_or_default())
     }
 
     /// How long a subscription's read of an owner's descriptor waits for
@@ -1520,6 +1607,7 @@ impl Consumer {
         // deployment gave its word on the clocks.
         let late_check = self.late_check();
         let freshness = zenkey_model::freshness::horizon_of(&r);
+        let deletions_kept = self.deletions_kept_for(&freshness);
         // Core §8.5: across a face whose medium repairs no lost frame, a
         // subscription is declared again, and repaired, after silence: by
         // its horizon, or beside the consumer's others with none.
@@ -1750,12 +1838,14 @@ impl Consumer {
                     }
                     _ => None,
                 };
-                {
+                let forgotten = if r.kind == Kind::Event {
+                    Vec::new()
+                } else {
                     let mut members = seen.members.lock().expect("not poisoned");
                     // A late put restarts no age: the last confirmation of
                     // the value held before it stands, its delivery's or a
                     // heartbeat's, where one was held.
-                    let live = members.get(key).filter(|m| !m.deleted);
+                    let live = members.held.get(key).filter(|m| !m.deleted);
                     let confirmed = if late || unconfirmed {
                         live.and_then(|m| m.confirmed).max(vouched)
                     } else {
@@ -1770,7 +1860,8 @@ impl Consumer {
                         (false, false) => None,
                     };
                     members.insert(
-                        key.to_owned(),
+                        &addr,
+                        key,
                         MemberSeen {
                             at: now,
                             deleted,
@@ -1778,7 +1869,8 @@ impl Consumer {
                             waiting,
                         },
                     );
-                }
+                    members.forget(now, deletions_kept)
+                };
                 if let Some(f) = &followed {
                     let mut views = seen.views.lock().expect("not poisoned");
                     let view = f.view_in(&mut views, &addr);
@@ -1790,6 +1882,14 @@ impl Consumer {
                         view.put_unconfirmed(key, inband, now);
                     } else {
                         view.put(key, inband, now);
+                    }
+                    // A provider with no view held has nothing to forget.
+                    for d in &forgotten {
+                        if let Some(v) =
+                            (views.get_mut(&d.provider)).and_then(|vs| vs.view_mut(&f.layout.iface))
+                        {
+                            v.forget_deleted(&d.key, d.at);
+                        }
                     }
                 }
                 if let Some(t) = sample.timestamp() {
@@ -3123,16 +3223,29 @@ impl Subscription {
             .copied()
     }
 
-    /// The members delivered so far, by key.
+    /// The members it holds, by key: each state member or stream key
+    /// delivered so far, one deleted among them until its deletion is
+    /// forgotten ([`Consumer::with_deletions_kept`],
+    /// [`Subscription::deletions_forgotten`]). An event's occurrences are
+    /// never held: none for a subscription to an event.
     #[must_use]
     pub fn members(&self) -> Vec<String> {
         self.seen
             .members
             .lock()
             .expect("not poisoned")
+            .held
             .keys()
             .cloned()
             .collect()
+    }
+
+    /// The deletions forgotten since it was declared, each heard longer ago
+    /// than [`Consumer::with_deletions_kept`]'s time with nothing of its
+    /// member delivered since.
+    #[must_use]
+    pub fn deletions_forgotten(&self) -> u64 {
+        self.seen.members.lock().expect("not poisoned").forgotten
     }
 
     /// How long it has listened: since it was declared.
@@ -3160,14 +3273,19 @@ impl Subscription {
     /// `freshness.v2` §2.5): with no confirmation before it the member is
     /// [`Last::Unconfirmed`], unobservable for one ttl and stale after,
     /// until a heartbeat in time vouches for it.
+    ///
+    /// Once the subscription has forgotten a deletion
+    /// ([`Subscription::deletions_forgotten`]), a member it holds nothing
+    /// of may be one it heard deleted: it is then [`Last::Forgotten`],
+    /// unobservable, never stale for its silence nor fresh at ttl 0 (§2.5,
+    /// "A delete it forgot").
     #[must_use]
     pub fn freshness(&self, key: &str) -> Observation {
         let now = Instant::now();
-        let delivered = self
-            .seen
-            .members
-            .lock()
-            .expect("not poisoned")
+        let members = self.seen.members.lock().expect("not poisoned");
+        let forgot = members.forgotten > 0;
+        let delivered = members
+            .held
             .get(key)
             .map(|m| match (m.deleted, m.confirmed, m.waiting) {
                 (true, _, _) => Last::Delete(now.saturating_duration_since(m.at)),
@@ -3178,11 +3296,13 @@ impl Subscription {
                 // Only late deliveries showed its value (§2.5).
                 (false, None, None) => Last::Late,
             });
+        drop(members);
         // A heartbeat that vouched for the value held. A read's answer is
         // no delivery: it is judged as a GET's reply is (§2.6).
         let heartbeat = self.view_of(key, |v| {
             v.confirmed(key).map(|c| now.saturating_duration_since(c))
         });
+        let delivered = delivered.or(forgot.then_some(Last::Forgotten));
         Observation::Subscribed {
             last: zenkey_model::freshness::confirmed_last(delivered, heartbeat),
             listened: self.listened(),
@@ -4004,6 +4124,42 @@ fn replay_order(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #1267: a deletion is forgotten past its time alone, one of a member
+    /// delivered since is dropped from the queue and forgets nothing, and
+    /// members that come and go leave nothing behind.
+    #[test]
+    fn deletions_are_forgotten_and_live_members_kept() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let kept = Duration::from_secs(10);
+        let a: Addr = "lab/x".parse().unwrap();
+        let seen = |s, deleted| MemberSeen {
+            at: at(s),
+            deleted,
+            confirmed: Some(at(s)),
+            waiting: None,
+        };
+        let mut m = Members::default();
+        m.insert(&a, "live", seen(0, false));
+        m.insert(&a, "gone", seen(1, true));
+        m.insert(&a, "back", seen(1, true));
+        m.insert(&a, "back", seen(2, false));
+        assert!(m.forget(at(11), kept).is_empty(), "10 s old, not older");
+        let f = m.forget(at(12), kept);
+        assert_eq!(f.len(), 1);
+        assert_eq!((f[0].key.as_str(), f[0].at), ("gone", at(1)));
+        assert_eq!(m.held.keys().collect::<Vec<_>>(), ["back", "live"]);
+        assert_eq!(m.forgotten, 1);
+        for i in 0..1000 {
+            let key = format!("job/{i}");
+            m.insert(&a, &key, seen(20 + i, false));
+            m.insert(&a, &key, seen(20 + i, true));
+            m.forget(at(20 + i), kept);
+        }
+        assert_eq!(m.held.len(), 2 + 11, "the last 10 s of deletions");
+        assert_eq!(m.deletions.len(), 11);
+    }
 
     /// #1185's review: a subscription whose declarations fail partway, its
     /// first slot declared in the consumer's `Redeclaring` and its second

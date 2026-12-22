@@ -82,6 +82,56 @@ async fn union_storage(
     (sub, q, store)
 }
 
+/// #1267: an event's occurrences are delivered and never held as members:
+/// each has a key of its own, so a subscription that kept them would grow
+/// by one at every occurrence.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_event_subscription_holds_no_member_per_occurrence() {
+    let (_r1, ep) = router(None).await;
+    let (os, rs) = (client(&ep).await, client(&ep).await);
+    let journal: IfaceId = "journal.v1".parse().unwrap();
+    let mut b = ServiceBuilder::new(&os, config("lab/journal"));
+    b.implement(imp("journal.v1")).unwrap();
+    let events = b
+        .event_writer(&journal, "events/entries", &Bindings::new())
+        .unwrap();
+    let _svc = b.start().await.unwrap();
+    let c = Consumer::for_tool(
+        &rs,
+        Arc::new(contract("journal.v1")),
+        &["lab/journal"],
+        &Default::default(),
+    )
+    .unwrap();
+    let keys: Arc<Mutex<std::collections::BTreeSet<String>>> = Arc::default();
+    let k = Arc::clone(&keys);
+    let sub = c
+        .subscribe("events/entries", move |d| {
+            let key = d.sample.key_expr().as_str().to_owned();
+            k.lock().unwrap().insert(key);
+        })
+        .await
+        .unwrap();
+    eventually("the subscription is routed", || async {
+        events.put("probe").await.unwrap();
+        !keys.lock().unwrap().is_empty()
+    })
+    .await;
+    let before = keys.lock().unwrap().len();
+    for i in 0..500 {
+        events.put(format!("{i}")).await.unwrap();
+    }
+    eventually("each occurrence is delivered on its own key", || async {
+        keys.lock().unwrap().len() >= before + 500
+    })
+    .await;
+    assert_eq!(sub.members(), Vec::<String>::new(), "none is held");
+    assert!(
+        sub.last_seen(&common::addr("lab/journal")).is_some(),
+        "its provider was heard"
+    );
+}
+
 /// §8 (core §2.6): 1,000 occurrences dated by `put_at`, 500 within the
 /// hour, a second apart, the newest at T, and 500 two hours and more before
 /// T; one of an unknown time; then the owner restarts under a new run and

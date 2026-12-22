@@ -350,6 +350,11 @@ pub enum Last {
     /// is unobservable for one ttl, the wait for a heartbeat, and stale
     /// after.
     Unconfirmed(Duration),
+    /// Nothing held of the member, by a subscriber that has forgotten a
+    /// delete to bound what it holds (§2.5, "A delete it forgot"): it may
+    /// be this member's, so its silence says nothing. Unobservable, at
+    /// ttl 0 too.
+    Forgotten,
 }
 
 /// What a delivery's own time says of it (§2.5, "A late delivery";
@@ -610,7 +615,9 @@ pub enum Reason {
     NotAHorizon,
     /// Unobservable: nothing delivered, and listened the horizon or less.
     ListenedTooShort,
-    /// Unobservable: deliveries were lost, and none fresh arrived.
+    /// Unobservable: deliveries were lost, and none fresh arrived, or the
+    /// subscriber forgot a delete that may be the member's
+    /// ([`Last::Forgotten`]).
     Incomplete,
     /// Unobservable: the GET drew no reply for the member.
     Silent,
@@ -747,6 +754,14 @@ pub fn judge(h: &Horizon, o: &Observation) -> Judged {
             },
             _,
         ) => Judged::new(V::NotAsked, R::Deleted),
+        // Before the ttl-0 line: the member may be a deleted one.
+        (
+            Observation::Subscribed {
+                last: Some(Last::Forgotten),
+                ..
+            },
+            _,
+        ) => Judged::new(V::Unobservable, R::Incomplete),
         (Observation::Subscribed { .. }, None) => Judged::new(V::Fresh, R::NeverStale),
         (
             Observation::Subscribed {
@@ -1241,6 +1256,23 @@ impl<T: Arrival> View<T> {
                 waiting,
             },
         );
+    }
+
+    /// Forgets the deletion of `key` heard at `at`, to bound what a reader
+    /// holds (v1 §2.5, "A delete it forgot"); `false` where the view holds
+    /// another mutation of it, or none. No digest counts a deleted member,
+    /// so the view's stands. A put of the same run older than the deletion
+    /// is taken once it is forgotten: the digest then diverges, and the
+    /// re-read after two divergences drops the member again.
+    pub fn forget_deleted(&mut self, key: &str, at: T) -> bool {
+        let Some(k) = crate::heartbeat::base_relative(key) else {
+            return false;
+        };
+        let held = self.members.get(k).is_some_and(|h| h.deleted && h.at == at);
+        if held {
+            self.members.remove(k);
+        }
+        held
     }
 
     /// A complete read of the collection at `index` (S4's answer, or a
@@ -1952,7 +1984,9 @@ pub fn confirmed_last(delivered: Option<Last>, heartbeat: Option<Duration>) -> O
         (Some(Last::Put(a)), Some(h)) => Some(Last::Put(a.min(h))),
         // A value that only late deliveries showed, or puts with no time,
         // is confirmed by the heartbeat that vouches for it.
-        (None | Some(Last::Late | Last::Unconfirmed(_)), Some(h)) => Some(Last::Put(h)),
+        (None | Some(Last::Late | Last::Unconfirmed(_) | Last::Forgotten), Some(h)) => {
+            Some(Last::Put(h))
+        }
         (d, _) => d,
     }
 }
@@ -1985,6 +2019,30 @@ mod tests {
         assert_eq!(
             h(json!(61)).refresh_bound(),
             Some(Duration::from_millis(30_500))
+        );
+    }
+
+    /// v1 §2.5, "A delete it forgot": judged before the ttl-0 line, after
+    /// the horizon, and answered by a heartbeat that vouched for the member.
+    #[test]
+    fn a_forgotten_delete_is_unobservable() {
+        let o = Observation::Subscribed {
+            last: Some(Last::Forgotten),
+            listened: Duration::from_secs(1000),
+            complete: true,
+        };
+        for h in [Horizon::Never, Horizon::Within(Duration::from_secs(1))] {
+            let j = judge(&h, &o);
+            assert_eq!(
+                (j.verdict, j.reason),
+                (Verdict::Unobservable, Reason::Incomplete)
+            );
+        }
+        assert_eq!(judge(&Horizon::Undeclared, &o).verdict, Verdict::NotAsked);
+        let ago = Duration::from_secs(3);
+        assert_eq!(
+            confirmed_last(Some(Last::Forgotten), Some(ago)),
+            Some(Last::Put(ago))
         );
     }
 

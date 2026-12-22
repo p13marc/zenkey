@@ -1087,6 +1087,13 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   editorial: §2.5's `time_unknown` and `v2/clock.json`'s note name both
   causes of the unknown time, its header still at core 0.113 and
   `freshness.v2` 0.12.
+- **A delete a subscriber forgot** (#1267; `freshness.v1` 0.9,
+  `freshness.v2` 0.18): an addition, no new major. A subscriber MAY forget
+  a deleted member ttl or longer after the delete, and then MUST judge
+  each member it holds nothing of unobservable, `incomplete`, at ttl 0
+  too: rule 5 read it stale and the ttl-0 line fresh. No reason is new.
+  Evidence: `judgements.json` (111; a subscription's `last` may be
+  `forgotten`). Written by reading the text.
 - **A put with no time across a face** (#1213's rest; `freshness.v2`
   0.16, `freshness.v1` 0.8, `alarms.v1` 0.15, `alarms.v2` 0.3): it
   reverses 0.15's "confirms at its arrival" for a reader across a

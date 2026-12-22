@@ -988,6 +988,9 @@ fn observation(o: &Value) -> Observation {
                 // freshness.v1 0.7 §2.5: a value only late deliveries showed
                 // has no age.
                 l if l["kind"] == json!("late") => Some(Last::Late),
+                // freshness.v1 0.9 §2.5: nor has a member nothing is held
+                // of, by a subscriber that forgot a delete.
+                l if l["kind"] == json!("forgotten") => Some(Last::Forgotten),
                 l => {
                     let age = secs(&l["age_s"]);
                     match l["kind"].as_str().expect("last.kind") {
@@ -5580,6 +5583,7 @@ fn freshness_v2_apply() {
         match last {
             None => Value::Null,
             Some(Last::Late) => json!("late"),
+            Some(Last::Forgotten) => json!("forgotten"),
             Some(Last::Unconfirmed(age)) => json!({"unconfirmed": at(age)}),
             Some(Last::Put(age)) => json!({"put": at(age)}),
             Some(Last::Delete(age)) => json!({"delete": at(age)}),
