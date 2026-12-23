@@ -95,6 +95,9 @@ use crate::freshness::{self, Horizon};
 use crate::grammar::KindToken;
 use crate::template::{Segment, Template};
 
+mod idle;
+pub use idle::{Idle, Load, Source, Traffic};
+
 /// The profile's id, as a contract lists it in `uses`.
 pub const PROFILE: &str = "link.v1";
 
@@ -3914,6 +3917,9 @@ pub struct Res {
     /// with a wildcard reaches its handler. Across revisions, where any
     /// one allows it. `false` for a resource that is no operation.
     pub fans_out: bool,
+    /// An event's declared rate (core §2.6), which the count of an idle day
+    /// reads ([`Idle`]). Across revisions, the greatest any one states.
+    pub rate: Option<crate::contract::Rate>,
 }
 
 impl Res {
@@ -3937,6 +3943,7 @@ impl Res {
             tombstone_only: tombstone_only(token, &template, &annotations, |_| false),
             cardinality: None,
             fans_out: false,
+            rate: None,
             template,
             token,
             annotations,
@@ -4028,6 +4035,7 @@ impl Res {
                 &r.body,
                 crate::contract::Body::Operation(o) if o.fanout == crate::authoring::Fanout::Allowed
             ),
+            rate: data.and_then(|d| d.rate),
         }
     }
 }
@@ -4187,6 +4195,11 @@ fn merge(revisions: &[Vec<Res>]) -> (Vec<Res>, BTreeSet<usize>) {
         // An operation fans out where any revision allows it (v2 §2.9): a
         // service on that revision runs a call on a wider key.
         out[i].fans_out = rs.iter().any(|r| r.fans_out);
+        // Read by no rule: an idle day's ceiling is the greatest (#1276).
+        out[i].rate = rs
+            .iter()
+            .filter_map(|r| r.rate)
+            .max_by_key(|r| u64::from(r.limit().0) * 3600 / r.limit().1.as_secs().max(1));
         if out[i].epoch.is_none() {
             out[i].epoch = rs.iter().find_map(|r| r.epoch.clone());
         }
@@ -4458,6 +4471,12 @@ pub struct FacePlan {
     /// §7.5). No router block carries it, so it is never serialized.
     #[serde(skip)]
     pub crossing: BTreeSet<String>,
+    /// What a link.v2 face carries in a day in which nothing happens
+    /// (#1276): a tool's arithmetic over v2 §2.16, which no router block
+    /// carries, so it is never serialized here. `None` on a `link.v1` face,
+    /// whose policy states no transport.
+    #[serde(skip)]
+    pub idle: Option<Idle>,
 }
 
 impl FacePlan {
@@ -5404,6 +5423,18 @@ fn plan_face(
         trunk: None,
         findings,
         crossing,
+        idle: policy.transport.as_ref().filter(|_| v2).map(|transport| {
+            idle::idle(&idle::Ask {
+                view,
+                services,
+                implements: &deployment.implements,
+                name,
+                face,
+                transport,
+                crosses: &crosses,
+                heartbeats: &heartbeat_crosses,
+            })
+        }),
     };
     (plan, facts)
 }

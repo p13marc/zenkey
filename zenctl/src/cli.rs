@@ -2658,7 +2658,12 @@ pub(crate) fn refuse_foreign_format(matches: &clap::ArgMatches) {
     if !typed("format") {
         return;
     }
-    for (id, flag) in [("dot", "--dot"), ("json5", "--json5"), ("prom", "--prom")] {
+    for (id, flag) in [
+        ("dot", "--dot"),
+        ("json5", "--json5"),
+        ("prom", "--prom"),
+        ("into", "--into"),
+    ] {
         if typed(id) {
             // A clap error, not an `anyhow` one: this is a usage error, and
             // usage errors in this tool exit 2 and print a usage line. The
@@ -4566,6 +4571,7 @@ pub(crate) struct AdminGraphArgs {
 /// The `acl gen` verb's flags — one struct the dispatcher hands over whole,
 /// destructured in the verb rather than in `run()` (#354).
 #[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("compared").args(["against", "into"])))]
 pub(crate) struct AclGenArgs {
     /// The enrollment file (TOML): principals, the services, archives and
     /// tools they run, their bindings and calls. See `zenctl acl gen --help`
@@ -4594,13 +4600,33 @@ pub(crate) struct AclGenArgs {
     ///
     /// A file, not the bus: access control is enforced per hop and the
     /// running configuration is not observable (spec §11.3).
-    #[arg(long, requires = "against", conflicts_with = "explain")]
+    ///
+    /// With --into in its place: what --into would change in the file, as a
+    /// unified diff that quotes the file's lines. Exit 0 nothing / 1 a
+    /// change / 2 not asked. Nothing is written.
+    #[arg(long, requires = "compared", conflicts_with = "explain")]
     pub(crate) check: bool,
     /// With --check: the router's JSON5 config file, read through zenoh's
     /// own loader so what is compared is what zenohd would run; as data
     /// under a --face-policy whose binding is not stock zenoh (#1044).
     #[arg(long, value_name = "FILE", requires = "check")]
     pub(crate) against: Option<PathBuf>,
+    /// Write the plan into the router's own config file (JSON5), and keep
+    /// everything else in it. What the plan owns whole (`access_control`,
+    /// `downsampling`, and the `gateway` and `region_name` it plans) goes
+    /// between two comment lines, `// zenctl acl gen: begin` and
+    /// `// zenctl acl gen: end`, which the next run writes over. A
+    /// `link.v2` policy's transport is set key by key where the file has it,
+    /// so that its `transport` keeps its authentication and its TLS
+    /// (link.v2 §2.18). Run twice, it changes nothing the second time.
+    ///
+    /// Without the two lines, it replaces the members of those names. What
+    /// it takes out that the plan does not hold is named. The file is read
+    /// again before it is written, as --check --against reads it, and left
+    /// as it was where that finds a difference, or where a principal is
+    /// refused.
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["json5", "against", "explain"])]
+    pub(crate) into: Option<PathBuf>,
     /// Does PRINCIPAL (a subject id, user or CN) hold MESSAGE on KEY (the
     /// wire key, namespace included), via which rules, in which direction?
     /// Inclusion by zenoh-keyexpr. Exit 0.
@@ -4628,7 +4654,7 @@ pub(crate) struct AclGenArgs {
     /// the far end opens the face with, beside placeholders for its
     /// password and the far end's dictionary (link.v2 §2.5).
     /// Needs a `link.v2` --face-policy. A foreign schema, zenoh's.
-    #[arg(long, requires = "face_policy", conflicts_with_all = ["json5", "check", "explain"])]
+    #[arg(long, requires = "face_policy", conflicts_with_all = ["json5", "check", "explain", "into"])]
     pub(crate) far_config: bool,
     /// Replaced by --face-policy (#769): refused by name, exit 2.
     #[arg(long, hide = true, num_args = 0..=1, default_missing_value = "")]

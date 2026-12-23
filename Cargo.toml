@@ -86,6 +86,9 @@ tempfile = "3"
 # "plain cargo remains the build system" true.
 trycmd = "1.2"
 snapbox = "1.2"
+# `acl gen --check --into`'s unified diff (#1276). Already in the lock:
+# snapbox compares with it.
+similar = "3.2"
 
 # Colour (#200). Already in `Cargo.lock` via clap 4, so the dependency-tree
 # cost is zero. `anstream` is a **dev**-dependency only: its `AutoStream`

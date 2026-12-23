@@ -1195,3 +1195,12 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   `read_untrusted` carry, present at zero. The `alarms.v2` monitor's and
   the judges' own views read heartbeats with no face's word
   (`View::apply`), as before.
+
+- **A plan in a router's own file** (#1276): `model::acl::into`
+  (`acl_into_json5`) puts what the plan owns whole between the marks
+  `acl::BEGIN` and `END`, which `to_json5` writes too, and sets each
+  `TransportKey` and `TIMESTAMPING_OFF` where the file has it.
+  `model::json5_edit` finds a JSON5 object's members by their places in the
+  text, and changes one with every other byte kept; whether a file is valid
+  is the parsers' to say. An adopter's tool may find the marks, so their
+  words stay as they are.

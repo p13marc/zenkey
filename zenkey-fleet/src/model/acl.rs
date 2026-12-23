@@ -141,6 +141,9 @@ use crate::report::{
 use crate::{Error, Result};
 
 mod data;
+mod into;
+
+pub use into::into_json5;
 
 /// What the caller decided: the namespace, the posture, and the faces.
 #[derive(Debug, Clone)]
@@ -3155,7 +3158,31 @@ fn js_list<'a>(items: impl IntoIterator<Item = &'a str>) -> String {
 /// `AclConfigSubjects`, `AclConfigPolicyEntry`; `src/gateway.rs`:
 /// `GatewayConf`). Each block ends in a member comma: the output is pasted
 /// into a router config's top-level object.
+///
+/// The block stands between two marks, [`BEGIN`] and [`END`], for a tool
+/// that finds it in a file; `zenctl acl gen --into` ([`into_json5`]) is one.
+/// The transport follows them: a config's own `transport` holds more than
+/// the plan states.
 pub fn to_json5(plan: &AclPlan) -> String {
+    let mut out = into::marked(plan);
+    if let (Some(t), Some(b)) = (&plan.transport, plan.binding) {
+        // The name the policy spells; `b` is the binding it reads as (#1204).
+        let name = plan.binding_name.as_deref().unwrap_or(b.as_str());
+        transport_json5(&mut out, t, Some(name), "this router", None);
+    }
+    out
+}
+
+/// The first line of what the generator owns in a router's configuration,
+/// up to its colon, and the last line.
+pub const BEGIN: &str = "// zenctl acl gen: begin";
+/// See [`BEGIN`].
+pub const END: &str = "// zenctl acl gen: end";
+
+/// What the plan owns whole of a router's configuration, with no mark:
+/// `access_control`, `downsampling`, `gateway` and `region_name`, and what
+/// each face is.
+fn block_json5(plan: &AclPlan) -> String {
     use std::fmt::Write as _;
     let mut out = String::new();
     let _ = writeln!(
@@ -3413,11 +3440,6 @@ pub fn to_json5(plan: &AclPlan) -> String {
             js(region)
         );
     }
-    if let (Some(t), Some(b)) = (&plan.transport, plan.binding) {
-        // The name the policy spells; `b` is the binding it reads as (#1204).
-        let name = plan.binding_name.as_deref().unwrap_or(b.as_str());
-        transport_json5(&mut out, t, Some(name), "this router", None);
-    }
     for f in &plan.faces {
         match &f.attach {
             link::AttachPlan::Client => {
@@ -3503,10 +3525,16 @@ fn transport_json5(
     let _ = writeln!(
         out,
         "// The transport {end} runs (link.v2 §2.16, §2.18), from the face policy{}.\n\
-         // zenoh reads it once per process, for every link it holds. Merge it into the\n\
-         // config's own `transport` (auth, TLS) by hand: a JSON5 object holds one `transport`\n\
-         // key. Both ends run one lease and keep_alive, which are not negotiated: {}",
+         // zenoh reads it once per process, for every link it holds. {}\n\
+         // Both ends run one lease and keep_alive, which are not negotiated: {}",
         binding.map_or(String::new(), |b| format!(": binding {b}")),
+        if binding.is_some() {
+            "A JSON5 object holds one\n// `transport` key: `zenctl acl gen --into` merges this one \
+             into the config's own (auth, TLS)."
+        } else {
+            "Merge it into the\n// config's own `transport` (auth, TLS) by hand: a JSON5 object \
+             holds one `transport` key."
+        },
         if binding.is_some() {
             "the far end's\n// block is `zenctl acl gen --far-config`, and `zenctl check face --peer-config` compares\n// the two."
         } else {
@@ -5183,6 +5211,188 @@ mod tests {
             panic!("{got:?}");
         };
         assert!(seen.contains("negated true"), "{seen}");
+    }
+
+    /// A router's own file, as a person keeps one: comments, its
+    /// authentication and TLS in `transport`, one value for every mode in
+    /// `timestamping`, and blocks written by hand.
+    const ROUTER: &str = r#"// rf0's router. Ask ops before a change.
+{
+  mode: "router",
+  // Both sides of the bearer.
+  listen: { endpoints: ["tcp/0.0.0.0:7447", "tls/0.0.0.0:7448"] }, /* wired */
+  transport: {
+    unicast: { max_sessions: 40 },
+    auth: { usrpwd: { user: "rf0", password: "s3cret { //", dictionary_file: "/etc/zenoh/users" } },
+    link: {
+      tls: { enable_mtls: true }, // ours
+      tx: { lease: 10000, threads: 2 },
+    },
+  },
+  timestamping: { enabled: true, drop_future_timestamp: true },
+
+  // By hand, before the generator.
+  access_control: {
+    enabled: true, default_permission: "allow",
+    rules: [{ id: "local", permission: "deny", flows: ["egress"], messages: ["put"], key_exprs: ["cam/**"] }],
+    subjects: [{ id: "far", usernames: ["ground"] }],
+    policies: [{ rules: ["local"], subjects: ["far"] }],
+  }, // see the wiki
+  downsampling: [], plugins_loading: { enabled: false }
+}
+"#;
+
+    /// `acl gen --into` (#1276): the plan is in the file whole, by the
+    /// check's own reading, and every line a person wrote outside what the
+    /// plan states is as it was. A second run changes nothing, and a run of
+    /// another plan writes over the first.
+    #[test]
+    fn a_plan_is_written_into_a_routers_file_and_the_rest_is_kept() {
+        let rf = std::fs::read_to_string(examples().join("link/media/rf.face.toml")).unwrap();
+        let (_, _, v1) = radio();
+        let found = |plan: &AclPlan, text: &str| {
+            let c = RouterConfig::from_json5_for(text, plan.binding.unwrap_or_default())
+                .unwrap_or_else(|e| panic!("{e}\n{text}"));
+            check_acl(plan, &c, "N.json5").findings
+        };
+        let v2 = radio_plan(AclPermission::Allow, &rf, "fleet-a");
+        let deny = radio_plan(AclPermission::Deny, &rf, "");
+        let v1 = radio_plan(AclPermission::Deny, &v1, "");
+        assert!(v2.transport.is_some() && v1.transport.is_none());
+
+        for text in [ROUTER.to_owned(), ROUTER.replace('\n', "\r\n")] {
+            assert!(
+                !found(&v2, &text).is_empty(),
+                "the file is not the plan's yet"
+            );
+            let one = into_json5(&text, &v2).unwrap();
+            assert_eq!(found(&v2, &one), []);
+            assert_eq!(into_json5(&one, &v2).unwrap(), one, "a second run");
+            assert_eq!(
+                one.contains("\r\n"),
+                !one.replace("\r\n", "").contains('\n'),
+                "one line end throughout"
+            );
+            // Every line kept, in order, but those of what the plan states.
+            let gone = [
+                "access_control: {",
+                "enabled: true, default",
+                "rules: [{ id: \"local\"",
+                "subjects: [{ id: \"far\"",
+                "policies: [{ rules",
+                "}, // see the wiki",
+                "downsampling: []",
+                "tx: { lease: 10000",
+                "unicast: {",
+                "timestamping: {",
+            ];
+            let mut lines = one.lines();
+            let kept = ROUTER.lines().filter(|l| {
+                !gone.iter().any(|g| l.trim_start().starts_with(g)) && l.trim() != "},"
+            });
+            for l in kept {
+                assert!(lines.any(|x| x == l), "{l:?} is lost or moved in\n{one}");
+            }
+            // The merge, key by key: what stood beside a planned key stands.
+            let tree = RouterConfig::stated_tree(&one, ConfigDialect::Json5).unwrap();
+            let was = RouterConfig::stated_tree(&text, ConfigDialect::Json5).unwrap();
+            for at in [
+                "/mode",
+                "/listen",
+                "/transport/auth",
+                "/transport/link/tls",
+                "/transport/link/tx/threads",
+                "/transport/unicast/max_sessions",
+                "/timestamping/drop_future_timestamp",
+                "/plugins_loading",
+            ] {
+                assert!(was.pointer(at).is_some(), "{at}");
+                assert_eq!(tree.pointer(at), was.pointer(at), "{at}");
+            }
+            // The other posture's plan, then one that states no transport:
+            // each in place of the one before, and the router's transport
+            // left as it is.
+            let two = into_json5(&one, &deny).unwrap();
+            assert_eq!(found(&deny, &two), []);
+            let three = into_json5(&two, &v1).unwrap();
+            assert_eq!(found(&v1, &three), []);
+            for t in [&one, &two, &three] {
+                assert_eq!((t.matches(BEGIN).count(), t.matches(END).count()), (1, 1));
+            }
+            assert_eq!(into_json5(&three, &v2).unwrap(), one, "and back");
+        }
+    }
+
+    /// A file on one line, a file with nothing in it, and marks around
+    /// nothing after a member with no comma.
+    #[test]
+    fn a_plan_goes_into_any_top_level_object() {
+        let rf = std::fs::read_to_string(examples().join("link/media/rf.face.toml")).unwrap();
+        let plan = radio_plan(AclPermission::Allow, &rf, "");
+        for text in [
+            "{}".to_owned(),
+            "{\n}\n".to_owned(),
+            "{ mode: \"router\", access_control: { enabled: false }, downsampling: [], id: \"a1\" }"
+                .to_owned(),
+            "{ mode: \"router\", downsampling: [] }".to_owned(),
+            "{\n\t\"mode\": \"router\",\n\t\"id\": \"a1\"\n}\n".to_owned(),
+            format!("{{\n  mode: \"router\"\n  {BEGIN}\n  {END}\n}}"),
+        ] {
+            let one = into_json5(&text, &plan).unwrap();
+            let config = RouterConfig::from_json5_for(&one, plan.binding.unwrap())
+                .unwrap_or_else(|e| panic!("{e}\n{one}"));
+            assert_eq!(check_acl(&plan, &config, "").findings, [], "{one}");
+            assert_eq!(into_json5(&one, &plan).unwrap(), one, "{text}");
+            let was = RouterConfig::stated_tree(&text, ConfigDialect::Json5).unwrap();
+            let tree = RouterConfig::stated_tree(&one, ConfigDialect::Json5).unwrap();
+            for at in ["/mode", "/id"] {
+                assert_eq!(tree.pointer(at), was.pointer(at), "{at} in\n{one}");
+            }
+        }
+    }
+
+    /// A file with both line ends keeps each line's own, and marks that are
+    /// not comments of the file's own object hold no block: a block a person
+    /// commented out stays one, and another is written.
+    #[test]
+    fn a_plan_moves_no_line_end_and_no_commented_block() {
+        let rf = std::fs::read_to_string(examples().join("link/media/rf.face.toml")).unwrap();
+        let plan = radio_plan(AclPermission::Allow, &rf, "");
+        let out = format!("  /* was:\n  {BEGIN}\n  access_control: {{}},\n  {END}\n  */\n");
+        for head in [
+            "{\r\n  mode: \"router\",\n  // mine\r\n  id: \"a1\",\n".to_owned(),
+            format!("{{\n  mode: \"router\",\n{out}  id: \"a1\",\n"),
+        ] {
+            let text = format!("{head}}}\r\n");
+            let one = into_json5(&text, &plan).unwrap();
+            assert!(one.starts_with(&head) && one.ends_with("}\r\n"), "{one:?}");
+            let config = RouterConfig::from_json5_for(&one, plan.binding.unwrap()).unwrap();
+            assert_eq!(check_acl(&plan, &config, "").findings, [], "{one}");
+            assert_eq!(into_json5(&one, &plan).unwrap(), one, "a second run");
+        }
+    }
+
+    /// What `--into` cannot place it refuses, and says where.
+    #[test]
+    fn a_file_the_plan_cannot_be_placed_in_is_refused() {
+        let plan = tcgui(AclPermission::Deny);
+        let marks = format!("{BEGIN}: x\n{END}\n");
+        for (text, why) in [
+            ("[]".to_owned(), "an object was expected"),
+            (format!("{{\n{BEGIN}\n}}"), "1 mark(s)"),
+            (format!("{{\n{END}\n{BEGIN}\n}}"), "in that order"),
+            (format!("{{\n{marks}{marks}}}"), "2 mark(s)"),
+            (format!("{{ a: {{\n{marks}}} }}"), "top-level members"),
+            (format!("{marks}{{}}"), "top-level members"),
+            (
+                format!("{{\n{marks}access_control: {{}},\n}}"),
+                "states `access_control` twice",
+            ),
+            ("{ a: 1, a: 2 }".to_owned(), "states `a` twice"),
+        ] {
+            let e = into_json5(&text, &plan).unwrap_err();
+            assert!(e.contains(why), "{text}: {e}");
+        }
     }
 
     /// Read as data (#1044), each link protocol is the binding's

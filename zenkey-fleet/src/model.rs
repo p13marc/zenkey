@@ -94,6 +94,7 @@ pub mod frame;
 pub mod health;
 pub mod identity;
 pub mod inband;
+mod json5_edit;
 pub mod jsonschema;
 pub mod lens;
 pub mod namespace;

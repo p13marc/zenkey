@@ -464,7 +464,8 @@ refused, S4; `--check --against router.json5` compares a router's config file,
 `--check` alone a live router) · `zenctl acl gen --enrollment
 enroll.toml --contracts <dir> --json5` (zk2's `access_control` block,
 compiled from the contracts and the enrollment's principals, bindings and
-calls; `--check` compares a router's config file).
+calls; `--into` writes it into the router's own file, `--check` compares
+one).
 
 **The tool itself.**
 `zenctl context …` (named connection contexts, above) · `zenctl cache
@@ -1356,12 +1357,41 @@ policy, an access control left disabled among what it reports
 $ zenctl acl gen --enrollment examples/zk2/acl/tcgui.enrollment.toml \
     --contracts examples/zk2/.history --json5 > router-acl.json5
 $ zenctl acl gen … --check --against router.json5      # exit 0 / 1 / 2
+$ zenctl acl gen … --check --into router.json5         # the change, as a diff; exit 0 / 1 / 2
+$ zenctl acl gen … --into router.json5                 # and made in the file
 $ zenctl acl gen … --explain tcgui-frontend 'zk2/*/tc/tc.netif.v1/state/**' query
 $ zenctl acl gen --enrollment examples/zk2/link/radio.enrollment.toml \
     --contracts examples/zk2/link/radio.v1.toml \
     --face-policy examples/zk2/link/radio.face.toml --json5
 $ zenctl check face router.json5 --face-policy … --enrollment … --contracts …
 ```
+
+**`--into <router.json5>`** (#1276) writes the plan into the router's own
+file and keeps everything else in it, comments included:
+
+- What the plan owns whole (`access_control`, `downsampling`, and the
+  `gateway` and `region_name` it plans) stands between two comment lines,
+  `// zenctl acl gen: begin` and `// zenctl acl gen: end`. The next run
+  writes over what is between them, and changes nothing if the plan is the
+  same. `--json5` prints the same two lines, for a tool of your own.
+- A `link.v2` policy's transport is set key by key where the file has it, so
+  the file's own `transport` keeps its authentication and its TLS (`link.v2`
+  §2.18).
+- A file without the two lines has its members of those names replaced. What
+  they held and the plan does not is named.
+- The file is judged as `--check --against` judges it, before it is written.
+  If a difference would remain, or a principal is refused, it is left as it
+  was. A running router reads its file when it starts.
+- A new file is written beside the old one and renamed over it, with the old
+  one's mode and owner. So it takes a user who may write the directory, and
+  who owns the file or is root. Other hard links, ACLs and extended
+  attributes are not carried over.
+- It writes JSON5 alone (`.json5`, `.json`).
+
+With a `link.v2` face policy the plan's table also says what each face carries
+in a day in which nothing happens, each way, in messages and bytes: the
+keep-alives, the frames, the heartbeats, and the values put again to say they
+still hold. The most its events may add stands beside the total.
 
 A principal the plan cannot place is refused by name with its reason, never
 dropped: exit 1. Regenerate on every contract revision (§11.2).

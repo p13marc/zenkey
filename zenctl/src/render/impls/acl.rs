@@ -17,7 +17,7 @@ use zenkey_fleet::report::{
     AclCheck, AclDecision, AclDirection, AclExplain, AclPermission, AclPlan, ConfigRead, FaceCheck,
     FacePlan,
 };
-use zenkey_model::link::AttachPlan;
+use zenkey_model::link::{AttachPlan, Idle, Load, Source};
 
 use crate::render::{Cell, Grid, Note, Render, Row, Table, envelope_without};
 
@@ -39,9 +39,9 @@ impl Render for AclPlan {
         )
     }
 
-    /// Seven row kinds on one stream: the three lists zenoh needs, each
-    /// face's plan and the downsampling items, plus what the plan wants said
-    /// about them.
+    /// Eight row kinds on one stream: the three lists zenoh needs, each
+    /// face's plan, its idle day (#1276) and the downsampling items, plus
+    /// what the plan wants said about them.
     fn rows(&self, out: &mut dyn FnMut(Row)) {
         for r in &self.rules {
             out(Row::of("rule", r));
@@ -54,6 +54,13 @@ impl Render for AclPlan {
         }
         for f in &self.faces {
             out(Row::of("face", f));
+        }
+        for f in &self.faces {
+            if let Some(idle) = &f.idle {
+                let mut v = crate::render::envelope_of(idle);
+                v.insert("face".into(), f.name.clone().into());
+                out(Row::tagged("idle", serde_json::Value::Object(v)));
+            }
         }
         for d in &self.downsampling {
             out(Row::of("downsampling", d));
@@ -510,6 +517,70 @@ fn attach_word(a: &AttachPlan) -> String {
     }
 }
 
+/// A face's idle day (#1276): what it carries when nothing happens.
+fn idle_table(t: &mut Table, idle: &Idle) {
+    t.line(
+        "  an idle day, no owner putting more often than it must, with zenoh's own bytes (from \
+         link.v2 §2.16; calls, and what the medium adds, are not in it):",
+    );
+    let mut g = Grid::unheaded(3);
+    let mut row = |what: String, load: &Load| {
+        g.row([
+            Cell::text(what),
+            Cell::text(format!("{} messages", load.messages)),
+            Cell::text(
+                load.bytes
+                    .map_or("bytes not known".to_owned(), |b| format!("{b} bytes")),
+            ),
+        ]);
+    };
+    for (way, d) in [("out", &idle.egress), ("in", &idle.ingress)] {
+        row(format!("    {way}, in all"), &d.total);
+        row("      keep-alives".to_owned(), &d.keep_alives);
+        let each = |s: &Source| if s.each_member { ", each member" } else { "" };
+        for s in d.frames.iter().chain(&d.heartbeats).chain(&d.refreshes) {
+            row(
+                format!("      {} of {}{}", s.resource, s.service, each(s)),
+                &s.load,
+            );
+        }
+        for s in &d.owner_heartbeats {
+            row(
+                format!(
+                    "      or, for all its heartbeats, {} of {}",
+                    s.resource, s.service
+                ),
+                &s.load,
+            );
+        }
+        for (at, busy) in [
+            ("at its declared rate", &d.events),
+            ("at the face's interval", &d.streams),
+        ] {
+            for s in busy {
+                row(
+                    format!(
+                        "      not in it: {} of {}{}, {at}",
+                        s.resource,
+                        s.service,
+                        each(s)
+                    ),
+                    &s.load,
+                );
+            }
+        }
+    }
+    t.grid(g);
+    for (way, d) in [("out", &idle.egress), ("in", &idle.ingress)] {
+        if !d.unstated.is_empty() {
+            t.line(format!(
+                "    {way}, not counted, at a pace nothing states: {}",
+                d.unstated.join(", ")
+            ));
+        }
+    }
+}
+
 /// One face of a plan (`link.v1` §2.3): who it guards against, what it
 /// downsamples, the windows it floors and the liveness that crosses. Its
 /// denies are rules above, `face:<face>:<id>`.
@@ -611,6 +682,9 @@ fn face_table(t: &mut Table, f: &FacePlan) {
             trunk.link_protocols.join(", "),
             trunk.deny.len()
         ));
+    }
+    if let Some(idle) = &f.idle {
+        idle_table(t, idle);
     }
 }
 
