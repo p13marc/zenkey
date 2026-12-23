@@ -82,4 +82,7 @@ ZENOH_RUNTIME='(tx: (worker_threads: 1), rx: (handover: tx))' zenohd …
 ```
 
 Every process with a TLS link needs it, clients included. The cost is that
-all of a process's links are read and written by one thread.
+all of a process's links are read and written by one thread. A subscriber's
+callback that blocks then stops the process's writes too: with a router and
+its clients in one process, a reliable, blocking path to a slow reader lost
+996 puts, and none on zenoh's default threads.

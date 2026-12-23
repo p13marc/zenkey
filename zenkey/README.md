@@ -407,7 +407,8 @@ branch has the fix, and no release does yet. Until one does, either:
   dependency is ignored;
 - **or run the process on one link thread**, with
   `ZENOH_RUNTIME='(tx: (worker_threads: 1), rx: (handover: tx))'` in its
-  environment. All its links are then read and written by one thread.
+  environment. All its links are then read and written by one thread, so a
+  subscriber's callback that blocks stops the process's writes too.
 
 ## Zenoh's unstable API
 

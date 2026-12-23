@@ -1212,7 +1212,8 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
 - **The TLS tests need the fork** (`tests/util/pki.rs`): `zenoh-link-tls`
   1.10.2 races a link's reader and writer on one connection (#1299,
   `docs/zk2/upstream/tls-link-reader-and-writer-race.md`), and the fork splits
-  them. `scripts/stock-test.sh` runs them with both on one thread.
+  them. `scripts/stock-test.sh` runs them with both on one thread, and them
+  alone: name a new one there.
 - **A plan in a router's own file** (#1276): `model::acl::into`
   (`acl_into_json5`) puts what the plan owns whole between the marks
   `acl::BEGIN` and `END`, which `to_json5` writes too, and sets each

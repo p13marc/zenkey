@@ -9,7 +9,7 @@
 #
 # The workspace is never edited. A copy of it under target/stock loses the
 # table and runs under `ZENKEY_STOCK_ZENOH`, which turns round what a test
-# says of the fork alone. Arguments go to nextest.
+# says of the fork alone. Arguments go to nextest: a test's name, not `-E`.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$root/target/stock
@@ -49,6 +49,15 @@ echo "zenoh $version, from crates.io"
 
 # 1.10.2 races a TLS link's read against its write, and one thread for both
 # is the way round it (docs/zk2/upstream/tls-link-reader-and-writer-race.md).
-export ZENOH_RUNTIME='(tx: (worker_threads: 1), rx: (handover: tx))'
+# For the tests that open such a link alone (`util/pki.rs`): on one thread a
+# reader that blocks holds the writers of its process, and a test that keeps
+# a router beside its clients is one process.
 export CARGO_TARGET_DIR=$work/target ZENKEY_STOCK_ZENOH=1
-exec cargo nextest run --workspace --locked --profile ci "$@"
+tls='(binary(=acl_revoked) & (test(=a_certificate_name_is_matched_between_two_routers)
+    + test(=a_revoked_routers_link_is_up_and_carries_nothing)))
+    + (binary(=link_face) & test(=s11_a_subject_naming_both_kinds))'
+run() { cargo nextest run --workspace --locked --profile ci --no-tests pass "$@"; }
+status=0
+run -E "not ($tls)" "$@" || status=$?
+ZENOH_RUNTIME='(tx: (worker_threads: 1), rx: (handover: tx))' run -E "$tls" "$@" || status=$?
+exit "$status"

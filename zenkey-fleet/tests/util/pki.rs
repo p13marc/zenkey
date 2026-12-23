@@ -1,5 +1,6 @@
 //! The certificates of the suites that run mTLS: `link.v1` scenarios §11, and
-//! routers told apart by certificate (core §11.2).
+//! routers told apart by certificate (core §11.2). `scripts/stock-test.sh`
+//! names each test that opens a `tls/` link, for the thread stock zenoh needs.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};

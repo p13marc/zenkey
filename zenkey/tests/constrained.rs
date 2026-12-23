@@ -322,9 +322,10 @@ async fn s7_a_put_from_a_south_region_and_the_key_it_carries() {
         .expect("the put crossed")
         .unwrap();
     let put = link.captured_up();
-    let whole = carries(&put, &format!("{base}/stream/level"));
-    assert_eq!(whole, stock, "{put:?}");
-    assert_eq!(carries(&put, "level"), stock, "{put:?}");
+    let whole = format!("{base}/stream/level");
+    for key_part in [whole.as_str(), "vehicle-01", "hop.v1", "stream", "level"] {
+        assert_eq!(carries(&put, key_part), stock, "{key_part}: {put:?}");
+    }
     // Step 6: a state's, under `…/state`, which the queryable declared.
     quiet().await;
     link.capture_up();
