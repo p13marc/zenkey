@@ -3,6 +3,71 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.136 — 2026-12-24: §0, every MUST cites what checks it, or says that no test can (#965)
+
+Editorial: 327 rules, as before. No rule changes, and nothing on the wire
+moves.
+
+**Why.** §0 says each MUST cites what checks it. The rule index showed four
+core MUSTs that cited nothing, and eleven SHOULDs: ten of the core's and
+observer §7.4's. Both implementations
+already ran two of the four, and no scenario stated them. The other two
+bind a contract's CI and a person: no fixture or scenario can state them.
+
+- **§11.3, the two MUSTs under `allow`,** cite `scenarios/security.md` §2.
+  The one on fan-out cites `scenarios/operations.md` §2 too, where a server
+  refuses a wildcard call (O2).
+- **`scenarios/security.md` §2,** two lines added. The reference's
+  `zenkey-fleet/tests/acl_live.rs` and zk2py already ran both.
+  - A third exception: a wildcard call over `zk2/*/tc/…` to an operation
+    that allows fan-out, from a principal never granted it. It runs on
+    every backend. Each answers a value, and no value reaches that
+    principal. The line says value, not answer: a refusal is checked
+    against the query's key (§11.2), which is in no deny, and in neither
+    run does a backend refuse.
+  - A client that presents no credentials is refused at the link.
+- **§9.8, Breaking and Review,** each carry `[F: untestable]` after their
+  sentence. §0 says what the mark means: no fixture or scenario can state
+  the rule, no test checks it, and none is owed. `spec/README.md` agrees.
+- **Two SHOULDs cite a scenario that already checked them.**
+  - §3.3, an owner states its session's zid as `meta.zid`:
+    `profiles/timing/scenarios.md` §4 and §5. `timing.v1` §2.6 cites them
+    for the same act.
+  - §8.5, a deployment denies `@stream` keys across the face unless they
+    are downsampled: `profiles/link/scenarios.md` §1.
+- **`RULES.md`:** six evidence cells moved. Rules citing none: 15 before,
+  9 after. Of the MUSTs, 4 before and none after. Its header says what
+  `[F: untestable]` means, in one sentence the generator writes.
+
+**What did not.** No rule's sentence: each tag comes after a full stop.
+How the index reads a tag did not move, and neither did `observer.md`.
+- **Breaking and Review stay MUSTs.** zk2py's F-365 proposed to state them
+  as process. That would remove two rules, and this amendment changes
+  none. It also proposed `[F: pending]`, which says a fixture is owed.
+  None is.
+- **The fan-out MUST's other way, running `deny`,** gains no scenario
+  line. The reference runs an ungranted wildcard call there, and nothing
+  executes. zk2py does not run one yet, so `security.md` §1 states none.
+- **§11.3's "only its answers are denied"** is not reworded. It states no
+  rule, and §11.2 says which answers: the values.
+
+§0 asks evidence of a MUST only, so a SHOULD that no scenario step or
+fixture checks stays uncited. Eight of the core's do:
+- §1.4, an owner canonicalizes a value before it slugs it;
+- §2.4, a contract's state and events keep `reliable` and `block`;
+- §2.4, a contract's author sets `express` only on measurement;
+- §3.2, no system is named `self.system` or `self.service`;
+- §3.3, an owner writes `meta.zid` as zenoh writes it;
+- §7.4, a generated `@stream` publisher accepts SHM buffers;
+- §7.4, a deployment sets `RLIMIT_MEMLOCK`;
+- §8.3, a domain stays within about 10–15k tokens.
+
+Two scenarios were read for these and not cited. `scenarios/budget.md` §1
+measures a path, never what a contract declares (§2.4).
+`scenarios/presence.md` §4 measures a reader's handlers, never a domain's
+size (§8.3). Observer §7.4's SHOULD stays uncited too, so the observer text
+keeps its version.
+
 ## 0.135 — 2026-12-23: §8.5, whose zenoh carries the whole key northward (#1299)
 
 Editorial: 327 rules, and nothing on the wire moves.

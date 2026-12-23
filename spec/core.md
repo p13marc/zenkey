@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.135** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.136** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -60,6 +60,8 @@ and §8.
 - `[Sc: file §n]` is a scenario under `scenarios/`: a network behaviour with
   a setup, steps and expected observations;
 - `[F: pending]` would mark a fixture still owed. None is, in this version.
+- `[F: untestable]` marks a MUST that no fixture or scenario can state, like
+  §9.8's publication rules: no test checks it, and none is owed.
 
 **Zenoh.** zk2 is specified against Zenoh **1.10.2**. Facts about Zenoh that
 the rules depend on are listed in Appendix B. Each was read in 1.10.2 and in
@@ -833,8 +835,9 @@ gate does not name.
     `[F: descriptors/ok-minimal, d002-catalog-*, d000-catalog-null]`
 - **`meta`** is informative: host, process, build, and nothing in it is
   checked. One member is used: an owner SHOULD state its session's zid
-  as `meta.zid`, as the reference does. How a tool attributes a state
-  stamp by it: [`observer.md`](observer.md) §4.4.
+  as `meta.zid`, as the reference does.
+  `[Sc: profiles/timing/scenarios.md §4, §5]` How a tool attributes a
+  state stamp by it: [`observer.md`](observer.md) §4.4.
   - **How a zid compares.** zenoh 1.10.1 writes a zid as lowercase
     hexadecimal without leading zeros, at most 32 digits (Appendix B), so a
     zid's text can be shorter than 32 digits, and another writer can spell
@@ -4391,6 +4394,7 @@ facts.
   A named key's frames are queued, not dropped, and every request
   waits behind them. The reference generator compiles a face policy into
   these denies and the downsampling rules (`zenctl acl gen --face-policy`).
+  `[Sc: profiles/link/scenarios.md §1]`
 - **Keys across the face.** A put toward a face rides the deepest key
   expression declared on that face for a prefix of its key. The rest of
   its key travels as text. No router declares a publisher's key toward
@@ -5356,7 +5360,8 @@ class is the worst over every rule and every earlier revision. A candidate
 that does not load at all is **invalid**, like the `add-pattern` case.
 Earlier revisions come from verified bundles, so they load.
 - **Breaking:** a contract's CI MUST NOT publish the revision.
-- **Review:** a human MUST accept it before publication.
+  `[F: untestable]`
+- **Review:** a human MUST accept it before publication. `[F: untestable]`
 
 The classifier MUST classify every case of `compat/` as `expect.json` says,
 including the transitive cases, where a revision compatible with its
@@ -6027,12 +6032,13 @@ The format is the generator's own. The reference reads an enrollment file
   principal never granted it; only its answers are denied. For a
   deployment under `allow`, an operation that must not run for everyone
   MUST be `fanout = "forbidden"`, which its server refuses (O2), or the
-  deployment runs `deny`.
+  deployment runs `deny`. `[Sc: security.md §2]` `[Sc: operations.md §2]`
 - **Under `allow`, an ungranted wildcard GET gets nothing back**: each
   value reply is denied by its own key.
 - **A session that matches no subject gets no policy**, so it gets
   `default_permission`, which under `allow` is everything. A deployment
   under `allow` MUST refuse unauthenticated sessions at the link.
+  `[Sc: security.md §2]`
 
 ---
 
