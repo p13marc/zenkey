@@ -9,7 +9,8 @@ Editorial: 327 rules, as before. No rule changes, and nothing on the wire
 moves.
 
 **Why.** §0 says each MUST cites what checks it. The rule index showed four
-core MUSTs that cited nothing, and eleven SHOULDs. Both implementations
+core MUSTs that cited nothing, and eleven SHOULDs: ten of the core's and
+observer §7.4's. Both implementations
 already ran two of the four, and no scenario stated them. The other two
 bind a contract's CI and a person: no fixture or scenario can state them.
 
@@ -35,10 +36,11 @@ bind a contract's CI and a person: no fixture or scenario can state them.
   - §8.5, a deployment denies `@stream` keys across the face unless they
     are downsampled: `profiles/link/scenarios.md` §1.
 - **`RULES.md`:** six evidence cells moved. Rules citing none: 15 before,
-  9 after. Of the MUSTs, 4 before and none after.
+  9 after. Of the MUSTs, 4 before and none after. Its header says what
+  `[F: untestable]` means, in one sentence the generator writes.
 
 **What did not.** No rule's sentence: each tag comes after a full stop.
-The index's convention did not move, and neither did `observer.md`.
+How the index reads a tag did not move, and neither did `observer.md`.
 - **Breaking and Review stay MUSTs.** zk2py's F-365 proposed to state them
   as process. That would remove two rules, and this amendment changes
   none. It also proposed `[F: pending]`, which says a fixture is owed.

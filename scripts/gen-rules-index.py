@@ -1061,7 +1061,8 @@ def render(rules: list, ids: list) -> str:
          "that states no rule gives it its tags. A tag that "
          "closes a list cites each rule of it that cites none. Where the text cites "
          "none, the "
-         "entry says \"none cited\". A rule's id is its row's, its section's, or the "
+         "entry says \"none cited\". `[F: untestable]` marks a MUST no test "
+         "can state (core §0). A rule's id is its row's, its section's, or the "
          "code that checks it. MAY grants a permission. It is listed beside a rule "
          "it excepts. A row's MAY is in the rule ids.")
     para(w, "**Conformance by role.** An implementation claims one class for each "

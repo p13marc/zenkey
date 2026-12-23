@@ -50,8 +50,9 @@ complement.
     answers a value, and no value reaches that principal: each is denied
     by its own key (core §11.2, §11.3).
 - Allow rules alone, under `allow`, block nothing.
-- A client that presents no credentials opens no session. The router
-  refuses it at the link (core §11.3).
+- A client that presents no credentials opens no session. The router of
+  the common setup knows its principals by user and password, and refuses
+  it at the link (core §11.3).
 
 *Spike S14: confirmed live. The wildcard call and the client with no
 credentials: the reference generator's live test
