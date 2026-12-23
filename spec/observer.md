@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Text version** | 0.40 ([`observer-CHANGELOG.md`](observer-CHANGELOG.md)) |
+| **Text version** | 0.41 ([`observer-CHANGELOG.md`](observer-CHANGELOG.md)) |
 | **Status** | draft |
 | **Written against** | core 0.108 ([`core.md`](core.md)) |
 | **Evidence** | the core's: [`conformance/`](conformance/), [`scenarios/`](scenarios/), and the profiles' under [`profiles/`](profiles/) |
@@ -1359,9 +1359,9 @@ reads. `[Sc: constrained.md §7]` `[F: scope/faces.json]`
     face. Its repair crosses beside another reader of the scope behind
     the same router, and repairs a lost `DeclareKeyExpr` (core §8.5).
 - **A tool's own timeouts** across such a face are core §8.1's: at least
-  the face's `reply_timeout_ms` for each reply it asks for. Its session
-  runs the face's `[transport]`, so that both ends run one lease
-  (`link.v2` §2.16).
+  the face's `reply_timeout_ms` for each reply it asks for. Where its own
+  link is on the face, its session runs the face's `[transport]`, so that
+  both ends run one lease (`link.v2` §2.16, §2.20).
 
 **The revision of a key.** No descriptor crosses a face, so there the
 revision a sample's owner writes under is the deployment's word (core

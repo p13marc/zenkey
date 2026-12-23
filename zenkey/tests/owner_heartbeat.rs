@@ -912,6 +912,7 @@ async fn a_descriptor_slower_than_five_seconds_is_waited_for() {
         arq: true,
         clocks_agree: false,
         transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+        link_protocols: vec!["tcp".into()],
     };
     let readers = [
         Reader::with(&rs, "alpha.v1", STATUS, |c| {

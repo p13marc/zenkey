@@ -2044,6 +2044,7 @@ async fn s13_a_conditional_re_read_and_what_a_read_waits() {
         arq: true,
         clocks_agree: false,
         transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+        link_protocols: vec!["tcp".into()],
     };
     tokio::time::sleep(Duration::from_millis(500)).await;
     p.delays(Duration::from_secs(4));

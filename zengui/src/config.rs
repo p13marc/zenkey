@@ -100,8 +100,8 @@ pub struct Cli {
 
     /// The `link.v2` face policy the owners are read across (#990 V7, with
     /// `--face`): the scope is what the face's plan lets cross, the
-    /// sessions run its `[transport]`, and the default `--timeout` is its
-    /// `reply_timeout_ms`.
+    /// sessions run its `[transport]` where their own link is on the face,
+    /// and the default `--timeout` is its `reply_timeout_ms`.
     #[arg(long, value_name = "FILE", requires_all = ["across_face", "face"])]
     pub face_policy: Option<PathBuf>,
 

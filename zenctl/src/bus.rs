@@ -100,7 +100,8 @@ impl Link {
     /// This connection across a constrained face (core §8.1, §8.5; #988
     /// L4): the default `--timeout` is the face's `reply_timeout_ms` (a
     /// `--timeout`, or a context's, still stands), and every session it
-    /// opens runs the face's `[transport]` (`link.v2` §2.16).
+    /// opens whose own link is on the face runs the face's `[transport]`
+    /// (`link.v2` §2.16, §2.20).
     pub(crate) fn across(mut self, far: zenkey_model::link::FarSide) -> Link {
         if self.chosen_timeout.is_none() {
             self.timeout = far.reply_timeout();
@@ -414,6 +415,7 @@ mod tests {
             arq: false,
             clocks_agree: false,
             transport: zenkey_model::link::Binding::Zenoh1_10_1.defaults(),
+            link_protocols: vec!["tcp".into()],
         };
         let link = |timeout: Option<u64>, stored: Option<&StoredContext>| {
             let args = SessionArgs {

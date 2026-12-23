@@ -52,7 +52,8 @@ pub struct BusSettings {
     pub transport: Transport,
     pub timeout: Duration,
     /// The face the owners sit across (`across_face`'s `policy` and `face`,
-    /// #990 V7): every session runs its `[transport]` (#988 L4).
+    /// #990 V7): a session whose own link is on it runs its
+    /// `[transport]` (#988 L4, `link.v2` §2.20).
     pub far: Option<zenkey_model::link::FarSide>,
 }
 

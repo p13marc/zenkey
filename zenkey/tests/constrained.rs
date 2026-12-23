@@ -450,6 +450,7 @@ fn far(reply_timeout_ms: u64, arq: bool) -> zenkey::model::link::FarSide {
         arq,
         clocks_agree: false,
         transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+        link_protocols: vec!["tcp".into()],
     }
 }
 

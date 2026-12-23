@@ -145,8 +145,9 @@ pub struct AcrossFaceConfig {
     #[serde(default)]
     pub contracts: Vec<PathBuf>,
     /// A `link.v2` face policy (#988 L4): with `face`, the scope is what the
-    /// face's plan lets cross, the sessions run its `[transport]`, and the
-    /// reply timeout is at least its `reply_timeout_ms`.
+    /// face's plan lets cross, the sessions run its `[transport]` where
+    /// their own link is on the face, and the reply timeout is at least its
+    /// `reply_timeout_ms`.
     pub policy: Option<PathBuf>,
     /// The face of `policy` the owners sit across.
     pub face: Option<String>,

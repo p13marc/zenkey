@@ -3412,6 +3412,7 @@ mod tests {
             arq: false,
             clocks_agree: false,
             transport: Binding::Zenoh1_10_1.defaults(),
+            link_protocols: vec!["tcp".into()],
         };
         let archive: zenkey_model::grammar::Addr = "ground/archive".parse().unwrap();
         let t = super::TargetStartup::default()

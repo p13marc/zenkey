@@ -77,6 +77,7 @@ pub async fn run(cli: HealthArgs) -> Result<()> {
         contracts,
     };
     let target = address.map_or(HealthTarget::All, HealthTarget::One);
+    super::zk2::say_wait_across(&dep, across_face.is_some(), false);
     let session = ASKING.ask(dep.session().await);
     // The line comes once the window opens (#819 TE, as zk2py round 47's
     // F-154 found of `telemetry`): the subscriptions declared and presence

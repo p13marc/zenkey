@@ -77,13 +77,19 @@ pub async fn run(cli: crate::cli::CallArgs) -> Result<()> {
     // The caller's timeout, else the contract's recommendation, else the
     // tool's default (spec §5.1, "The timeout"); across a face's policy,
     // the face's `reply_timeout_ms` a floor under the last two (core §8.1).
+    let across = cli.face.across_face;
     let timeout = match dep.chosen_timeout() {
         Some(t) => t,
         None => {
-            let t = plan
-                .operation
-                .timeout_ms
-                .map_or_else(|| dep.timeout(), std::time::Duration::from_millis);
+            let stated = plan.operation.timeout_ms;
+            let t = stated.map_or_else(|| dep.timeout(), std::time::Duration::from_millis);
+            if across && dep.far().is_none() {
+                let whose = match stated {
+                    Some(_) => "the contract's timeout_ms",
+                    None => "zenctl's default",
+                };
+                eprintln!("{}", zk2::wait_across(t, whose, true));
+            }
             dep.far().map_or(t, |f| f.at_least(t))
         }
     };
@@ -101,7 +107,16 @@ pub async fn run(cli: crate::cli::CallArgs) -> Result<()> {
     )
     .await?;
     crate::render::emit_with(&mut std::io::stdout(), &report, dep.format(), dep.color())?;
-    match report.exit_code() {
+    let code = report.exit_code();
+    // A call crosses a slow face, and is billed, whether or not its reply
+    // is still waited for (#1265).
+    if across && code == crate::exit::NO_VERDICT {
+        eprintln!(
+            "call: no reply came back across the face, and the call may still run there: read \
+             what it changes before sending it again"
+        );
+    }
+    match code {
         0 => Ok(()),
         code => std::process::exit(code),
     }

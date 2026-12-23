@@ -475,9 +475,9 @@ lease: a deployment whose routers state their own lease or
 §7.5): no descriptor crosses one, so no presence is read, and each engine
 rule's selector is narrowed to the face's scope, one selector per resource
 of the contracts in hand under each address, or with `policy` and `face`
-(a `link.v2` face policy) what the face's plan lets cross; the sessions
-then run the face's `[transport]`, and the timeout is at least its
-`reply_timeout_ms`.
+(a `link.v2` face policy) what the face's plan lets cross; the timeout is
+then at least the face's `reply_timeout_ms`, and the sessions run its
+`[transport]` where their own link is on the face (`link.v2` §2.20).
 
 ```json5
 across_face: {

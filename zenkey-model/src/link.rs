@@ -2070,6 +2070,7 @@ impl FacePolicy {
             arq,
             clocks_agree: f.clocks_agree,
             transport,
+            link_protocols: f.link_protocols.clone(),
         })
     }
 }
@@ -2100,9 +2101,22 @@ pub struct FarSide {
     pub clocks_agree: bool,
     /// The router's `[transport]`, which both ends run (v2 §2.16).
     pub transport: Transport,
+    /// The face's `select.link_protocols`: what tells a session whose own
+    /// link is on the face from one behind it ([`FarSide::rides`]).
+    pub link_protocols: Vec<String>,
 }
 
 impl FarSide {
+    /// Whether a link to `endpoint` (a zenoh endpoint, `<protocol>/…`) is
+    /// one the face selects (v2 §2.20, "Its session"). A tool on the far
+    /// side is most often a client of the far router, on a link of its own:
+    /// the face's transport is not that link's.
+    #[must_use]
+    pub fn rides(&self, endpoint: &str) -> bool {
+        let protocol = endpoint.split('/').next().unwrap_or_default();
+        self.link_protocols.iter().any(|p| p == protocol)
+    }
+
     /// How long a caller across the face waits at least (core §8.1).
     #[must_use]
     pub fn reply_timeout(&self) -> std::time::Duration {
@@ -2135,10 +2149,10 @@ impl FarSide {
         self.clocks_agree
     }
 
-    /// The configuration a session across the face runs (v2 §2.16, §2.18):
-    /// each `[transport]` key at zenoh's key, in zenoh's units, as the far
-    /// end's block writes it: a client of the near router is the gateway
-    /// client's session.
+    /// The configuration a session whose own link is on the face runs
+    /// (v2 §2.16, §2.18, §2.20): each `[transport]` key at zenoh's key, in
+    /// zenoh's units, as the far end's block writes it: a client of the near
+    /// router is the gateway client's session.
     #[must_use]
     pub fn session_keys(&self) -> Vec<(TransportKey, Value)> {
         TransportKey::ALL
