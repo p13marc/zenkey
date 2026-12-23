@@ -91,9 +91,13 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   the rule its tags when it has none of its own, as the header now
   says; S7's MUST to accept another run shows §4.3's MAY for a profile's
   stricter order after it (0.69, F-394), and a bracket may also give a
-  verb the sentence omits. 182 rules, 18 citing none, 7 of
-  them MUSTs (#965's; S7's two consumer MUSTs cite `state.md` §7 and
-  `seed/inband.json` since 0.73). The glossary holds 56 terms ("Stamp"
+  verb the sentence omits. 327 rules at core 0.136, 9 citing none, each a
+  SHOULD, 8 of the core's and observer §7.4's (#965: §0 asks evidence of a
+  MUST only, so a SHOULD is cited only where a scenario step or a fixture
+  already checks it; §11.3's two MUSTs under `allow` cite `security.md`
+  §2, and §9.8's Breaking and Review carry `[F: untestable]`, §0's mark
+  for a MUST no fixture or scenario can state, which owes no test). The
+  glossary holds 66 terms ("Stamp"
   gave way to "Run", "Seq", "In-band stamp" and "Zenoh timestamp"). Core 0.68 and observer
   text 0.10 (#926 part 3, zk2py round 90's F-379 to F-392) changed five
   rules: a late joiner keeps the newer by the owner's stamp, but across

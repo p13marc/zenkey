@@ -129,7 +129,7 @@ The owner, consumer and caller sections each point to them.
 | [§3.3](core.md#33-the-descriptor-record) | The owner's descriptor MUST NOT raise it [a template's bound]. | `[F: descriptors/d007-*]` |
 | [§3.3](core.md#33-the-descriptor-record) | An owner MUST state its run there, and MUST put its descriptor again when the run changes, before it writes under the new run. | `[F: descriptors/ok-run, d002-run-*]` `[Sc: state.md §1, §7]` |
 | [§3.3](core.md#33-the-descriptor-record) | An owner given a catalog MUST state its id there. | `[F: descriptors/ok-catalog, d002-catalog-*]` `[Sc: presence.md §2]` |
-| [§3.3](core.md#33-the-descriptor-record) | One member is used: an owner SHOULD state its session's zid as `meta.zid`, as the reference does. | none cited |
+| [§3.3](core.md#33-the-descriptor-record) | One member is used: an owner SHOULD state its session's zid as `meta.zid`, as the reference does. | `[Sc: profiles/timing/scenarios.md §4, §5]` |
 | [§3.3](core.md#33-the-descriptor-record) | An owner SHOULD write `meta.zid` as zenoh writes it. | none cited |
 | [§3.3](core.md#33-the-descriptor-record) | An owner's descriptor SHOULD stay within 1 KB. *Except:* So an owner MAY exceed 1 KB while the rest of its descriptor is within 512 B. | `[Sc: constrained.md §5]` |
 | [§3.3](core.md#33-the-descriptor-record) | **Size.** … At the constrained level (§12), it [an owner's descriptor] MUST fit one fragment. | `[Sc: constrained.md §5]` |
@@ -494,7 +494,7 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 |---|---|---|
 | [§8.5](core.md#85-constrained-faces) | **A deployment SHOULD attach the far side in one of two shapes, with a `@zk` deny on the face** (U23, §13): (2 items) | `[Sc: constrained.md §6]` `[Sc: constrained.md §1]` |
 | [§8.5](core.md#85-constrained-faces) | **A deployment's batch SHOULD take at most a third of the lease to cross the face.** | `[Sc: constrained.md §4]` |
-| [§8.5](core.md#85-constrained-faces) | **A deployment SHOULD deny `@stream` keys across the face** unless `link.v1` downsamples them: an `@stream` resource whose contract exposes it, one rule per concrete key ([`link.v1`](profiles/link/v1.md) §2.7, §2.8). | none cited |
+| [§8.5](core.md#85-constrained-faces) | **A deployment SHOULD deny `@stream` keys across the face** unless `link.v1` downsamples them: an `@stream` resource whose contract exposes it, one rule per concrete key ([`link.v1`](profiles/link/v1.md) §2.7, §2.8). | `[Sc: profiles/link/scenarios.md §1]` |
 | [§8.5](core.md#85-constrained-faces) | **A far router in a south region needs declarations sent toward it.** … So a deployment MUST grant the far side's principal `declare_queryable` on egress over every queryable its side may query, as the owner declares it. | `[Sc: link.v1 scenarios §2]` |
 
 ### [core §8.6 The deployment catalog](core.md#86-the-deployment-catalog)
@@ -513,8 +513,8 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 
 | Rule | Sentence | Evidence |
 |---|---|---|
-| [§11.3](core.md#113-facts-a-deployment-designs-around) | **Under `allow`, a wildcard call is in no deny.** … For a deployment under `allow`, an operation that must not run for everyone MUST be `fanout = "forbidden"`, which its server refuses (O2), or the deployment runs `deny`. | none cited |
-| [§11.3](core.md#113-facts-a-deployment-designs-around) | A deployment under `allow` MUST refuse unauthenticated sessions at the link. | none cited |
+| [§11.3](core.md#113-facts-a-deployment-designs-around) | **Under `allow`, a wildcard call is in no deny.** … For a deployment under `allow`, an operation that must not run for everyone MUST be `fanout = "forbidden"`, which its server refuses (O2), or the deployment runs `deny`. | `[Sc: security.md §2]` `[Sc: operations.md §2]` |
+| [§11.3](core.md#113-facts-a-deployment-designs-around) | A deployment under `allow` MUST refuse unauthenticated sessions at the link. | `[Sc: security.md §2]` |
 
 ## Observer: the tool role, and a reader
 
@@ -973,8 +973,8 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 
 | Rule | Sentence | Evidence |
 |---|---|---|
-| [§9.8](core.md#98-compatibility) | **Breaking:** a contract's CI MUST NOT publish the revision. | none cited |
-| [§9.8](core.md#98-compatibility) | **Review:** a human MUST accept it before publication. | none cited |
+| [§9.8](core.md#98-compatibility) | **Breaking:** a contract's CI MUST NOT publish the revision. | `[F: untestable]` |
+| [§9.8](core.md#98-compatibility) | **Review:** a human MUST accept it before publication. | `[F: untestable]` |
 | [§9.8](core.md#98-compatibility) | The classifier MUST classify every case of `compat/` as `expect.json` says, including the transitive cases, where a revision compatible with its predecessor breaks against an earlier one. | `[F: compat/]` |
 
 ### [core §10 Extension points for profiles](core.md#10-extension-points-for-profiles)

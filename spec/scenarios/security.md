@@ -40,14 +40,23 @@ generator's plans (`acl.rs`, `tests/fixtures/acl/`).*
 complement.
 
 **Expected.**
-- Every unauthorized action is blocked, with two exceptions:
+- Every unauthorized action is blocked, with three exceptions:
   - a put on a wildcard key, which R6 discards at the consumer;
   - where the generator leaves a principal's own keys out of its
     complement (core §11.2), that principal's reads and deliveries
-    of its own services' keys.
+    of its own services' keys;
+  - a wildcard call over `zk2/*/tc/…` to an operation that allows fan-out,
+    from a principal never granted it. It runs on every backend. Each
+    answers a value, and no value reaches that principal: each is denied
+    by its own key (core §11.2, §11.3).
 - Allow rules alone, under `allow`, block nothing.
+- A client that presents no credentials opens no session. The router
+  refuses it at the link (core §11.3).
 
-*Spike S14: confirmed live.*
+*Spike S14: confirmed live. The wildcard call and the client with no
+credentials: the reference generator's live test
+(`zenkey-fleet/tests/acl_live.rs`). zk2py runs both too, on its own
+generator's block.*
 
 **Generator check.** Remove a consumer's wildcard selector from the
 provider's egress grant: the fan-in GET gets 0 replies. Restore it, and
