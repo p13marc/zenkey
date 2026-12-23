@@ -426,7 +426,9 @@ pub struct AclRule {
     pub grant: AclGrantKind,
     /// The service, archive or tool whose grant it is (`<system>/<service>`,
     /// or `tool.<name>`), or the principal whose complement it denies.
-    /// Absent on a rule every principal shares.
+    /// Absent on a rule every principal shares, and on a deny of a face
+    /// with several far principals, which stands in the policy of each
+    /// (`link.v2` §2.5): its id names the face.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holder: Option<String>,
     /// The spec fact it exists for.
@@ -1015,8 +1017,8 @@ pub struct FaceCatalog {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FaceBlock {
     pub face: String,
-    /// The far principal, as the policy names it.
-    pub far: String,
+    /// The far principal, or each of several, as the policy names them.
+    pub far: zenkey_model::link::Far,
     /// The block's subjects that can match a session of the far principal
     /// on the face (`link.v1` §2.4): bound by an identity it holds, or by
     /// no identity and a link protocol of the face's. Their policies' denies

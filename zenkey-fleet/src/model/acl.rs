@@ -1671,53 +1671,73 @@ pub fn plan_acl(
         }
     }
 
-    // Each face's far principal must be placed: its policy is where the
-    // face lives (link.v1 §2.4). A face names it by user name or CN (§2.1),
+    // Each of a face's far principals must be placed: its policy is where
+    // the face lives (link.v1 §2.4), and a face with several puts its
+    // denies in each one's (link.v2 §2.5). A face names it by user name or CN (§2.1),
     // never by the enrollment's id, since §2.15 reads the block's names.
     // Subject id → the faces it is the far side of. A subject far of two or
     // more faces gets every one of their plans' denies in its one policy,
     // and so carries them all on each face: no zenoh rule is limited to a
     // link protocol (§2.4, 0.7, F-125; the linter's `far_of_two_faces`).
     let mut far_of: BTreeMap<String, Vec<&FacePlan>> = BTreeMap::new();
-    for face in &faces {
+    for (face, principal) in faces
+        .iter()
+        .flat_map(|f| f.far.principals().iter().map(move |p| (f, p)))
+    {
+        let far = principal.name.as_str();
         let found = placed.iter().find(|pl| {
-            pl.subject.usernames.contains(&face.far)
-                || pl.subject.cert_common_names.contains(&face.far)
+            pl.subject.usernames.iter().any(|u| u == far)
+                || pl.subject.cert_common_names.iter().any(|c| c == far)
         });
-        match found {
-            Some(pl) => far_of.entry(pl.subject.id.clone()).or_default().push(face),
-            None => {
-                let far = Some(face.far.as_str());
-                let enrolled = enrollment
+        let Some(pl) = found else {
+            let enrolled = enrollment
+                .principal
+                .iter()
+                .enumerate()
+                .find(|(_, p)| nonempty(&p.user) == Some(far) || nonempty(&p.cn) == Some(far));
+            let why = match enrolled {
+                Some((i, p)) => {
+                    let name = principal_name(i, p);
+                    refusals.iter().find(|r| r.principal == name).map_or_else(
+                        || "the enrollment has no such principal".to_owned(),
+                        |r| format!("it was refused: {}", r.reason),
+                    )
+                }
+                None if enrollment
                     .principal
                     .iter()
-                    .enumerate()
-                    .find(|(_, p)| nonempty(&p.user) == far || nonempty(&p.cn) == far);
-                let why = match enrolled {
-                    Some((i, p)) => {
-                        let name = principal_name(i, p);
-                        refusals.iter().find(|r| r.principal == name).map_or_else(
-                            || "the enrollment has no such principal".to_owned(),
-                            |r| format!("it was refused: {}", r.reason),
-                        )
-                    }
-                    None if enrollment.principal.iter().any(|p| nonempty(&p.id) == far) => {
-                        "that is a principal's id, and link.v1 §2.1 names a far principal by its \
-                         user name or CN"
-                            .to_owned()
-                    }
-                    None => "the enrollment has no such principal".to_owned(),
-                };
-                return Err(Error::unaskable(
-                    "--face-policy",
-                    format!(
-                        "face {:?}: its far principal {:?} cannot be placed: {why} (link.v1 \
-                         §2.4: the face's denies go into its policy)",
-                        face.name, face.far
-                    ),
-                ));
-            }
+                    .any(|p| nonempty(&p.id) == Some(far)) =>
+                {
+                    "that is a principal's id, and link.v1 §2.1 names a far principal by its \
+                     user name or CN"
+                        .to_owned()
+                }
+                None => "the enrollment has no such principal".to_owned(),
+            };
+            return Err(Error::unaskable(
+                "--face-policy",
+                format!(
+                    "face {:?}: its far principal {far:?} cannot be placed: {why} (link.v1 \
+                     §2.4: the face's denies go into its policy)",
+                    face.name
+                ),
+            ));
+        };
+        // Each entry of a face's `far` says whose its owners are, and the
+        // enrollment is what the denies between them are made of (link.v2
+        // §2.5, 0.46).
+        if let Some(owner) = principal.owners.iter().find(|o| !pl.holders.contains(o)) {
+            return Err(Error::unaskable(
+                "--face-policy",
+                format!(
+                    "face {:?}: its `far` lists {owner} as {far:?}'s, and the enrollment does \
+                     not list it among that principal's services, so its writes would be \
+                     denied and another principal's not (link.v2 §2.5)",
+                    face.name
+                ),
+            ));
         }
+        far_of.entry(pl.subject.id.clone()).or_default().push(face);
     }
     // Every other principal kept off each face (link.v1 §2.4, 0.3): zenoh
     // ties no credential to a link, so a subject bound by a user name or a
@@ -1798,7 +1818,9 @@ pub fn plan_acl(
         let mut ids = Vec::new();
         for face in far_of.get(id).into_iter().flatten() {
             for d in &face.deny {
-                ids.push(rules.push(face_rule(&ns, face, d, id)));
+                // One rule, in the policy of each of the face's principals.
+                let holder = face.far.sole().map(|_| id);
+                ids.push(rules.push(face_rule(&ns, face, d, holder)));
             }
         }
         ids
@@ -2218,7 +2240,7 @@ pub fn plan_acl(
             .deny
             .iter()
             .map(|d| {
-                let mut r = face_rule(&ns, face, d, TRUNK);
+                let mut r = face_rule(&ns, face, d, Some(TRUNK));
                 r.id = format!("{TRUNK}:{}", d.id);
                 r.cite = CITE_TRUNK.to_owned();
                 rules.push(r)
@@ -2486,7 +2508,7 @@ fn plan_faces(
 /// (`link.v1` §2.4): its id prefixed with the face's, its key expressions
 /// under the namespace except the admin space's, which has none (§0), and
 /// the deployment's own (`link.v2` §2.24).
-fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: &str) -> AclRule {
+fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: Option<&str>) -> AclRule {
     let (grant, cite) = match d.id.as_str() {
         "zk" if face_is_device(face) => (AclGrantKind::FacePresence, CITE_FACE_CARVE),
         "zk" if d.key_exprs.iter().any(|k| k == link::ZK_DENY_V2) => {
@@ -2533,7 +2555,7 @@ fn face_rule(ns: &str, face: &FacePlan, d: &link::Deny, holder: &str) -> AclRule
             })
             .collect(),
         grant,
-        holder: Some(holder.to_owned()),
+        holder: holder.map(str::to_owned),
         cite: cite.to_owned(),
     }
 }
@@ -2811,6 +2833,12 @@ pub fn link_says(code: link::Code) -> &'static str {
             "the trunk selects a link protocol a face selects: a session over it would be \
              held to the trunk's policy and the face's. Run the trunk over a link protocol no \
              face selects (link.v2 §2.23)"
+        }
+        C::FarShared => {
+            "the face has several far principals, and no session over it can be told for this \
+             one: a user name where the near router opens the links, or a CN over a link \
+             protocol that carries no certificate. Such a session gets the denies of all of \
+             them, and may write none's keys (link.v2 §2.5)"
         }
         C::LocalInZk2 => {
             "a key of the face's `local` that can be zk2's, under the namespace too: what \
@@ -3609,7 +3637,7 @@ fn far_user(plan: &AclPlan) -> Option<String> {
         .faces
         .iter()
         .filter(|f| !face_is_device(f))
-        .map(|f| f.far.as_str());
+        .flat_map(|f| f.far.names());
     let far = fars.next()?;
     if fars.any(|f| f != far) {
         return None;
@@ -4403,9 +4431,13 @@ pub fn check_acl(plan: &AclPlan, config: &RouterConfig, against: &str) -> AclChe
 /// cannot rule out, so its denies are checked too. On the face such a
 /// subject is `near_subject_on_face` besides, and it gives the far
 /// principal no policy (`link::check_subjects`).
-fn matches_far(s: &crate::report::AclSubjectDoc, far: &str, link_protocols: &[String]) -> bool {
+fn matches_far(
+    s: &crate::report::AclSubjectDoc,
+    far: &link::Far,
+    link_protocols: &[String],
+) -> bool {
     let named = |v: &Option<Vec<String>>| v.as_ref().is_some_and(|v| !v.is_empty());
-    let has = |v: &Option<Vec<String>>| v.as_ref().is_some_and(|v| v.iter().any(|x| x == far));
+    let has = |v: &Option<Vec<String>>| v.as_ref().is_some_and(|v| v.iter().any(|x| far.holds(x)));
     let on_face = match &s.link_protocols {
         Some(p) if !p.is_empty() => p.iter().any(|x| link_protocols.contains(x)),
         _ => true,
@@ -6132,7 +6164,7 @@ type = { raw = "text/plain" }
             }
             for s in &plan.subjects {
                 let x = explain_acl(&plan, &s.id, router, AclMessage::DeclareQueryable).unwrap();
-                if plan.faces.iter().any(|f| f.far == s.id) {
+                if plan.faces.iter().any(|f| f.far.holds(&s.id)) {
                     // Across a face, the admin plane is denied outright
                     // (link.v1 §2.6), never namespaced.
                     assert_eq!(x.ingress.decision, AclDecision::Denied, "{}", s.id);
@@ -7567,6 +7599,7 @@ link_bps     = 2400
             link::Code::TrunkOnFace,
             link::Code::TrunkUnderDeny,
             link::Code::LocalInZk2,
+            link::Code::FarShared,
         ] {
             assert_ne!(link_says(code), linter, "{code}");
         }

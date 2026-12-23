@@ -198,7 +198,13 @@ def parse_policy(text: str) -> tuple[Policy | None, list[dict[str, Any]]]:
     return Policy(system, list(services), sorted(faces, key=lambda f: _bytes(f.name)), out), out
 
 
-def far_of_two_faces(faces: Any) -> list[dict[str, Any]]:
+def fars(face: Any) -> list[str]:
+    """A face's far principals: the one a string names, or each of link.v2's
+    several (its §2.1, 0.46), whose ``far`` is a list of names here."""
+    return [face.far] if type(face.far) is str else list(face.far)
+
+
+def far_of_two_faces(faces: Any, entries: Any = None) -> list[dict[str, Any]]:
     """§2.1 (0.7, F-125): "Two or more faces of the policy name the same
     far … One finding per such name, with no face; at is the name". It
     "reads every face whose far is a non-empty string, whatever else the
@@ -209,8 +215,11 @@ def far_of_two_faces(faces: Any) -> list[dict[str, Any]]:
     count: dict[str, int] = {}
     for body in faces.values():
         far = body.get("far") if type(body) is dict else None
-        if type(far) is str and far:
-            count[far] = count.get(far, 0) + 1
+        # link.v2 §2.1 (0.46): "far_of_two_faces reads each entry's
+        # principal." A link.v1 policy's array is no far of any face.
+        for name in [far] if type(far) is str else entries(far) if entries is not None else []:
+            if name:
+                count[name] = count.get(name, 0) + 1
     return [finding("far_of_two_faces", None, far, "warning") for far, n in count.items() if n >= 2]
 
 
@@ -1295,7 +1304,8 @@ def far_policies(face: Face, subjects: list[dict[str, Any]], policies: list[dict
     """§2.15 (0.4): "The far principal's policies are those that list one
     of its subjects on the face"."""
     listing = _listing(subjects, policies)
-    return {i for s in subjects if on_face(s, face) and far_principals(s, face.far) for i in listing[str(s.get("id"))]}
+    return {i for s in subjects if on_face(s, face) and any(far_principals(s, p) for p in fars(face))
+            for i in listing[str(s.get("id"))]}
 
 
 def check_subjects(face: Face, subjects: list[dict[str, Any]], policies: list[dict[str, Any]],
@@ -1320,7 +1330,7 @@ def check_subjects(face: Face, subjects: list[dict[str, Any]], policies: list[di
         if not on_face(s, face):
             continue
         if _user_names(s):
-            if not far_principals(s, face.far):
+            if not any(far_principals(s, p) for p in fars(face)):
                 out.append(finding("near_subject_on_face", face.name, sid))
             continue
         lps = _names(s, "link_protocols")
@@ -1373,8 +1383,9 @@ def named_kinds(policy: Policy, subjects: list[dict[str, Any]]) -> list[tuple[st
                     out.append((n, kind))
     named = {n for n, _ in out}
     for f in policy.faces:
-        if f.far not in named and (f.far, UNTOLD) not in out:
-            out.append((f.far, UNTOLD))
+        for far in fars(f):
+            if far not in named and (far, UNTOLD) not in out:
+                out.append((far, UNTOLD))
     return out
 
 
@@ -1390,7 +1401,7 @@ def narrowed_too_far(policy: Policy, subjects: list[dict[str, Any]], default_per
     for name, kind in named_kinds(policy, subjects):
         if any(f["at"] == name for f in out):
             continue
-        off = {lp for f in policy.faces if f.far != name for lp in f.link_protocols}
+        off = {lp for f in policy.faces if name not in fars(f) for lp in f.link_protocols}
         for lp in LINK_PROTOCOL_ORDER:
             if lp in off:
                 continue
@@ -1417,7 +1428,7 @@ def subject_denies(block: dict[str, Any], face: Face) -> dict[str, list[dict[str
         if not on_face(s, face):
             continue
         names = _user_names(s)
-        if names and face.far not in names:
+        if names and not set(fars(face)) & set(names):
             continue
         if not names and (_names(s, "interfaces") or _names(s, "zids")):
             continue

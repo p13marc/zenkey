@@ -964,6 +964,16 @@ reads, every refusal; every accepted read writes back).
   that leave, `calls_out` on `egress`; `calls_named` reads its entries over
   every interface `Deployment` holds, so a caller must give it the far
   side's (`zenkey-fleet`'s `plan_faces` adds those an entry names).
+- **A face's far principals** (#1282; `link.v2` 0.46 §2.5). `link::Far` is
+  one name or several, never none; `far_list` reads an array `far` against
+  `attach` and spreads its entries into what the face would state
+  (`regions`, `owners`, `devices`), so every rule after it reads one face.
+  Whoever asks "is P this face's" uses `Far::holds`. The generator puts
+  each deny, one rule, in each one's policy, and under `allow` lists the
+  face's subject in each: any allow wins across subjects, so that subject
+  must carry every one's denies. `far_shared` reads `Deployment::users`.
+  `v2/lints.json` 163–171, `v2/plan.json` 94–98, and
+  `link_face.rs::v2_s10_two_far_principals_on_one_face`.
 - **A face's local keys** (#1275; `link.v2` 0.44 §2.24). `link::Local`,
   read by `parse_local`, is the deployment's own keys: `plan_face` pushes
   the deny `LOCAL` after `admin` and fills `FacePlan::limits`, an item of

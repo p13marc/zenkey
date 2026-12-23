@@ -2413,7 +2413,7 @@ fn link_v2_plan() {
                             let n = n.as_str().expect("a principal");
                             narrowed.insert(
                                 n.to_owned(),
-                                json!(link::narrowed(&policy, |f| policy.faces[f].far == n)),
+                                json!(link::narrowed(&policy, |f| policy.faces[f].far.holds(n))),
                             );
                         }
                         got["narrowed"] = Value::Object(narrowed);

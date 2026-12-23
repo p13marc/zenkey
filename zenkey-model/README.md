@@ -171,6 +171,12 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 - **`adv` by its widest spelling** (`link.v2` 0.43 §2.6): a link.v2 face's
   `adv` deny is `link::ADV_DENY_V2`, `**/@adv/**`. `link.v1`'s keeps
   `ADV_DENY`.
+- **A face may have several far principals** (`link.v2` 0.46 §2.5).
+  **Breaking:** `link::Face::far` and `link::FacePlan::far` are a
+  `link::Far`, one name or several, each with the owners its entry lists.
+  `Far::names`, `Far::holds` and `Far::sole` read it; it prints as the
+  names, and serializes as a string where there is one. `Code::FarShared`
+  warns of a principal no session over the face can be told by.
 - **A face states the deployment's own keys** (`link.v2` 0.44 §2.24).
   `link::Face::local` is a `Local`: key expressions denied both ways, and
   concrete keys slowed toward the far side. The plan carries one deny,

@@ -373,3 +373,35 @@ interval_s = 60 }] }`. The control is the policy without it.
    receives no `camera/pan` and 10 `site/ack`. No byte of `camera/front`
    crosses the face.
 4. Each side receives all 10 of each.
+
+## §10 One face, two far principals (§2.5, §2.15)
+
+**Setup.** N is a ground's router with no service of its own. Two
+vehicles' radios, `lab/radio-a` and `lab/radio-b`, attach to its one face
+as devices. L is a tool on the near side, `local`, granted `radio.v1` of
+both and its call `reset`. The face's `far` lists two principals,
+`radio-a` and `radio-b`, each with its own device, and the enrollment
+gives each its own service. The control gives both devices to one
+principal, `ground`.
+
+**Steps,** under `deny`, and again under `allow`.
+1. The generator compiles both policies. A tool checks the block of the
+   first against it.
+2. N runs the block. A and B attach over the face as their principals.
+   Each puts its own radio's `state/oper`, and B answers its own `reset`.
+3. B puts `radio-a`'s `state/oper` 5 times, and answers `radio-a`'s
+   `reset`, which L then calls.
+4. A session with `local`'s credentials attaches over the face, and puts
+   each radio's `state/oper` once.
+5. An entry of `far` lists a device the enrollment gives no one.
+
+**Expected.**
+1. The policy of each of the two holds every deny of the face, and under
+   `allow` lists the face's own subject. The check has no finding.
+2. L receives both, and its call of `radio-b` is answered.
+3. L receives none of the 5, and its call draws no reply. In the control
+   it receives all 5, and B's reply.
+4. L receives neither. In the control under `allow` it receives both, as
+   from any session over that face.
+5. The generator refuses the policy, and names the device and the
+   principal.
