@@ -1107,7 +1107,8 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `serving` and `owner_revision_held`. Test owners that hand-write a JSON
   descriptor state `application/json` (`owner_heartbeat.rs`).
 
-  C5b2 (#980): every runtime descriptor reader goes through `presence::Held`.
+  C5b2 (#980): every runtime descriptor reader goes through `presence::Held`,
+  the profiles' readers aside (`Scope::owners`, #1322, below).
   `presence::heard(sample, held)` reads a descriptor put by its form, here
   and now (no retrieval, a callback cannot wait), and `Found::zid` its
   `meta.zid`: `timing`'s subscriber and `read_descriptors` (whose GET reads
@@ -1283,11 +1284,23 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   (none across a face: `Seen::AcrossFace`), one read a provider with the
   pages by owner, and the revisions a descriptor names, held, embedded or
   retrieved once. A read answers one question and keeps nothing but those
-  bundles. `Revision::of` refuses a contract the `config.v2` lint finds
-  fault with; `Client` over a `crate::Client` keeps that one's settings,
-  and writes a request without its CH, which `Client::call` adds. Tests:
+  bundles. A compact descriptor's revisions are among them (#1322):
+  `Scope::owners` takes each instance's reply (`presence::descriptor_reply`),
+  has what all of them name (`Served::names`) through `Scope::revisions`,
+  once and only where one names any, then reads each with the revisions it
+  names (`Served::read`), in a task as it is asked for, so one whose task
+  panicked is not read. It reads through no `Held`: a retrieving one's
+  retrievals last one read. A revision that cannot be had is not kept, and
+  the next read asks again. `Revision::of` refuses a contract the
+  `config.v2` lint finds fault with; `Client` over a `crate::Client` keeps
+  that one's settings, and writes a request without its CH, which
+  `Client::call` adds. Tests:
   `a_reader_names_what_fires` and
   `a_reader_across_a_face_takes_the_deployments_word`
   (`profile_alarms_v2.rs`), `a_reader_reads_why_in_words`
   (`profile_health_v2.rs`), `a_client_changes_and_reads_a_configuration`
-  (`profile_config_v2.rs`).
+  (`profile_config_v2.rs`), and `compact_descriptor.rs`'s
+  `a_reader_retrieves_a_revision_a_compact_descriptor_names_once`,
+  `a_reader_retrieves_once_a_revision_two_instances_name` and
+  `a_reader_finds_at_its_third_step_the_revision_its_first_kept`, which
+  count a holder's GETs.

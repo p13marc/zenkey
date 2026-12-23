@@ -1,9 +1,10 @@
 //! Core §3.3's compact descriptor, read beside the JSON one (#980's C5b):
 //! the runtime's readers, `presence::serving` through a consumer,
 //! `answer::owner_revision_held` and the retrieval of a revision a compact
-//! descriptor names (§8.4). Each owner is `common::compact_owner`'s, a raw
-//! session, so both forms answer one descriptor; the runtime's own writer
-//! (C5c) is `constrained.rs`' §10 step 7.
+//! descriptor names (§8.4), which a profile's reader makes once and keeps
+//! (#1322). Each owner is `common::compact_owner`'s, a raw session, so both
+//! forms answer one descriptor; the runtime's own writer (C5c) is
+//! `constrained.rs`' §10 step 7.
 //!
 //! A reader tells the forms apart by the reply's `Encoding` alone, reads a
 //! compact one through the catalogs it holds, and without one reads none
@@ -13,6 +14,7 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::compact_owner::{self, RUN};
 use common::{T, client, contract, eventually, router};
@@ -25,6 +27,7 @@ use zenkey::model::descriptor::Form;
 use zenkey::model::grammar::{Addr, InstanceId};
 use zenkey::model::wire::Run;
 use zenkey::presence::{self, Found, Held};
+use zenoh::bytes::Encoding;
 
 const JSON: &str = "lab/json";
 const COMPACT: &str = "lab/compact";
@@ -159,6 +162,255 @@ async fn a_revision_the_reader_lacks_is_retrieved_first() {
         Found::Descriptor(d, _) => assert_eq!(d.interfaces[1].iface, "ping.v1"),
         other => panic!("read once ping.v1 is retrieved: {other:?}"),
     }
+}
+
+/// A queryable answering `bytes` under `encoding` on `key`, with the count
+/// of the GETs that reached it.
+async fn counting(
+    s: &zenoh::Session,
+    key: zenoh::key_expr::OwnedKeyExpr,
+    bytes: Arc<[u8]>,
+    encoding: Encoding,
+) -> (zenoh::query::Queryable<()>, Arc<AtomicUsize>) {
+    use zenoh::Wait;
+    let asked = Arc::new(AtomicUsize::new(0));
+    let (reply, counted) = (key.clone(), Arc::clone(&asked));
+    let answering = s
+        .declare_queryable(key)
+        .complete(true)
+        .callback(move |q| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            let _ = q
+                .reply(reply.clone(), bytes.to_vec())
+                .encoding(encoding.clone())
+                .wait();
+        })
+        .await
+        .expect("a queryable");
+    (answering, asked)
+}
+
+/// A holder of `revision`'s bundle on its contract key (core §8.4), with
+/// the count of the GETs that reached it.
+async fn counting_holder(
+    s: &zenoh::Session,
+    revision: &Contract,
+) -> (zenoh::query::Queryable<()>, Arc<AtomicUsize>) {
+    let imp = zenkey::Implementation::new(revision.clone());
+    let key = zenkey::model::grammar::contract_key(imp.iface(), imp.fingerprint().hex())
+        .expect("a contract key")
+        .into_keyexpr();
+    let bundle = Arc::clone(imp.bundle_bytes());
+    counting(s, key, bundle, Encoding::APPLICATION_JSON).await
+}
+
+/// `lab/compact`'s `instance`, its compact descriptor naming `revisions`
+/// through `catalog` as `owners`' does: its instance token and its
+/// descriptor's queryable, to hold, with the count of the descriptor GETs
+/// that reached it.
+async fn counted_instance(
+    s: &zenoh::Session,
+    instance: &str,
+    catalog: &Catalog,
+    revisions: &[&Contract],
+) -> (
+    (
+        zenoh::liveliness::LivelinessToken,
+        zenoh::query::Queryable<()>,
+    ),
+    Arc<AtomicUsize>,
+) {
+    let d = compact_owner::descriptor(COMPACT, instance, catalog, revisions, false, &["imu"], None);
+    let bytes = compact_owner::compact(&d, catalog, revisions);
+    let id: InstanceId = instance.parse().expect("an instance id");
+    let key = zenkey::model::grammar::instance_key(&addr(COMPACT), &id)
+        .expect("an instance key")
+        .into_keyexpr();
+    let token = s
+        .liveliness()
+        .declare_token(key.clone())
+        .await
+        .expect("an instance token");
+    let (descriptor, asked) = counting(s, key, bytes.into(), Encoding::ZENOH_BYTES).await;
+    ((token, descriptor), asked)
+}
+
+/// Waits until `tool` retrieves `revision` from a holder.
+async fn retrievable(tool: &zenoh::Session, revision: &Contract) {
+    let fp = Fingerprint::of(revision);
+    eventually("the revision's holder answers", || async {
+        matches!(
+            zenkey::retrieval::fetch_bundle(tool, &revision.iface, &fp, T).await,
+            Ok(zenkey::retrieval::Retrieved::Bundle(..))
+        )
+    })
+    .await;
+}
+
+/// Waits until `tool` sees the token of each of `lab/compact`'s `instances`
+/// and each one's descriptor answers. The descriptors are read holding
+/// both revisions, so no holder is asked.
+async fn described(
+    tool: &zenoh::Session,
+    catalog: &Catalog,
+    nav: &Contract,
+    ping: &Contract,
+    instances: &[&str],
+) {
+    let held = Held::new(
+        Arc::new(vec![catalog.clone()]),
+        vec![Arc::new(nav.clone()), Arc::new(ping.clone())],
+    );
+    let mut tokens: Vec<String> = instances
+        .iter()
+        .map(|i| format!("zk2/{COMPACT}/@zk/instance/{i}"))
+        .collect();
+    tokens.sort();
+    eventually("each instance is seen and its descriptor read", || async {
+        let seen =
+            presence::liveliness_keys(tool, &format!("zk2/{COMPACT}/@zk/instance/*"), T).await;
+        if !seen.is_ok_and(|keys| keys == tokens) {
+            return false;
+        }
+        for i in instances {
+            let i: InstanceId = i.parse().expect("an instance id");
+            let found = presence::descriptor_held(tool, &addr(COMPACT), &i, &held, T).await;
+            if !matches!(found, Ok(Found::Descriptor(..))) {
+                return false;
+            }
+        }
+        true
+    })
+    .await;
+}
+
+/// A profile's reader keeps the revision it retrieved to read a compact
+/// descriptor (#1322). `lab/compact` names `ping.v1`, which the reader
+/// lacks. While nobody holds it the descriptor is not read,
+/// `no_descriptor`, and the reader keeps nothing of that. Once a holder is
+/// there, two reads cost it one GET, and the descriptor is read both
+/// times: it lists no `health.v2`, `not_listed`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reader_retrieves_a_revision_a_compact_descriptor_names_once() {
+    use zenkey::model::health::Reason;
+    let (_r, ep) = router(None).await;
+    let (owner, tool) = (client(&ep).await, client(&ep).await);
+    let (nav, ping) = revisions();
+    let (catalog, _json, _compact) = owners(&owner, &[&nav, &ping]).await;
+    described(&tool, &catalog, &nav, &ping, &[INSTANCE]).await;
+    let reader = zenkey::health::v2::Reader::new(&tool, &[COMPACT])
+        .unwrap()
+        .with_catalog(&catalog)
+        .with_contracts([Arc::new(nav.clone())]);
+    let read = reader.read().await.unwrap();
+    assert_eq!(
+        read[&addr(COMPACT)].judged.reason,
+        Reason::NoDescriptor,
+        "nobody holds ping.v1"
+    );
+    let (_holder, asked) = counting_holder(&owner, &ping).await;
+    retrievable(&tool, &ping).await;
+    let base = asked.load(Ordering::SeqCst);
+    for n in 1..=2 {
+        let read = reader.read().await.unwrap();
+        assert_eq!(
+            read[&addr(COMPACT)].judged.reason,
+            Reason::NotListed,
+            "read {n}: the descriptor is read"
+        );
+    }
+    assert_eq!(
+        asked.load(Ordering::SeqCst) - base,
+        1,
+        "ping.v1 is retrieved at the first of the two reads and kept for the second"
+    );
+}
+
+/// Two instances whose compact descriptors name one revision the reader
+/// lacks cost its holder one GET (#1322): what the descriptors of one read
+/// name is had once for all of them. Both are read: the one read asks each
+/// instance for its descriptor, and leaves none unread, `not_listed`, where
+/// one not read is `no_descriptor`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reader_retrieves_once_a_revision_two_instances_name() {
+    use zenkey::model::alarms::Reason;
+    const SECOND: &str = "00000000000000c6";
+    let (_r, ep) = router(None).await;
+    let (owner, tool) = (client(&ep).await, client(&ep).await);
+    let (nav, ping) = revisions();
+    let revs = [&nav, &ping];
+    let catalog = compact_owner::catalog(&revs);
+    let (_first, first) = counted_instance(&owner, INSTANCE, &catalog, &revs).await;
+    let (_second, second) = counted_instance(&owner, SECOND, &catalog, &revs).await;
+    let (_holder, asked) = counting_holder(&owner, &ping).await;
+    retrievable(&tool, &ping).await;
+    described(&tool, &catalog, &nav, &ping, &[INSTANCE, SECOND]).await;
+    let count = || [&asked, &first, &second].map(|n| n.load(Ordering::SeqCst));
+    let base = count();
+    let reader = zenkey::alarms::v2::Reader::new(&tool, &[COMPACT])
+        .unwrap()
+        .with_catalog(&catalog)
+        .with_contracts([Arc::new(nav.clone())]);
+    let read = reader.read().await.unwrap();
+    let now = count();
+    assert_eq!(
+        (now[1] - base[1], now[2] - base[2]),
+        (1, 1),
+        "the one read asks each instance for its descriptor"
+    );
+    assert_eq!(
+        read[&addr(COMPACT)].set.reason,
+        Reason::NotListed,
+        "and leaves neither unread"
+    );
+    assert_eq!(
+        now[0] - base[0],
+        1,
+        "one GET for the revision both instances name"
+    );
+}
+
+/// The descriptor lists the standard `health.v2` too, so the reader's
+/// third step wants every revision it names, `ping.v1` among them (#1322).
+/// It finds the one its first step kept: two reads cost the holder one
+/// GET. Before, the count was 3: one at each step of the first read, and
+/// one at the first step of the second.
+///
+/// Nobody holds `health.v2`'s bundle: both steps take it from the
+/// contracts this crate embeds. The first reads the descriptor through it,
+/// where one not read is `no_descriptor`; the third takes the status's
+/// horizon from it, so the status nobody put is `silent`, where one with
+/// no horizon is `not_a_horizon`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reader_finds_at_its_third_step_the_revision_its_first_kept() {
+    use zenkey::model::freshness::Reason as Freshness;
+    use zenkey::model::health::Reason;
+    let (_r, ep) = router(None).await;
+    let (owner, tool) = (client(&ep).await, client(&ep).await);
+    let (nav, ping) = revisions();
+    let health = zenkey::health::v2::implementation().shared_contract();
+    let (catalog, _json, _compact) = owners(&owner, &[&nav, &ping, &*health]).await;
+    let (_holder, asked) = counting_holder(&owner, &ping).await;
+    retrievable(&tool, &ping).await;
+    described(&tool, &catalog, &nav, &ping, &[INSTANCE]).await;
+    let base = asked.load(Ordering::SeqCst);
+    let reader = zenkey::health::v2::Reader::new(&tool, &[COMPACT])
+        .unwrap()
+        .with_catalog(&catalog)
+        .with_contracts([Arc::new(nav.clone())]);
+    for n in 1..=2 {
+        let read = reader.read().await.unwrap();
+        assert_eq!(
+            read[&addr(COMPACT)].judged.reason,
+            Reason::Freshness(Freshness::Silent),
+            "read {n}: the descriptor is read, and its status judged at health.v2's horizon"
+        );
+    }
+    assert_eq!(
+        asked.load(Ordering::SeqCst) - base,
+        1,
+        "ping.v1 is wanted at both steps of both reads, and retrieved once"
+    );
 }
 
 /// `presence::serving`, through a consumer of `nav.v2` bound to both
