@@ -254,7 +254,7 @@ fn carries(bytes: &[u8], text: &str) -> bool {
 /// so both carry none of it. `scripts/stock-test.sh` runs the stock half: a
 /// release that numbers the key fails it, and §8.5 moves with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn s7_a_put_from_a_south_region_carries_its_whole_key_on_stock_zenoh() {
+async fn s7_a_put_from_a_south_region_and_the_key_it_carries() {
     let stock = std::env::var_os("ZENKEY_STOCK_ZENOH").is_some();
     let (_north, north_ep) = common::router_with(
         None,

@@ -29,14 +29,23 @@ if grep -q 'patch.crates-io' Cargo.toml; then
     echo "a patch table is left in Cargo.toml: update this script" >&2
     exit 1
 fi
-# The lock loses the fork's crates and nothing else: cargo writes the same
-# versions again, from crates.io.
+# The lock loses the fork's crates, and cargo would put the newest 1.x there.
+# The release the fork is cut from is the one to test, so what this workspace
+# names is held to it, and zenoh's crates name each other exactly.
+version=$(sed -n '/^name = "zenoh"$/{n;s/version = "\(.*\)"/\1/p}' Cargo.lock)
+sed -i -E "s/^(zenoh[a-z-]* = (\{ version = )?)\"[^\"]*\"/\1\"=$version\"/" Cargo.toml
 cargo metadata --format-version 1 >/dev/null
 if grep -q 'marcpardo/zenoh' Cargo.lock; then
     echo "Cargo.lock still holds the fork" >&2
     exit 1
 fi
-echo "zenoh $(sed -n '/^name = "zenoh"$/{n;s/version = "\(.*\)"/\1/p}' Cargo.lock), from crates.io"
+others=$(sed -n '/^name = "zenoh/{N;s/name = "\(.*\)"\nversion = "\(.*\)"/\1 \2/p}' Cargo.lock \
+    | grep -v " $version\$" || true)
+if [ -n "$others" ]; then
+    printf 'not at %s, the release the fork is cut from:\n%s\n' "$version" "$others" >&2
+    exit 1
+fi
+echo "zenoh $version, from crates.io"
 
 # 1.10.2 races a TLS link's read against its write, and one thread for both
 # is the way round it (docs/zk2/upstream/tls-link-reader-and-writer-race.md).
