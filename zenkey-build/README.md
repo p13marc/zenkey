@@ -31,10 +31,10 @@ contracts it:
 
 ```toml
 [dependencies]
-zenkey = "0.31"
+zenkey = "0.32"
 
 [build-dependencies]
-zenkey-build = "0.31"
+zenkey-build = "0.32"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code names
@@ -75,6 +75,17 @@ builder with its generated `Server::declare`, and starts
 example). `Config::contract_crate(true)` puts every runtime item behind a
 `zenoh` feature, for a crate of contracts whose default build has no
 zenoh dependency (`zenkey` with `default-features = false`).
+
+## Changes since 0.31
+
+- **Each generated record has `layout()`** ([#1281](https://git.marcpardo.eu/marcpardo/zenkey/issues/1281)), which `zenkey` 0.32's
+  `PackedRecord` requires and `fit` reads.
+- **`rate::<EVENT>`**, a constant for each event that states a rate
+  ([#1274](https://git.marcpardo.eu/marcpardo/zenkey/issues/1274)).
+- **`[schemas.standard]`** names a profile's standard schema by its id in
+  place of a copied file (core 0.134 §9.4, authoring draft 6, [#1271](https://git.marcpardo.eu/marcpardo/zenkey/issues/1271)).
+  The fingerprint is a copy's. A copy that is no published revision draws
+  W109.
 
 ## Changes since 0.30
 
@@ -167,11 +178,11 @@ an annotation on `[defaults]` now fails with E053 (core 0.125,
   contract that builds under 0.22 builds under 0.23, at the same
   fingerprint, unless one of the checks above refuses it.
 
-## What 0.31 does not promise
+## What 0.32 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.31, and a 0.32 may break them:
+finished. These are still moving under 0.32, and a 0.33 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -187,12 +198,12 @@ finished. These are still moving under 0.31, and a 0.32 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.31 may need editing under 0.32,
+  over. A contract that builds under 0.32 may need editing under 0.33,
   and its fingerprint may change.
 - **The generated API.** What a generated module names, and what its
   types derive, may still change.
 
-A 0.31.x patch release changes none of them. The rules are the spec's
+A 0.32.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

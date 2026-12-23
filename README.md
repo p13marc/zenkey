@@ -48,12 +48,12 @@ zk2's four libraries, `zenkey-model`, `zenkey`, `zenkey-build` and
 ([#929](https://git.marcpardo.eu/marcpardo/zenkey/issues/929)), then
 0.21.0, 0.22.0, 0.23.0 (the first release with a tag, and the tools'
 first from `main`), 0.24.0, 0.25.0, 0.26.0, 0.27.0, 0.28.0, 0.29.0,
-0.30.0 and 0.31.0.
+0.30.0, 0.31.0 and 0.32.0.
 Every crate and tool now takes the release's version ([`CHANGELOG.md`](CHANGELOG.md)). Each
-crate's README says what changed since the last release and what 0.31 does
+crate's README says what changed since the last release and what 0.32 does
 not promise: the wire and the authoring format are still moving
 (epic [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), and
-a 0.32 may break them. crates.io's `zenkey` and `zenkey-build` 0.11.x and
+a 0.33 may break them. crates.io's `zenkey` and `zenkey-build` 0.11.x and
 `zenkey-fleet` 0.18.x are v1's ([below](#v1)).
 
 | Part | What it is |

@@ -35,12 +35,12 @@ default `zenoh` feature, this crate builds with no zenoh crate but
 
 ```toml
 [dependencies]
-zenkey = "0.31"
+zenkey = "0.32"
 zenoh = "1.10"
 tokio = { version = "1", features = ["full"] }
 
 [build-dependencies]
-zenkey-build = "0.31"
+zenkey-build = "0.32"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code is
@@ -96,6 +96,40 @@ The walkthrough is the worked example: its contracts are in
 [`examples/zk2/walkthrough/`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/examples/zk2/walkthrough),
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
+
+## Changes since 0.31
+
+- **Breaking, source:**
+  - `budget::Breach::Rate` has a new field, `retry_after` ([#1274](https://git.marcpardo.eu/marcpardo/zenkey/issues/1274)).
+  - `packed::PackedRecord` has a new required item, `layout()` ([#1281](https://git.marcpardo.eu/marcpardo/zenkey/issues/1281)):
+    build with this release's `zenkey-build`, and add it to an
+    implementation of your own.
+- **Changed, for a subscriber:**
+  - A state's values are handed over in order (core 0.130 §4.3,
+    [#1266](https://git.marcpardo.eu/marcpardo/zenkey/issues/1266)). One whose seq is not above the last of its run is dropped,
+    and counted by `Subscription::deliveries_outdated`.
+    `Consumer::with_every_arrival` hands over each as it arrives.
+  - A deletion is forgotten 60 s after it, or after the resource's ttl where
+    that is longer (freshness.v1 0.9 §2.5, [#1267](https://git.marcpardo.eu/marcpardo/zenkey/issues/1267)).
+    `Consumer::with_deletions_kept` sets it. `members()` of an event is
+    empty: its occurrences are not held.
+  - `get`, `get_answer`, `get_conditional` and `replay` ask every provider at
+    once ([#1266](https://git.marcpardo.eu/marcpardo/zenkey/issues/1266)). One out of reach no longer delays the rest.
+- **Readers** ([#1270](https://git.marcpardo.eu/marcpardo/zenkey/issues/1270)): `alarms::v2::Reader`, `health::v2::Reader`,
+  `config_v2::Client` and `reader::collect`. Each reads across a constrained
+  face with `across(far)`.
+- **An owner's rate** ([#1274](https://git.marcpardo.eu/marcpardo/zenkey/issues/1274)): `EventWriter::next_allowed` and
+  `Refusal::retry_after` say when the next occurrence may go.
+  `EventWriter::paced` publishes what the rate allows and folds the rest into
+  one. `alarms.v2`'s `Startup::with_deferred_put` puts the last reading at the
+  end of its window.
+- **`PackedRecord::fit`** ([#1281](https://git.marcpardo.eu/marcpardo/zenkey/issues/1281)): a value out of its range becomes
+  `out_of_range`, or the nearest bound, and the rest of the record is
+  written.
+- **Both config runtimes count a window over a suspend of the host** on Linux
+  and Android ([#1287](https://git.marcpardo.eu/marcpardo/zenkey/issues/1287)).
+- **TLS links:** zenoh 1.10.2 can drop one, and crash the process.
+  [Which zenoh](#which-zenoh) says what to do ([#1299](https://git.marcpardo.eu/marcpardo/zenkey/issues/1299)).
 
 ## Changes since 0.30
 
@@ -362,11 +396,11 @@ No change of its own. A contract with no resource and an annotation on
   - `archive::LastKnown` gains `unresolved`.
 - **A subscription across a face that re-declaring cannot repair is repaired** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)). Where another reader of the key shares the far router, a re-declaration sends nothing across. The consumer declares a repair subscription on a key new at that router, the last literal chunk with `$*`, at most three for a subscription's life, and filters its samples locally. An event's subscription is re-declared with the others. `Subscription::repaired()` counts them.
 
-## What 0.31 does not promise
+## What 0.32 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.31, and a 0.32 may break them:
+finished. These are still moving under 0.32, and a 0.33 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -382,10 +416,10 @@ finished. These are still moving under 0.31, and a 0.32 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.31 may need editing under 0.32,
+  over. A contract that builds under 0.32 may need editing under 0.33,
   and its fingerprint may change.
 
-A 0.31.x patch release changes none of them. The rules are the spec's
+A 0.32.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

@@ -6,6 +6,38 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## 0.32.0 (2026-12-23)
+
+Released with zenkey 0.32.0 at the `0.32.0` tag. No flag is spelled
+differently, and no exit code means something else. What `acl gen` writes
+for a `link.v2` face does change: regenerate each block.
+
+- **Built on the owner's zenoh fork**, `zm-1.10.2-r8` ([#1299](https://git.marcpardo.eu/marcpardo/zenkey/issues/1299)): a `tls/`
+  link no longer drops with nothing wrong with it, and zenctl no longer
+  crashes on one.
+- **`acl gen --into <router.json5>`** writes the plan into the router's own
+  file and keeps the rest of it; `--check --into` prints the change as a diff
+  ([#1276](https://git.marcpardo.eu/marcpardo/zenkey/issues/1276)). `--json5` prints two marks around what the plan owns.
+- **A face's `adv` deny is `**/@adv/**`** (link.v2 0.43, [#1268](https://git.marcpardo.eu/marcpardo/zenkey/issues/1268)).
+  `--check` finds that difference in a block 0.31 wrote.
+- **A face policy** may name several far principals ([#1282](https://git.marcpardo.eu/marcpardo/zenkey/issues/1282)), the
+  deployment's own keys ([#1275](https://git.marcpardo.eu/marcpardo/zenkey/issues/1275)) and `refuse_calls_out` ([#1273](https://git.marcpardo.eu/marcpardo/zenkey/issues/1273)).
+  An enrollment may list `revoked` certificates ([#1283](https://git.marcpardo.eu/marcpardo/zenkey/issues/1283)). The plan says
+  what an idle day costs ([#1276](https://git.marcpardo.eu/marcpardo/zenkey/issues/1276)).
+- **`--check` reads `region_name`**, and a `gateway` no face plans
+  ([#1269](https://git.marcpardo.eu/marcpardo/zenkey/issues/1269)): `region_name_differs` is new.
+- **Across a face:** a session runs the face's transport only where its own
+  link is on the face, and a verb with no timeout says how long it waits
+  ([#1265](https://git.marcpardo.eu/marcpardo/zenkey/issues/1265)).
+- **`alarms`** reports `puts_late` and `puts_untimed`, and takes neither as a
+  confirmation ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217)).
+- **`health`** judges each status at the horizon of the revision its service
+  names ([#1316](https://git.marcpardo.eu/marcpardo/zenkey/issues/1316)). A service on a shorter horizon than 60 s may now read
+  `stale`, and one whose revision cannot be had `unobservable`,
+  `not_a_horizon`.
+- **`contract lint`** knows `[schemas.standard]`, and warns (W109) of a copied
+  standard schema that is no published revision ([#1271](https://git.marcpardo.eu/marcpardo/zenkey/issues/1271)).
+
 ## 0.31.0 (2026-12-22)
 
 Released with zenkey 0.31.0 at the `0.31.0` tag. No flag is spelled
