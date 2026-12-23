@@ -39,6 +39,40 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.31
+
+- **Breaking, source:**
+  - `link::Face::far` and `link::FacePlan::far` are a `link::Far`, one
+    principal or several ([#1282](https://git.marcpardo.eu/marcpardo/zenkey/issues/1282)). It prints as the names, and `sole()`
+    is the one of a face that has one.
+  - **New public fields** of structs that are not `#[non_exhaustive]`, so a
+    struct literal of one adds them: `link::Face::refuse_calls_out`
+    ([#1273](https://git.marcpardo.eu/marcpardo/zenkey/issues/1273)) and `local` ([#1275](https://git.marcpardo.eu/marcpardo/zenkey/issues/1275)), `link::FacePlan::limits` ([#1275](https://git.marcpardo.eu/marcpardo/zenkey/issues/1275))
+    and `idle` ([#1276](https://git.marcpardo.eu/marcpardo/zenkey/issues/1276)), `link::Res::rate` ([#1276](https://git.marcpardo.eu/marcpardo/zenkey/issues/1276)),
+    `link::FarSide::link_protocols` ([#1265](https://git.marcpardo.eu/marcpardo/zenkey/issues/1265)), and
+    `authoring::SchemasSection::standard` ([#1271](https://git.marcpardo.eu/marcpardo/zenkey/issues/1271)).
+  - `freshness::Last::Forgotten` is a new variant ([#1267](https://git.marcpardo.eu/marcpardo/zenkey/issues/1267)): an exhaustive
+    match names it.
+- **A face's policy** (link.v2 0.43 to 0.48) also states the deployment's
+  own keys, the calls refused before they leave, and several far
+  principals. **Changed:** its `adv` deny is `**/@adv/**` ([#1268](https://git.marcpardo.eu/marcpardo/zenkey/issues/1268)), so a
+  block an earlier release wrote needs regenerating.
+- **`packed::Layout::fit`** and `frame::Layout::fit` replace what a record's
+  bounds refuse and say what they replaced; `packed::coded_time` is a time,
+  or none where the epoch has no code for it ([#1281](https://git.marcpardo.eu/marcpardo/zenkey/issues/1281)).
+- **`standard`** embeds each published revision of the profiles' standard
+  schemas, which `[schemas.standard]` names by its id (core 0.134,
+  [#1271](https://git.marcpardo.eu/marcpardo/zenkey/issues/1271)). W109 warns of a listed copy that is none of them.
+- **`freshness::Delivered`** holds the rule of what a delivery confirms once
+  ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217)), with `View::arrived`, `View::unconfirmed` and
+  `View::forget_deleted` ([#1267](https://git.marcpardo.eu/marcpardo/zenkey/issues/1267)).
+- **`health::horizon_named`**, `soonest_horizon` and `status_horizon_of`: the
+  horizon of the revision a service names, or none where it is not in hand
+  ([#1316](https://git.marcpardo.eu/marcpardo/zenkey/issues/1316)).
+- **The spec texts read by the model** are core 0.135, freshness.v1 0.9,
+  freshness.v2 0.19, health.v1 0.12, health.v2 0.5, config.v1 0.16,
+  config.v2 0.10 and link.v2 0.48.
+
 ## Changes since 0.30
 
 - **Breaking, source:** two structs that are not `#[non_exhaustive]` gained
@@ -330,11 +364,11 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.31 does not promise
+## What 0.32 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.31, and a 0.32 may break them:
+finished. These are still moving under 0.32, and a 0.33 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -350,10 +384,10 @@ finished. These are still moving under 0.31, and a 0.32 may break them:
   move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.31 may need editing under 0.32,
+  over. A contract that lints under 0.32 may need editing under 0.33,
   and its fingerprint may change.
 
-A 0.31.x patch release changes none of them. The rules are the spec's
+A 0.32.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

@@ -18,7 +18,7 @@ something is *wrong* (`judge/`), does it turn a stream into a recording or
 back (`tape/`)? A new serde-pinned struct is not a module question at all —
 it goes to `report/`, by the rule that module's docs state.
 
-It reads a deployment through the zk2 runtime (`zenkey` 0.31) and its
+It reads a deployment through the zk2 runtime (`zenkey` 0.32) and its
 session-free model (`zenkey-model`): presence from instance and interface
 tokens, descriptors, contract bundles retrieved by fingerprint, and every
 payload rendered through the contract that declares it. **`main` is the zk2
@@ -132,6 +132,36 @@ sees the wire as it really is. Do not "fix" that.
 Explorer *configuration* — named connection contexts, `~/.config`, the
 completion cache — is not here; it lives in `zenkey-explorer-config`, so a
 library consumer of this crate does not pay for `dirs` and `toml`.
+
+## Changes since 0.31
+
+- **Breaking, source:**
+  - `model::config::V2Target` holds the runtime's `Revision`: its `contract`,
+    `interface`, `ttl`, `record_key` and `horizon` are read at `.revision`.
+    `model::alarms::V2Revision` is `zenkey::alarms::v2::Revision`
+    ([#1270](https://git.marcpardo.eu/marcpardo/zenkey/issues/1270)).
+  - `HealthSpec::status_horizon` is gone: `HealthObservation::status_horizon`
+    asks it of a service, and may have none. `HealthObservation::revisions` is
+    a new field, and `ServiceReading::horizon` and `within` take an `Option`
+    ([#1316](https://git.marcpardo.eu/marcpardo/zenkey/issues/1316)).
+  - The report's `FaceBlock::far` is a `link::Far` ([#1282](https://git.marcpardo.eu/marcpardo/zenkey/issues/1282)).
+  - **New public fields:** `Enrollment::revoked` ([#1283](https://git.marcpardo.eu/marcpardo/zenkey/issues/1283)),
+    `Deployment::namespace` ([#1275](https://git.marcpardo.eu/marcpardo/zenkey/issues/1275)), `RouterConfig::region_name`
+    ([#1269](https://git.marcpardo.eu/marcpardo/zenkey/issues/1269)), and `AlarmsReport::puts_late`, `puts_untimed` and
+    `SlotSample::stamp` ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217)).
+  - **New variants:** `AclFindingKind::RegionNameDiffers` ([#1269](https://git.marcpardo.eu/marcpardo/zenkey/issues/1269)),
+    `AclGrantKind::DenyRevoked` and `AclWarningKind::RevokedStillMatched`
+    ([#1283](https://git.marcpardo.eu/marcpardo/zenkey/issues/1283)).
+- **`plan_acl`** denies a revoked certificate everything ([#1283](https://git.marcpardo.eu/marcpardo/zenkey/issues/1283)), plans
+  link.v2 0.43 to 0.48's faces, and spells a face's `adv` deny
+  `**/@adv/**` ([#1268](https://git.marcpardo.eu/marcpardo/zenkey/issues/1268)). `model::acl::into_json5` writes a plan into a
+  router's own file ([#1276](https://git.marcpardo.eu/marcpardo/zenkey/issues/1276)).
+- **A face's `[transport]`** is a session's only where its own link is on the
+  face ([#1265](https://git.marcpardo.eu/marcpardo/zenkey/issues/1265)).
+- **The alarms' reader** counts a put that crossed late, or with no time, and
+  takes none as a confirmation ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217)).
+- **A health reading** judges each status at the horizon of the revision its
+  service names, held or retrieved ([#1316](https://git.marcpardo.eu/marcpardo/zenkey/issues/1316)).
 
 ## Changes since 0.30
 
@@ -357,11 +387,11 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   checks.
 - **A watch across a face is repaired as the runtime's is** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `Monitor::repaired()` counts the repair subscriptions.
 
-## What 0.31 does not promise
+## What 0.32 does not promise
 
 zk2c, the bandwidth-first wire (epic
 [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.31, and a 0.32 may break them:
+finished. These are still moving under 0.32, and a 0.33 may break them:
 
 - **The texts zk2py has not read yet.** The independent implementation's
   rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
@@ -380,10 +410,10 @@ finished. These are still moving under 0.31, and a 0.32 may break them:
   texts above.
 - **The authoring format** and the canonical form a fingerprint is taken
   over, which the lens and the contract retrieval read. A contract that
-  lints under 0.31 may need editing under 0.32, and its fingerprint may
+  lints under 0.32 may need editing under 0.33, and its fingerprint may
   change.
 
-A 0.31.x patch release changes none of them. The rules are the spec's
+A 0.32.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

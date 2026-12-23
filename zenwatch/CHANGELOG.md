@@ -7,6 +7,17 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
+## 0.32.0 (2026-12-23)
+
+Released with zenkey 0.32.0 at the `0.32.0` tag, on its libraries. No rule
+and no key of its configuration changes.
+
+- **Built on the owner's zenoh fork**, `zm-1.10.2-r8` ([#1299](https://git.marcpardo.eu/marcpardo/zenkey/issues/1299)): a `tls/`
+  link no longer drops with nothing wrong with it, and zenwatch no longer
+  crashes on one.
+- **A session behind a face** keeps its own link's transport
+  ([#1265](https://git.marcpardo.eu/marcpardo/zenkey/issues/1265)).
+
 ## 0.31.0 (2026-12-22)
 
 Released with zenkey 0.31.0 at the `0.31.0` tag, on its libraries. No

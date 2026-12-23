@@ -4,6 +4,21 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
+## 0.32.0 (2026-12-23)
+
+Released with zenkey 0.32.0 at the `0.32.0` tag, on its libraries.
+
+- **Built on the owner's zenoh fork**, `zm-1.10.2-r8` ([#1299](https://git.marcpardo.eu/marcpardo/zenkey/issues/1299)): a `tls/`
+  link no longer drops with nothing wrong with it, and zengui no longer
+  crashes on one.
+- **The Inspector** counts an owner's members that nothing confirmed yet. A
+  put that crossed a face late, or with no time, confirms none
+  ([#1217](https://git.marcpardo.eu/marcpardo/zenkey/issues/1217)).
+- **A session behind a face** keeps its own link's transport
+  ([#1265](https://git.marcpardo.eu/marcpardo/zenkey/issues/1265)).
+- **A node's health** is judged at the horizon of the revision its service
+  names ([#1316](https://git.marcpardo.eu/marcpardo/zenkey/issues/1316)).
+
 ## 0.31.0 (2026-12-22)
 
 Released with zenkey 0.31.0 at the `0.31.0` tag, on its libraries. No
