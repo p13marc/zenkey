@@ -165,6 +165,16 @@ fn freshness_section<'a>(owner: &'a crate::freshness::Owner, sp: Spacing) -> Col
             String::new()
         }
     )));
+    let unconfirmed = owner.unconfirmed();
+    if unconfirmed > 0 {
+        col = col.push(kit::status_chip(
+            crate::view::theme::Tone::Caution,
+            format!(
+                "{unconfirmed} member(s) unconfirmed: put across the face late or with no time, \
+                 and no heartbeat vouched for them yet (freshness.v2 §2.5)"
+            ),
+        ));
+    }
     let Some(last) = &owner.last else {
         col = col.push(kit::muted(match &owner.waiting {
             // Heartbeats heard, no revision in hand to read them with

@@ -397,6 +397,26 @@ impl Render for AlarmsReport {
                 .cite("link.v2 §2.22"),
             );
         }
+        if self.puts_late > 0 {
+            notes.push(
+                Note::caveat(format!(
+                    "{} put(s) arrived late across the face: each alarm's document is the one \
+                     it brought, and its age runs on from the confirmation before it",
+                    self.puts_late
+                ))
+                .cite("freshness.v1 §2.5"),
+            );
+        }
+        if self.puts_untimed > 0 {
+            notes.push(
+                Note::caveat(format!(
+                    "{} put(s) crossed the face with no time, and confirmed nothing: only a \
+                     heartbeat in time vouches for the alarm",
+                    self.puts_untimed
+                ))
+                .cite("freshness.v2 §2.5"),
+            );
+        }
         if self
             .alarms
             .iter()

@@ -72,8 +72,8 @@ use zenkey_model::alarms::{
     Severity, Track, Window,
 };
 use zenkey_model::freshness::{
-    Applied, ClockMeasure, GroupRead, Last, Observation, OwnerApplied, Reply, StampAge, View,
-    Views, confirmed_last,
+    Across, Applied, Arrived, ClockMeasure, Delivered, GroupRead, Observation, OwnerApplied, Reply,
+    StampAge, View, Views, confirmed_last,
 };
 use zenkey_model::grammar::{Addr, InstanceId, ZkKey};
 use zenkey_model::seed::Held;
@@ -385,11 +385,13 @@ pub struct BookSpec {
     /// across a face whose policy states `clocks_agree = true`. A
     /// heartbeat whose time is behind the reader's clock by more than its
     /// collection's ttl plus the delta then confirms nothing
-    /// (`freshness.v2` §2.5, "A late heartbeat"). Only
-    /// [`AlarmBook::heartbeat_across`] and
-    /// [`AlarmBook::owner_heartbeat_across`] read it, since they are told
-    /// the clock. `false`: a heartbeat confirms at its arrival, whatever
-    /// time it carries.
+    /// (`freshness.v2` §2.5, "A late heartbeat"), and neither does a put
+    /// that late, or one that carries no time ("A put with no time"). Only
+    /// the entry points that are told the clock read it:
+    /// [`AlarmBook::heartbeat_across`],
+    /// [`AlarmBook::owner_heartbeat_across`],
+    /// [`AlarmBook::sample_across`] and [`AlarmBook::sample_v2_across`].
+    /// `false`: each confirms at its arrival, whatever time it carries.
     pub clocks_agree: bool,
 }
 
@@ -601,8 +603,8 @@ struct KeyEntry {
     /// merge or not: a GET asked after it that did not answer the key left
     /// it out (§2.14 step 5).
     arrived: Instant,
-    /// The subscription's last delivery of it, and whether a delete.
-    sub_last: Option<(Instant, bool)>,
+    /// The subscription's deliveries of it.
+    sub_last: Option<Delivered<Instant>>,
     got: Option<GotReply>,
     /// When its latest was dropped by its owner's answer, or it was
     /// deleted: when it may be forgotten.
@@ -662,6 +664,10 @@ pub struct AlarmBook {
     /// How many heartbeats read across a face confirmed nothing of the
     /// alarms because their time was late ([`BookSpec::clocks_agree`]).
     late: u64,
+    /// How many puts heard across such a face confirmed nothing: those
+    /// whose time was late, and those that carried none.
+    puts_late: u64,
+    puts_untimed: u64,
     /// The GET in flight: each owner's members it answered with a value,
     /// with their in-band stamps, for the views' re-read.
     pending_live: BTreeMap<Addr, Vec<(String, Option<zenkey_model::wire::Stamp>)>>,
@@ -669,6 +675,12 @@ pub struct AlarmBook {
     /// another identity displaced, each owner's latest collection read, its
     /// table, its epoch, and its archived records ([`v2`]).
     v2: v2::Slots,
+}
+
+/// A put's own time (`freshness.v1` §2.5): its Zenoh timestamp, in
+/// milliseconds since the Unix epoch.
+fn own_time_ms(stamp: Option<&Timestamp>) -> Option<i128> {
+    stamp.map(|t| i128::try_from(t.get_time().to_duration().as_millis()).unwrap_or(i128::MAX))
 }
 
 /// alarms.v1's layout for its heartbeat: the embedded standard revision's
@@ -756,6 +768,8 @@ impl AlarmBook {
             catalogs: Vec::new(),
             beats: BTreeMap::new(),
             late: 0,
+            puts_late: 0,
+            puts_untimed: 0,
             pending_live: BTreeMap::new(),
             v2: v2::Slots::across(spec.face.is_some()),
         }
@@ -1012,6 +1026,33 @@ impl AlarmBook {
         s: AlarmSample,
         envelope: crate::model::inband::Envelope,
     ) -> Option<AlarmTransition> {
+        self.sample_read(s, envelope, None)
+    }
+
+    /// [`AlarmBook::sample_enveloped`] by a reader whose clock reads
+    /// `clock` at the sample's arrival. Across a face that gave its word
+    /// ([`BookSpec::clocks_agree`]), a put the subscription heard is no
+    /// confirmation of its alarm when its own time is late, or when it
+    /// carries none and its owner's heartbeats vouch for the alarm
+    /// (`freshness.v2` §2.5, "A put with no time"). Its value stands all
+    /// the same, and its alarm's age runs on from the confirmation before
+    /// it. Each is counted ([`AlarmBook::puts_late`],
+    /// [`AlarmBook::puts_untimed`]). Without the word, `clock` is not read.
+    pub fn sample_across(
+        &mut self,
+        s: AlarmSample,
+        envelope: crate::model::inband::Envelope,
+        clock: zenkey_model::deadline::Clock,
+    ) -> Option<AlarmTransition> {
+        self.sample_read(s, envelope, Some(clock))
+    }
+
+    fn sample_read(
+        &mut self,
+        s: AlarmSample,
+        envelope: crate::model::inband::Envelope,
+        clock: Option<zenkey_model::deadline::Clock>,
+    ) -> Option<AlarmTransition> {
         if !self.scope.selects_v1_key(&s.key) {
             return None;
         }
@@ -1032,6 +1073,22 @@ impl AlarmBook {
             return None;
         }
         self.owner(&owner).known.insert(KnownBy::Earlier);
+        let how = match self.puts_across(clock) {
+            _ if s.delete => Arrived::Delete,
+            Some(across) if s.via == AlarmVia::Subscription => {
+                let time = own_time_ms(s.stamp.as_ref());
+                let how = self.read_views(&owner, |v| {
+                    alarms_of(v).arrived(&s.key, time, Some(&across))
+                });
+                match how {
+                    Arrived::NoTime if !self.may_heartbeat(&owner) => Arrived::Put,
+                    how => how,
+                }
+            }
+            // No face's word, or an answer, which is dated as a GET's
+            // reply is (freshness.v1 §2.6).
+            _ => Arrived::Put,
+        };
         if s.via == AlarmVia::Get {
             self.pending_keys.insert(s.key.clone());
             if !s.delete {
@@ -1074,6 +1131,7 @@ impl AlarmBook {
         if !admitted {
             return None;
         }
+        let mut vouched = None;
         if refused.is_none() {
             entry.merged = entry.merged.after_mark(incoming);
             let inband = match envelope {
@@ -1086,14 +1144,17 @@ impl AlarmBook {
                     .entry(owner.clone())
                     .or_insert_with(|| alarms_views(&self.v2, &owner)),
             );
-            if s.delete {
-                view.delete(&s.key, inband, s.at);
-            } else {
-                view.put(&s.key, inband, s.at);
-            }
+            // The view forgets a heartbeat's confirmation with the value it
+            // vouched for.
+            vouched = view.confirmed(&s.key);
+            view.take(&s.key, inband, how, s.at);
         }
-        if s.via == AlarmVia::Subscription {
-            entry.sub_last = Some((s.at, s.delete));
+        // A put whose envelope is refused is never an arrival (core §7.5):
+        // it confirms nothing, and its time says nothing.
+        if s.via == AlarmVia::Subscription && refused.is_none() {
+            entry.sub_last = Some(Delivered::next(entry.sub_last, how, vouched, s.at));
+            self.puts_late += u64::from(how == Arrived::Late);
+            self.puts_untimed += u64::from(how == Arrived::NoTime);
         }
         let doc = (!s.delete).then(|| match refused {
             Some(r) => Err(Invalid::Json(r.reason())),
@@ -1153,6 +1214,25 @@ impl AlarmBook {
         self.heartbeat_read(key, stamp, tag, body, at, Some(clock))
     }
 
+    /// `read` over an owner's views, or over new ones where none is held:
+    /// what reads a put's time holds nothing of an owner whose put the book
+    /// may then refuse.
+    fn read_views<R>(&self, owner: &Addr, read: impl FnOnce(&Views<Instant>) -> R) -> R {
+        match self.views.get(owner) {
+            Some(views) => read(views),
+            None => read(&alarms_views(&self.v2, owner)),
+        }
+    }
+
+    /// What a put the subscription heard has its time read with: `Some`
+    /// only on the face's word, by a reader that gave its clock. A Zenoh
+    /// timestamp counts from the Unix epoch, not a catalog's.
+    fn puts_across(&self, clock: Option<zenkey_model::deadline::Clock>) -> Option<Across> {
+        clock
+            .filter(|_| self.spec.clocks_agree)
+            .map(|c| Across::at(c, zenkey_model::catalog::EPOCH_WITHOUT_CATALOG))
+    }
+
     /// What a heartbeat of `owner`'s written under `run` has its time read
     /// with: `Some` only on the face's word, by a reader that gave its
     /// clock. The time counts from the epoch of the catalog the owner
@@ -1164,7 +1244,7 @@ impl AlarmBook {
         owner: &Addr,
         run: zenkey_model::wire::Run,
         clock: Option<zenkey_model::deadline::Clock>,
-    ) -> Option<zenkey_model::freshness::Across> {
+    ) -> Option<Across> {
         let clock = clock.filter(|_| self.spec.clocks_agree)?;
         let named = self.named_catalog(owner, run);
         let (clock, epoch) = match zenkey_model::catalog::epoch_of(&self.catalogs, named) {
@@ -1174,12 +1254,7 @@ impl AlarmBook {
                 zenkey_model::catalog::EPOCH_WITHOUT_CATALOG,
             ),
         };
-        Some(zenkey_model::freshness::Across {
-            clock,
-            epoch,
-            tolerance_ms: u64::try_from(zenkey_model::freshness::DEFAULT_DELTA.as_millis())
-                .unwrap_or(u64::MAX),
-        })
+        Some(Across::at(clock, epoch))
     }
 
     /// Whether one read heartbeat's sections were late and confirmed
@@ -1411,6 +1486,22 @@ impl AlarmBook {
     /// ([`AlarmBook::heartbeat_across`]). 0 without the face's word.
     pub fn heartbeats_late(&self) -> u64 {
         self.late
+    }
+
+    /// How many puts heard across a face confirmed nothing of their alarm
+    /// because their time was late: behind the reader's clock by more than
+    /// the alarms' ttl plus the delta ([`AlarmBook::sample_across`]). 0
+    /// without the face's word.
+    pub fn puts_late(&self) -> u64 {
+        self.puts_late
+    }
+
+    /// How many puts heard across a face confirmed nothing of their alarm
+    /// because they carried no time, their owner's heartbeats being what
+    /// vouches for it ([`AlarmBook::sample_across`]). 0 without the face's
+    /// word.
+    pub fn puts_untimed(&self) -> u64 {
+        self.puts_untimed
     }
 
     /// A GET was asked at `asked_at`: its replies follow as samples
@@ -1816,6 +1907,20 @@ impl AlarmBook {
         })
     }
 
+    /// Whether `addr`'s heartbeats may vouch for its `alarms.v1` alarms:
+    /// a descriptor of it read last names the revision that uses
+    /// `freshness.v2`, or none was read, as across a face. An owner whose
+    /// descriptors all name an earlier revision sends none, and a put
+    /// confirms by its arrival there (`freshness.v2` §2.5, "A collection it
+    /// does not follow").
+    fn may_heartbeat(&self, addr: &Addr) -> bool {
+        self.confirms_by_heartbeat(addr)
+            || !self
+                .owners
+                .get(addr)
+                .is_some_and(|o| o.instances.values().any(Option::is_some))
+    }
+
     /// `addr`'s seed: the latest GET, and the keys of `addr` it answered
     /// with a value.
     fn seed_of(&self, addr: &Addr) -> Option<Seed> {
@@ -1862,17 +1967,7 @@ impl AlarmBook {
             // group there named alarms.v1, reads as a lost delivery.
             let lost = views.is_some_and(|vs| vs.is_lost(&alarms_layout().iface, alarms_index()));
             observations.push(Observation::Subscribed {
-                last: confirmed_last(
-                    e.sub_last.map(|(t, delete)| {
-                        let age = now.saturating_duration_since(t);
-                        if delete {
-                            Last::Delete(age)
-                        } else {
-                            Last::Put(age)
-                        }
-                    }),
-                    heartbeat,
-                ),
+                last: confirmed_last(e.sub_last.map(|d| d.last(now)), heartbeat),
                 listened: now.saturating_duration_since(declared),
                 complete: self.loss.is_none() && !lost,
             });
@@ -2211,6 +2306,7 @@ mod tests {
 
     use super::*;
     use std::collections::BTreeMap;
+    use zenkey_model::freshness::Last;
     use zenoh::time::{NTP64, TimestampId};
 
     /// A window's tail is the longer of a lease and `wait_before_close`,
@@ -2637,6 +2733,169 @@ mod tests {
             "{read:?}"
         );
         assert_eq!(b.heartbeats_late(), 1);
+    }
+
+    /// Across such a face (#1217), a put with no time is no confirmation
+    /// of an alarm whose owner's heartbeats vouch for it (`freshness.v2`
+    /// §2.5, "A put with no time"), and one whose time is late is none
+    /// either (`freshness.v1` §2.5). Each brings its document. With no
+    /// confirmation before it the alarm waits one ttl, unobservable; with
+    /// one, its age runs on. A put in time confirms.
+    #[test]
+    fn across_a_face_whose_clocks_agree_a_put_with_no_time_or_a_late_one_confirms_nothing() {
+        use zenkey_model::deadline::Clock;
+        use zenkey_model::heartbeat::{Digest, Heartbeat, Members, Section, Time};
+        use zenkey_model::wire::{Run, Seq, Stamp};
+        let revision_1_1 = zenkey::alarms::FINGERPRINT;
+        let layout = alarms_layout();
+        let ttl = layout.collections[0].ttl;
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let inband = |seq| Stamp {
+            run: Run::U32(0xdead_beef),
+            seq: Seq::new(seq).unwrap(),
+        };
+        let now_s = wall()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let clock = Clock::At(i128::from(now_s) * 1000);
+        let book = |word: bool, descriptor: Option<&str>| {
+            let mut spec = BookSpec::new(Duration::from_secs(1));
+            spec.clocks_synced = true;
+            spec.clocks_agree = word;
+            let mut b = AlarmBook::new(
+                AlarmScope::parse("zk2/lab/*/alarms.v1/state/alarms/*").unwrap(),
+                spec,
+            );
+            b.subscribed(t0);
+            if let Some(revision) = descriptor {
+                b.presence_read(&presence_at(true, Some(ZID), revision), t0);
+            }
+            b
+        };
+        // Heard at `s`, written `age` seconds before the reader's clock
+        // reads `clock`, or with no time.
+        let heard = |b: &mut AlarmBook, s: u64, seq: u32, age: Option<u64>, clock: Clock| {
+            let mut p = put(
+                at(s),
+                age.unwrap_or(0),
+                doc("warning", "firing", u64::from(seq)),
+                AlarmVia::Subscription,
+            );
+            if age.is_none() {
+                p.stamp = None;
+            }
+            b.sample_across(p, Some(Ok(inband(seq))), clock)
+                .expect("its value stands")
+        };
+        let beat = |b: &mut AlarmBook, s: u64, hb: u32, seq: u32| {
+            let body = Heartbeat {
+                time: Time::At {
+                    secs: u32::try_from(now_s).unwrap(),
+                    ms: 0,
+                },
+                sections: vec![Some(Section {
+                    digest: Digest::of([(A, inband(seq))]),
+                    members: Members::templated(1, [0]),
+                })],
+            }
+            .write(layout)
+            .unwrap();
+            let key = AlarmScope::of(&"lab/svc".parse().unwrap()).heartbeat_selector();
+            let stamp = Stamp {
+                run: Run::U16(1),
+                seq: Seq::new(hb).unwrap(),
+            };
+            b.heartbeat_across(&key, stamp, layout.tag, &body, at(s), clock)
+                .expect("this book's")
+        };
+        let last = |b: &AlarmBook, s: u64| {
+            b.reading(A, at(s), wall())
+                .unwrap()
+                .observations
+                .iter()
+                .find_map(|o| match o {
+                    Observation::Subscribed { last, .. } => *last,
+                    _ => None,
+                })
+                .expect("a subscription's delivery")
+        };
+        let secs = Duration::from_secs;
+        let late = ttl.as_secs() + 60;
+
+        // A put with no time: its document stands, and it waits for a
+        // heartbeat, from the first such put.
+        let mut b = book(true, Some(revision_1_1));
+        heard(&mut b, 10, 1, None, clock);
+        assert_eq!(last(&b, 40), Last::Unconfirmed(secs(30)));
+        heard(&mut b, 20, 2, None, clock);
+        assert_eq!(last(&b, 40), Last::Unconfirmed(secs(30)));
+        assert_eq!((b.puts_untimed(), b.puts_late()), (2, 0));
+        // The heartbeat in time that vouches for it confirms it.
+        beat(&mut b, 50, 0, 2);
+        assert_eq!(last(&b, 60), Last::Put(secs(10)));
+        // The next put with no time restarts no age: the heartbeat's
+        // confirmation of the value before it stands.
+        heard(&mut b, 55, 3, None, clock);
+        assert_eq!(last(&b, 60), Last::Put(secs(10)));
+        // One in time confirms, and a late one after it does not.
+        heard(&mut b, 70, 4, Some(2), clock);
+        assert_eq!(last(&b, 75), Last::Put(secs(5)));
+        heard(&mut b, 72, 5, Some(late), clock);
+        assert_eq!(last(&b, 75), Last::Put(secs(5)));
+        assert_eq!((b.puts_untimed(), b.puts_late()), (3, 1));
+
+        // A refused envelope is no arrival (core §7.5): it confirms nothing
+        // that a late put after it could keep, and is counted by neither.
+        let mut b = book(true, Some(revision_1_1));
+        heard(&mut b, 10, 1, Some(2), clock);
+        for (s, age) in [(20, Some(2)), (22, Some(late)), (24, None)] {
+            let mut p = put(
+                at(s),
+                age.unwrap_or(0),
+                b"{}".to_vec(),
+                AlarmVia::Subscription,
+            );
+            p.stamp = p.stamp.filter(|_| age.is_some());
+            let refused = zenkey_model::wire::Envelope::parse(b"").unwrap_err();
+            b.sample_across(p, Some(Err(refused)), clock);
+        }
+        assert_eq!((b.puts_untimed(), b.puts_late()), (0, 0));
+        heard(&mut b, 30, 2, Some(late), clock);
+        assert_eq!(last(&b, 40), Last::Put(secs(30)));
+
+        // Only late puts showed it: late, which reads stale.
+        let mut b = book(true, Some(revision_1_1));
+        heard(&mut b, 10, 1, Some(late), clock);
+        assert_eq!(last(&b, 11), Last::Late);
+        // A clock it cannot trust refuses no time, and none is still none.
+        let mut b = book(true, Some(revision_1_1));
+        heard(&mut b, 10, 1, Some(late), Clock::Unknown);
+        assert_eq!(last(&b, 11), Last::Put(secs(1)));
+        let mut b = book(true, Some(revision_1_1));
+        heard(&mut b, 10, 1, None, Clock::Unknown);
+        assert_eq!(last(&b, 11), Last::Unconfirmed(secs(1)));
+
+        // No descriptor of the owner read, as across a face: its
+        // heartbeats may come.
+        let mut b = book(true, None);
+        heard(&mut b, 10, 1, None, clock);
+        assert_eq!(last(&b, 11), Last::Unconfirmed(secs(1)));
+        // An owner at revision 1.0 sends none: a put with no time confirms
+        // by its arrival, and a late one is late all the same.
+        let mut b = book(true, Some(REVISION_1_0));
+        heard(&mut b, 10, 1, None, clock);
+        assert_eq!(last(&b, 11), Last::Put(secs(1)));
+        heard(&mut b, 12, 2, Some(late), clock);
+        assert_eq!(last(&b, 13), Last::Put(secs(3)));
+
+        // Without the word, no time is read.
+        let mut b = book(false, Some(revision_1_1));
+        heard(&mut b, 10, 1, None, clock);
+        heard(&mut b, 12, 2, Some(late), clock);
+        assert_eq!(last(&b, 13), Last::Put(secs(1)));
+        assert_eq!((b.puts_untimed(), b.puts_late()), (0, 0));
     }
 
     /// A hand-written heartbeat covering alarms.v1 (#978's F2): its

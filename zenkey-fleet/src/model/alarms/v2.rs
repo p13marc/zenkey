@@ -39,13 +39,15 @@ use zenkey_model::alarms::v2 as m2;
 use zenkey_model::alarms::{
     self as am, AlarmRef, Answer, Judged, Major, Reason, SetJudged, SetVerdict, Severity, State,
 };
-use zenkey_model::freshness::{self as fm, Last, Observation, StampAge, View, Views};
+use zenkey_model::freshness::{self as fm, Arrived, Delivered, Observation, StampAge, View, Views};
 use zenkey_model::grammar::Addr;
 use zenkey_model::seed::Held as Merge;
 use zenkey_model::wire::{Run, Stamp, Tag};
+use zenoh::time::Timestamp;
 
 use super::{
     AlarmBook, AlarmScope, ArchivedAlarm, FORGET_AFTER, MAX_KEYS, alarms_views, answer_of,
+    own_time_ms,
 };
 use crate::report::{
     AlarmChange, AlarmLatest, AlarmLoss, AlarmNamedBy, AlarmRow, AlarmSeen, AlarmTransition,
@@ -170,6 +172,9 @@ pub struct SlotSample {
     pub tag: Option<Tag>,
     /// What its envelope said: its in-band stamp, or why it was refused.
     pub envelope: crate::model::inband::Envelope,
+    /// Its Zenoh timestamp, the put's own time (core §4.3), where it
+    /// carried one.
+    pub stamp: Option<Timestamp>,
     /// Its arrival, on this host's monotonic clock.
     pub at: Instant,
 }
@@ -255,7 +260,8 @@ struct SlotEntry {
     /// The last arrival of anything of it: a read asked after it that did
     /// not answer the slot left it out (§2.14 steps 4 and 5).
     arrived: Instant,
-    sub_last: Option<(Instant, bool)>,
+    /// The subscription's deliveries of its record.
+    sub_last: Option<Delivered<Instant>>,
     got: Option<SlotGot>,
     words: Option<WordsHeld>,
     /// The last record of the slot that read: what names its alarm once
@@ -560,6 +566,28 @@ impl AlarmBook {
     /// Returns the transitions it made: a `rebound` alarm resolved first,
     /// then the slot's own.
     pub fn sample_v2(&mut self, s: SlotSample, wall: SystemTime) -> Vec<AlarmTransition> {
+        self.sample_v2_read(s, wall, None)
+    }
+
+    /// [`AlarmBook::sample_v2`] by a reader whose clock reads `clock` at
+    /// the record's arrival: across a face that gave its word, a record
+    /// whose time is late, or that carries none, is no confirmation of its
+    /// slot, as [`AlarmBook::sample_across`] says of an `alarms.v1` alarm.
+    pub fn sample_v2_across(
+        &mut self,
+        s: SlotSample,
+        wall: SystemTime,
+        clock: zenkey_model::deadline::Clock,
+    ) -> Vec<AlarmTransition> {
+        self.sample_v2_read(s, wall, Some(clock))
+    }
+
+    fn sample_v2_read(
+        &mut self,
+        s: SlotSample,
+        wall: SystemTime,
+        clock: Option<zenkey_model::deadline::Clock>,
+    ) -> Vec<AlarmTransition> {
         let inband = match s.envelope {
             Some(Ok(stamp)) => Some(stamp),
             _ => None,
@@ -603,6 +631,14 @@ impl AlarmBook {
                 },
             },
         };
+        let how = match self.puts_across(clock) {
+            _ if s.delete => Arrived::Delete,
+            Some(across) => {
+                let time = own_time_ms(s.stamp.as_ref());
+                self.read_views(&owner, |v| view_of(v).arrived(&s.key, time, Some(&across)))
+            }
+            None => Arrived::Put,
+        };
         self.fold_slot(
             &owner,
             k.slot,
@@ -610,6 +646,7 @@ impl AlarmBook {
             inband,
             refused,
             AlarmVia::Subscription,
+            how,
             None,
             s.at,
             wall,
@@ -673,12 +710,16 @@ impl AlarmBook {
         inband: Option<Stamp>,
         refused: bool,
         via: AlarmVia,
+        how: Arrived,
         snapshot_run: Option<Run>,
         at: Instant,
         wall: SystemTime,
     ) -> Vec<AlarmTransition> {
         let table = self.v2.table(owner).map(<[m2::Rule]>::to_vec);
         let key = slot_key(owner, slot);
+        // The view forgets a heartbeat's confirmation with the record it
+        // vouched for.
+        let vouched = (self.views.get(owner)).and_then(|vs| view_of(vs).confirmed(&key));
         let Some(entry) = self.slot_entry(owner, slot, at) else {
             return Vec::new();
         };
@@ -686,10 +727,12 @@ impl AlarmBook {
         if !refused && !zenkey_model::seed::admits_mark(entry.merged, incoming) {
             return Vec::new();
         }
-        if via == AlarmVia::Subscription {
-            entry.sub_last = Some((at, matches!(got, Got::Deleted)));
-        }
+        // A put whose envelope is refused is never an arrival (core §7.5):
+        // it confirms nothing, and its time says nothing.
         if !refused {
+            if via == AlarmVia::Subscription {
+                entry.sub_last = Some(Delivered::next(entry.sub_last, how, vouched, at));
+            }
             entry.merged = entry.merged.after_mark(incoming);
         }
         let sample = match &got {
@@ -714,16 +757,14 @@ impl AlarmBook {
         });
         let new = entry.track.held;
         if !refused {
+            // A page's entry is `Arrived::Put` or a delete, so neither.
+            self.puts_late += u64::from(how == Arrived::Late);
+            self.puts_untimed += u64::from(how == Arrived::NoTime);
             let views = self
                 .views
                 .entry(owner.clone())
                 .or_insert_with(|| alarms_views(&self.v2, owner));
-            let view = view_of_mut(views);
-            if matches!(sample, m2::Sample::Delete) {
-                view.delete(&key, inband, at);
-            } else {
-                view.put(&key, inband, at);
-            }
+            view_of_mut(views).take(&key, inband, how, at);
         }
         // The identity now on the slot is held there, not displaced.
         if let Some(h) = new {
@@ -827,6 +868,7 @@ impl AlarmBook {
                         Some(e.stamp),
                         false,
                         AlarmVia::Get,
+                        Arrived::Put,
                         Some(snap.heard.run),
                         read.asked_at,
                         wall,
@@ -854,6 +896,7 @@ impl AlarmBook {
                         Some(*stamp),
                         false,
                         AlarmVia::Get,
+                        Arrived::Delete,
                         Some(snap.heard.run),
                         read.asked_at,
                         wall,
@@ -983,17 +1026,7 @@ impl AlarmBook {
                 index(view_of(vs)).is_some_and(|i| vs.is_lost(&layout().iface, i))
             });
             observations.push(Observation::Subscribed {
-                last: fm::confirmed_last(
-                    e.sub_last.map(|(t, delete)| {
-                        let age = now.saturating_duration_since(t);
-                        if delete {
-                            Last::Delete(age)
-                        } else {
-                            Last::Put(age)
-                        }
-                    }),
-                    heartbeat,
-                ),
+                last: fm::confirmed_last(e.sub_last.map(|d| d.last(now)), heartbeat),
                 listened: now.saturating_duration_since(declared),
                 complete: self.loss.is_none() && !lost,
             });
@@ -1599,6 +1632,112 @@ mod tests {
             crate::model::catalog::DescriptorRead::Served(Box::new(d)),
         )]));
         o
+    }
+
+    /// Across a face that gave its word on the clocks (#1217), a record
+    /// put with no time is no confirmation of its slot, which waits for a
+    /// heartbeat (`freshness.v2` §2.5, "A put with no time"), and neither
+    /// is one whose time is late. One in time is. Without the word each
+    /// confirms at its arrival. The record stands in every case.
+    #[test]
+    fn across_a_face_whose_clocks_agree_a_record_waits_for_its_heartbeat() {
+        use zenkey_model::deadline::Clock;
+        use zenoh::time::{NTP64, TimestampId};
+        let wall = SystemTime::now();
+        let since = wall.duration_since(std::time::UNIX_EPOCH).unwrap();
+        let clock = Clock::At(i128::try_from(since.as_millis()).unwrap());
+        let t0 = Instant::now();
+        let at = t0 + Duration::from_secs(1);
+        let owner: Addr = "lab/svc".parse().unwrap();
+        // Heard once, put `age` seconds before the reader's clock reads
+        // `clock`, or with no time.
+        let sent = |word: bool, age: Option<u64>, envelope| {
+            let mut bk = book("zk2/lab/*/alarms.v2/state/alarms/*");
+            bk.spec.clocks_agree = word;
+            bk.subscribed(t0);
+            bk.presence_read(&observed("lab/svc", m2::IFACE), t0);
+            bk.v2_words(named("lab/svc", Some(table())));
+            let said = bk.sample_v2_across(
+                SlotSample {
+                    key: slot_key(&owner, 0),
+                    delete: false,
+                    payload: a(State::Firing).write(0).unwrap().bytes,
+                    tag: Tag::new(m2::TAG),
+                    envelope: Some(envelope),
+                    stamp: age.map(|s| {
+                        Timestamp::new(
+                            NTP64::from(since - Duration::from_secs(s)),
+                            "1".parse::<TimestampId>().unwrap(),
+                        )
+                    }),
+                    at,
+                },
+                wall,
+                clock,
+            );
+            assert_eq!(said.len(), 1, "its record stands");
+            let r = bk.slot_reading(&owner, 0, at, wall).unwrap().reading;
+            let j = r.freshness.expect("observed");
+            ((j.verdict, j.reason), (bk.puts_untimed(), bk.puts_late()))
+        };
+        let stamp = Stamp {
+            run: Run::U16(7),
+            seq: Seq::new(1).unwrap(),
+        };
+        let heard = |word, age| sent(word, age, Ok(stamp));
+        let late = am::TTL.as_secs() + 60;
+        let waits = (fm::Verdict::Unobservable, fm::Reason::Unconfirmed);
+        let stale = (fm::Verdict::Stale, fm::Reason::BeyondHorizon);
+        let fresh = (fm::Verdict::Fresh, fm::Reason::WithinHorizon);
+        assert_eq!(heard(true, None), (waits, (1, 0)));
+        assert_eq!(heard(true, Some(late)), (stale, (0, 1)));
+        assert_eq!(heard(true, Some(1)), (fresh, (0, 0)));
+        for age in [None, Some(late)] {
+            assert_eq!(heard(false, age), (fresh, (0, 0)), "{age:?}: no word");
+        }
+        // One whose envelope is refused confirms nothing whatever its time
+        // (core §7.5), and is counted by neither.
+        let refused = zenkey_model::wire::Envelope::parse(b"").unwrap_err();
+        let nothing = (fm::Verdict::Unobservable, fm::Reason::ListenedTooShort);
+        for age in [None, Some(late), Some(1)] {
+            assert_eq!(sent(true, age, Err(refused)), (nothing, (0, 0)), "{age:?}");
+        }
+    }
+
+    /// A full book holds nothing of an owner it refuses, across a face as
+    /// elsewhere (#1217): the reading of a put's time leaves no view behind.
+    #[test]
+    fn a_full_book_holds_nothing_of_an_owner_it_refuses() {
+        use zenkey_model::deadline::Clock;
+        let t0 = Instant::now();
+        let mut bk = book("zk2/lab/*/alarms.v2/state/alarms/*");
+        bk.spec.clocks_agree = true;
+        for i in 0..MAX_KEYS {
+            let owner = format!("lab/s{}", i / 256).parse().unwrap();
+            let slot = u8::try_from(i % 256).unwrap();
+            assert!(bk.slot_entry(&owner, slot, t0).is_some());
+        }
+        let owner: Addr = "lab/svc".parse().unwrap();
+        let said = bk.sample_v2_across(
+            SlotSample {
+                key: slot_key(&owner, 0),
+                delete: false,
+                payload: a(State::Firing).write(0).unwrap().bytes,
+                tag: Tag::new(m2::TAG),
+                envelope: Some(Ok(Stamp {
+                    run: Run::U16(7),
+                    seq: Seq::new(1).unwrap(),
+                })),
+                stamp: None,
+                at: t0,
+            },
+            SystemTime::now(),
+            Clock::Unknown,
+        );
+        assert!(said.is_empty());
+        assert_eq!(bk.v2.refused, 1);
+        assert!(!bk.views.contains_key(&owner), "no view of it");
+        assert!(!bk.owners.contains_key(&owner));
     }
 
     fn book(selector: &str) -> AlarmBook {

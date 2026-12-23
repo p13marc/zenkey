@@ -129,8 +129,8 @@ pub(crate) fn apply_tick(
                 .get(&sample.key)
                 .and_then(|r| r.resolved.as_ref());
             // Across a face that gave its word on the clocks (link.v2
-            // §2.22; #1217), a heartbeat's time is read against this
-            // host's clock at the sample's arrival.
+            // §2.22; #1217), a heartbeat's or a member's time is read
+            // against this host's clock at the sample's arrival.
             let clock = dep
                 .settings
                 .across

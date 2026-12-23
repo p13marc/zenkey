@@ -143,13 +143,14 @@ pub struct AlarmSpec {
     pub face_major: Option<zenkey_model::alarms::Major>,
     /// The face's word on the clocks (`link.v2` §2.22,
     /// `FarSide::refuses_late`): across a face whose policy states
-    /// `clocks_agree = true`, a heartbeat whose time is late confirms
-    /// nothing of the alarms (`freshness.v2` §2.5). Read against this
-    /// host's clock at each heartbeat's arrival.
+    /// `clocks_agree = true`, a heartbeat or a put whose time is late, and
+    /// a put with no time, confirm nothing of the alarms (`freshness.v2`
+    /// §2.5). Read against this host's clock at each one's arrival.
     pub clocks_agree: bool,
     /// The operator's word that this host's clock reads no time to trust:
-    /// with [`AlarmSpec::clocks_agree`], no heartbeat is then refused as
-    /// late (`freshness.v2` §2.5, "A reader whose clock is unknown").
+    /// with [`AlarmSpec::clocks_agree`], nothing is then refused as late
+    /// (`freshness.v2` §2.5, "A reader whose clock is unknown"). A put with
+    /// no time still confirms nothing: it has none to read.
     pub clock_unknown: bool,
 }
 
@@ -645,6 +646,7 @@ fn slot_sample_of(sample: Sample) -> SlotSample {
     let tag = read.tag();
     let s = read.sample();
     SlotSample {
+        stamp: s.timestamp().copied(),
         key: s.key_expr().as_str().to_owned(),
         delete: s.kind() == SampleKind::Delete,
         payload: s.payload().to_bytes().into_owned(),
@@ -1162,9 +1164,12 @@ impl AlarmFeed {
             return Some(out);
         };
         let mut out = self.take_refused(now, wall);
+        let clock = self.clock(wall);
         match d {
-            Delivery::Sample(s, envelope) => out.extend(self.book.sample_enveloped(s, envelope)),
-            Delivery::Slot(s) => out.extend(self.book.sample_v2(s, wall)),
+            Delivery::Sample(s, envelope) => {
+                out.extend(self.book.sample_across(s, envelope, clock));
+            }
+            Delivery::Slot(s) => out.extend(self.book.sample_v2_across(s, wall, clock)),
             Delivery::Instance { key, held, at } => {
                 if let ZkKey::Instance { addr, instance } = key {
                     self.book.instance(&addr, &instance, held, at);
@@ -1179,7 +1184,6 @@ impl AlarmFeed {
             } => {
                 // Core §7.5: the layout is the key's to say, never the
                 // bytes'.
-                let clock = self.clock(wall);
                 if zenkey_model::heartbeat::owner_class(&key).is_some() {
                     self.book
                         .owner_heartbeat_across(&key, stamp, tag, &body, at, clock);
@@ -1202,8 +1206,8 @@ impl AlarmFeed {
         out
     }
 
-    /// This host's clock at `wall`, as a heartbeat's time is read against
-    /// it across a face that gave its word
+    /// This host's clock at `wall`, as a heartbeat's or a put's time is
+    /// read against it across a face that gave its word
     /// ([`AlarmSpec::clocks_agree`]): unknown on the operator's word
     /// ([`AlarmSpec::clock_unknown`]), and for an instant before the Unix
     /// epoch.

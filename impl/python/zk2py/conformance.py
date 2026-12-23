@@ -675,6 +675,35 @@ def _freshness_late(path: Path) -> list[Result]:
                           {"evidence": e, "confirms": freshness.confirms(e),
                            "confirms_followed": freshness.confirms_followed(e)}, c["expect"]))
     out.append(_check("late.json: every reading has a case", sorted(seen), sorted(freshness.EVIDENCE)))
+    return out + _freshness_untimed_put()
+
+
+def _freshness_untimed_put() -> list[Result]:
+    """freshness.v2 §2.5 "A put with no time" in zk2py's live subscriber,
+    across a face on its word: of a collection it follows, the put confirms
+    nothing; of one it does not, heard by a selector that covers it too, "A
+    put of one of its members confirms at its arrival". No session is
+    opened."""
+    from types import SimpleNamespace
+
+    import zenoh
+
+    from . import freshness, freshness_v2
+    from .contract import load_contract
+
+    c = load_contract(Path(__file__).resolve().parents[1] / "interop" / "freshness" / "beacon.v2.toml")
+    word = freshness.FaceWord()
+    session = SimpleNamespace(declare_subscriber=lambda *_: None)
+    sub = freshness_v2.Subscriber(session, "lab/beacon", c.canonical, c.fingerprint, follows=["state/status"],
+                                  wait_s=0, across=word)
+    out: list[Result] = []
+    for name, want in (("status", (False, True, 1)), ("route", (True, False, 1))):
+        key = f"zk2/lab/beacon/beacon.v2/state/{name}"
+        sub._state(SimpleNamespace(key_expr=key, encoding="application/json", kind=zenoh.SampleKind.PUT,
+                                   payload=SimpleNamespace(to_bytes=lambda: b"{}"), attachment=None, timestamp=None))
+        out.append(_check(f"a put with no time across a face, of a collection "
+                          f"{'followed' if name == 'status' else 'not followed'}: confirms, waits, puts counted",
+                          (key in sub.last_conf, sub.view.members[key].waiting is not None, word.unconfirmed), want))
     return out
 
 

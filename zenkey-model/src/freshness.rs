@@ -465,11 +465,11 @@ pub fn evidence(
 }
 
 /// A reader across a face whose policy states `clocks_agree = true`
-/// (`link.v2` §2.22), as it reads one heartbeat's time (`freshness.v2`
-/// §2.5, "A late heartbeat").
+/// (`link.v2` §2.22), as it reads the time of one heartbeat, or of one put
+/// (`freshness.v2` §2.5, "A late heartbeat" and "A put with no time").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Across {
-    /// The reader's clock at the heartbeat's arrival.
+    /// The reader's clock at the arrival of what it reads.
     pub clock: crate::deadline::Clock,
     /// The deployment epoch the reader counts a heartbeat's time from, in
     /// seconds (core §8.6): its catalog's, or 0 with none.
@@ -479,6 +479,18 @@ pub struct Across {
 }
 
 impl Across {
+    /// A reader whose clock reads `clock`, times counted from `epoch`, at
+    /// the default tolerance, [`DEFAULT_DELTA`]. A put's Zenoh timestamp
+    /// counts from the Unix epoch, 0, whatever its owner's catalog says.
+    #[must_use]
+    pub fn at(clock: crate::deadline::Clock, epoch: i64) -> Self {
+        Self {
+            clock,
+            epoch,
+            tolerance_ms: u64::try_from(DEFAULT_DELTA.as_millis()).unwrap_or(u64::MAX),
+        }
+    }
+
     /// What a heartbeat's `time` says of a collection whose horizon is
     /// `ttl`.
     ///
@@ -488,18 +500,20 @@ impl Across {
     /// is: nothing is late (v1 §2.5, "Where nothing is late").
     #[must_use]
     pub fn evidence(&self, time: crate::heartbeat::Time, ttl: Duration) -> Evidence {
+        self.of_time(time.unix_ms(self.epoch), ttl)
+    }
+
+    /// What a put's own time says of a member whose horizon is `ttl`: its
+    /// Zenoh timestamp, in milliseconds since the Unix epoch, `None` for a
+    /// put that carries none.
+    #[must_use]
+    pub fn of_time(&self, time_ms: Option<i128>, ttl: Duration) -> Evidence {
         let horizon = if ttl.is_zero() {
             Horizon::Never
         } else {
             Horizon::Within(ttl)
         };
-        evidence(
-            true,
-            &horizon,
-            time.unix_ms(self.epoch),
-            self.clock,
-            self.tolerance_ms,
-        )
+        evidence(true, &horizon, time_ms, self.clock, self.tolerance_ms)
     }
 }
 
@@ -879,17 +893,122 @@ impl Arrival for crate::timing::Mono {
     }
 }
 
-/// How a mutation reached a [`View`].
+/// How a delivery reached its reader, as it counts for the member's age
+/// (§2.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Arrived {
+pub enum Arrived {
     /// A put in time, or one read under no face's word: a confirmation.
     Put,
-    /// A put that arrived late (v1 §2.5).
+    /// A put that arrived late (v1 §2.5): no confirmation.
     Late,
-    /// A put that carried no time, across a face on the deployment's word
-    /// (v2 §2.5).
+    /// A put that carried no time, across a face on the deployment's word,
+    /// of a member whose heartbeat its reader follows (v2 §2.5): no
+    /// confirmation either.
     NoTime,
     Delete,
+}
+
+impl Arrived {
+    /// A put whose own time was read as `read`, of a member whose
+    /// heartbeat the reader follows when `followed`: a put with no time is
+    /// refused only there, since no heartbeat vouches for another (v2 §2.5,
+    /// "A collection it does not follow").
+    #[must_use]
+    pub const fn put(read: Evidence, followed: bool) -> Self {
+        match read {
+            Evidence::Late => Self::Late,
+            Evidence::NoTime if followed => Self::NoTime,
+            _ => Self::Put,
+        }
+    }
+
+    /// Whether the member's age restarts at its arrival.
+    #[must_use]
+    pub const fn restarts(self) -> bool {
+        matches!(self, Self::Put | Self::Delete)
+    }
+}
+
+/// One member's deliveries, as its reader ages them (§2.5): what its last
+/// delivery was, and where its age runs from. The rule of a late put and
+/// of a put with no time lives here alone, for a [`View`], a subscription
+/// and a tool's book alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Delivered<T> {
+    at: T,
+    deleted: bool,
+    confirmed: Option<T>,
+    waiting: Option<T>,
+}
+
+impl<T: Arrival> Delivered<T> {
+    /// The member's deliveries once one more arrived, `how` at `at`, after
+    /// those of `held`.
+    ///
+    /// A put that is no confirmation restarts no age: the last confirmation
+    /// of the value held live before it stands, a delivery's or `vouched`,
+    /// the last heartbeat that vouched for that value. With none, a put
+    /// with no time starts the wait for a heartbeat, from the first such
+    /// put, and a late one changes nothing of it.
+    #[must_use]
+    pub fn next(held: Option<Self>, how: Arrived, vouched: Option<T>, at: T) -> Self {
+        let live = held.filter(|h| !h.deleted);
+        let confirmed = if how.restarts() {
+            Some(at)
+        } else {
+            later(live.and_then(|h| h.confirmed), vouched)
+        };
+        let waiting = match how {
+            _ if confirmed.is_some() => None,
+            Arrived::NoTime => live.and_then(|h| h.waiting).or(Some(at)),
+            _ => live.and_then(|h| h.waiting),
+        };
+        Self {
+            at,
+            deleted: how == Arrived::Delete,
+            confirmed,
+            waiting,
+        }
+    }
+
+    /// The last delivery's arrival.
+    #[must_use]
+    pub fn at(&self) -> T {
+        self.at
+    }
+
+    /// Whether the last delivery was a delete.
+    #[must_use]
+    pub fn deleted(&self) -> bool {
+        self.deleted
+    }
+
+    /// What the deliveries alone say at `now`, no heartbeat counted.
+    #[must_use]
+    pub fn last(&self, now: T) -> Last {
+        self.last_with(None, now)
+    }
+
+    /// [`Delivered::last`], the last heartbeat that vouched for the value
+    /// since its last delivery counted.
+    fn last_with(&self, vouched: Option<T>, now: T) -> Last {
+        if self.deleted {
+            return Last::Delete(now.since(self.at));
+        }
+        match (later(self.confirmed, vouched), self.waiting) {
+            (Some(c), _) => Last::Put(now.since(c)),
+            // A put with no time showed its value, and nothing has
+            // confirmed it yet (v2 §2.5).
+            (None, Some(w)) => Last::Unconfirmed(now.since(w)),
+            // Only late deliveries showed its value (v1 §2.5).
+            (None, None) => Last::Late,
+        }
+    }
+}
+
+/// The later of two instants, either of which may be missing.
+fn later<T: Ord>(a: Option<T>, b: Option<T>) -> Option<T> {
+    a.max(b)
 }
 
 /// One member as a [`View`] holds it.
@@ -899,30 +1018,17 @@ struct Held<T> {
     /// The last mutation's in-band stamp; `None` for a put that carried
     /// none, which no digest can count, and for a delete.
     stamp: Option<Stamp>,
-    deleted: bool,
-    /// The last mutation's arrival.
-    at: T,
-    /// Where its age runs from at its last mutation: that mutation's
-    /// arrival, or, for a put that arrived late (§2.5), the confirmation
-    /// that stood before it, `None` when there was none.
-    since: Option<T>,
+    /// Its mutations, as they age it.
+    seen: Delivered<T>,
     /// The last heartbeat that vouched for it, since its last mutation.
     confirmed: Option<T>,
-    /// Where its wait for a confirmation runs from: the first put with no
-    /// time since it was last confirmed by a delivery or put anew after a
-    /// delete (v2 §2.5, "A put with no time"). `None` once a put in time
-    /// arrived.
-    waiting: Option<T>,
 }
 
 impl<T: Arrival> Held<T> {
     /// Its last confirmation: the later of where its age runs from and
     /// the last heartbeat that vouched for it.
     fn last_confirmation(&self) -> Option<T> {
-        match (self.since, self.confirmed) {
-            (Some(a), Some(b)) => Some(a.max(b)),
-            (a, b) => a.or(b),
-        }
+        later(self.seen.confirmed, self.confirmed)
     }
 }
 
@@ -1184,7 +1290,7 @@ impl<T: Arrival> View<T> {
     /// carried none). A key of no collection is not held, and a put older
     /// than the one held within one run is not taken.
     pub fn put(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, Arrived::Put, at);
+        self.take(key, stamp, Arrived::Put, at);
     }
 
     /// A put of `key` heard at `at` that arrived late (v1 §2.5, "A late
@@ -1194,7 +1300,7 @@ impl<T: Arrival> View<T> {
     /// stood before it; with none, the member is [`Last::Late`] until a
     /// heartbeat confirms it or a put arrives in time.
     pub fn put_late(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, Arrived::Late, at);
+        self.take(key, stamp, Arrived::Late, at);
     }
 
     /// A put of `key` heard at `at` that carried no time, by a reader
@@ -1206,16 +1312,19 @@ impl<T: Arrival> View<T> {
     /// from the first such put, until a heartbeat in time vouches for it
     /// or a put arrives in time.
     pub fn put_unconfirmed(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, Arrived::NoTime, at);
+        self.take(key, stamp, Arrived::NoTime, at);
     }
 
     /// A delete of `key` heard at `at`, with its in-band stamp where its
     /// attachment carried one.
     pub fn delete(&mut self, key: &str, stamp: Option<Stamp>, at: T) {
-        self.mutation(key, stamp, Arrived::Delete, at);
+        self.take(key, stamp, Arrived::Delete, at);
     }
 
-    fn mutation(&mut self, key: &str, stamp: Option<Stamp>, how: Arrived, at: T) {
+    /// A put or a delete of `key` heard at `at`, `how` it arrived said:
+    /// what [`View::put`], [`View::put_late`], [`View::put_unconfirmed`]
+    /// and [`View::delete`] each do for one.
+    pub fn take(&mut self, key: &str, stamp: Option<Stamp>, how: Arrived, at: T) {
         let Some(k) = crate::heartbeat::base_relative(key) else {
             return;
         };
@@ -1229,33 +1338,49 @@ impl<T: Arrival> View<T> {
         {
             return;
         }
-        let live = held.filter(|h| !h.deleted);
-        // A put that is no confirmation restarts no age: the confirmation
-        // of the value held before it stands, where one was held live.
-        let since = match how {
-            Arrived::Put | Arrived::Delete => Some(at),
-            Arrived::Late | Arrived::NoTime => live.and_then(Held::last_confirmation),
-        };
-        // A member with no confirmation waits for a heartbeat, from the
-        // first put with no time: a late put changes nothing of the wait.
-        let waiting = match how {
-            _ if since.is_some() => None,
-            Arrived::Put | Arrived::Delete => None,
-            Arrived::Late => live.and_then(|h| h.waiting),
-            Arrived::NoTime => live.and_then(|h| h.waiting).or(Some(at)),
-        };
+        let seen = Delivered::next(
+            held.map(|h| h.seen),
+            how,
+            held.and_then(|h| h.confirmed),
+            at,
+        );
         self.members.insert(
             k.to_owned(),
             Held {
                 collection,
                 stamp,
-                deleted: how == Arrived::Delete,
-                at,
-                since,
+                seen,
                 confirmed: None,
-                waiting,
             },
         );
+    }
+
+    /// How a put of `key` arrives, whose own time is `time_ms`
+    /// ([`Across::of_time`]), by a reader `across` a face on the
+    /// deployment's word: late for its collection's horizon, with no time
+    /// where the view follows it (v2 §2.5, "A put with no time"), or in
+    /// time. With no `across`, and for a key of no collection, no time is
+    /// read.
+    #[must_use]
+    pub fn arrived(&self, key: &str, time_ms: Option<i128>, across: Option<&Across>) -> Arrived {
+        let index = crate::heartbeat::base_relative(key).and_then(|k| self.layout.collection_of(k));
+        match (across, index) {
+            (Some(a), Some(i)) => Arrived::put(
+                a.of_time(time_ms, self.layout.collections[i].ttl),
+                self.follows(i),
+            ),
+            _ => Arrived::Put,
+        }
+    }
+
+    /// The live members nothing has confirmed: only late puts showed them,
+    /// or puts with no time, and no heartbeat has vouched for them since.
+    /// None by a reader across no face on the deployment's word.
+    pub fn unconfirmed(&self) -> impl Iterator<Item = &str> {
+        self.members
+            .iter()
+            .filter(|(_, h)| !h.seen.deleted && h.last_confirmation().is_none())
+            .map(|(k, _)| k.as_str())
     }
 
     /// Forgets the deletion of `key` heard at `at`, to bound what a reader
@@ -1268,7 +1393,7 @@ impl<T: Arrival> View<T> {
         let Some(k) = crate::heartbeat::base_relative(key) else {
             return false;
         };
-        let held = self.members.get(k).is_some_and(|h| h.deleted && h.at == at);
+        let held = (self.members.get(k)).is_some_and(|h| h.seen.deleted && h.seen.at == at);
         if held {
             self.members.remove(k);
         }
@@ -1297,11 +1422,8 @@ impl<T: Arrival> View<T> {
                     Held {
                         collection: index,
                         stamp,
-                        deleted: false,
-                        at,
-                        since: Some(at),
+                        seen: Delivered::next(None, Arrived::Put, None, at),
                         confirmed: None,
-                        waiting: None,
                     },
                 );
             }
@@ -1329,7 +1451,7 @@ impl<T: Arrival> View<T> {
         let heard: Vec<(String, Held<T>)> = self
             .members
             .iter()
-            .filter(|(_, h)| h.collection == index && h.at >= asked)
+            .filter(|(_, h)| h.collection == index && h.seen.at >= asked)
             .map(|(k, h)| (k.clone(), *h))
             .collect();
         self.replace(index, live, at);
@@ -1351,7 +1473,7 @@ impl<T: Arrival> View<T> {
     fn live(&self, index: usize) -> impl Iterator<Item = (&String, &Held<T>)> {
         self.members
             .iter()
-            .filter(move |(_, h)| h.collection == index && !h.deleted)
+            .filter(move |(_, h)| h.collection == index && !h.seen.deleted)
     }
 
     /// The view's digest of a collection: `None` while it holds a live
@@ -1554,7 +1676,7 @@ impl<T: Arrival> View<T> {
             return;
         };
         if let Some(h) = self.members.get_mut(k)
-            && !h.deleted
+            && !h.seen.deleted
             && h.confirmed.is_none_or(|c| c < at)
         {
             h.confirmed = Some(at);
@@ -1578,7 +1700,7 @@ impl<T: Arrival> View<T> {
         let k = crate::heartbeat::base_relative(key)?;
         self.members
             .get(k)
-            .filter(|h| !h.deleted)
+            .filter(|h| !h.seen.deleted)
             .and_then(Held::last_confirmation)
     }
 
@@ -1650,15 +1772,7 @@ impl<T: Arrival> View<T> {
     pub fn last(&self, key: &str, now: T) -> Option<Last> {
         let k = crate::heartbeat::base_relative(key)?;
         let h = self.members.get(k)?;
-        Some(if h.deleted {
-            Last::Delete(now.since(h.at))
-        } else {
-            match (h.last_confirmation(), h.waiting) {
-                (Some(c), _) => Last::Put(now.since(c)),
-                (None, Some(w)) => Last::Unconfirmed(now.since(w)),
-                (None, None) => Last::Late,
-            }
-        })
+        Some(h.seen.last_with(h.confirmed, now))
     }
 
     /// `key` as a subscription's observation at `now` (§2.5), the view
