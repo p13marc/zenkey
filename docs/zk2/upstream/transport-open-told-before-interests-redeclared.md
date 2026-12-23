@@ -123,9 +123,9 @@ in the window says so before the router has been sent them.
    tables' `ctrl_lock` and their write lock (lines 270–271). It inserts
    the face (lines 285–312) and calls the owner hat's
    `new_transport_unicast_face` (lines 338–342) before it releases them
-   (lines 343–344). A client's north hat is `hat::client::Hat` (line 157).
-   Its `new_transport_unicast_face` (`net/routing/hat/client/mod.rs:146`)
-   runs lines 157–160:
+   (lines 343–344). A client's north hat is `hat::client::Hat`
+   (`gateway.rs:157`). Its `new_transport_unicast_face`
+   (`net/routing/hat/client/mod.rs:146`) runs that file's lines 157–160:
 
    ```rust
    self.repropagate_interests(ctx.reborrow(), &other_hats);
@@ -251,9 +251,12 @@ not derived: no measurement says how wide the window gets under load.
 - **The rate on 1.10.2 was not measured**, stock or fork, nor the rate
   with the router in another process, nor how wide the window is. The
   test runs on the fork on every CI build, and on stock zenoh in CI's
-  nightly `stock` job. Of the order, it asserts only that some GET asked
-  at the event stood, and that each later one followed the telling (lines
-  2555–2558 and 2573–2576). Its printed counts were not collected.
+  nightly `stock` job. It asserts two things. At each reopen, the GET
+  asked 100 ms later followed the telling (lines 2555–2558). Once a run,
+  at least one of the ten GETs asked at the event stood, before the
+  telling or after it (lines 2573–2576). It asserts nothing of how many
+  came before the telling, so a run that counts none passes. Its printed
+  counts were not collected.
 - **A link events listener** (`Session::info().link_events_listener()`)
   is told a new transport's link after `new_unicast` has returned, so
   after the face is made (`unicast/manager.rs:742`, then `:748`;
