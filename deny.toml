@@ -79,3 +79,5 @@ deny = []
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# zenoh, from the owner's fork (Cargo.toml's patch table, #1299).
+allow-git = ["https://git.marcpardo.eu/marcpardo/zenoh"]

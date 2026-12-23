@@ -217,6 +217,20 @@ CI gates live in `.forgejo/workflows/ci.yml`; the release and publish lanes in
 `workflow_dispatch`; publishing skips any crate whose version is already on
 crates.io, so a point release that moves one crate is a normal thing here.
 
+**The zenoh underneath is the owner's fork** (#1299,
+https://git.marcpardo.eu/marcpardo/zenoh), at the tag `Cargo.toml`'s
+`[patch.crates-io]` names. zenoh-modem lists its patches
+(`docs/upstream/README.md`) and cuts its tags. Nothing is filed upstream
+(owner, 2026-12-06).
+- `scripts/check-zenoh-fork.sh` (CI, `just ci`) refuses a zenoh crate in the
+  lock from anywhere else. To move the tag, change it on every line of the
+  table and run `cargo update -p zenoh`.
+- The table reaches the binaries and `cargo install --git`, never a crate on
+  crates.io, whose users build on stock zenoh. `just stock-test`
+  (`scripts/stock-test.sh`, CI's nightly `stock` job) runs the suite there.
+  A test of what the fork alone does reads `ZENKEY_STOCK_ZENOH`, and says
+  both.
+
 ## Architecture
 
 ### The grammar everything hangs off

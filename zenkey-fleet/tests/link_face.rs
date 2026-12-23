@@ -44,7 +44,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use util::pki::{Pki, own_process};
+use util::pki::Pki;
 use util::zk2::{T, eventually};
 use zenkey_fleet::report::{
     AclFindingKind, AclMessage, AclPermission, AclPlan, AclPolicy, AclSubject, Enrollment,
@@ -2108,9 +2108,6 @@ async fn face_forged(plan: &AclPlan, users: &[&str]) -> Vec<usize> {
 /// §11 A subject naming both kinds (§2.4, §2.15).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s11_a_subject_naming_both_kinds() {
-    if !own_process("s11_a_subject_naming_both_kinds") {
-        return;
-    }
     let pki = Pki::mint(&["local", "other"]);
     let text = policy(&[]);
     let deny = plan(&text);

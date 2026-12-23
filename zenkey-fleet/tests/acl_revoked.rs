@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use util::SETTLE;
-use util::pki::{Pki, own_process};
+use util::pki::Pki;
 use zenkey_fleet::report::{AclPermission, Enrollment};
 use zenkey_fleet::{AclOptions, ContractSet, acl_plan_json5, plan_acl};
 
@@ -117,9 +117,6 @@ async fn put_until(puts: &[(&zenoh::Session, String)], until: impl Fn() -> bool)
 /// not there: `other/**` crosses, and `demo/**` does not, either way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_certificate_name_is_matched_between_two_routers() {
-    if !own_process("a_certificate_name_is_matched_between_two_routers") {
-        return;
-    }
     let pki = Pki::mint(&["node-r"]);
     let block = "access_control: { enabled: true, default_permission: \"allow\",\n  \
          rules: [{ id: \"demo\", permission: \"deny\", flows: [\"ingress\", \"egress\"],\n    \
@@ -161,9 +158,6 @@ async fn a_certificate_name_is_matched_between_two_routers() {
 /// although its link is up.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_revoked_routers_link_is_up_and_carries_nothing() {
-    if !own_process("a_revoked_routers_link_is_up_and_carries_nothing") {
-        return;
-    }
     let pki = Pki::mint(&["node-g", "node-r"]);
     let plan = plan_acl(
         &Enrollment {

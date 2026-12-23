@@ -388,6 +388,11 @@ A 0.31.x patch release changes none of them. The rules are the spec's
 its version in its header), and a release implements the spec as it
 stood when it was cut.
 
+## Which zenoh
+
+As `zenkey`: your workspace's own, and on a `tls/` link a patched one
+([its README](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/zenkey/README.md#which-zenoh)).
+
 ## Zenoh's unstable API
 
 This crate takes `zenoh` 1.10 with its `unstable` feature, as `zenkey`

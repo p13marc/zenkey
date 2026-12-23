@@ -88,6 +88,9 @@ jobs:
       # `v1` branch only, and a zk2 tool cites observer.md, the core, a
       # profile or the tooling guide.
       - run: ./scripts/check-v1-citations.sh
+      # Every zenoh crate in the lock comes from the fork's one tag (#1299): one
+      # left on crates.io links a second zenoh beside the first.
+      - run: ./scripts/check-zenoh-fork.sh
 
   # The type scale, by role (#191): `.size(` outside `kit/`/`tokens.rs`
   # must take a `font::` constant, and a bare `text(` must not appear outside
@@ -163,6 +166,26 @@ jobs:
       # only.
       - if: github.event_name != 'pull_request'
         run: cargo bench --workspace --no-run --locked
+
+  # The suite on crates.io's zenoh, which the published libraries' users
+  # build on: Cargo.toml's patch table stays behind when a crate is published
+  # (#1299). A second full build and run, so nightly and by dispatch, as the
+  # benches are.
+  stock:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      WGPU_BACKEND: gl
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v7.0.1
+      - uses: https://github.com/dtolnay/rust-toolchain@stable
+      - uses: https://github.com/Swatinem/rust-cache@v2.9.3
+        with:
+          cache-targets: false
+      - uses: https://github.com/taiki-e/install-action@v2.90.8
+        with:
+          tool: cargo-nextest@0.9.143
+      - run: ./scripts/stock-test.sh
 
   # `clippy`/`msrv` use --all-features and `test` uses the defaults, so
   # nothing else builds a crate *without* a feature (#204). zenkey-fleet's
