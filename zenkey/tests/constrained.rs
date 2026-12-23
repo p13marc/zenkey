@@ -1201,7 +1201,10 @@ async fn s9_two_readers_behind_one_far_router_are_repaired_after_two_silent_hori
 const DEVICE_ZID: &str = "f1f1f1f1f1f1f1f1";
 
 /// A device's session: a client of `endpoint` with the zid `zid`,
-/// retrying fast after losing it, as [`common::retrying_client`].
+/// retrying fast after losing it, as [`common::retrying_client`]. It tries
+/// for [`common::SETTLE`] at its open too, where a client tries once: the
+/// router refuses a second session of one zid until it has closed the
+/// first, which a loaded host does late (#1028).
 async fn device_session(endpoint: &str, zid: &str) -> zenoh::Session {
     let mut c = zenoh::Config::default();
     for (k, v) in [
@@ -1210,6 +1213,7 @@ async fn device_session(endpoint: &str, zid: &str) -> zenoh::Session {
         ("mode", "\"client\"".to_owned()),
         ("id", format!("\"{zid}\"")),
         ("connect/endpoints", format!("[\"{endpoint}\"]")),
+        ("connect/timeout_ms", common::SETTLE.as_millis().to_string()),
         (
             "connect/retry",
             "{ period_init_ms: 100, period_max_ms: 500, period_increase_factor: 1.5 }".to_owned(),

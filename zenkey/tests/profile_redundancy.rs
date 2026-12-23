@@ -1157,9 +1157,20 @@ async fn s4_a_live_incumbent_and_a_lower_newcomer() {
 
 // --- §5 ------------------------------------------------------------------------------
 
-/// A free loopback port, for a router that starts later (§5).
+/// §5's own loopback address. A starts with no node to reach, and for that
+/// nothing else may reach it: on 127.0.0.1 a router of another test may take
+/// the port R1 is to have, and a session of another test, trying its closed
+/// router again, may find one of A's listeners on its port (#1028). Linux
+/// alone holds all of 127.0.0.0/8 on its loopback: elsewhere it is shared.
+const APART: &str = if cfg!(target_os = "linux") {
+    "127.0.5.1"
+} else {
+    "127.0.0.1"
+};
+
+/// A free port of [`APART`], for a router that starts later (§5).
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
+    std::net::TcpListener::bind((APART, 0))
         .unwrap()
         .local_addr()
         .unwrap()
@@ -1240,14 +1251,15 @@ async fn with_sessions(
 async fn s5_an_unreadable_claim_set() {
     // 1. A starts as a peer of R1, while R1 is down: it reaches no node.
     let port = free_port();
-    let r1_ep = format!("tcp/127.0.0.1:{port}");
+    let r1_ep = format!("tcp/{APART}:{port}");
     let a = peer_candidate(&r1_ep, Opts::ledger("A", 0xa)).await;
     tokio::time::sleep(RETRY + Duration::from_secs(1)).await;
     let reads = a.red.reads(&ledger());
     assert_eq!(
         a.role(),
         Role::Standby,
-        "no takeover through a session cut off"
+        "no takeover through a session cut off: {reads:?}, its reader linked by {:?}",
+        a.reader().info().links().await.collect::<Vec<_>>()
     );
     assert_eq!(
         a.why(),
