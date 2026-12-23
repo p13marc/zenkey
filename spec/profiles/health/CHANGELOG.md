@@ -7,6 +7,23 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `health.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## 0.12 and health.v2 0.5 — 2026-12-23: §2.4: the horizon is the revision's, and a revision not in hand gives none (#1316)
+
+§2.4 had a status judged "at the contract's horizon", and did not say
+which contract, nor what a reader does without it. `zenctl health` read
+every service without a face at the standard's 60 s. A service on a copy
+with a 6 s horizon then read healthy for 54 s after it stopped vouching.
+
+- **The revision** is the one the owner's descriptor names, the soonest
+  of several, and across a face the deployment's word: `alarms.v2` §2.7's
+  rule.
+- **Not in hand,** it gives no horizon. The status is unobservable,
+  `not_a_horizon`, never judged at 60 s.
+- **`conformance/v2/judgements.json`** gains case 61.
+
+**What did not.** A service on the standard revision, which every reader
+holds, reads as before. No contract changes, and nothing on the wire.
+
 ## health.v2 0.4 — 2026-12-20: editorial: an unknown heartbeat time also says the owner does not trust its clock, no rule changed (#1272)
 
 `freshness.v2` 0.17 §2.4 and core 0.129 §7.5 gave the unknown time a

@@ -90,6 +90,7 @@ fn a_health_reading_lands_only_on_the_selected_address_in_this_namespace() {
     let report = |addr: &Addr| {
         std::sync::Arc::new(zenkey_fleet::judge_health(
             &zenkey_fleet::HealthObservation {
+                revisions: Default::default(),
                 namespace: String::new(),
                 target: zenkey_fleet::HealthTarget::One(addr.clone()),
                 spec: zenkey_fleet::HealthSpec {

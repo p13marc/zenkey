@@ -39,10 +39,14 @@
 
 pub mod v2;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::time::Duration;
 
+use crate::canonical::Fingerprint;
+use crate::contract::Contract;
 use crate::freshness::{self, Horizon, Observation};
+use crate::grammar::{IfaceId, KindToken};
 
 /// The profile's name, as an annotation key's prefix carries it. Only
 /// `health.v2` publishes a vocabulary ([`v2::VOCABULARY`]).
@@ -79,10 +83,46 @@ pub const CLOCK_AHEAD: &str = "clock_ahead";
 /// The profile's table of fault codes (§2.10).
 pub const CODES: &[&str] = &[CLOCK_AHEAD];
 
-/// The status's horizon, as `freshness.v1` reads it.
+/// The status's horizon under the standard contract, as `freshness.v1`
+/// reads it.
 #[must_use]
 pub fn status_horizon() -> Horizon {
     Horizon::Within(STATUS_TTL)
+}
+
+/// The horizon of the status `revision` declares.
+#[must_use]
+pub fn status_horizon_of(revision: &Contract) -> Horizon {
+    revision
+        .resource(KindToken::State, STATUS)
+        .map_or(Horizon::Undeclared, freshness::horizon_of)
+}
+
+/// The horizon among `revisions` at which a status ages soonest: read at
+/// it, none is called fresh that another of them calls stale. `None` of
+/// none.
+#[must_use]
+pub fn soonest_horizon<C: AsRef<Contract>>(
+    revisions: impl IntoIterator<Item = C>,
+) -> Option<Horizon> {
+    (revisions.into_iter())
+        .map(|c| status_horizon_of(c.as_ref()))
+        .min_by_key(|h| h.ttl().unwrap_or(Duration::MAX))
+}
+
+/// The horizon a service's status is judged at, "the contract's" (§2.4,
+/// either major's): that of the revision of `major` its descriptors name,
+/// as `held` holds it, the soonest of several. `None` where they name none,
+/// or one that is not in hand: the standard's 60 s would call a status
+/// fresh past a shorter horizon.
+#[must_use]
+pub fn horizon_named<C: AsRef<Contract>>(
+    major: Major,
+    named: &BTreeSet<(IfaceId, Fingerprint)>,
+    held: impl Fn(&(IfaceId, Fingerprint)) -> Option<C>,
+) -> Option<Horizon> {
+    let own = (named.iter()).filter(|(i, _)| i.to_string() == major.iface());
+    soonest_horizon(own.map(held).collect::<Option<Vec<C>>>()?)
 }
 
 /// Which major of the profile a service's health is read under

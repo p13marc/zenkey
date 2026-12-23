@@ -1173,6 +1173,7 @@ impl World {
         };
         Arc::new(zenkey_fleet::judge_health(
             &zenkey_fleet::HealthObservation {
+                revisions: Default::default(),
                 tables: Default::default(),
                 namespace: String::new(),
                 target,

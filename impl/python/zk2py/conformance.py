@@ -737,6 +737,33 @@ def _health_judgements(path: Path) -> list[Result]:
             checks=None if c.get("checks") is None
             else [(x["check"], health.level_of(x["level"])) for x in c["checks"]])
         out.append(_check(f"judgements: {c['note']}", health.judge(reading).expect(), c["expect"]))
+    return out + _health_horizon()
+
+
+def _health_horizon() -> list[Result]:
+    """health.v1 0.12 and health.v2 0.5 §2.4 (#1316), "The horizon is the
+    revision's": a status 10 s old under a copy of 6 s, one of 60 s, both,
+    and one not in hand, for either major. No session is opened."""
+    import copy
+
+    from . import freshness, health
+    from . import health_v2_live as v2
+
+    out: list[Result] = []
+    aged = [freshness.Subscription(100 * freshness.NS, last=freshness.Delivery("put", 10 * freshness.NS))]
+    for iface, std in ((health.IFACE, health.standard()), (v2.IFACE, v2.standard())):
+        short = copy.deepcopy(std.canonical)
+        next(r for r in short["resources"] if r["template"] == "status")["annotations"]["freshness.ttl_s"] = 6
+        held = {std.fingerprint: std.canonical, "short": short}
+        for names, want in (([std.fingerprint], ("fresh", "within_horizon")), (["short"], ("stale", "beyond_horizon")),
+                            ([std.fingerprint, "short"], ("stale", "beyond_horizon")),
+                            (["unheld"], ("unobservable", "not_a_horizon")),
+                            (["short", "unheld"], ("unobservable", "not_a_horizon")),
+                            ([], ("unobservable", "not_a_horizon"))):
+            doc = {"interfaces": [{"iface": iface, "contract": n} for n in names]}
+            v = freshness.judge("state", health.horizon_named(iface, doc, held.get), aged)
+            shown = [n if n in ("short", "unheld") else "standard" for n in names]
+            out.append(_check(f"{iface} §2.4: a status 10 s old, its owner naming {shown}", (v.verdict, v.reason), want))
     return out
 
 
@@ -4693,6 +4720,19 @@ def _untrusted_clock_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 [True, ["time_unknown"],
                  ["a heartbeat whose time is unknown: the owner's clock reads no instant the epoch codes, or the "
                   "owner does not trust it, and neither says anything of ahead"]]))
+    h1 = flat("profiles/health/v1.md")
+    h1_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", h1)
+    out.append(("health.v1 0.12 and health.v2 0.5 or later §2.4 (#1316): the status is judged at the horizon of the "
+                "revision its owner's descriptor names, and at none where that revision is not in hand",
+                [h1_at is not None and _at_least(h1_at.group(1), "0.12"),
+                 h2_at is not None and _at_least(h2_at.group(1), "0.5")]
+                + missing(h1, "The contract is the revision the owner's descriptor names (core §3.3), the soonest "
+                              "horizon where an address's descriptors name several.",
+                          "A reader that neither holds nor can retrieve the one named MUST read the status's "
+                          "freshness as unobservable, `not_a_horizon`, never at 60 s")
+                + missing(h2, "the horizon of the revision its owner names, 60 s under the standard one, and at none "
+                              "where that revision is not in hand."),
+                [True, True]))
     return out
 
 
@@ -5237,14 +5277,14 @@ def _round120_readings(root: Path) -> list[tuple[str, Any, Any]]:
     f2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", f2)
     out.append(("core 0.113 or later, freshness.v2 0.12 or later (0.13, round 125), health.v1 0.11 or later, and "
                 "health.v2 at text 0.1 or later (0.2, round 123; 0.3, round 125), written against core 0.113 and "
-                "using freshness.v2 0.12 and health.v1 0.11: each header says so",
+                "using freshness.v2 0.12 and health.v1 0.11 (0.12 since #1316): each header says so",
                 [at is not None and _at_least(at.group(1), "0.113"),
                  v2_at is not None and _at_least(v2_at.group(1), "0.1"),
                  f2_at is not None and _at_least(f2_at.group(1), "0.12")]
-                + missing(v1t, "| **Text version** | 0.11 (")
+                + missing(v1t, "| **Text version** | 0.12 (")
                 + missing(v2t, "| **Written against** | core 0.113 ([`../../core.md`](../../core.md)) |",
                           "[`freshness.v2`](../freshness/v2.md), text 0.12", "[`health.v1`](v1.md)'s rules by "
-                          "reference, text 0.11"), [True, True, True]))
+                          "reference, text 0.12"), [True, True, True]))
     # -- the ahead time through every reader of a heartbeat's time ---------------------------
     lo = h2.standard_layout()
     sections = {"state/status": {"digest": "00000001", "vouched": True}}
@@ -7684,7 +7724,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     v2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", v2t)
     out.append(("health.v2 at text 0.2 or later, still written against core 0.113 and freshness.v2 0.12, its entry "
                 "editorial: no rule, no fixture; the index's row says 0.2, experimental, used by none; 0.3 since "
-                "round 125, its row 0.3; 0.4 since #1272, its row 0.4",
+                "round 125, its row 0.3; 0.4 since #1272, its row 0.4; 0.5 since #1316, its row 0.5",
                 [v2_at is not None and _at_least(v2_at.group(1), "0.2")]
                 + missing(v2t, "| **Written against** | core 0.113 ([`../../core.md`](../../core.md)) |",
                           "[`freshness.v2`](../freshness/v2.md), text 0.12")
@@ -7692,7 +7732,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "found wrong, and who runs the scenarios, no rule changed (#986)",
                           "- **No rule** of `v2.md`, and no fixture of `conformance/v2/`.",
                           "- **The header** is still written against core 0.113 and `freshness.v2` 0.12.")
-                + missing(idx, "| [`health.v2`](health/v2.md) | 0.4 | experimental | none | 0.113 |"),
+                + missing(idx, "| [`health.v2`](health/v2.md) | 0.5 | experimental | none | 0.113 |"),
                 [True]))
     # The fixtures and the contract: the bytes round 120 read at 08f3600a.
     held = {"conformance/v2/clock.json": "01c3a3c5", "conformance/v2/judgements.json": "43d81c8b",
@@ -7704,10 +7744,12 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     held = {**held, "conformance/v2/judgements.json": "c89c2659", "conformance/v2/tables.json": "f9d12f06"}
     # health.v2 0.4 (#1272, editorial) rewords clock.json's note on an unknown time; no case moves.
     held = {**held, "conformance/v2/clock.json": "0e4ed4c3"}
+    # health.v2 0.5 (#1316) adds judgements.json's case 61, a revision not in hand.
+    held = {**held, "conformance/v2/judgements.json": "8112bcbd"}
     out.append(("health.v2 0.2's \"no fixture of conformance/v2/\": every file of it, the packed schema and the "
                 "standard contract are the bytes round 120 read at 08f3600a, and no file was added; since 0.3 (round "
                 "125) judgements.json and tables.json hold one case more each, since 0.4 (#1272) clock.json one "
-                "note reworded, and the five others are those bytes",
+                "note reworded, since 0.5 (#1316) judgements.json one more, and the five others are those bytes",
                 [{k: hashlib.sha256((here / k).read_bytes()).hexdigest()[:8] for k in held},
                  sorted(p.name for p in (here / "conformance" / "v2").glob("*.json"))],
                 [held, sorted(k.rsplit("/", 1)[1] for k in held if k.startswith("conformance/"))]))

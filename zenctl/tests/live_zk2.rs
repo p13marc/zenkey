@@ -7111,6 +7111,63 @@ async fn health_s6_an_absent_owner_is_not_asked_and_its_archive_last_known() {
     drop(archive);
 }
 
+/// health.v1 and health.v2 §2.4 (#1316): two owners on copies whose horizon
+/// is 6 s stay up and stop vouching for their status. T, given no contract,
+/// retrieves the revision each names, and reads each stale once 6 s have
+/// passed, by its GET and by a window's subscription: at the standard's
+/// 60 s, both would read healthy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn health_judges_a_status_at_the_horizon_of_the_revision_its_owner_names() {
+    use zenkey::health::Level;
+    let bus = Bus::bare(None).await;
+    let [one, two] = [1, 2].map(|major| HealthOn::short(&bus.home.join(major.to_string()), major));
+    let (_one, h1) = health_owner_on(&bus.owners, "lab/one", Level::Ok, "", one.imp.clone()).await;
+    let mut b = ServiceBuilder::new(
+        &bus.owners,
+        ServiceConfig::new("lab/two".parse().expect("an address")),
+    );
+    let h2 = b.health_v2_with(two.imp.clone()).await.expect("health.v2");
+    h2.set_status(Level::Ok, "").await.expect("a status");
+    let _two = b.start().await.expect("start");
+
+    let read = |more: &'static [&'static str]| {
+        let mut args = vec![
+            "health",
+            "--clocks-synced",
+            "--timeout",
+            "1",
+            "--format",
+            "json",
+        ];
+        args.extend(more);
+        args
+    };
+    let owners = ["lab/one", "lab/two"];
+    let run = bus
+        .until(&read(&[]), |r| {
+            (owners.iter()).all(|a| health_of(r, a).is_some_and(|row| row["verdict"] == "healthy"))
+        })
+        .await;
+    exits(&run, 0);
+
+    h1.set_confirming(false);
+    h2.set_confirming(false);
+    tokio::time::sleep(Duration::from_secs(one.horizon + 1)).await;
+    // The window's subscription opens past the horizon too, and hears each
+    // owner's heartbeats go on with the status's bit clear.
+    let (got, heard) = tokio::join!(async { bus.zenctl(&read(&[])).await }, async {
+        bus.zenctl(&read(&["--for", "7"])).await
+    });
+    for run in [&got, &heard] {
+        let doc = run.json();
+        for a in owners {
+            let row = health_row(&doc, a);
+            assert_eq!(row["verdict"], "stale", "{a}: {run}");
+            assert_eq!(row["reason"], "beyond_horizon", "{a}: {run}");
+        }
+    }
+}
+
 /// health.v1 `scenarios.md` §7 (§2.2): `lab/liar` holds status OK and check
 /// `disk` FAILED, which §2.2 forbids and `Health` would never put, so it is
 /// written through the bare contract; `lab/frank` holds FAILED and `disk`

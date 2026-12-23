@@ -285,6 +285,7 @@ fn health_report(clocks_synced: bool) -> zenkey_fleet::report::HealthReport {
         )]),
     };
     zenkey_fleet::judge_health(&zenkey_fleet::HealthObservation {
+        revisions: Default::default(),
         tables: Default::default(),
         namespace: String::new(),
         target: zenkey_fleet::HealthTarget::One(addr("lab/svc")),

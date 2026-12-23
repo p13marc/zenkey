@@ -31,10 +31,11 @@
 //!    `health.v2` owner's two snapshots are also read as one reading
 //!    ([`zenkey_model::health::v2::Reading`]), which is one instant or not
 //!    (v2 §2.2);
-//! 4. the tables of each `health.v2` owner's words (v2 §2.10): from the
-//!    revisions its descriptor names, held offline ([`HealthSpec::contracts`])
-//!    or retrieved by fingerprint (core §8.4), never another revision's;
-//!    across a face, from the revisions held, the deployment's word. Across
+//! 4. the revision each owner's descriptor names, held offline
+//!    ([`HealthSpec::contracts`]) or retrieved by fingerprint (core §8.4),
+//!    never another's: the horizon its status is judged at (§2.4, #1316),
+//!    and the tables of a `health.v2` owner's words (v2 §2.10); across a
+//!    face, the tables of the revisions held, the deployment's word. Across
 //!    a face the one revision of the major's own interface held is the one
 //!    the owner implements, the deployment's word too: the window reads its
 //!    heartbeats and confirms its status within its horizon
@@ -64,6 +65,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use zenkey::health::v1;
 use zenkey::prost::Message as _;
+use zenkey_model::canonical::Fingerprint;
 use zenkey_model::contract::Contract;
 use zenkey_model::freshness::{ClockMeasure, Horizon, Observation};
 use zenkey_model::grammar::{Addr, GRAMMAR, IfaceId, KindToken, ZkKey};
@@ -208,15 +210,35 @@ impl HealthSpec {
             _ => standard.shared_contract(),
         }
     }
+}
 
-    /// The horizon of `major`'s status, as `freshness.v1` reads it: that
-    /// of [`HealthSpec::status_contract`]'s, the standard's 60 s unless
-    /// the deployment's word across a face names another.
-    pub fn status_horizon(&self, major: Major) -> Horizon {
-        self.status_contract(major)
-            .resource(KindToken::State, "status")
-            .map_or_else(hm::status_horizon, zenkey_model::freshness::horizon_of)
-    }
+/// An interface revision, as a descriptor names one (core §3.3).
+type Named = (IfaceId, Fingerprint);
+
+/// `major`'s standard contract, and the revision it is.
+fn standard(major: Major) -> (Named, Arc<Contract>) {
+    let (imp, hex) = match major {
+        Major::V1 => (
+            zenkey::health::implementation(),
+            zenkey::health::FINGERPRINT,
+        ),
+        Major::V2 => (zenkey::health::v2::implementation(), hv2::FINGERPRINT),
+    };
+    let fingerprint = Fingerprint::parse(&format!("sha256:{hex}")).expect("a fingerprint");
+    ((iface(major), fingerprint), imp.shared_contract())
+}
+
+/// The revisions `addr`'s descriptors name.
+fn named(o: &Observed, addr: &Addr) -> BTreeSet<Named> {
+    (o.descriptors.iter().flatten())
+        .filter(|((a, _), _)| a == addr)
+        .filter_map(|(_, read)| read.descriptor())
+        .flat_map(|d| &d.interfaces)
+        .filter_map(|e| {
+            let i = IfaceId::from_str(&e.iface).ok()?;
+            Some((i, Fingerprint::parse(&e.contract).ok()?))
+        })
+        .collect()
 }
 
 /// A stamp's time, and the id of the clock that issued it (core §4.1).
@@ -640,9 +662,33 @@ pub struct HealthObservation {
     /// face, from the revisions held. An owner with none here has none, and
     /// its words from 32 to 62 are shown as numbers.
     pub tables: BTreeMap<Addr, hv2::InstanceTables>,
+    /// The revisions of `health.v1` and `health.v2` the owners' descriptors
+    /// name, but the standard ones, each held or retrieved
+    /// ([`HealthObservation::status_horizon`]). One named with none here is
+    /// not in hand.
+    pub revisions: BTreeMap<(IfaceId, Fingerprint), Arc<Contract>>,
 }
 
 impl HealthObservation {
+    /// The horizon `addr`'s status under `major` is judged at, "the
+    /// contract's" (`health.v1` §2.4): that of the revision its descriptors
+    /// name ([`hm::horizon_named`]), `None` where it is not in hand; across
+    /// a face, where no descriptor crosses, that of
+    /// [`HealthSpec::status_contract`].
+    pub fn status_horizon(&self, addr: &Addr, major: Major) -> Option<Horizon> {
+        if self.spec.face.is_some() {
+            return Some(hm::status_horizon_of(&self.spec.status_contract(major)));
+        }
+        let read = self.presence.as_ref()?.as_ref().ok()?;
+        let (embedded, contract) = standard(major);
+        hm::horizon_named(major, &named(read, addr), |n| {
+            if *n == embedded {
+                return Some(Arc::clone(&contract));
+            }
+            self.revisions.get(n).cloned()
+        })
+    }
+
     /// The selectors put to the bus, base-relative: what was read, and no
     /// wider (tooling guide O5).
     pub fn asked(&self) -> Vec<String> {
@@ -896,7 +942,7 @@ pub async fn observe(
         }
         _ => None,
     };
-    let tables = tables(
+    let (tables, revisions) = revisions(
         session,
         &target,
         &spec,
@@ -913,22 +959,30 @@ pub async fn observe(
         window,
         archived,
         tables,
+        revisions,
     }
 }
 
-/// Each `health.v2` owner's tables (v2 §2.10): with no face, for each
-/// service whose descriptors list `health.v2`, the tables of the revisions
-/// they name, read from those held offline or retrieved by fingerprint
-/// (core §8.4), never another revision's; across a face, where no
-/// descriptor crosses, the revisions held, the deployment's word. The
-/// standard contract writes none, so its revision is not retrieved.
-async fn tables(
+/// What each owner's own contract says of its health: a `health.v2`
+/// owner's tables (v2 §2.10), and the revisions of the profile itself,
+/// whose status's horizon each is judged at (`health.v1` §2.4). With no
+/// face, both are of the revisions each service's descriptors name, read
+/// from those held offline or retrieved by fingerprint (core §8.4), never
+/// another revision's; across a face, where no descriptor crosses, the
+/// tables are the revisions held, the deployment's word, and
+/// [`HealthSpec::status_contract`] says the horizon. A standard contract is
+/// embedded and writes no table, so its revision is not retrieved.
+async fn revisions(
     session: &Session,
     target: &HealthTarget,
     spec: &HealthSpec,
     presence: Option<&Observed>,
-) -> BTreeMap<Addr, hv2::InstanceTables> {
+) -> (
+    BTreeMap<Addr, hv2::InstanceTables>,
+    BTreeMap<Named, Arc<Contract>>,
+) {
     let mut out = BTreeMap::new();
+    let mut own = BTreeMap::new();
     match (spec.face, presence) {
         (Some(face), _) => {
             if let (HealthTarget::One(a), Major::V2) = (target, face.major) {
@@ -941,39 +995,25 @@ async fn tables(
             }
         }
         (None, Some(o)) => {
-            let catalog = Catalog::new(o);
-            let mut named: BTreeMap<
-                Addr,
-                BTreeSet<(IfaceId, zenkey_model::canonical::Fingerprint)>,
-            > = BTreeMap::new();
-            for a in catalog.addresses() {
-                if crate::model::health::major_of(o, a) != Some(Major::V2) {
+            let embedded = [standard(Major::V1).0, standard(Major::V2).0];
+            let mut wanted_by: BTreeMap<Addr, (Major, BTreeSet<Named>)> = BTreeMap::new();
+            for a in Catalog::new(o).addresses() {
+                let Some(major) = crate::model::health::major_of(o, a) else {
                     continue;
-                }
-                let revisions = named.entry(a.clone()).or_default();
-                for ((at, _), read) in o.descriptors.iter().flatten() {
-                    let Some(d) = read.descriptor().filter(|_| at == a) else {
-                        continue;
-                    };
-                    for e in &d.interfaces {
-                        let (Ok(i), Ok(f)) = (
-                            IfaceId::from_str(&e.iface),
-                            zenkey_model::canonical::Fingerprint::parse(&e.contract),
-                        ) else {
-                            continue;
-                        };
-                        if e.iface == hv2::IFACE && f.hex().to_string() == hv2::FINGERPRINT {
-                            continue;
-                        }
-                        revisions.insert((i, f));
-                    }
-                }
+                };
+                let mut revisions = named(o, a);
+                // `health.v1`'s words are its records' own text: only its
+                // horizon is read of a contract.
+                revisions.retain(|n| {
+                    !embedded.contains(n) && (major == Major::V2 || n.0 == embedded[0].0)
+                });
+                wanted_by.insert(a.clone(), (major, revisions));
             }
             let store = crate::bus::contracts::BundleStore::new(spec.timeout);
             store.seed(&spec.contracts);
-            let wanted: Vec<_> = named
+            let wanted: Vec<_> = wanted_by
                 .values()
-                .flatten()
+                .flat_map(|(_, revisions)| revisions)
                 .cloned()
                 .collect::<BTreeSet<_>>()
                 .into_iter()
@@ -984,14 +1024,19 @@ async fn tables(
                 .zip(got)
                 .filter_map(|(w, g)| Some((w, g.ok()?.revision()?.shared_contract())))
                 .collect();
-            for (a, revisions) in named {
-                let tables = zenkey::health::v2::tables_named(&revisions, |w| held.get(w).cloned());
-                out.insert(a, tables);
+            for (a, (major, revisions)) in wanted_by {
+                if major == Major::V2 {
+                    let tables =
+                        zenkey::health::v2::tables_named(&revisions, |w| held.get(w).cloned());
+                    out.insert(a, tables);
+                }
             }
+            own = held;
+            own.retain(|(i, _), _| embedded.iter().any(|(e, _)| e == i));
         }
         (None, None) => {}
     }
-    out
+    (out, own)
 }
 
 /// One reading's GETs (core S4), `health.v2`'s and `health.v1`'s at once

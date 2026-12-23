@@ -167,9 +167,9 @@ pub fn judge(obs: &HealthObservation) -> HealthReport {
                 )
             });
             let tables = obs.tables.get(addr);
-            // At the horizon of the revision read: the standard's, or
-            // across a face the deployment's word (#1151).
-            let horizon = obs.spec.status_horizon(major);
+            // At the horizon of the revision its descriptors name (§2.4,
+            // #1316), or across a face the deployment's word (#1151).
+            let horizon = obs.status_horizon(addr, major);
             let r1 = reading(
                 *presence,
                 Got::of_major(first, addr, major),
@@ -614,6 +614,7 @@ mod tests {
 
     fn obs(target: HealthTarget, p: Observed, both: HealthGet) -> HealthObservation {
         HealthObservation {
+            revisions: Default::default(),
             tables: BTreeMap::new(),
             namespace: "acme".into(),
             target,
@@ -665,6 +666,46 @@ mod tests {
             (HealthVerdict::Unhealthy, "degraded")
         );
         assert_eq!(crate::report::judgement_exit_code(&r.judgement()), 1);
+    }
+
+    /// §2.4 (#1316): a status is judged at the horizon of the revision its
+    /// owner's descriptor names. With that revision not in hand it is
+    /// unobservable, and the standard's 60 s is never read for it.
+    #[test]
+    fn a_status_is_judged_at_the_horizon_of_the_revision_named() {
+        use zenkey_model::canonical::Fingerprint;
+        let mut copy = (*zenkey::health::implementation().shared_contract()).clone();
+        (copy.resources.iter_mut())
+            .find(|r| r.template.as_str() == hm::STATUS)
+            .expect("the status")
+            .annotations
+            .insert(zenkey_model::freshness::TTL_S.into(), 6.into());
+        let revision = (copy.iface.clone(), Fingerprint::of(&copy));
+        let mut p = presence(&[INST], Some(true));
+        for read in p.descriptors.iter_mut().flat_map(BTreeMap::values_mut) {
+            if let crate::model::catalog::DescriptorRead::Served(d) = read {
+                d.interfaces[0].contract = revision.1.to_string();
+            }
+        }
+        let ok = lv(Level::Ok);
+        let read = |age, revisions: &[_]| {
+            let mut o = obs(
+                HealthTarget::One(addr(SVC)),
+                p.clone(),
+                get(vec![(SVC, got(Some(status(ok, age)), &[]))]),
+            );
+            o.revisions = revisions.iter().cloned().collect();
+            let row = one(&judge(&o)).clone();
+            (row.verdict, row.reason)
+        };
+        let held = [(revision, std::sync::Arc::new(copy))];
+        let is = |v, r: &str| (v, r.to_owned());
+        assert_eq!(read(3, &held), is(HealthVerdict::Healthy, "ok"));
+        assert_eq!(read(10, &held), is(HealthVerdict::Stale, "beyond_horizon"));
+        for age in [3, 10, 70] {
+            let unheld = is(HealthVerdict::Unobservable, "not_a_horizon");
+            assert_eq!(read(age, &[]), unheld, "{age} s old");
+        }
     }
 
     #[test]
@@ -820,6 +861,7 @@ mod tests {
             clocks: BTreeMap::new(),
         };
         let face = |crosses: bool, window: HealthWindow| HealthObservation {
+            revisions: Default::default(),
             tables: BTreeMap::new(),
             namespace: String::new(),
             target: HealthTarget::One(addr(SVC)),
