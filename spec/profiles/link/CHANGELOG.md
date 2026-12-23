@@ -7,6 +7,14 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.48 — 2026-12-23: Appendix B's price table holds northward on the fork (#1299)
+
+Editorial, no rule changed. 0.42 left a `north-region` face out of the
+table, for the whole key a put carries there on zenoh 1.10.2. The fork
+numbers that key from `zm-1.10.2-r6` (core 0.135 §8.5). A put is then 75
+bytes northward where it is 73 southward, so the table holds there within
+2 bytes a put. No binding changes: a plan reads nothing of it.
+
 ## link.v2 0.47 — 2026-12-22: §2.20: a session behind the face keeps its own link's transport (#1265)
 
 §2.20 had the session of every caller across a face run the face's

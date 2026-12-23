@@ -201,6 +201,8 @@ ci:
     python3 scripts/gen-rules-index.py --self-test
     # No source or report fixture cites v1's RFC set (#925).
     ./scripts/check-v1-citations.sh
+    # Every zenoh crate in the lock comes from the fork's one tag (#1299).
+    ./scripts/check-zenoh-fork.sh
     # The type scale by role (#191), the interactive seam (#193), the
     # spacing grid (#192) and the colour gate (#534) — all run as CI's
     # type-scale job.
@@ -217,6 +219,13 @@ ci:
     cargo test --workspace --doc --locked
     just features
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+
+# The suite on crates.io's zenoh, which the published libraries' users build
+# on (#1299): a copy of the workspace without Cargo.toml's patch table, under
+# target/stock. A second full build and run, so CI runs it nightly, and it is
+# worth running here before a release. Arguments go to nextest.
+stock-test *ARGS:
+    ./scripts/stock-test.sh {{ARGS}}
 
 # A second full tree, in the release profile. CI's `test` job runs it on its
 # nightly schedule, on `v1` pushes and by dispatch, never on a pull request

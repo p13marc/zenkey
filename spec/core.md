@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.134** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.135** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -4413,7 +4413,8 @@ facts.
     or an event's carries its whole key. A state's rides the prefix its
     owner's queryable declared, where that crossed before its first put
     (Appendix B). For a 40-byte put on a 61-byte key, the link carried
-    137 bytes northward and 73 southward.
+    137 bytes northward and 73 southward. zenoh-modem's fork numbers the
+    key northward too, from `zm-1.10.2-r6`: 75 bytes.
   - **Not made up for.** An owner could declare a token on each key, only
     to have it numbered. This text asks for none. It serves only a put
     routed after it, and a medium can lose it for good. A face would
@@ -6409,6 +6410,8 @@ each with its file and line:
      (its issue 285): 137 bytes a put northward and 73 southward. On a
      key a queryable was declared on, 75 where the declaration came
      before the first put, and 137 where it came after (fact 4).
+   - Its fork declares the prefix toward a south router too, from
+     `zm-1.10.2-r6`. Every put northward was then 75 bytes.
 4. **Cached routes.** A prefix the far side declares disables the cached
    data and query routes of its resource and its matches (`register_expr`,
    `resource.rs:1004`). So does a subscriber's registration

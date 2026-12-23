@@ -246,13 +246,16 @@ fn carries(bytes: &[u8], text: &str) -> bool {
 
 /// §7, steps 5 and 6 (#1262): the owner behind a router in a region the
 /// first router holds south, and the reader north of it. The first router's
-/// subscriptions reach the other as text, with no scope, so a stream's put
-/// crosses north with its whole key, however exactly the reader subscribed.
-/// A state's rides the prefix its owner's queryable declared there. Zenoh
-/// 1.10.2 does this in `Resource::decl_key`: a release that numbers the
-/// key, as the other direction's, fails step 5, and §8.5 moves with it.
+/// subscriptions reach the other as text, with no scope, on stock zenoh
+/// 1.10.2 (`Resource::decl_key`). So a stream's put crosses north with its
+/// whole key, however exactly the reader subscribed, and a state's rides the
+/// prefix its owner's queryable declared there. The fork this workspace
+/// builds on numbers the key as the other direction's, from `zm-1.10.2-r6`,
+/// so both carry none of it. `scripts/stock-test.sh` runs the stock half: a
+/// release that numbers the key fails it, and §8.5 moves with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn s7_a_put_from_a_south_region_carries_its_whole_key() {
+async fn s7_a_put_from_a_south_region_carries_its_whole_key_on_stock_zenoh() {
+    let stock = std::env::var_os("ZENKEY_STOCK_ZENOH").is_some();
     let (_north, north_ep) = common::router_with(
         None,
         &[(
@@ -311,7 +314,7 @@ async fn s7_a_put_from_a_south_region_carries_its_whole_key() {
     };
     quiet().await;
 
-    // Step 5: a stream's put, its key whole.
+    // Step 5: a stream's put, its key whole, or a scope alone.
     link.capture_up();
     level.put("1").await.unwrap();
     tokio::time::timeout(common::SETTLE, levels.recv_async())
@@ -319,7 +322,9 @@ async fn s7_a_put_from_a_south_region_carries_its_whole_key() {
         .expect("the put crossed")
         .unwrap();
     let put = link.captured_up();
-    assert!(carries(&put, &format!("{base}/stream/level")), "{put:?}");
+    let whole = carries(&put, &format!("{base}/stream/level"));
+    assert_eq!(whole, stock, "{put:?}");
+    assert_eq!(carries(&put, "level"), stock, "{put:?}");
     // Step 6: a state's, under `…/state`, which the queryable declared.
     quiet().await;
     link.capture_up();
@@ -332,7 +337,7 @@ async fn s7_a_put_from_a_south_region_carries_its_whole_key() {
     for key_part in ["vehicle-01", "hop.v1", "state/mode"] {
         assert!(!carries(&put, key_part), "{key_part}: {put:?}");
     }
-    assert!(carries(&put, "/mode"), "{put:?}");
+    assert_eq!(carries(&put, "/mode"), stock, "{put:?}");
 }
 
 /// §7: a far client behind the owner's router subscribes by a member's

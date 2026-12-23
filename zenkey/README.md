@@ -390,6 +390,25 @@ A 0.31.x patch release changes none of them. The rules are the spec's
 its version in its header), and a release implements the spec as it
 stood when it was cut.
 
+## Which zenoh
+
+Your build takes the zenoh your own workspace names: crates.io's 1.10.2,
+unless you say otherwise. This crate's suite runs on it nightly.
+
+**With a `tls/` link, use a patched one.** 1.10.2 lets a TLS link's read and
+write meet inside one rustls connection. The link drops with nothing wrong
+with it, and the process can crash
+([#1299](https://git.marcpardo.eu/marcpardo/zenkey/issues/1299)). Zenoh's main
+branch has the fix, and no release does yet. Until one does, either:
+- **patch zenoh**, as this workspace does. Copy the `[patch.crates-io]` table
+  that ends its
+  [`Cargo.toml`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/Cargo.toml)
+  into your workspace's root manifest. Cargo reads no other: a table in a
+  dependency is ignored;
+- **or run the process on one link thread**, with
+  `ZENOH_RUNTIME='(tx: (worker_threads: 1), rx: (handover: tx))'` in its
+  environment. All its links are then read and written by one thread.
+
 ## Zenoh's unstable API
 
 This crate takes `zenoh` and `zenoh-ext` 1.10 with their `unstable`

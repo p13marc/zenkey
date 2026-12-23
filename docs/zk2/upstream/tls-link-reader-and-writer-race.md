@@ -3,9 +3,22 @@
 **Status: not filed.** Drafted on 2026-12-22 for zenkey #1299, from zenoh
 1.10.2's source, a core dump of zenkey's own test suite and the zenoh-only
 reproduction beside this file ([`tls-link-race-repro/`](tls-link-race-repro/)).
-It is kept, as the other drafts here are, as a record of behaviour zk2
-designs around. zenkey's TLS suites run zenoh's reader and writer on one
-thread for it (`zenkey-fleet/tests/util/pki.rs`).
+It is kept, as the other drafts here are, as a record.
+
+**Fixed twice since, the same way:**
+- **On the owner's fork**, from `zm-1.10.2-r8` (2026-12-18, zenoh-modem#310,
+  [`tls-split.md`](https://git.marcpardo.eu/marcpardo/zenoh-modem/src/branch/main/docs/upstream/tls-split.md)).
+  zenkey builds on it since 2026-12-23.
+- **On zenoh's main**, by its pull request #2910 (merged 2026-11-09), in no
+  release yet.
+
+The reproduction, on 2026-12-23, 12 runs of 15 s each, four at a time, with
+rustls 0.23.49:
+
+| zenoh | Crashed | Drops for "handshake not complete", a run | Delivered, in the runs that ended |
+|---|---|---|---|
+| 1.10.2, crates.io | 3 of 12 | 41 to 548 | 38 to 59 % |
+| `zm-1.10.2-r8` | 0 of 12 | 0 | every put, 5,548,140 in all |
 
 ---
 

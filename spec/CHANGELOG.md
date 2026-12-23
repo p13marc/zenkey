@@ -3,6 +3,21 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.135 — 2026-12-23: §8.5, whose zenoh carries the whole key northward (#1299)
+
+Editorial: 327 rules, and nothing on the wire moves.
+
+**Why.** 0.132 gave the cost of a put northward as zenoh 1.10.2's.
+zenoh-modem's routers run a fork of it that numbers those keys, and the
+reference is built on the same fork now. The text named neither.
+
+- **§8.5, "Not toward the north", and Appendix B:** the fork's first release
+  that numbers the key, and the put as zenoh-modem measured it there.
+- **`scenarios/constrained.md` §7:** steps 5 and 6, on each.
+
+**What did not.** What a deployment may count on. A router on stock zenoh
+carries the whole key, and no rule asks for the fork.
+
 ## 0.134 — 2026-12-22: §9.1, §9.4, a standard schema named, not copied (#1271)
 
 327 rules, as before, and one lint more. Authoring draft 6. No canonical form

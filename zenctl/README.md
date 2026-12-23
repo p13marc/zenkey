@@ -90,12 +90,14 @@ tarball carries its description through `git archive`; a build with neither
 git nor an archive behind it says `unknown`. Put that line in a bug report: it
 is the one fact that tells two builds apart.
 
-**Supported routers.** zenctl is built on zenoh **1.10** (the workspace pins
-`zenoh = "1.10"` with the `unstable` feature; the lock file holds 1.10.0), and
-its test suites — the live suite included — run that same zenoh on both ends
-of every session. That makes **zenohd 1.10.x** the tested line. Other zenohd
-versions are zenoh's own wire-compatibility question, and nothing here tests
-them.
+**Supported routers.** zenctl is built on zenoh **1.10.2**, from the owner's
+[fork](https://git.marcpardo.eu/marcpardo/zenoh) at `zm-1.10.2-r8`, whose
+patches [zenoh-modem lists](https://git.marcpardo.eu/marcpardo/zenoh-modem/src/branch/main/docs/upstream/README.md).
+None of them changes zenoh's wire protocol. The test suites, the live suite
+included, run that zenoh on both ends of every session, and a nightly run
+puts crates.io's 1.10.2 on both. That makes **zenohd 1.10.x** the tested line.
+Other zenohd versions are zenoh's own wire-compatibility question, and nothing
+here tests them.
 
 ## Production quickstart
 
@@ -135,9 +137,10 @@ wire (RFC 09 §5). The router's side of the same credentials — its
 `access_control` block, keyed on each principal's certificate CN or usrpwd
 user — is what `zenctl acl gen` writes.
 
-On a `tls/` endpoint, also run zenctl, and every other zenoh 1.10.2 process
-with one, under `ZENOH_RUNTIME='(tx: (worker_threads: 1), rx: (handover:
-tx))'`: without it a link can drop, and the process can crash (#1299).
+On a `tls/` endpoint, stock zenoh 1.10.2 can drop a healthy link, and crash
+the process (#1299). zenctl is built on a fork that does not. A `zenohd` or a
+service on the stock release needs `ZENOH_RUNTIME='(tx: (worker_threads: 1),
+rx: (handover: tx))'` in its environment.
 
 **2. A named context**, so no command line has to carry the base and the file:
 

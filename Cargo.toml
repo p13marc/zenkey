@@ -175,3 +175,43 @@ rcgen = "0.14"
 # 0.20.0, and every member takes them by path, so this table pins none.
 zenkey-explorer-config = { version = "0.31.0", path = "zenkey-explorer-config" }
 zenkey-report-fixtures = { path = "report-fixtures" }
+
+# The zenoh this workspace builds, tests and ships its tools on (#1299):
+# 1.10.2 from the owner's fork, whose patches zenoh-modem lists
+# (its docs/upstream/README.md). `r8` splits a TLS link's read from its
+# write, which 1.10.2 races, and nothing is filed upstream. Every zenoh
+# crate in the lock comes from the tag, since one left on crates.io would
+# link a second zenoh beside the first (scripts/check-zenoh-fork.sh).
+#
+# A patch table is its own workspace's. The binaries carry the fork, and so
+# does `cargo install --git`. The crates on crates.io do not: their user
+# builds on the zenoh its own workspace names (zenkey/README.md), and
+# `just stock-test` runs this suite on crates.io's.
+[patch.crates-io]
+zenoh = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-buffers = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-codec = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-collections = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-config = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-core = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-crypto = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-ext = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-keyexpr = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-commons = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-quic = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-quic_datagram = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-tcp = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-tls = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-udp = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-unixsock_stream = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-link-ws = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-macros = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-plugin-trait = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-protocol = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-result = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-runtime = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-sync = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-task = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-transport = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
+zenoh-util = { git = "https://git.marcpardo.eu/marcpardo/zenoh", tag = "zm-1.10.2-r8" }
