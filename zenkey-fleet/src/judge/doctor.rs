@@ -4954,7 +4954,7 @@ fn config_read<'o>(p: &Presence<'o>) -> ConfigRead<'o> {
                 v.as_ref()
                     .map(|g| {
                         crate::model::config::view_of(
-                            &target.interface,
+                            &target.revision.interface,
                             &g.state,
                             &addr.to_string(),
                         )
@@ -5152,13 +5152,13 @@ fn config_reading(s: &ConfigSubject<'_>, spec: &DoctorSpec) -> crate::model::con
     };
     if let Some(target) = s.v2 {
         let record = crate::model::config::doc_read_within(
-            &target.horizon(),
+            &target.revision.horizon(),
             Got::of(s.second.record.as_ref(), s.read_at),
             None,
             &trust,
         );
         let view = crate::model::config::doc_read_within(
-            &target.horizon(),
+            &target.revision.horizon(),
             Got::of(s.view.as_ref(), s.read_at),
             None,
             &trust,

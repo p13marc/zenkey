@@ -32,9 +32,9 @@
 //! `not_read`), until its identity takes a slot again or it is forgotten.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
+use zenkey::alarms::v2::Name;
 use zenkey_model::alarms::v2 as m2;
 use zenkey_model::alarms::{
     self as am, AlarmRef, Answer, Judged, Major, Reason, SetJudged, SetVerdict, Severity, State,
@@ -55,48 +55,8 @@ use crate::report::{
 };
 
 /// An `alarms.v2` revision as a reader reads an owner by it (§2.7, text
-/// 0.2, F-613): the layout its heartbeat is read with (core §7.5: the
-/// heartbeat's tag names the revision), and the horizon of
-/// `state/alarms/{slot}`, the `freshness.ttl_s` its alarms age at. The
-/// standard revision's is 900 s; a copy with another horizon is read at its
-/// own.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct V2Revision {
-    pub layout: Arc<zenkey_model::heartbeat::Layout>,
-    pub horizon: fm::Horizon,
-}
-
-impl V2Revision {
-    /// The revision `c` is.
-    #[must_use]
-    pub fn of(c: &zenkey_model::contract::Contract) -> V2Revision {
-        V2Revision {
-            layout: Arc::new(zenkey_model::heartbeat::Layout::of(c)),
-            horizon: c
-                .resource(zenkey_model::grammar::KindToken::State, m2::ALARMS)
-                .map_or(fm::Horizon::Undeclared, fm::horizon_of),
-        }
-    }
-
-    /// The standard revision's, embedded: what a reader holds of every
-    /// owner it is told nothing else of.
-    #[must_use]
-    pub fn standard() -> &'static V2Revision {
-        static STANDARD: std::sync::LazyLock<V2Revision> = std::sync::LazyLock::new(|| {
-            V2Revision::of(zenkey::alarms::v2::implementation().contract())
-        });
-        &STANDARD
-    }
-
-    /// The one of `revisions` whose alarms age soonest: no reading of it
-    /// holds an alarm firing that another of them reads stale. `None` for
-    /// none.
-    pub(crate) fn soonest(revisions: impl IntoIterator<Item = V2Revision>) -> Option<V2Revision> {
-        revisions
-            .into_iter()
-            .min_by_key(|r| r.horizon.ttl().unwrap_or(std::time::Duration::MAX))
-    }
-}
+/// 0.2, F-613): the runtime's, as [`zenkey::alarms::v2::Reader`] reads one.
+pub use zenkey::alarms::v2::Revision as V2Revision;
 
 /// alarms.v2's layout for its heartbeat: the embedded standard revision's
 /// collection with a horizon, `state/alarms/{slot}` (§2.7). Its interface
@@ -432,18 +392,14 @@ impl Slots {
 }
 
 /// A record's words as a report says them, with the reference they give,
-/// from the table held and the slot's words (§2.4, §5).
+/// from the table held and the slot's words (§2.4, §5): the runtime's
+/// [`Name`], spelled.
 fn naming(
     owner: &Addr,
     record: &m2::Record,
     table: Option<&[m2::Rule]>,
     words: Option<&Result<m2::Words, m2::WordsInvalid>>,
 ) -> (Option<AlarmRef>, AlarmWords) {
-    let reference = |key: u64| AlarmRef {
-        system: owner.system.as_str().to_owned(),
-        service: owner.service.as_str().to_owned(),
-        alert_key: am::key_hex(key),
-    };
     let empty = |by| AlarmWords {
         by,
         rule: None,
@@ -455,59 +411,40 @@ fn naming(
         argument: None,
         reason: None,
     };
-    match record.name(table) {
-        m2::Naming::Named(n) => (
-            Some(reference(n.alert_key)),
-            AlarmWords {
-                rule: Some(n.rule.name.clone()),
-                index: Some(n.index),
-                labels: n.labels.iter().cloned().collect(),
-                summary: Some(n.summary.clone()),
-                category: n.rule.category.clone(),
-                argument: n.argument.as_ref().map(ToString::to_string),
-                ..empty(AlarmNamedBy::Table)
+    let name = Name::of(record, table, words);
+    let reference = name.alert_key().map(|key| AlarmRef {
+        system: owner.system.as_str().to_owned(),
+        service: owner.service.as_str().to_owned(),
+        alert_key: am::key_hex(key),
+    });
+    let words = match name {
+        Name::Words(w) => AlarmWords {
+            index: w.index,
+            rule: Some(w.rule),
+            labels: w.labels,
+            summary: Some(w.summary),
+            category: w.category,
+            argument: w.argument.as_ref().map(ToString::to_string),
+            ..empty(match w.index {
+                Some(_) => AlarmNamedBy::Table,
+                None => AlarmNamedBy::Words,
+            })
+        },
+        Name::Key { why, .. } => AlarmWords {
+            reason: Some(why.as_str().to_owned()),
+            ..empty(AlarmNamedBy::Key)
+        },
+        Name::Numbers(why) => AlarmWords {
+            index: match record.rule {
+                m2::RuleIndex::Table(i) => Some(i),
+                m2::RuleIndex::NotAvailable => None,
             },
-        ),
-        m2::Naming::ByWords { alert_key } => {
-            let ok: Result<m2::Record, ()> = Ok(*record);
-            match m2::words_taken(Some(&ok), words) {
-                Ok(_) => {
-                    let w = words
-                        .and_then(|w| w.as_ref().ok())
-                        .expect("words taken are words read");
-                    (
-                        Some(reference(alert_key)),
-                        AlarmWords {
-                            rule: Some(w.rule.clone()),
-                            labels: w.labels.clone(),
-                            summary: Some(w.summary.clone()),
-                            category: w.category.clone(),
-                            ..empty(AlarmNamedBy::Words)
-                        },
-                    )
-                }
-                Err(why) => (
-                    Some(reference(alert_key)),
-                    AlarmWords {
-                        reason: Some(why.as_str().to_owned()),
-                        ..empty(AlarmNamedBy::Key)
-                    },
-                ),
-            }
-        }
-        m2::Naming::Unnamed(why) => (
-            None,
-            AlarmWords {
-                index: match record.rule {
-                    m2::RuleIndex::Table(i) => Some(i),
-                    m2::RuleIndex::NotAvailable => None,
-                },
-                codes: record.labels,
-                reason: Some(why.as_str().to_owned()),
-                ..empty(AlarmNamedBy::Numbers)
-            },
-        ),
-    }
+            codes: record.labels,
+            reason: Some(why.as_str().to_owned()),
+            ..empty(AlarmNamedBy::Numbers)
+        },
+    };
+    (reference, words)
 }
 
 /// §2.6's transition, as the report spells it.

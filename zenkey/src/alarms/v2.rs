@@ -74,6 +74,9 @@ use zenkey_model::packed::Decimal;
 use zenkey_model::schema::TypeId;
 use zenkey_model::template::Bindings;
 
+mod reader;
+
+pub use reader::{Alarm, InWords, Name, Owner, ReadBy, Reader, Revision};
 pub use zenkey_model::alarms::v2::{
     Argument, FINGERPRINT, Fields, Record, Rule, RuleIndex, Words, alarm_key, words_key,
 };

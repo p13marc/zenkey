@@ -70,7 +70,6 @@ use zenkey_model::grammar::{Addr, GRAMMAR, IfaceId, KindToken, ZkKey};
 use zenkey_model::health::v2::{self as hv2, ClockHeard, Packed as _};
 use zenkey_model::health::{self as hm, Heard, Major, Read};
 use zenoh::Session;
-use zenoh::query::{ConsolidationMode, QueryTarget};
 use zenoh::sample::{Sample, SampleKind};
 
 use crate::bus::presence::Scope;
@@ -980,19 +979,14 @@ async fn tables(
                 .into_iter()
                 .collect();
             let got = store.fetch_all(session, &wanted).await;
-            let held: BTreeMap<_, hv2::Tables> = wanted
+            let held: BTreeMap<_, _> = wanted
                 .into_iter()
                 .zip(got)
-                .filter_map(|(w, g)| {
-                    let g = g.ok()?;
-                    let r = g.revision()?;
-                    Some((w, hv2::Tables::of(r.contract())))
-                })
+                .filter_map(|(w, g)| Some((w, g.ok()?.revision()?.shared_contract())))
                 .collect();
             for (a, revisions) in named {
-                let tables: Vec<&hv2::Tables> =
-                    revisions.iter().filter_map(|w| held.get(w)).collect();
-                out.insert(a, hv2::Tables::of_instance(tables));
+                let tables = zenkey::health::v2::tables_named(&revisions, |w| held.get(w).cloned());
+                out.insert(a, tables);
             }
         }
         (None, None) => {}
@@ -1040,31 +1034,20 @@ pub async fn get_of(
     epochs: &crate::bus::query::EntryEpochs,
     major: Major,
 ) -> Result<HealthGet, String> {
-    let replies = session
-        .get(selector)
-        .target(QueryTarget::All)
-        .consolidation(ConsolidationMode::None)
-        .timeout(timeout)
+    let read = zenkey::reader::collect(session, selector, timeout)
         .await
-        .map_err(|e| format!("GET {selector}: {e}"))?;
+        .map_err(|e| format!("GET {selector}: {}", crate::one_line(&e)))?;
     let mut out = HealthGet {
         selector: selector.to_owned(),
         read_at: SystemTime::now(),
-        complete: true,
+        complete: read.complete,
         services: BTreeMap::new(),
         v2: BTreeMap::new(),
     };
     // A snapshot's page is its entries, a live entry's confirmation its
     // stamp under its owner's epoch (core §4.2, `freshness.v2` §2.6;
     // #977's E3), every reply merged per key by its stamp (S4).
-    let mut samples = Vec::new();
-    while let Ok(reply) = replies.recv_async().await {
-        let Ok(sample) = reply.result() else {
-            out.complete = false;
-            continue;
-        };
-        samples.push(sample.clone());
-    }
+    let samples = read.samples;
     // A stray `reply_del` of the status or a check, where its owner's
     // revision under the deletion's run answers it by snapshot, is no
     // owner's answer: undecodable, `form` (core §4.2, 0.102). An owner on

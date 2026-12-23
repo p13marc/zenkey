@@ -2848,7 +2848,7 @@ fn config_v2_cases(
                     "{}: an owner confirms its record by its heartbeat, at least every half \
                      its {} s horizon (config.v2 §2.3, freshness.v2 §2.4)",
                     v.fresh.reason.says(),
-                    target.ttl.as_secs()
+                    target.revision.ttl.as_secs()
                 ),
             ),
             Verdict::NotAsked => ConformCase::failed(
@@ -2883,7 +2883,13 @@ fn config_v2_cases(
                         .to_owned(),
                 );
             }
-            for grp in target.interface.groups.iter().filter(|grp| grp.settable()) {
+            for grp in target
+                .revision
+                .interface
+                .groups
+                .iter()
+                .filter(|grp| grp.settable())
+            {
                 if g.state
                     .groups
                     .get(&grp.name)

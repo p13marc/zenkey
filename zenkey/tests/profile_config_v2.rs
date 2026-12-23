@@ -2258,3 +2258,136 @@ async fn a_backward_clock_step_moves_no_window() {
     );
     rf0.svc.close().await.unwrap();
 }
+
+// --- the client (#1270) ----------------------------------------------------------
+
+/// [`config_v2::Client`], a program with this crate alone, sets, confirms
+/// and persists, and reads the record, and what the device refused, with no
+/// packed record in its hands (§2.3, §2.5, §2.9, §2.10, §2.13).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_client_changes_and_reads_a_configuration() {
+    use zenkey::config_v2::{Answered, AppError, Control, Set};
+    let bus = bus().await;
+    let rf0 = rf_fresh(&bus.owner, RF0, true).await;
+    present(&bus.c, RF0).await;
+    let at = RF0.parse().unwrap();
+    let calls = || {
+        Client::new(&bus.c, contract(), &[RF0])
+            .unwrap()
+            .with_timeout(CALL)
+            .with_metadata(CallMetadata::new("ops", "k1"))
+    };
+    let c = config_v2::Client::over(calls())
+        .unwrap()
+        .with_clocks_synced();
+    let request = |values: &[(&str, i64)], confirm_s| Set {
+        values: (values.iter())
+            .map(|(k, v)| ((*k).to_owned(), Value::Integer(*v)))
+            .collect(),
+        confirm_s,
+        ..Set::default()
+    };
+    let answered = |o: config_v2::Outcome| match o {
+        config_v2::Outcome::Value(Answered { state, mark, .. }) => {
+            assert!(mark.is_some(), "the as-of mark");
+            state.expect("the record")
+        }
+        o => panic!("a value, not {o:?}"),
+    };
+
+    // Refused here, and nothing sent: no such value, no such operation.
+    for (group, values) in [
+        ("radio", [("frequency_hz", 1)]),
+        ("modulation", [("sf", 7)]),
+    ] {
+        let e = c.set(&at, group, &request(&values, None)).await;
+        assert!(
+            matches!(e, Err(zenkey::Error::Contract(_))),
+            "{group}: {e:?}"
+        );
+    }
+
+    // A service this client does not name is no provider of its (R1): read
+    // no more than it is called.
+    let other = "lab/other".parse().unwrap();
+    let nothing = Control {
+        token: 0,
+        confirm_s: None,
+    };
+    for refused in [
+        c.record(&other, T).await.map(|_| ()),
+        c.persist(&other, &nothing).await.map(|_| ()),
+    ] {
+        let said = refused.expect_err("no provider of this client").to_string();
+        assert!(said.contains("not among the providers"), "{said}");
+    }
+
+    // A reach group's change waits for its confirmation, then is persisted.
+    let radio = request(&[("frequency_hz", 869_525_000)], Some(120));
+    let pending = answered(c.set(&at, "radio", &radio).await.unwrap())
+        .pending
+        .expect("pending");
+    let read = c.record(&at, T).await.unwrap();
+    let state = read.state.expect("an answer").expect("the record");
+    assert_eq!(state.pending.map(|p| p.token), Some(pending.token));
+    assert_eq!(read.freshness.verdict, Verdict::Fresh);
+    assert!(read.complete && read.stamp.is_some());
+    // A `confirm` before the device applied it is `busy` (§2.10).
+    eventually("the change applied", || async {
+        let read = c.record(&at, T).await.unwrap();
+        let state = read.state.expect("an answer").expect("the record");
+        state.pending.is_some_and(|p| p.applied)
+    })
+    .await;
+    let keep = Control {
+        token: pending.token,
+        confirm_s: None,
+    };
+    assert_eq!(answered(c.confirm(&at, &keep).await.unwrap()).pending, None);
+    answered(c.persist(&at, &keep).await.unwrap());
+
+    // The device refuses: the owner's own code, by the contract's `Error`.
+    rf0.device.with(|d| d.refuse_apply = Some("not now".into()));
+    let sim = request(&[("pin", 1234), ("attempts", 5)], None);
+    let config_v2::Outcome::Refused(r) = c.set(&at, "sim", &sim).await.unwrap() else {
+        panic!("a refusal")
+    };
+    assert_eq!(
+        c.revision().error(&r),
+        Some(AppError::Code("device_refused".into()))
+    );
+    // One of core §5.2's codes has no detail to read.
+    let queue = request(&[("tx_queue_len", 10)], None);
+    let config_v2::Outcome::Refused(r) = c.set(&at, "queue", &queue).await.unwrap() else {
+        panic!("a refusal")
+    };
+    assert_eq!(
+        (r.code.as_str(), c.revision().error(&r)),
+        ("unavailable", None)
+    );
+
+    // Across a face that says its clocks agree, with no other word for
+    // them; then across one that does not.
+    let far = |clocks_agree| zenkey::model::link::FarSide {
+        face: "rf".into(),
+        reply_timeout_ms: 1000,
+        arq: true,
+        clocks_agree,
+        transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+        link_protocols: vec!["tcp".into()],
+    };
+    for (agree, verdict) in [(true, Verdict::Fresh), (false, Verdict::Unobservable)] {
+        let c = config_v2::Client::over(calls())
+            .unwrap()
+            .across(&far(agree));
+        let read = c.record(&at, T).await.unwrap();
+        assert!(read.state.is_some_and(|s| s.is_ok()));
+        assert_eq!(read.freshness.verdict, verdict, "clocks agree: {agree}");
+    }
+
+    // Its owner gone, nothing is known of the record.
+    rf0.svc.close().await.unwrap();
+    let read = c.record(&at, T).await.unwrap();
+    assert_eq!((read.state, read.stamp), (None, None));
+    assert_eq!(read.freshness.verdict, Verdict::Unobservable);
+}

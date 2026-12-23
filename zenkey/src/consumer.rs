@@ -163,6 +163,11 @@ impl Provider {
         self.system.is_some() && self.service.is_some()
     }
 
+    /// The address it names, where it names one.
+    pub(crate) fn address(&self) -> Option<Addr> {
+        Addr::new(self.system.as_deref()?, self.service.as_deref()?).ok()
+    }
+
     /// The binding that names `addr` alone.
     pub(crate) fn exact(addr: &Addr) -> Self {
         Self {

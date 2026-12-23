@@ -119,6 +119,10 @@ pub mod v2 {
         STARTING, Status, Tables, Word, read_word, write_word,
     };
 
+    mod reader;
+
+    pub use reader::{Health, Reader, tables_named};
+
     use crate::implementation::Implementation;
 
     /// The standard contract's bundle, revision 2.0 as published in

@@ -61,6 +61,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value as Json;
 use zenkey::config_v1;
+use zenkey::config_v2::AppError;
 use zenkey_model::config::{
     self as cm, ConfigChangeEvent, ConfigError, ConfigStatus, ConfigView, ControlReply, SetReply,
 };
@@ -477,7 +478,7 @@ impl ConfigObservation {
             None => out.push(
                 ConfigTarget::One(self.address.clone()).state_selector(self.spec.status_only),
             ),
-            Some(Ok(t)) => out.push(t.record_key(&self.address)),
+            Some(Ok(t)) => out.push(t.revision.record_key(&self.address)),
             Some(Err(_)) => {}
         }
         if let Some(Ok(w)) = &self.window {
@@ -751,42 +752,33 @@ pub async fn get_records(
     catalogs: &Catalogs,
 ) -> Result<ConfigGet, String> {
     let selector = match owners {
-        [(a, t)] => t.record_key(a),
+        [(a, t)] => t.revision.record_key(a),
         _ => "zk2/*/*/*/state/config".to_owned(),
     };
-    let mut asks = Vec::new();
-    for (addr, target) in owners {
-        let key = target.record_key(addr);
-        let replies = session
-            .get(&key)
-            .target(QueryTarget::All)
-            .consolidation(ConsolidationMode::None)
-            .timeout(timeout)
+    let reads = futures_util::future::join_all(owners.iter().map(|(addr, target)| async move {
+        let key = target.revision.record_key(addr);
+        let read = zenkey::reader::collect(session, &key, timeout)
             .await
-            .map_err(|e| format!("GET {key}: {e}"))?;
-        asks.push((addr, target, key, replies));
-    }
+            .map_err(|e| format!("GET {key}: {}", crate::one_line(&e)))?;
+        Ok::<_, String>((addr, target, key, read))
+    }))
+    .await;
     let mut out = ConfigGet {
         selector,
         read_at: SystemTime::now(),
         complete: true,
         services: BTreeMap::new(),
     };
-    for (addr, target, key, replies) in asks {
+    for read in reads {
         // A snapshot's entry stands for its reply (core §4.2; #977's E3),
         // dated under the target's epoch, every reply merged per key (S4).
-        let mut samples = Vec::new();
-        while let Ok(reply) = replies.recv_async().await {
-            let Ok(sample) = reply.result() else {
-                out.complete = false;
-                continue;
-            };
-            samples.push(sample.clone());
-        }
+        let (addr, target, key, read) = read?;
+        out.complete &= read.complete;
+        let samples = read.samples;
         // A stray `reply_del` of the record, where its owner's revision
         // under the deletion's run answers it by snapshot, is no owner's
         // answer: undecodable, `form` (core §4.2, 0.102).
-        let held = [&*target.contract];
+        let held = [&*target.revision.contract];
         let mut revisions =
             crate::bus::query::OwnerRevisions::new(session, timeout, &held, None, catalogs);
         let (entries, strays) =
@@ -999,7 +991,7 @@ impl Window {
         let provider = address.to_string();
         let consumer = zenkey::consumer::Consumer::for_tool(
             session,
-            Arc::clone(&target.contract),
+            Arc::clone(&target.revision.contract),
             &[provider.as_str()],
             &BTreeMap::new(),
         )
@@ -1060,7 +1052,7 @@ impl Window {
         }
         Ok(Window {
             docs: Docs::V2 {
-                key: target.record_key(address),
+                key: target.revision.record_key(address),
                 record,
                 last,
             },
@@ -1299,44 +1291,11 @@ fn refusal(env: &zenkey::call::Refusal, secrets: &[String]) -> ConfigRefusal {
 /// `config.v1`'s spelling, and the escape shown as the escape (zk2py round
 /// 102, F-485). Every sensitive value sent is taken out of its words.
 fn refusal_v2(env: &zenkey::call::Refusal, target: &V2Target, secrets: &[String]) -> ConfigRefusal {
-    let (error, detail_undecodable) = match (&env.detail, env.form) {
-        (None, _) => (None, None),
-        (Some(zenkey_model::envelope::Detail::Bytes(b)), Some(form)) => {
-            match target
-                .interface
-                .derived
-                .error()
-                .read(form.tag.get(), b, None)
-            {
-                Ok(f) => match &f["code"] {
-                    serde_json::Value::String(code) => (
-                        Some(ConfigAppError::V2 {
-                            code: Some(code.clone()),
-                        }),
-                        None,
-                    ),
-                    serde_json::Value::Null => (Some(ConfigAppError::V2 { code: None }), None),
-                    other => (
-                        None,
-                        Some(format!(
-                            "an Error whose code is no name: {other} (config.v2 §4)"
-                        )),
-                    ),
-                },
-                Err(r) => (
-                    None,
-                    Some(format!(
-                        "not {}'s Error (config.v2 §3): {}",
-                        target.iface,
-                        r.token()
-                    )),
-                ),
-            }
-        }
-        (Some(_), _) => (
-            None,
-            Some("a detail not in the error form's own bytes (core §5.2)".to_owned()),
-        ),
+    let (error, detail_undecodable) = match target.revision.error(env) {
+        None => (None, None),
+        Some(AppError::Code(code)) => (Some(ConfigAppError::V2 { code: Some(code) }), None),
+        Some(AppError::Later) => (Some(ConfigAppError::V2 { code: None }), None),
+        Some(AppError::Unread(why)) => (None, Some(why)),
     };
     ConfigRefusal {
         code: env.code.clone(),
@@ -1359,9 +1318,9 @@ fn message(env: &zenkey::call::Refusal, secrets: &[String]) -> Option<String> {
 
 /// The act on a `config.v2` owner: the request, `config.v1`'s as the tool
 /// typed and checked it, written as the group's `Set<T>` or a `Control`
-/// record ([`crate::model::config::set_of`], `control_of`), sent through
-/// the runtime's `Client` on the owner's contract in the request form; a
-/// value reply read as the record (v2 §2.9). The record is never shown
+/// record ([`crate::model::config::set_of`], `control_of`) and sent by the
+/// runtime's [`zenkey::config_v2::Client`], a value reply read as the record
+/// (v2 §2.9). The record is never shown
 /// with a sensitive value: it has no bits for one (v2 §2.15).
 async fn call_v2(
     session: &Session,
@@ -1370,88 +1329,74 @@ async fn call_v2(
 ) -> crate::Result<ConfigActReport> {
     let address = c.address.to_string();
     let unaskable = |why: String| crate::Error::unaskable(&address, why);
-    let iface = &target.interface;
-    let (resource, record) = match &c.op {
+    let iface = &target.revision.interface;
+    let mut calls = zenkey::Client::new(
+        session,
+        Arc::clone(&target.revision.contract),
+        &[address.as_str()],
+    )
+    .map_err(|e| runtime(&address, e))?
+    .with_timeout(c.timeout)
+    .with_deployment_epoch(target.epoch);
+    if let Some(m) = c.metadata.clone() {
+        calls = calls.with_metadata(m);
+    }
+    if c.across_face {
+        calls = calls.with_presence(zenkey::consumer::Presence::Unavailable);
+    }
+    let client = zenkey::config_v2::Client::over(calls).map_err(|e| runtime(&address, e))?;
+    let key_of = |resource: &str| {
+        (client.inner().key(c.address, resource, &Bindings::new()))
+            .map(|k| k.as_str().to_owned())
+            .map_err(|e| runtime(&address, e))
+    };
+    // A request its layout does not hold is the caller's, refused before
+    // anything is sent.
+    let failed = |key: &str, e: zenkey::Error| match e {
+        zenkey::Error::Contract(why) => unaskable(why),
+        e => runtime(key, e),
+    };
+    // The key and the request's size are had before the call: once it is
+    // sent, its answer is what there is to say. A request the layout refuses
+    // has no size, and the client refuses it unsent, in its own words.
+    let (key, request_bytes, outcome) = match &c.op {
         ConfigOp::Set { group } => {
             let req: zenkey_model::config::SetRequest =
                 serde_json::from_value(c.request.clone())
                     .map_err(|e| unaskable(format!("not a set's request: {e}")))?;
             let set = crate::model::config::set_of(iface, group, &req).map_err(unaskable)?;
-            let (_, layout) = iface
-                .derived
-                .set(group)
-                .ok_or_else(|| unaskable(format!("group {group:?} has no set (config.v2 §2.4)")))?;
-            let rec = layout.write(&set.to_json(), None).map_err(|r| {
-                unaskable(format!(
-                    "refused here, nothing sent — the request is not {group}'s Set<T>: {} \
-                     (core §7.6)",
-                    r.token()
-                ))
-            })?;
-            (zenkey::config_v2::set(group), rec.bytes)
+            let key = key_of(&zenkey::config_v2::set(group))?;
+            let size = iface.encode_set(group, &set).ok().map(|b| b.len());
+            let outcome = client.set(c.address, group, &set).await;
+            let outcome = outcome.map_err(|e| failed(&key, e))?;
+            (key, size, outcome)
         }
         op => {
             let req: zenkey_model::config::ControlRequest =
                 serde_json::from_value(c.request.clone())
                     .map_err(|e| unaskable(format!("not a control request: {e}")))?;
             let control = crate::model::config::control_of(&req).map_err(unaskable)?;
-            let rec = iface
-                .derived
-                .control()
-                .write(&control.to_json(), None)
-                .map_err(|r| {
-                    unaskable(format!(
-                        "refused here, nothing sent — the request is not a Control: {} (core \
-                         §7.6)",
-                        r.token()
-                    ))
-                })?;
-            (format!("@op/{}", op.name()), rec.bytes)
+            let resource = format!("@op/{}", op.name());
+            let key = key_of(&resource)?;
+            let size = iface.encode_control(&control).ok().map(|b| b.len());
+            let outcome = client.control(c.address, &resource, &control).await;
+            let outcome = outcome.map_err(|e| failed(&key, e))?;
+            (key, size, outcome)
         }
     };
-    let request_bytes = record.len() + 1;
-    let mut client =
-        zenkey::Client::new(session, Arc::clone(&target.contract), &[address.as_str()])
-            .map_err(|e| runtime(&address, e))?
-            .with_timeout(c.timeout)
-            .with_deployment_epoch(target.epoch);
-    if let Some(m) = c.metadata.clone() {
-        client = client.with_metadata(m);
-    }
-    if c.across_face {
-        client = client.with_presence(zenkey::consumer::Presence::Unavailable);
-    }
-    let values = Bindings::new();
-    let key = client
-        .key(c.address, &resource, &values)
-        .map_err(|e| runtime(&address, e))?
-        .as_str()
-        .to_owned();
-    let outcome = client
-        .call(c.address, &resource, &values, record)
-        .await
-        .map_err(|e| runtime(&key, e))?;
     let answer = match outcome {
-        zenkey::call::Outcome::Value(a) => {
-            let size = a.payload().len();
-            match (a.tag(), a.record()) {
-                (Some(tag), Ok(bytes)) => match target.read(tag.get(), &bytes) {
-                    Ok(state) => ConfigActAnswer::Record {
-                        view: Box::new(view_of(iface, &state, &address)),
-                        record: Box::new(state),
-                        size,
-                        mark: a.mark().map(Into::into),
-                    },
-                    Err(reason) => ConfigActAnswer::Undecodable { reason, size },
-                },
-                _ => ConfigActAnswer::Undecodable {
-                    reason: "not core §7.5's value form: config.v2 answers every call with its \
-                             record in it (config.v2 §2.9)"
-                        .to_owned(),
-                    size,
-                },
-            }
-        }
+        zenkey::call::Outcome::Value(a) => match a.state {
+            Ok(state) => ConfigActAnswer::Record {
+                view: Box::new(view_of(iface, &state, &address)),
+                record: Box::new(state),
+                size: a.size,
+                mark: a.mark.map(Into::into),
+            },
+            Err(reason) => ConfigActAnswer::Undecodable {
+                reason,
+                size: a.size,
+            },
+        },
         zenkey::call::Outcome::Refused(env) => ConfigActAnswer::Refused {
             refusal: refusal_v2(&env, target, &c.secrets),
         },
@@ -1474,7 +1419,7 @@ async fn call_v2(
         operation: c.op.name(),
         key,
         request: c.shown,
-        request_bytes: Some(request_bytes),
+        request_bytes,
         actor,
         request_id,
         checked: c.checked,

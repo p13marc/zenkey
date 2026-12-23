@@ -17,6 +17,13 @@ and `health.v1` stays the default. So is `alarms.v2`, each alarm one packed
 record on a slot, named by the service's own table of rules or by words
 (`ServiceBuilder::alarms_v2`), beside the default `alarms.v1`.
 
+A program that reads what others own needs this crate alone:
+`alarms::v2::Reader` says which alarms of the services it names fire,
+`health::v2::Reader` whether they are healthy and why, both in the words of
+each service's own contract, and `config_v2::Client` sets, confirms and
+reads a configuration. Each reads across a constrained face with
+`across(far)`.
+
 What needs no session (keys, contracts, bundles) is
 [`zenkey-model`](https://crates.io/crates/zenkey-model)'s, re-exported as
 `zenkey::model`. The typed module of each interface comes from

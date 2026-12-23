@@ -628,6 +628,18 @@ impl Client {
         self
     }
 
+    pub(crate) fn session(&self) -> &zenoh::Session {
+        &self.session
+    }
+
+    pub(crate) fn shared_contract(&self) -> Arc<Contract> {
+        Arc::clone(&self.contract)
+    }
+
+    pub(crate) fn catalogs(&self) -> &[zenkey_model::catalog::Catalog] {
+        &self.settings.catalogs
+    }
+
     #[must_use]
     pub fn role(&self) -> Option<&str> {
         self.role.as_deref()
@@ -657,12 +669,18 @@ impl Client {
         self.key_of(addr, &r, &bind(&self.params, &r, values)?)
     }
 
-    fn key_of(&self, addr: &Addr, r: &Resource, values: &Bindings) -> Result<Key> {
-        if !self.providers.iter().any(|p| p.matches(addr)) {
-            return Err(Error::Contract(format!(
-                "{addr} is not among the providers this client may call (R1)"
-            )));
+    /// `addr` is one the providers name (R1).
+    pub(crate) fn names(&self, addr: &Addr) -> Result<()> {
+        if self.providers.iter().any(|p| p.matches(addr)) {
+            return Ok(());
         }
+        Err(Error::Contract(format!(
+            "{addr} is not among the providers this client may call (R1)"
+        )))
+    }
+
+    fn key_of(&self, addr: &Addr, r: &Resource, values: &Bindings) -> Result<Key> {
+        self.names(addr)?;
         let chunks = r
             .template
             .build(values)

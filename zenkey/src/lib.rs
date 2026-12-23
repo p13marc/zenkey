@@ -25,10 +25,11 @@
 //! | [`shm`]: the memlock limit SHM falls back under | §7.4 |
 //! | [`state`]: stamped mutations, tombstones, clocks, the owner-only GET | §4.1–§4.3, S1–S4, S6–S7 |
 //! | [`heartbeat`]: `freshness.v2`'s owner, its standard contract embedded: a heartbeat per covered interface, after the tokens, each member's bit; no re-puts | `freshness.v2` §2.4, §2.10; §4.3, §7.5, §8.2 |
-//! | [`health`]: `health.v1`'s owner, its standard contract embedded: the status, checks and faults; `clock_ahead`. `health.v2`'s too, opt-in: packed records, words by table, one `clock_ahead` per hold | `health.v1` §2.2–§2.6, §2.10; `health.v2` §2.2–§2.6, §2.10; §4.3, §8.2 |
-//! | [`alarms`]: `alarms.v1`'s owner, its standard contract embedded: the acts keyed by the recipe, confirmations every 450 s, the bound, adoption at a restart from the owner's record or an archive | `alarms.v1` §2.1–§2.9; §2.7, §4.3, §4.4 |
+//! | [`health`]: `health.v1`'s owner, its standard contract embedded: the status, checks and faults; `clock_ahead`. `health.v2`'s too, opt-in: packed records, words by table, one `clock_ahead` per hold, and [`health::v2::Reader`] | `health.v1` §2.2–§2.6, §2.10; `health.v2` §2.2–§2.6, §2.10, §2.11; §4.3, §8.2 |
+//! | [`alarms`]: `alarms.v1`'s owner, its standard contract embedded: the acts keyed by the recipe, confirmations every 450 s, the bound, adoption at a restart from the owner's record or an archive. `alarms.v2`'s too, and [`alarms::v2::Reader`] | `alarms.v1` §2.1–§2.9; `alarms.v2` §2.1–§2.15; §2.7, §4.3, §4.4 |
 //! | [`config_v1`]: `config.v1`'s owner, its standard contract embedded: the five operations over a device, the view and the status, the change events, the deadline timer, the persisted layer, desired state | `config.v1` §2.1–§2.19; §2.6–§2.7, §5, §8.2 |
-//! | [`config_v2`]: `config.v2`'s owner over the service's config contract: the record put as the model stamps it, the operations in the value and error forms, tokens from the minter's runs | `config.v2` §2.1–§2.18; §4.3, §5.1, §5.2, §8.2 |
+//! | [`config_v2`]: `config.v2`'s owner over the service's config contract: the record put as the model stamps it, the operations in the value and error forms, tokens from the minter's runs; and [`config_v2::Client`], which calls the operations and reads the record | `config.v2` §2.1–§2.18; §4.3, §5.1, §5.2, §8.2 |
+//! | [`reader`]: what the profiles' readers share: a collection read kept page by page | §4.2, S4; §8.1, §8.4, §8.5 |
 //! | [`desired`]: `desired.v1`'s author and target: documents put only on a change and again at a restart from the author's record; the target's subscription, seeds, last-known read, acts on the application's handler and report; `config.v1` as a target. `desired.v2`'s beside it, by the author's revision: a version the put's in-band stamp, each re-read conditional, the watch on the author's heartbeat, the packed report | `desired.v1` §2.2–§2.16; `desired.v2` §2.4–§2.11, §2.18; §4.2, §4.4, §8.1 |
 //! | [`redundancy`]: `redundancy.v1`'s candidate: the claim, the reads on a session of their own, the watch, the acts of an [`zenkey_model::redundancy::Elector`]: a governed interface's resources declared only while it serves, its writes refused while it stands by | `redundancy.v1` §2.2–§2.14; §6, §8.1–§8.2 |
 //! | [`archive`]: last-known state, recorded and aligned; the explicit read | §4.4, S5–S6 |
@@ -48,6 +49,17 @@
 //! dependency beyond `zenoh-keyexpr` (#611). **The `hostid` feature**, which
 //! `zenoh` turns on, is `hostid.v1`'s runtime: it reads the host and holds no
 //! session, so a tool can mint without one (#719).
+//!
+//! **The profiles' readers** (#1270): a program that reads or changes what
+//! others own needs this crate alone. [`alarms::v2::Reader`] says which
+//! alarms of the services it names fire, and [`health::v2::Reader`] whether
+//! they are healthy and why, both in the words of each service's own
+//! contract, retrieved by the fingerprint its descriptor names;
+//! [`config_v2::Client`] sets, confirms and reads a configuration by the
+//! contract in hand. Each takes `across(far)`, as
+//! [`consumer::Consumer`] and [`Client`] do. They answer one question at a time: a tool that follows
+//! every change keeps its own book over the model's judges, as the fleet
+//! engine does.
 //!
 //! **The profiles' owner halves** (`spec/profiles/`): `hostid.v1` is
 //! [`hostid`]; `freshness.v1` is the [`state`] writers' refresher (#720);
@@ -166,6 +178,8 @@ pub mod packed;
 pub mod presence;
 #[cfg(feature = "zenoh")]
 pub mod qos;
+#[cfg(feature = "zenoh")]
+pub mod reader;
 #[cfg(feature = "zenoh")]
 pub mod redeclare;
 #[cfg(feature = "zenoh")]

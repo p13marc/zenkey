@@ -2259,3 +2259,212 @@ async fn a_new_epoch_puts_each_firing_record_again() {
     assert_eq!(d.stated_run(), Some(new_run));
     svc.close().await.unwrap();
 }
+
+// --- the reader (#1270) ----------------------------------------------------------
+
+/// A face as a reader behind it is told of it.
+fn far(clocks_agree: bool) -> zenkey::model::link::FarSide {
+    zenkey::model::link::FarSide {
+        face: "rf".into(),
+        reply_timeout_ms: 1000,
+        arq: true,
+        clocks_agree,
+        transport: zenkey::model::link::Binding::Zenoh1_10_1.defaults(),
+        link_protocols: vec!["tcp".into()],
+    }
+}
+
+/// The words of `slot` in `o`.
+fn in_words(o: &av2::Owner, slot: u8) -> &av2::InWords {
+    match o.alarms.iter().find(|a| a.slot == slot).map(|a| &a.name) {
+        Some(Some(av2::Name::Words(w))) => w,
+        other => panic!("slot {slot} in words, not {other:?}"),
+    }
+}
+
+/// [`av2::Reader`], a program with this crate alone, reads two owners in one
+/// call: one whose contract it was not compiled against, its table retrieved
+/// by the fingerprint its descriptor names, and one with no table, its words
+/// beside its slots (§2.4, §2.14, §2.15, §5).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reader_names_what_fires() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_r1, ep) = router(None).await;
+    let (svc_s, plain_s, ts) = (client(&ep).await, client(&ep).await, client(&ep).await);
+    let std = av2::implementation;
+    let runs = run_file(dir.path(), "svc");
+    let (b, svc) = owner(&svc_s, SVC, std(), Startup::default(), &runs, Some(tc())).await;
+    let svc_up = b.start().await.unwrap();
+    let runs = run_file(dir.path(), "plain");
+    let (b, plain) = owner(
+        &plain_s,
+        "lab/plain",
+        std(),
+        Startup::default(),
+        &runs,
+        None,
+    )
+    .await;
+    let plain_up = b.start().await.unwrap();
+    descriptor_of(&ts, SVC, None).await;
+    descriptor_of(&ts, "lab/plain", None).await;
+    for c in [
+        alarm_a(Severity::Warning),
+        alarm_h(Severity::Critical, "85.5"),
+        alarm_b(Severity::Warning),
+    ] {
+        svc.raise(c).await.unwrap();
+    }
+    svc.resolve(B_KEY).await.unwrap().expect("B fired");
+    plain.raise(alarm_d()).await.unwrap();
+
+    let reader = av2::Reader::new(&ts, &["lab/*"])
+        .unwrap()
+        .with_clocks_synced();
+    let read = reader.read().await.unwrap();
+    assert_eq!(
+        read.keys().map(ToString::to_string).collect::<Vec<_>>(),
+        ["lab/plain", SVC]
+    );
+    let of_svc = &read[&addr(SVC)];
+    assert_eq!(of_svc.set.verdict, SetVerdict::Established);
+    let a = in_words(of_svc, 0);
+    assert_eq!(
+        (am::key_hex(a.alert_key).as_str(), a.index),
+        (A_KEY, Some(1))
+    );
+    assert_eq!(a.summary, "Link to r2 on eth0 is down");
+    assert_eq!(
+        a.labels,
+        [("peer", "r2"), ("port", "eth0")]
+            .map(|(k, v)| (k.into(), v.into()))
+            .into()
+    );
+    let h = in_words(of_svc, 1);
+    assert_eq!(
+        (h.rule.as_str(), h.summary.as_str()),
+        ("hot", "Temperature 85.5 C")
+    );
+    let b = &of_svc.alarms[2];
+    assert_eq!(pair(b.firing), (Answer::No, Reason::Resolved));
+    assert_eq!(of_svc.firing().map(|a| a.slot).collect::<Vec<_>>(), [0, 1]);
+    assert_eq!(of_svc.any_firing(Severity::Critical).answer, Answer::Yes);
+    let of_plain = &read[&addr("lab/plain")];
+    let d = in_words(of_plain, 0);
+    assert_eq!((am::key_hex(d.alert_key).as_str(), d.index), (D_KEY, None));
+    assert_eq!(d.summary, "/var is full");
+    assert_eq!(of_plain.any_firing(Severity::Critical).answer, Answer::No);
+
+    // Without the deployment's word for the clocks, no age is known, so
+    // nothing is said to fire, nor to have stopped.
+    let unsaid = av2::Reader::new(&ts, &[SVC]).unwrap();
+    let read = unsaid.read().await.unwrap();
+    assert_eq!(
+        read[&addr(SVC)].alarms[0].firing.answer,
+        Answer::Unobservable
+    );
+
+    // An owner gone, asked for by name, is not one with no alarm.
+    plain_up.close().await.unwrap();
+    eventually("lab/plain gone", || async {
+        let named = av2::Reader::new(&ts, &["lab/plain"]).unwrap();
+        let read = named.read().await.unwrap();
+        let o = &read[&addr("lab/plain")];
+        o.alarms.is_empty() && o.set.verdict != SetVerdict::Established
+    })
+    .await;
+    svc_up.close().await.unwrap();
+}
+
+/// A read that reaches its timeout before every queryable is done has not
+/// shown an owner's alarms whole, so it says no alarm is absent (§2.15;
+/// core §4.2, S4): what it did show fires all the same.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reader_takes_no_read_that_ended_early_for_a_whole_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_r1, ep) = router(None).await;
+    let (svc_s, mute_s, ts) = (client(&ep).await, client(&ep).await, client(&ep).await);
+    let runs = run_file(dir.path(), "svc");
+    let none = Startup::default();
+    let (b, svc) = owner(&svc_s, SVC, av2::implementation(), none, &runs, Some(tc())).await;
+    let up = b.start().await.unwrap();
+    descriptor_of(&ts, SVC, None).await;
+    svc.raise(alarm_a(Severity::Warning)).await.unwrap();
+
+    let reader = av2::Reader::new(&ts, &[SVC])
+        .unwrap()
+        .with_clocks_synced()
+        .with_timeout(Duration::from_secs(1));
+    let read = reader.read().await.unwrap();
+    let o = &read[&addr(SVC)];
+    assert_eq!(o.set.verdict, SetVerdict::Established);
+    assert_eq!(o.any_firing(Severity::Critical).answer, Answer::No);
+
+    // It takes each query and holds it unanswered.
+    let held = Arc::new(Mutex::new(Vec::new()));
+    let keep = Arc::clone(&held);
+    let _mute = mute_s
+        .declare_queryable(format!("zk2/{SVC}/alarms.v2/state/**"))
+        .callback(move |q| keep.lock().unwrap().push(q))
+        .await
+        .unwrap();
+    let o = eventually_some("a read that reaches its timeout", || async {
+        let mut read = reader.read().await.unwrap();
+        let asked = !held.lock().unwrap().is_empty();
+        asked.then(|| read.remove(&addr(SVC)).unwrap())
+    })
+    .await;
+    assert_eq!(
+        (o.set.verdict, o.set.reason),
+        (SetVerdict::Unobservable, Reason::SeedIncomplete)
+    );
+    assert_eq!(o.alarms[0].firing.answer, Answer::Yes);
+    assert_eq!(
+        o.any_firing(Severity::Critical).answer,
+        Answer::Unobservable
+    );
+    up.close().await.unwrap();
+}
+
+/// Across a face neither a token nor a descriptor reaches the reader: the
+/// contracts it is given stand for them, and the face's `clocks_agree` for
+/// its clock (§2.11; core §8.5).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reader_across_a_face_takes_the_deployments_word() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_r1, ep) = router(None).await;
+    let (svc_s, ts) = (client(&ep).await, client(&ep).await);
+    let runs = run_file(dir.path(), "svc");
+    let none = Startup::default();
+    let (b, svc) = owner(&svc_s, SVC, av2::implementation(), none, &runs, Some(tc())).await;
+    let up = b.start().await.unwrap();
+    descriptor_of(&ts, SVC, None).await;
+    svc.raise(alarm_a(Severity::Warning)).await.unwrap();
+
+    let across = |agree| av2::Reader::new(&ts, &[SVC]).unwrap().across(&far(agree));
+    let told = across(true).with_contracts([tc().shared_contract()]);
+    let read = told.read().await.unwrap();
+    let o = &read[&addr(SVC)];
+    assert_eq!(o.set.verdict, SetVerdict::Established);
+    assert_eq!(in_words(o, 0).summary, "Link to r2 on eth0 is down");
+    assert_eq!(o.alarms[0].firing.answer, Answer::Yes);
+
+    // No contract given: it fires all the same, by its numbers, though the
+    // descriptor that names the table is there to be read.
+    let read = across(true).read().await.unwrap();
+    let a = &read[&addr(SVC)].alarms[0];
+    assert!(
+        matches!(a.name, Some(av2::Name::Numbers(_))),
+        "{:?}",
+        a.name
+    );
+    assert_eq!(a.firing.answer, Answer::Yes);
+
+    // A face that does not say the clocks agree.
+    let read = across(false).read().await.unwrap();
+    assert_eq!(
+        read[&addr(SVC)].alarms[0].firing.answer,
+        Answer::Unobservable
+    );
+    up.close().await.unwrap();
+}

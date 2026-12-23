@@ -228,7 +228,7 @@ fn set(
     // here, a contract group's set first (v2 §2.4).
     let v2 = cfg.v2().cloned();
     if let Some(t) = &v2
-        && let Err(why) = mc::set_of(&t.interface, &group, &built.request)
+        && let Err(why) = mc::set_of(&t.revision.interface, &group, &built.request)
     {
         return refuse(cfg, act, why);
     }

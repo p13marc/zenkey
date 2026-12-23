@@ -629,13 +629,16 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   finds a v2 owner by its descriptor's `profiles` (`model::config::
   listing_v2`, `named_revisions`, `find_v2`/`resolve`; across a face the
   `ConfigSpec::contracts` in hand, `iface` among several), reads its config
-  interface as a `model::config::V2Target` (refused `ContractInvalid` on a
+  interface as a `model::config::V2Target` (the runtime's
+  `config_v2::Revision` beside its fingerprint and the epoch, #1270;
+  refused `ContractInvalid` on a
   `lint_contract` finding, `ContractUnread` when no revision is held; the
   epoch from `ConfigSpec::catalogs`), GETs its one record
   (`get_records`, `ServiceDocs::record`, `RecordGot`), windows it through
   the runtime's consumer on the owner's contract (`Window::open_v2`), and
-  acts through `Client` on it (`ConfigCall::v2`: `set_of`/`control_of`
-  write `Set<T>`/`Control` from `config.v1`'s requests, a reply read as
+  acts through the runtime's `config_v2::Client` (`ConfigCall::v2`:
+  `set_of`/`control_of` make its `Set` and `Control` from `config.v1`'s
+  requests, a reply read as
   `ConfigActAnswer::Record`, a refusal's `Error` by the layout as
   `ConfigAppError::V2`, its code the packed enum's own name and the escape
   `null`, never `config.v1`'s spelling; zk2py round 102, F-485).
@@ -1042,7 +1045,9 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   `report-fixtures`' `alarms_v2_report` is zenctl's render snapshot.
   Not done: the doctor's `alarm-key`/`alarm-stale` read v1's keys only.
   **The horizon is the revision's** (text 0.2, F-613, #984): `V2Revision`
-  (a revision's heartbeat `Layout` and the `freshness.ttl_s` of
+  (the runtime's `alarms::v2::Revision`, as `naming` is its `Name::of`
+  spelled and `words_v2` its `ReadBy`, #1270: a revision's heartbeat
+  `Layout` and the `freshness.ttl_s` of
   `state/alarms/{slot}`; `standard()` the embedded one, 900 s) rides in
   `V2Words` (`revisions`, per owner; `word_revision`, the deployment's
   word), and `Slots::revision` is what `slot_reading` ages at, never

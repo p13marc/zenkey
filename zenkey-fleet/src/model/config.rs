@@ -43,9 +43,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use serde_json::Value as Json;
+use zenkey::config_v2::Revision;
 use zenkey_model::canonical::Fingerprint;
 use zenkey_model::config::v2::{self as cv2, ChangeEvent, Interface, ParamState, State};
 use zenkey_model::config::{
@@ -56,7 +57,7 @@ use zenkey_model::contract::Contract;
 use zenkey_model::freshness::{
     self as fresh, ClockTrust, Horizon, Judged, Observation, Reply, StampAge,
 };
-use zenkey_model::grammar::{Addr, IfaceId, KindToken};
+use zenkey_model::grammar::{Addr, IfaceId};
 
 use crate::model::deployment::Epoch;
 
@@ -721,15 +722,13 @@ pub fn uses_v2(c: &Contract) -> bool {
 
 /// A `config.v2` owner's config interface, as a reader holds it: the
 /// contract, its declaration and derived types, the record's horizon, and
-/// the deployment epoch its times count from.
+/// the deployment epoch its times count from. It is the runtime's
+/// [`Revision`], beside its fingerprint and the epoch.
 #[derive(Debug, Clone)]
 pub struct V2Target {
     pub iface: IfaceId,
     pub fingerprint: Fingerprint,
-    pub contract: Arc<Contract>,
-    pub interface: Arc<Interface>,
-    /// The record's `freshness.ttl_s` (v2 §2.3).
-    pub ttl: Duration,
+    pub revision: Revision,
     /// The epoch its times count from, seconds since the Unix epoch.
     pub epoch: i64,
     /// Nothing stated the epoch: 0 is assumed (core §8.6).
@@ -758,29 +757,13 @@ impl V2Target {
         fingerprint: Fingerprint,
         epoch: Epoch,
     ) -> Result<V2Target, V2Unread> {
-        let invalid = |why: String| V2Unread {
+        let revision = Revision::of(Arc::clone(&contract)).map_err(|why| V2Unread {
             premise: ConfigPremise::ContractInvalid,
-            why,
-        };
-        let findings = cv2::lint_contract(&contract);
-        if !findings.is_empty() {
-            let named: Vec<String> = findings
-                .iter()
-                .map(|f| format!("{} at {}", f.reason.token(), f.at))
-                .collect();
-            return Err(invalid(format!(
-                "{} {}'s config.v2 lint finds {}: its records are unobservable (config.v2 §2.2)",
-                contract.iface,
-                &fingerprint.hex().to_string()[..8],
-                named.join(", ")
-            )));
-        }
-        let interface = Interface::of(&contract).map_err(|e| {
-            invalid(format!(
-                "{} {}: {e} (config.v2 §2.2)",
+            why: format!(
+                "{} {}: {why}",
                 contract.iface,
                 &fingerprint.hex().to_string()[..8]
-            ))
+            ),
         })?;
         if let Some(why) = epoch.refusal() {
             return Err(V2Unread {
@@ -788,17 +771,10 @@ impl V2Target {
                 why: format!("{}'s record: {why}", contract.iface),
             });
         }
-        let ttl = contract
-            .resource(KindToken::State, cv2::CONFIG)
-            .and_then(|r| r.annotations.get("freshness.ttl_s"))
-            .and_then(Json::as_u64)
-            .map_or(cm::TTL, Duration::from_secs);
         Ok(V2Target {
             iface: contract.iface.clone(),
             fingerprint,
-            interface: Arc::new(interface),
-            contract,
-            ttl,
+            revision,
             epoch: epoch
                 .given()
                 .unwrap_or(zenkey_model::catalog::EPOCH_WITHOUT_CATALOG),
@@ -806,38 +782,12 @@ impl V2Target {
         })
     }
 
-    /// The record's horizon.
-    pub fn horizon(&self) -> Horizon {
-        Horizon::Within(self.ttl)
-    }
-
-    /// `zk2/<addr>/<iface>/state/config`, the record's key.
-    pub fn record_key(&self, addr: &Addr) -> String {
-        [
-            zenkey_model::grammar::GRAMMAR,
-            addr.system.as_str(),
-            addr.service.as_str(),
-            &self.iface.to_string(),
-            "state",
-            cv2::CONFIG,
-        ]
-        .join("/")
-    }
-
     /// The record's bytes read under `tag` (core §7.6, v2 §2.3).
     ///
     /// # Errors
     /// The refusal, its token named.
     pub fn read(&self, tag: u8, bytes: &[u8]) -> Result<State, String> {
-        self.interface
-            .read_record(tag, bytes, self.epoch)
-            .map_err(|r| {
-                format!(
-                    "not {}'s Record (config.v2 §2.3): {}",
-                    self.iface,
-                    r.token()
-                )
-            })
+        self.revision.read(tag, bytes, self.epoch)
     }
 }
 
@@ -1520,13 +1470,13 @@ mod tests {
     #[test]
     fn a_config_v2_record_reads_as_the_view() {
         let t = rfcfg();
-        assert_eq!(t.ttl, Duration::from_secs(60));
+        assert_eq!(t.revision.ttl, Duration::from_secs(60));
         assert_eq!(
-            t.record_key(&"lab/rf0".parse().unwrap()),
+            t.revision.record_key(&"lab/rf0".parse().unwrap()),
             "zk2/lab/rf0/rfcfg.v1/state/config"
         );
         let s = record(true);
-        let v = view_of(&t.interface, &s, "lab/rf0");
+        let v = view_of(&t.revision.interface, &s, "lab/rf0");
         assert_eq!(
             (v.instance.as_str(), v.revision, v.confirm_floor_s),
             ("4660", 1, 10)
@@ -1550,8 +1500,8 @@ mod tests {
             differs_of(&s),
             BTreeSet::from([("duty".to_owned(), "fraction_ppm".to_owned())])
         );
-        let bytes = t.interface.write_record(&s, 0).unwrap().bytes;
-        let tag = t.interface.derived.record().tag();
+        let bytes = t.revision.interface.write_record(&s, 0).unwrap().bytes;
+        let tag = t.revision.interface.derived.record().tag();
         assert_eq!(t.read(tag, &bytes).unwrap(), s);
         assert!(t.read(tag ^ 1, &bytes).unwrap_err().contains("tag"));
     }
@@ -1586,16 +1536,16 @@ mod tests {
             idempotency_key: Some("4242".into()),
             dry_run: false,
         };
-        let set = set_of(&t.interface, "radio", &req).unwrap();
+        let set = set_of(&t.revision.interface, "radio", &req).unwrap();
         assert_eq!(set.values["frequency_hz"], Value::Integer(869525000));
         assert_eq!(
             (set.confirm_s, set.idempotency_key),
             (Some(120), Some(4242))
         );
-        let bytes = t.interface.encode_set("radio", &set).unwrap();
+        let bytes = t.revision.interface.encode_set("radio", &set).unwrap();
         assert!(bytes.len() <= 16, "{} bytes", bytes.len());
         assert!(
-            set_of(&t.interface, "modulation", &req)
+            set_of(&t.revision.interface, "modulation", &req)
                 .unwrap_err()
                 .contains("contract")
         );
@@ -1603,13 +1553,13 @@ mod tests {
             values: [("frequency_hz".to_owned(), json!("fast"))].into(),
             ..SetRequest::default()
         };
-        assert!(set_of(&t.interface, "radio", &wrong).is_err());
+        assert!(set_of(&t.revision.interface, "radio", &wrong).is_err());
         let unknown = SetRequest {
             values: [("nope".to_owned(), json!(1))].into(),
             ..SetRequest::default()
         };
         assert!(
-            set_of(&t.interface, "radio", &unknown)
+            set_of(&t.revision.interface, "radio", &unknown)
                 .unwrap_err()
                 .contains("nope")
         );
@@ -1618,7 +1568,7 @@ mod tests {
             ..SetRequest::default()
         };
         assert!(
-            set_of(&t.interface, "duty", &keyed)
+            set_of(&t.revision.interface, "duty", &keyed)
                 .unwrap_err()
                 .contains("2^32")
         );
@@ -1670,9 +1620,15 @@ mod tests {
             .epoch(crate::model::deployment::Stated::Unread);
         let t = V2Target::of(Arc::new(c), fp, epoch).expect("sx1262_config.v1 reads");
         assert_eq!((t.epoch, t.epoch_assumed), (catalog.epoch(), false));
-        let names: Vec<&str> = t.interface.groups.iter().map(|g| g.name.as_str()).collect();
+        let names: Vec<&str> = t
+            .revision
+            .interface
+            .groups
+            .iter()
+            .map(|g| g.name.as_str())
+            .collect();
         assert_eq!(names, ["duty", "radio", "modulation"]);
-        assert!(t.interface.groups.settable("modulation").is_none());
+        assert!(t.revision.interface.groups.settable("modulation").is_none());
         let deadline = (t.epoch + 600) * 1000;
         let s: State = serde_json::from_value(json!({
             "instance": 7, "revision": 3, "floor_s": 10, "would_be": false,
@@ -1690,17 +1646,23 @@ mod tests {
             }
         }))
         .unwrap();
-        let bytes = t.interface.write_record(&s, t.epoch).unwrap().bytes;
+        let bytes = t
+            .revision
+            .interface
+            .write_record(&s, t.epoch)
+            .unwrap()
+            .bytes;
         assert!(
             bytes.len() + 6 <= 64,
             "{} bytes with its envelope",
             bytes.len() + 6
         );
         assert_eq!(
-            t.read(t.interface.derived.record().tag(), &bytes).unwrap(),
+            t.read(t.revision.interface.derived.record().tag(), &bytes)
+                .unwrap(),
             s
         );
-        let v = view_of(&t.interface, &s, "h-c2a95e41d7f0/lora0");
+        let v = view_of(&t.revision.interface, &s, "h-c2a95e41d7f0/lora0");
         assert_eq!(
             v.pending.as_ref().map(|p| p.deadline.as_str()),
             Some(cm::Time::from_millis(deadline).rfc3339().as_str())
@@ -1712,7 +1674,14 @@ mod tests {
             idempotency_key: Some("4242".into()),
             ..SetRequest::default()
         };
-        let set = set_of(&t.interface, "radio", &req).unwrap();
-        assert!(t.interface.encode_set("radio", &set).unwrap().len() <= 16);
+        let set = set_of(&t.revision.interface, "radio", &req).unwrap();
+        assert!(
+            t.revision
+                .interface
+                .encode_set("radio", &set)
+                .unwrap()
+                .len()
+                <= 16
+        );
     }
 }
