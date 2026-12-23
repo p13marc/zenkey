@@ -1196,6 +1196,17 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   the judges' own views read heartbeats with no face's word
   (`View::apply`), as before.
 
+- **A revoked certificate** (core §11.2, #1283): `Enrollment::revoked`
+  becomes the subject, rule and policy `revoked` in `plan_acl`, over
+  `every_key()` (`**` and `@/**`, alone and before each run of verbatim
+  chunks a key may hold: extend it if the grammar gains one), narrowed off
+  the faces as any near subject. `revoked_still_matched` warns of each
+  subject that such a session can match too, since zenoh allows what any
+  subject allows. `tests/acl_revoked.rs` runs it between routers over mTLS.
+- **A TLS test starts with `own_process`** (`tests/util/pki.rs`): it runs
+  again in a process whose environment puts zenoh's reader and writer on one
+  thread, because `zenoh-link-tls` 1.10.2 races them on one connection
+  (#1299, `docs/zk2/upstream/tls-link-reader-and-writer-race.md`).
 - **A plan in a router's own file** (#1276): `model::acl::into`
   (`acl_into_json5`) puts what the plan owns whole between the marks
   `acl::BEGIN` and `END`, which `to_json5` writes too, and sets each

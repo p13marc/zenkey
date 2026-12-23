@@ -149,3 +149,43 @@ step 1.
   in 0 of 70, `@/**` and each kind of writer alone included, where each of
   6.9 million GETs was refused. The three reads of step 1 froze nothing
   under either (0 of 30), and the wider read refused `@/*/*`.*
+
+## §5 A revoked certificate (core §11.1, §11.2)
+
+**Setup.** Routers N, G and R, each with a certificate of one authority, the
+CNs `n`, `node-g` and `node-r`. They link over mTLS: G and R open a link to
+N. Each has a client of its own. N's block is generated under
+`default_permission: allow`, from an input that enrolls no principal and
+revokes `node-r`.
+
+**Steps.**
+1. **The CN is matched between routers.** With a block written by hand, N
+   denies `put` and `declare_subscriber` on `demo/**` to the CN `node-r`, and
+   on `other/**` to a CN no router shows. Each side's client puts on both.
+   Do it with R opening the link, then with N opening it.
+2. With N's generated block, each client subscribes to, and puts on, a key
+   of each kind: `state`, `@state`, `@stream`, `@op`, `@zk`, and a key that is
+   not zk2's. Each serves a key of its own and declares a token, and each
+   reads all three keys and all three tokens.
+3. Compile the same input with `node-r` as a principal's CN. Compile it
+   again with a principal bound by a user name instead.
+4. **A route through a denied router.** Routers N, R, X and M are a ring, N
+   and M each linked to R and to X, and to no other. N and M deny `demo/**`
+   to R. A client of N puts on `demo/n` and `free/n`, and a client of M
+   subscribes to both. Exchange R's and X's ids, and do it again.
+
+**Expected.**
+1. Whichever end opened the link, `other/**` crosses it both ways, and
+   `demo/**` neither.
+2. N holds both links up. What G's client puts, serves and declares reaches
+   N's client, and N's reaches G's. Nothing of R's client reaches either, and
+   it hears, reads and sees only its own.
+3. The first input is refused. The second compiles, and the generator names
+   the user's subject as one that a session of `node-r` can match too.
+4. `free/n` arrives in both runs. With one of the two orders of ids, `demo/n`
+   never does: the route goes through R, and X's path is not taken.
+
+*Measured on zenoh 1.10.2, by the reference generator's live tests
+(`zenkey-fleet/tests/acl_revoked.rs`). Step 4 denies R by its zid, over TCP:
+what it shows is the routing, not the identity. In a ring with the ids left
+to zenoh, `demo/n` was lost in 2 runs of 6.*

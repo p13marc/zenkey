@@ -20,6 +20,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+/// Certificates minted for a run.
+pub mod pki;
 /// The zk2 suites' routers, clients and example contracts (#612, FJ3).
 pub mod zk2;
 

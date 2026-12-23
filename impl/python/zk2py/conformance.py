@@ -4511,6 +4511,7 @@ def family_readings(root: Path) -> list[Result]:
         + _telemetry_verdicts() + _telemetry_tag_chains() + _presence_fold() + _desired_adopters(root) \
         + _desired_readings() + _presence_view() + _desired_encoding() + _round_trip_readings() \
         + _watch_wire_readings() + _one_at_a_time_readings() + _admin_records_readings() + _admin_read_readings() \
+        + _revoked_readings() \
         + _timing_readings(root) + _arbitration_readings(root) + _unbounded_readings(root) \
         + _observer_readings(root) + _observer_02_readings(root) + _observer_04_readings(root) \
         + _observer_05_readings(root) + _observer_06_readings(root) + _observer_07_readings(root) \
@@ -4557,7 +4558,7 @@ def _untrusted_clock_readings(root: Path) -> list[tuple[str, Any, Any]]:
     once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
     out: list[tuple[str, Any, Any]] = []
     out.append(("core 0.129 or later and freshness.v2 0.17 or later, each with its entry (#1272): no core rule added, "
-                "the index's 324 as before; §7.5's unknown time and §7.7's record 0 name a clock the owner does not "
+                "the index's rules as before, 324 (327 since core 0.133, #1283); §7.5's unknown time and §7.7's record 0 name a clock the owner does not "
                 "trust",
                 [at is not None and _at_least(at.group(1), "0.129"),
                  any(line.startswith("## 0.129 ") and "#1272" in line for line in log),
@@ -4569,7 +4570,7 @@ def _untrusted_clock_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "An owner writes record 0's time from its wall clock, or all ones while its clock is "
                           "unknown: while it reads no instant the epoch codes, and while the owner does not trust "
                           "it to read the time."),
-                [True, True, True, True, 324]))
+                [True, True, True, True, 327]))
     times = json.loads((root / "heartbeat" / "times.json").read_text(encoding="utf-8"))
     untrusted = [c for c in times["writes"] if c.get("untrusted")]
     out.append(("freshness.v2 0.17 §2.4, \"A clock it does not trust\": all ones whatever the clock reads, the guard "
@@ -4634,7 +4635,7 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
     fv2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", fv2)
     out.append(("core 0.128 or later, with its entry, and freshness.v2 0.17 or later: a collection's times are the "
                 "owner's clock as it reads it, not minted, so a step back of its clock reads behind the time before; "
-                "a reader orders heartbeats by seq; a per-key reply carries its mutation's timestamp; no rule added, the index's 324 as before",
+                "a reader orders heartbeats by seq; a per-key reply carries its mutation's timestamp; no rule added, the index's rules as before, 324 (327 since core 0.133, #1283)",
                 [at is not None and _at_least(at.group(1), "0.128"),
                  any(line.startswith("## 0.128 ") and "#1279" in line for line in log),
                  fv2_at is not None and _at_least(fv2_at.group(1), "0.17"),
@@ -4648,18 +4649,18 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "(S2), never its last confirmation.")
                 + missing(fv2, "It is the clock's reading then, to the millisecond, and is not minted (core §4.3, "
                                "\"A collection's times\")."),
-                [True, True, True, 324]))
+                [True, True, True, 327]))
     out.append(("core 0.127 or later, with its entry: Appendix C indexes scope/ and Appendix E states scope/faces.json "
-                "and envelope/tags.json; editorial, the index's 324 rules as before",
+                "and envelope/tags.json; editorial, the index's rules as before, 324 (327 since core 0.133, #1283)",
                 [at is not None and _at_least(at.group(1), "0.127"),
                  any(line.startswith("## 0.127 ") and "#1240" in line for line in log),
                  int(once.group(1)) if once else None]
                 + missing(core, "| `conformance/scope/` | `observer.md` §7.5, a tool's scope across a face",
                           "**`envelope/tags.json`**: a key, its sample, CH's tag and its record's size",
                           "**`scope/faces.json`**: the contracts in hand, the addresses read, a face policy"),
-                [True, True, 324]))
+                [True, True, 327]))
     out.append(("core 0.125 or later, with its entry: E053, an annotation on a defaults table of a contract with no "
-                "resource; §9.3's paragraph and the lint's row as they read, the index's 324 rules as before",
+                "resource; §9.3's paragraph and the lint's row as they read, the index's rules as before, 324 (327 since core 0.133, #1283)",
                 [at is not None and _at_least(at.group(1), "0.125"),
                  any(line.startswith("## 0.125 ") and "E053" in line and "#1246" in line for line in log),
                  int(once.group(1)) if once else None]
@@ -4669,7 +4670,7 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "A defaultable field that is no annotation draws nothing there.",
                           "| E053 | an annotation on `[defaults]` or `[defaults.<kind>]` in a contract that "
                           "declares no resource (§9.3) | per key, in each table that writes it |"),
-                [True, True, 324]))
+                [True, True, 327]))
 
     fixture = root / "contracts" / "e053-defaults-no-resource.toml"
     bare = load_contract(fixture, spec_dir=spec)
@@ -4710,14 +4711,14 @@ def _text_field_readings(root: Path) -> list[tuple[str, Any, Any]]:
     once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
     out: list[tuple[str, Any, Any]] = []
     out.append(("core 0.124 or later, with its entry: §7.6's `text`, a bounded text of fixed width; no rule added, "
-                "the index's 324 as before, its §7.6 MUST NOT naming a text longer than its `max_bytes`",
+                "the index's rules as before, 324 (327 since core 0.133, #1283), its §7.6 MUST NOT naming a text longer than its `max_bytes`",
                 [at is not None and _at_least(at.group(1), "0.124"),
                  any(line.startswith("## 0.124 ") and "`text`" in line and "#1236" in line for line in log),
                  int(once.group(1)) if once else None]
                 + missing(rules, "An implementation MUST NOT write a record for a value that has no code: a value "
                                  "outside its range, a name that is not declared, an instant outside the epoch's "
                                  "2^32 seconds, or a text longer than its `max_bytes`."),
-                [True, True, 324]))
+                [True, True, 327]))
     out.append(("core 0.124 §7.6: the declaration and its bound, the bits, the value, the unused codes, the layout "
                 "form, the writer that never shortens, a field read whole, and the JSON reading",
                 missing(core, "| `text` | `max_bytes`: an integer | ⌈log₂(`max_bytes` + 1)⌉ + 8 × `max_bytes` |",
@@ -7000,7 +7001,7 @@ def _round128b_readings(root: Path) -> list[tuple[str, Any, Any]]:
     out: list[tuple[str, Any, Any]] = []
     out.append(("observer 0.38 or later, with its entry: §3.6's new reader rule, \"A read never undoes a token heard "
                 "since it was asked\", its row in RULES.md citing scenarios-v2.md §13, 299 rules, the observer 88 and "
-                "28 of them a reader's (310, 91 and 31 since core 0.120's three reader rules, #980; 312 and 93 since core 0.121's two, #1185; 324 since core 0.122's twelve, none a reader's, #1212); what did not "
+                "28 of them a reader's (310, 91 and 31 since core 0.120's three reader rules, #980; 312 and 93 since core 0.121's two, #1185; 324 since core 0.122's twelve, none a reader's, #1212; 327 and 96 since core 0.133's three, none a reader's, #1283); what did not "
                 "change, and the entry's \"Not verified\"",
                 [_at_least(at("observer.md"), "0.38"), int(once.group(1)) if once else None,
                  [int(reader.group(1)), int(reader.group(2))] if reader else None]
@@ -7021,7 +7022,7 @@ def _round128b_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "what it establishes of every token the watch heard nothing of since.",
                           "**Not verified.** The reference's follower is changed with this entry; zk2py's follower "
                           "already read it so (0 of 54)."),
-                [True, 324, [93, 31]]))
+                [True, 327, [96, 31]]))
 
     # -- the new rule over zk2py's presence view ---------------------------------------------
     a = "zk2/lab/beacon/@zk/alive/beacon.v2/00000000000000aa/0000000000000001"
@@ -8827,11 +8828,11 @@ def _round103_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "static rules and the owner unmoved (round 125); 299 since observer 0.38's one, a reader's, the static "
                 "rules and the owner unmoved (round 128's mend); 310, the static rules 87 and the owner 92 since core "
                 "0.120's eleven, the compact descriptor's and the archive attachment's (#980); 312 since core 0.121's two, the repair's (#1185); "
-                "324 and the owner 98 since core 0.122's twelve, a call's deadline (#1212)",
+                "324 and the owner 98 since core 0.122's twelve, a call's deadline (#1212); 327 since core 0.133's three, a revoked certificate's (#1283)",
                 missing(log, "`RULES.md` lists 250 rules, 4 more", "The owner class counts 76 where it counted 78",
                         "[`RULES.md`](RULES.md) lists 249 rules, 1 fewer", "`RULES.md` lists 262 rules, 13 more")
                 + [int(once.group(1)) if once else None, counted.get("Implementation: the static rules"),
-                   counted.get("Owner")], [324, 87, 98]))
+                   counted.get("Owner")], [327, 87, 98]))
     # §7.5's "Sizes", by zk2py's own writer.
     base = {"tag": 0, "run_width": 16, "run": 1, "asof": 9, "time": {"s": 3600, "ms": 250}, "index": 0,
             "more": False, "coll": 0, "live": [], "tombs": []}
@@ -9664,10 +9665,10 @@ def _round109_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "35 since core 0.110's three reader rules (round 116); 297 since core 0.113 (round 120); 298 since core "
                 "0.115 (round 125); 299 since observer 0.38, the consumer unmoved (round 128's mend); 310 since core "
                 "0.120, the consumer unmoved (#980); 312 and the consumer 37 since core 0.121's two (#1185); 324 since "
-                "core 0.122, the consumer unmoved (#1212)",
+                "core 0.122, the consumer unmoved (#1212); 327 since core 0.133, the consumer unmoved (#1283)",
                 [int(every.group(1)) if every else None, counts.get("Consumer"),
                  "or a delete on an events key, whether a subscription heard it" in rules],
-                [324, "37", True]))
+                [327, "37", True]))
     # Round 109's findings, each text as it quotes it, so an answer moves it
     from .contract import load_contract
     from .owner import keeps_timestamp
@@ -9845,7 +9846,7 @@ def _round111_readings(root: Path) -> list[tuple[str, Any, Any]]:
     out.append(("core 0.107's figures: RULES.md listed 277 rules, 274 in 0.106 (283 since core 0.108, round 112; 284 "
                 "since observer 0.34, round 113; 286 since core 0.109, round 114; 295 since core 0.110, round 116; 297 since core "
                 "0.113, round 120; 298 since core 0.115, round 125; 299 since observer 0.38, round 128's mend; 310 "
-                "since core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212), the owner's the MUST NOT on `minor` and the two SHOULDs of a descriptor "
+                "since core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212; 327 since core 0.133, #1283), the owner's the MUST NOT on `minor` and the two SHOULDs of a descriptor "
                 "over 1 KB, of which core 0.109 rewords the first and folds the second into the 1 KB SHOULD's MAY; "
                 "the 1 KB SHOULD's row shows the MAY that excepts it, as 0.109 words it",
                 missing(log, "`RULES.md` lists 277 rules, 274 in 0.106 (owner 88, 85 before)")
@@ -9856,7 +9857,7 @@ def _round111_readings(root: Path) -> list[tuple[str, Any, Any]]:
                    sum(1 for t in owner33 if "That owner SHOULD also keep every member but" in t),
                    sum(1 for t in owner33 if "SHOULD stay within 1 KB" in t
                        and "So an owner MAY exceed 1 KB while the rest of its descriptor is within 512 B" in t)],
-                [324, 1, 1, 0, 1]))
+                [327, 1, 1, 0, 1]))
     # The checker, by §3.3's sentences and the schema: `minor` optional, an
     # integer of the record's uint64 where stated.
     nav = load_contract(dd / "contracts" / "nav.v2.toml", spec_dir=spec)
@@ -10116,7 +10117,7 @@ def _round117_readings(root: Path) -> list[tuple[str, Any, Any]]:
         ("freshness.v2 0.11 or later, link.v2 0.22 or later and observer 0.35 or later, each still written against "
          "core 0.108, and core 0.111 or later, each with its entry, each editorial; RULES.md listed 295 rules, as "
          "core 0.110 left it (297 since core 0.113, round 120; 298 since core 0.115, round 125; 299 since observer "
-         "0.38, round 128's mend; 310 since core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212)",
+         "0.38, round 128's mend; 310 since core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212; 327 since core 0.133, #1283)",
          [_at_least(header("profiles/freshness/v2.md")[0], "0.11"), header("profiles/freshness/v2.md")[1],
           _at_least(header("profiles/link/v2.md")[0], "0.22"), header("profiles/link/v2.md")[1],
           _at_least(header("observer.md")[0], "0.35"), header("observer.md")[1],
@@ -10125,7 +10126,7 @@ def _round117_readings(root: Path) -> list[tuple[str, Any, Any]]:
          + entry("profiles/link/CHANGELOG.md", "link.v2 0.22", "no keyword changed")
          + entry("observer-CHANGELOG.md", "0.35", "no keyword rule changed")
          + entry("CHANGELOG.md", "0.111", "no rule changed"),
-         [True, "0.108", True, "0.108", True, "0.108", True, 324]),
+         [True, "0.108", True, "0.108", True, "0.108", True, 327]),
     ]
 
     # -- apply.json's five cases, each under a reader changed where the entry says it pins --
@@ -10541,7 +10542,7 @@ def _round116_readings(root: Path) -> list[tuple[str, Any, Any]]:
         ("core 0.110 or later, with its entry; observer.md 0.34 or later; RULES.md listed 295 rules, the owner 90, the "
          "consumer 35 and the static rules 79 (297 and 81 since core 0.113, round 120; 298 since core 0.115, round "
          "125; 299 since observer 0.38, round 128's mend; 310, the owner 92 and the static rules 87 since core "
-         "0.120, #980; 312 and the consumer 37 since core 0.121, #1185; 324 and the owner 98 since core 0.122, #1212); envelope/held.json holds 9 writes, 34 gets, 22 replies and 23 answers, 88 cases; "
+         "0.120, #980; 312 and the consumer 37 since core 0.121, #1185; 324 and the owner 98 since core 0.122, #1212; 327 since core 0.133, #1283); envelope/held.json holds 9 writes, 34 gets, 22 replies and 23 answers, 88 cases; "
          "seed/held.json 12 asks and 29 cases, 41 (30 and 42 since core 0.115's case 29, round 125); carries.json "
          "46 reads, the last nine a held stamp's bytes on a put's key; seed/snapshot.json 45 cases, of which 42 "
          "state `collections` and 41 give one (the entry counts \"the 41 cases … that give `collections`\")",
@@ -10560,7 +10561,7 @@ def _round116_readings(root: Path) -> list[tuple[str, Any, Any]]:
                    "`conformance/envelope/carries.json` gains 9 reads",
                    "- **Four rules**, all static: the writer's, the GET's parse, the reply's tag, and the round "
                    "trip.", "`observer.md` stays 0.34."),
-         [True, True, 324, 98, 37, 87, [9, 34, 22, 23], [12, 30], 46, 9, [45, 42, 41]]),
+         [True, True, 327, 98, 37, 87, [9, 34, 22, 23], [12, 30], 46, 9, [45, 42, 41]]),
         ("core 0.110, §7.5 and §4.2: the nine rules as the texts state them, and S2's and the member read's one "
          "exception",
          missing(core,
@@ -10787,13 +10788,13 @@ def _round115_readings(root: Path) -> list[tuple[str, Any, Any]]:
         ("freshness.v2 0.10 or later and link.v2 0.21 or later, both still written against core 0.108, each with its "
          "entry, both editorial; RULES.md listed 286 rules, as round 114 left it (295 since core 0.110, round 116; 297 since core "
          "0.113, round 120; 298 since core 0.115, round 125; 299 since observer 0.38, round 128's mend; 310 since "
-         "core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212)",
+         "core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212; 327 since core 0.133, #1283)",
          [_at_least(header("profiles/freshness/v2.md")[0], "0.10"), header("profiles/freshness/v2.md")[1],
           _at_least(header("profiles/link/v2.md")[0], "0.21"), header("profiles/link/v2.md")[1],
           int(once.group(1)) if once else None]
          + entry("profiles/freshness/CHANGELOG.md", "`v2.md` 0.10", "no rule changed")
          + entry("profiles/link/CHANGELOG.md", "link.v2 0.21", "what a horizon costs a medium, no rule changed"),
-         [True, "0.108", True, "0.108", 324]),
+         [True, "0.108", True, "0.108", 327]),
     ]
     out += _s8_readings(spec)
     out += _appendix_b_cost_readings(spec)
@@ -11117,7 +11118,7 @@ def _round114_readings(root: Path) -> list[tuple[str, Any, Any]]:
          "static rules 75 and the owner 88 (295, 79 and 90 since core 0.110, round 116; 297, 81 and 90 since core 0.113, "
          "round 120; 298, 81 and 90 since core 0.115, round 125; 299, 81 and 90 since observer 0.38, round 128's "
          "mend; 310, 87 and 92 since core 0.120, #980; 312 since core 0.121, #1185; 324 and the owner 98 since core "
-         "0.122, #1212)",
+         "0.122, #1212; 327 since core 0.133, #1283)",
          [m is not None and _at_least(f"{m.group(1)}.{m.group(2)}", "0.109"),
           _at_least(header("profiles/desired/v1.md")[0], "0.14"), header("profiles/desired/v1.md")[1],
           _at_least(header("profiles/redundancy/v1.md")[0], "0.11"), header("profiles/redundancy/v1.md")[1],
@@ -11127,7 +11128,7 @@ def _round114_readings(root: Path) -> list[tuple[str, Any, Any]]:
          + entry("profiles/desired/CHANGELOG.md", "0.14", "two reports on one key are merged")
          + entry("profiles/redundancy/CHANGELOG.md", "0.11", "a split's seed under consolidation `None`")
          + entry("profiles/link/CHANGELOG.md", "link.v2 0.20", "a file zenoh refuses"),
-         [True, True, "0.73", True, "0.73", True, "0.108", 324, 87, 98]),
+         [True, True, "0.73", True, "0.73", True, "0.108", 327, 87, 98]),
     ]
     # -- core 0.109 §3.3: F-535 to F-538 answered ----------------------------------------
     out.append(("core 0.109 §3.3, F-535 to F-538 answered, each as the text states it: what is counted and 1 KB's "
@@ -11560,7 +11561,7 @@ def _round114_readings(root: Path) -> list[tuple[str, Any, Any]]:
     appe = core[core.find("## Appendix E. Fixture formats"):]
     out.append(("round 114's findings, answered by core 0.111 (round 117), each as its text states it: F-560, core "
                 "0.109's entry stands as a record, 285 rules and observer 0.33, and 0.111's corrects it, 286 rules "
-                "and 284 before, on a tree whose RULES.md lists 324 since core 0.122 (#1212; 312 since core 0.121, #1185; 310 since core 0.120, #980; 299 since observer 0.38, "
+                "and 284 before, on a tree whose RULES.md lists 327 since core 0.133 (#1283; 324 since core 0.122, #1212; 312 since core 0.121, #1185; 310 since core 0.120, #980; 299 since observer 0.38, "
                 "298 since core 0.115, 297 since core 0.113, 295 since core 0.110); F-561, profiles/README.md says "
                 "what a header's \"written against\" is, the core a text's rules were last read whole against, and "
                 "that an entry restating one sentence over a later core names that core, which desired.v1 0.14's and "
@@ -11593,7 +11594,7 @@ def _round114_readings(root: Path) -> list[tuple[str, Any, Any]]:
                    sorted(p.name for p in hb_dir.glob("*.json")),
                    "| [`heartbeat/`](heartbeat/) |" in flat("conformance/README.md"),
                    "| [`packed/`](packed/) |" in flat("conformance/README.md")],
-                [324, True, True, True, True, True, [],
+                [327, True, True, True, True, True, [],
                  ["bodies.json", "digests.json", "layouts.json", "owner.json", "times.json"], True, True]))
     return out
 
@@ -11644,7 +11645,7 @@ def _round113_readings(root: Path) -> list[tuple[str, Any, Any]]:
          "adopted places being no keyword rule, 284 since observer 0.34's one, and 286 since core 0.109's two "
          "(round 114), 295 since core 0.110's nine (round 116), 297 since core 0.113's two (round 120), 298 since "
          "core 0.115's one (round 125), 299 since observer 0.38's one (round 128's mend), 310 since core 0.120's "
-         "eleven (#980), 312 since core 0.121's two (#1185), 324 since core 0.122's twelve (#1212)",
+         "eleven (#980), 312 since core 0.121's two (#1185), 324 since core 0.122's twelve (#1212), 327 since core 0.133's three (#1283)",
          [_at_least(header("profiles/freshness/v2.md")[0], "0.9"), header("profiles/freshness/v2.md")[1],
           _at_least(header("profiles/link/v2.md")[0], "0.19"), header("profiles/link/v2.md")[1],
           _at_least(header("profiles/link/v1.md")[0], "0.20"), header("profiles/link/v1.md")[1],
@@ -11654,7 +11655,7 @@ def _round113_readings(root: Path) -> list[tuple[str, Any, Any]]:
          + entry("profiles/link/CHANGELOG.md", "0.20", "no owner heartbeat crosses a face")
          + missing(flat("CHANGELOG.md"), "**Adopted, with `freshness.v2` 0.9: three places that name a heartbeat.** "
                                          "None is a keyword rule."),
-         [True, "0.108", True, "0.108", True, "0.32", 324]),
+         [True, "0.108", True, "0.108", True, "0.32", 327]),
     ]
 
     # -- the fixtures the entries name ---------------------------------------------------
@@ -12084,7 +12085,7 @@ def _observer034_readings(root: Path, layouts_contracts: dict[str, Any]) -> list
     out: list[tuple[str, Any, Any]] = [
         ("observer 0.34 or later, written against core 0.108, with its entry; RULES.md listed 284 rules (286 since "
          "core 0.109, round 114; 295 since core 0.110, round 116; 297 since core 0.113, round 120; 298 since core "
-         "0.115, round 125; 299 since observer 0.38, round 128's mend; 310 since core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212), its one new "
+         "0.115, round 125; 299 since observer 0.38, round 128's mend; 310 since core 0.120, #980; 312 since core 0.121, #1185; 324 since core 0.122, #1212; 327 since core 0.133, #1283), its one new "
          "row §7.5's, citing heartbeat/owner.json; scope/faces.json held 29 cases then, the last ten stating "
          "`catalog`, two of them false, none under a link.v1 policy and none a GET; 33 since observer 0.35 (round "
          "117), fourteen stating `catalog`, two of the four new ones a GET, and still none under a link.v1 policy",
@@ -12098,7 +12099,7 @@ def _observer034_readings(root: Path, layouts_contracts: dict[str, Any]) -> list
          + missing(olog, "## 0.34 — 2026-11-21: an owner heartbeat's scope across a face, and its groups' revisions",
                    "`conformance/scope/faces.json` gains ten cases, each stating whether the tool was given a "
                    "catalog. Its 19 cases state none and stand as they were."),
-         [True, "0.108", 324, 1, 33, list(range(19, 33)), [23, 25], ["rf.face.toml", "zenohd-rf0.face.toml"],
+         [True, "0.108", 327, 1, 33, list(range(19, 33)), [23, 25], ["rf.face.toml", "zenohd-rf0.face.toml"],
           [29, 30]]),
     ]
     # zk2py's scope where no case of faces.json goes.
@@ -12300,7 +12301,7 @@ def _round112_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "two, citing times.json and bodies.json (round 120), owner.json then holding 14 writes and 47 reads; 298 "
                 "and 81 since core 0.115's one, a deployment's (round 125); 299 and 81 since observer 0.38's one, "
                 "citing scenarios-v2.md (round 128's mend); 310 and 87 since core 0.120's eleven, six of them static, "
-                "none citing owner.json (#980); 312 since core 0.121's two, neither citing it (#1185); 324 since core 0.122's twelve, none static and none citing it (#1212); the three lists and `either` hold what they held",
+                "none citing owner.json (#980); 312 since core 0.121's two, neither citing it (#1185); 324 since core 0.122's twelve, none static and none citing it (#1212); 327 since core 0.133's three, likewise (#1283); the three lists and `either` hold what they held",
                 [len(own["writes"]), len(own["reads"]), len(own["groups"]), len(own["either"]),
                  sorted(own["catalogs"]), sorted(c["contract"] for c in lay["layouts"]),
                  int(once.group(1)) if once else None, int(static.group(1)) if static else None,
@@ -12309,7 +12310,7 @@ def _round112_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "three catalogs, and one body that reads both ways.",
                           "- **Six rules**, all static"),
                 [14, 47, 32, 1, ["first", "other", "second"],
-                 ["alert.v1", "bare.v1", "hb.v1", "knob.v1", "mixed.v1", "vital.v1"], 324, 87, 9]))
+                 ["alert.v1", "bare.v1", "hb.v1", "knob.v1", "mixed.v1", "vital.v1"], 327, 87, 9]))
     # A file with no write holds nothing here: the row then disagrees, and
     # the family goes on (review-bot on #1138; the mend, round 113).
     w2 = own["writes"][0] if own["writes"] else {"value": {"groups": []}}
@@ -13852,12 +13853,12 @@ def _core096_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "(round 114); 295 since core 0.110's nine (round 116); 297 since core 0.113's two (round 120); 298 since "
                 "core 0.115's one, a deployment's (round 125); 299 since observer 0.38's one, a reader's (round "
                 "128's mend); 310 since core 0.120's eleven (#980); 312 since core 0.121's two (#1185); 324 since core "
-                "0.122's twelve (#1212)",
+                "0.122's twelve (#1212); 327 since core 0.133's three (#1283)",
                 missing(flat("CHANGELOG.md"), "lists 246 rules: 0.95's 239, these four and observer 0.26's three",
                         "`RULES.md` lists 250 rules, 4 more", "the index still lists 250 rules",
                         "lists 249 rules, 1 fewer", "`RULES.md` lists 262 rules, 13 more than 0.99's")
                 + missing(flat("observer-CHANGELOG.md"), "**`RULES.md`** counts 267 rules, 82 of them the observer's.")
-                + [int(once.group(1)) if once else None], [324]))
+                + [int(once.group(1)) if once else None], [327]))
     out.append(("core 0.96 §8.1, §8.4, §8.5 and observer 0.26 §3.6, §3.11: the rules as their texts state them",
                 missing(core, "Such an owner SHOULD put every interface it implements in its tokenless set.",
                         "Such an owner MUST NOT implement `archive.v1`, nor an interface whose contract uses "
@@ -18488,6 +18489,51 @@ access_control: {
     out.append((f"{label}, the block check: a JSON5 block with comments, read by zenoh's own loader",
                 [(h.kind, h.policy, h.rule, h.flow, h.key) for h in acl.block_hazards(read)],
                 [("allowed_query", "p", "a", "ingress", "@/*/router/**")]))
+    return out
+
+
+def _revoked_readings() -> list[tuple[str, Any, Any]]:
+    """Core 0.133 §11.1 and §11.2 in :mod:`zk2py.acl` (#1283): the revoked
+    certificate CNs, one subject whose policy denies everything under either
+    posture. Inclusion is zenoh's own. No session is opened."""
+    from . import acl
+
+    label = "core 0.133 §11.2, a revoked certificate"
+    out: list[tuple[str, Any, Any]] = []
+    svc = acl.Principal("svc", "svc", service="h1/tc")
+    for posture in ("deny", "allow"):
+        plain = acl.generate([svc], posture)
+        got = acl.generate([svc], posture, revoked=["node-7", "node-9", "node-7"])
+        new = {k: [x for x in got.block[k] if x not in plain.block[k]] for k in ("rules", "subjects", "policies")}
+        out.append((f"{label}: under {posture}, one subject lists the names, once each",
+                    new["subjects"], [{"id": "revoked", "cert_common_names": ["node-7", "node-9"]}]))
+        out.append((f"{label}: under {posture}, its own policy holds one deny, of every message on both flows",
+                    ([(r["permission"], sorted(r["messages"]), sorted(r["flows"])) for r in new["rules"]],
+                     [(p["rules"], p["subjects"]) for p in new["policies"]]),
+                    ([("deny", sorted(acl.MESSAGES), sorted([acl.INGRESS, acl.EGRESS]))],
+                     [(["revoked"], ["revoked"])])))
+        out.append((f"{label}: under {posture}, a principal bound by a user name is said to be let through beside it",
+                    [w for w in got.warnings if w not in plain.warnings], ["revoked_still_matched: svc"]))
+    alone = acl.generate([], "allow", revoked=["node-7"]).block
+    out.append((f"{label}: a deployment with no principal has a block of it alone",
+                ([s["id"] for s in alone["subjects"]], alone["default_permission"]), (["revoked"], "allow")))
+    refused = []
+    for who, names in (([svc], [""]), ([svc], [" node-7"]), ([acl.Principal("revoked", "svc")], ["node-7"])):
+        try:
+            acl.generate(who, "deny", revoked=names)
+            refused.append(False)
+        except ValueError:
+            refused.append(True)
+    out.append((f"{label}: refused where a name is empty or has a blank at an end, or a principal has its subject's id",
+                refused, [True] * 3))
+    for key, want in (("zk2/h1/tc/tc.netif.v1/state/links/eth0", True), ("**", True), ("**/@state/**", True),
+                      ("zk2/h1/tc/tc.netif.v1/@state/links/eth0/@adv/pub/abc/1/_", True),
+                      ("fleet/a/zk2/h1/tc/tc.netif.v1/@stream/frames", True),
+                      ("zk2/h1/tc/tc.netif.v1/@op/reset", True), ("zk2/@zk/contract/abc", True),
+                      ("@/*/router", True), ("@/abc/router/subscriber/zk2/h1/tc/@zk/**", True),
+                      ("other/@verbatim/key", False)):
+        out.append((f"{label}: its key expressions {'include' if want else 'do not include'} {key}",
+                    any(acl._includes(k, key) for k in acl.REVOKED_KEYS), want))
     return out
 
 

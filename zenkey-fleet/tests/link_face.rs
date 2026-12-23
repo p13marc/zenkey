@@ -44,6 +44,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use util::pki::{Pki, own_process};
 use util::zk2::{T, eventually};
 use zenkey_fleet::report::{
     AclFindingKind, AclMessage, AclPermission, AclPlan, AclPolicy, AclSubject, Enrollment,
@@ -281,50 +282,6 @@ async fn near_text(block: &str, pki: Option<&Pki>) -> Near {
         face,
         tls,
         files: vec![dict, sock],
-    }
-}
-
-/// §11's certificates, minted for the run: a CA, N's own for `127.0.0.1`,
-/// and one per client CN, each a `.pem` and a `.key` in a scratch
-/// directory.
-struct Pki {
-    dir: PathBuf,
-}
-
-impl Pki {
-    fn mint(cns: &[&str]) -> Pki {
-        let dir = scratch("pki");
-        std::fs::create_dir_all(&dir).unwrap();
-        let ca_key = rcgen::KeyPair::generate().unwrap();
-        let mut ca = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
-        ca.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
-        ca.distinguished_name
-            .push(rcgen::DnType::CommonName, "lab-ca");
-        std::fs::write(dir.join("ca.pem"), ca.self_signed(&ca_key).unwrap().pem()).unwrap();
-        let issuer = rcgen::Issuer::new(ca, ca_key);
-        let leaf = |name: &str, sans: Vec<String>| {
-            let key = rcgen::KeyPair::generate().unwrap();
-            let mut p = rcgen::CertificateParams::new(sans).unwrap();
-            p.distinguished_name.push(rcgen::DnType::CommonName, name);
-            let cert = p.signed_by(&key, &issuer).unwrap();
-            std::fs::write(dir.join(format!("{name}.pem")), cert.pem()).unwrap();
-            std::fs::write(dir.join(format!("{name}.key")), key.serialize_pem()).unwrap();
-        };
-        leaf("n", vec!["127.0.0.1".to_owned()]);
-        for cn in cns {
-            leaf(cn, Vec::new());
-        }
-        Pki { dir }
-    }
-
-    fn file(&self, name: &str) -> String {
-        self.dir.join(name).display().to_string()
-    }
-}
-
-impl Drop for Pki {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
@@ -2151,6 +2108,10 @@ async fn face_forged(plan: &AclPlan, users: &[&str]) -> Vec<usize> {
 /// §11 A subject naming both kinds (§2.4, §2.15).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s11_a_subject_naming_both_kinds() {
+    if !own_process("s11_a_subject_naming_both_kinds") {
+        return;
+    }
+    let pki = Pki::mint(&["local", "other"]);
     let text = policy(&[]);
     let deny = plan(&text);
     let allow = plan_with(&text, &contracts(), AclPermission::Allow);
@@ -2214,7 +2175,6 @@ async fn s11_a_subject_naming_both_kinds() {
         near_forged(&off_tcp, &["local"]).await,
         near_forged(&allow, &["local"]).await,
     ];
-    let pki = Pki::mint(&["local", "other"]);
     let tls = tls_forged(&both_kinds, &pki, &["local", "other"]).await;
     let tls_control = tls_forged(&allow, &pki, &["local", "other"]).await;
     let under_radio = on_face(&via_radio, &[("ground", true), ("local", true)]).await;

@@ -58,6 +58,7 @@ use super::judgement::Judgement;
 ///
 /// ```toml
 /// namespace = "fleet-a"                      # optional; default --namespace / context / ""
+/// revoked   = ["node-7.fleet-a"]             # optional: the CNs no router lets anything through for
 ///
 /// [[principal]]
 /// user     = "thruster-l"                    # a usrpwd user name …
@@ -101,6 +102,11 @@ pub struct Enrollment {
     /// front. `None` takes the resolved `--namespace`, the empty namespace
     /// being the bus-root deployment.
     pub namespace: Option<String>,
+    /// The revoked certificate names (§11.1, #1283): each a CN of the
+    /// deployment's authority that no longer stands for anyone, a lost
+    /// node's among them. A name a principal is bound by is refused here.
+    #[serde(default)]
+    pub revoked: Vec<String>,
     #[serde(default)]
     pub principal: Vec<PrincipalSpec>,
     #[serde(default)]
@@ -496,6 +502,9 @@ pub enum AclGrantKind {
     /// every resource that does not cross, wholesale per kind token or per
     /// interface.
     FaceExposure,
+    /// The revoked certificate names (§11.2, #1283): every message, both
+    /// ways, on every key a zk2 deployment spells.
+    DenyRevoked,
 }
 
 impl AclGrantKind {
@@ -519,6 +528,7 @@ impl AclGrantKind {
             AclGrantKind::FaceAdv => "face_adv",
             AclGrantKind::FaceAdmin => "face_admin",
             AclGrantKind::FaceExposure => "face_exposure",
+            AclGrantKind::DenyRevoked => "deny_revoked",
         }
     }
 }
@@ -626,6 +636,10 @@ pub enum AclWarningKind {
     /// plan denies `@adv` (`link.v1` §2.6), so its history grant is
     /// withheld, and it reads live.
     HistoryAcrossFace,
+    /// Another subject of the plan can match a session that shows a revoked
+    /// certificate, and what any subject of a session allows is allowed
+    /// (§11.2, #1283).
+    RevokedStillMatched,
 }
 
 impl AclWarningKind {
@@ -641,6 +655,7 @@ impl AclWarningKind {
             AclWarningKind::ComplementPartial => "complement_partial",
             AclWarningKind::FacePolicy => "face_policy",
             AclWarningKind::HistoryAcrossFace => "history_across_face",
+            AclWarningKind::RevokedStillMatched => "revoked_still_matched",
         }
     }
 }

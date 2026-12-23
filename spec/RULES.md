@@ -56,9 +56,9 @@ The owner, consumer and caller sections each point to them.
 | [Consumer](#consumer) | 37 |
 | [Caller](#caller) | 23 |
 | [Deployment](#deployment) | 19 |
-| [Observer: the tool role, and a reader](#observer-the-tool-role-and-a-reader) | 93, 31 of them a reader's |
+| [Observer: the tool role, and a reader](#observer-the-tool-role-and-a-reader) | 96, 31 of them a reader's |
 | [Implementation: the static rules](#implementation-the-static-rules) | 87 |
-| Every rule, once | 324 |
+| Every rule, once | 327 |
 | [Rule ids](#rule-ids) | 89 |
 
 ## Owner
@@ -603,6 +603,7 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 | Rule | Sentence | Evidence |
 |---|---|---|
 | [§11.1](core.md#111-grant-shapes) | A generator MUST refuse an input that binds one principal by both … | `[Sc: link.v1 scenarios §11]` |
+| [§11.1](core.md#111-grant-shapes) | A generator MUST refuse an input that revokes the CN of one of its principals; | `[Sc: security.md §5]` |
 | [§11.1](core.md#111-grant-shapes) | Under `deny`, a generator MUST NOT compile an allow rule for an ingress `query` on a key expression that intersects one of those keys of any node, `@/<zid>/<whatami>/{subscriber,publisher,queryable,querier,token}/**`, `…/linkstate/*` or `…/route/successor/**`. | `[Sc: security.md §4]` |
 
 ### [core §11.2 Compiling grants](core.md#112-compiling-grants)
@@ -612,6 +613,8 @@ space, `observer.md`'s reader rules bind it (core §12). They are under
 | [§11.2](core.md#112-compiling-grants) | A generator MUST therefore add to a provider's egress grant every consumer selector that intersects what the provider serves. | `[Sc: security.md §2]` |
 | [§11.2](core.md#112-compiling-grants) | A generator MUST grant the consumer selectors above for the provider's ingress `reply` too, so that its refusals reach the caller. | `[Sc: security.md §2]` |
 | [§11.2](core.md#112-compiling-grants) | A generator MUST deny, in each principal's policy, on each message and flow, the keys of the services it does not run that its grants do not name for that message and flow. | `[Sc: security.md §2]` |
+| [§11.2](core.md#112-compiling-grants) | **A revoked certificate.** … Under either posture, a generator MUST compile the revoked CNs (§11.1) into one subject, with a policy of its own that denies every message on both flows. | `[Sc: security.md §5]` |
+| [§11.2](core.md#112-compiling-grants) | **Where another subject matches, it does not hold.** … A generator SHOULD name each subject of its block that such a session can match. | `[Sc: security.md §5]` |
 
 ### [observer §3.1 Handlers](observer.md#31-handlers)
 
