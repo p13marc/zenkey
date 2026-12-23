@@ -40,6 +40,7 @@ from __future__ import annotations
 import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -53,8 +54,11 @@ IFACE = "health.v1"
 UNSPECIFIED, OK, DEGRADED, FAILED = 0, 1, 2, 3
 NAMES = {OK: "ok", DEGRADED: "degraded", FAILED: "failed"}
 RANK = {"ok": 1, "degraded": 2, "failed": 3}
-#: §2.4: the status's horizon, the contract's.
+#: §2.4: the status's horizon under the standard contract.
 HORIZON = fr.horizon("state", {"freshness.ttl_s": 60})
+#: §2.4 (0.12), "A revision not in hand gives no horizon": read as
+#: freshness.v1's ``not_a_horizon``.
+NO_HORIZON = fr.Horizon("invalid")
 #: §2.5 (0.9): "at least once per period of its heartbeat covering
 #: health.v1 (freshness.v2 §2.4), 30 s at most".
 FAULT_PERIOD_S = 30.0
@@ -103,6 +107,46 @@ def worse(a: str, b: str) -> bool:
     return RANK[a] > RANK[b]
 
 
+# -- §2.4 the revision's horizon (0.12, #1316) ------------------------------------------
+
+def status_horizon(canonical: dict[str, Any]) -> fr.Horizon:
+    """The horizon of the status a revision's canonical form declares."""
+    for r in canonical.get("resources") or []:
+        if r.get("token") == "state" and r.get("template") == "status":
+            return fr.horizon("state", r.get("annotations") or {})
+    return fr.horizon("state", {})
+
+
+def horizon_named(iface: str, descriptor: dict[str, Any] | None,
+                  revision: Callable[[str], dict[str, Any] | None]) -> fr.Horizon:
+    """§2.4 (0.12), "The horizon is the revision's": of the revisions of
+    ``iface`` an owner's descriptor names (core §3.3), the soonest.
+    ``revision`` gives the canonical form of a fingerprint, held or
+    retrieved, or None for one not in hand, which "gives no horizon"."""
+    named = [e.get("contract") for e in (descriptor or {}).get("interfaces") or [] if e.get("iface") == iface]
+    had = [None if fp is None else revision(fp) for fp in named]
+    if not had or any(c is None for c in had):
+        return NO_HORIZON
+    return min((status_horizon(c) for c in had if c is not None),
+               key=lambda h: h.ttl_s if h.horizon == "within" and h.ttl_s is not None else float("inf"))
+
+
+def revisions(tool: Any, iface: str, contracts: list[Any], timeout: float) -> Callable[[str], dict[str, Any] | None]:
+    """The canonical form of a revision of ``iface`` by its fingerprint: one
+    of ``contracts``, else retrieved (core §8.4)."""
+    held = {c.fingerprint: c.canonical for c in contracts}
+
+    def find(fp: str) -> dict[str, Any] | None:
+        from . import live
+
+        if fp not in held:
+            got = live.retrieve_bundle(tool, iface, fp, timeout)
+            held[fp] = got.verified.contract if got.available and got.verified is not None else None
+        return held[fp]
+
+    return find
+
+
 # -- §2.11 the reader's procedure ------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -115,6 +159,8 @@ class Reading:
     - ``observations`` of ``state/status`` (freshness.v1's);
     - ``level``: the latest status value's level, None for no value;
     - ``checks``: None when not read, else ``[(name, level)]``;
+    - ``horizon``: the status's, of the revision the owner's descriptor
+      names (§2.4, 0.12; :func:`horizon_named`), the standard's unless said;
     - ``forgotten``: on a bus, the keys the subscription's recording's bound
       forgot, reported (observer §4.1, 0.11: "counts the keys the bound
       forgot, and reports the count"; round 92). No judge reads it."""
@@ -126,6 +172,7 @@ class Reading:
     level: Level | None = None
     checks: list[tuple[str, Level]] | None = None
     forgotten: int = 0
+    horizon: fr.Horizon = HORIZON
 
 
 @dataclass(frozen=True)
@@ -159,7 +206,7 @@ def judge(r: Reading) -> Answer:
     else:
         raise ValueError(f"presence {r.presence!r}")
     # 3. The status's freshness, freshness.v1 §2.7 at the contract's horizon.
-    v = fr.judge("state", HORIZON, list(r.observations or []))
+    v = fr.judge("state", r.horizon, list(r.observations or []))
     if v.verdict == fr.STALE:
         if across and v.reason == "no_delivery":
             return Answer(UNOBSERVABLE, "nothing_crossed", None, "nothing of the status has crossed (§2.8)")
@@ -585,7 +632,7 @@ def status_agrees(r: Reading) -> str:
         return NOT_ASKED
     if a.reason == "inconsistent":
         return "no"
-    v = fr.judge("state", HORIZON, list(r.observations or []))
+    v = fr.judge("state", r.horizon, list(r.observations or []))
     if v.verdict != fr.FRESH or not isinstance(r.level, str) or r.checks is None:
         return UNOBSERVABLE
     return "yes"
@@ -616,7 +663,8 @@ def read_near(tool: Any, address: str, *, subscriber: fr.Subscriber | None = Non
     ``health.v1/state/**`` answered it (core S2, aged against ``trust``),
     and the checks that GET answered (§2.4). The GET reads the owner's
     revision among ``contracts``, the standard contract where none is
-    given (core 0.102 §4.2). Returns the reading and what was read."""
+    given (core 0.102 §4.2), and the status is judged at its horizon
+    (§2.4, 0.12). Returns the reading and what was read."""
     import json
 
     from . import live
@@ -633,6 +681,7 @@ def read_near(tool: Any, address: str, *, subscriber: fr.Subscriber | None = Non
     else:
         presence = "incomplete"
     descriptor = None
+    horizon = HORIZON
     if presence == "present":
         inst = pres.instances[0]["instance"]
         d = live.get_descriptor(tool, f"zk2/{address}/@zk/instance/{inst}", timeout=timeout)
@@ -641,6 +690,7 @@ def read_near(tool: Any, address: str, *, subscriber: fr.Subscriber | None = Non
             info["descriptor"] = doc
             entry = next((e for e in doc.get("interfaces") or [] if e.get("iface") == IFACE), None)
             descriptor = {"lists": False} if entry is None else {"lists": True, "token": entry.get("token", True)}
+            horizon = horizon_named(IFACE, doc, revisions(tool, IFACE, [standard(), *(contracts or [])], timeout))
     status_key = f"zk2/{address}/{IFACE}/state/status"
     observations: list[Any] = []
     # The status as a late joiner holds it: the subscription's samples and
@@ -683,7 +733,7 @@ def read_near(tool: Any, address: str, *, subscriber: fr.Subscriber | None = Non
     # observer §4.1 (0.11): the bound's count, reported; None with no
     # subscription, which holds nothing and forgets nothing
     forgotten, info["bound"] = (0, None) if subscriber is None else subscriber.bound()
-    return Reading(presence, descriptor, None, observations, level, checks, forgotten), info
+    return Reading(presence, descriptor, None, observations, level, checks, forgotten, horizon), info
 
 
 def read_across(subscriber: fr.Subscriber, address: str, status_crosses: bool) -> Reading:

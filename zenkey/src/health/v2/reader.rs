@@ -12,8 +12,7 @@ use std::time::{Duration, SystemTime};
 
 use zenkey_model::catalog::Catalog;
 use zenkey_model::contract::Contract;
-use zenkey_model::freshness::{self, Horizon};
-use zenkey_model::grammar::{Addr, KindToken};
+use zenkey_model::grammar::Addr;
 use zenkey_model::health::v2::{
     self as model, Check, InstanceTables, Kind, Named as Shown, Reading, Status, StatusEntry,
     Tables, Word,
@@ -100,32 +99,6 @@ fn standard() -> &'static Contract {
     static STANDARD: LazyLock<Arc<Contract>> =
         LazyLock::new(|| super::implementation().shared_contract());
     &STANDARD
-}
-
-/// The horizon of the status `c` declares.
-fn status_horizon(c: &Contract) -> Horizon {
-    c.resource(KindToken::State, common::STATUS)
-        .map_or(Horizon::Undeclared, freshness::horizon_of)
-}
-
-/// The horizon among `revisions` at which a status ages soonest: read at
-/// it, none is called fresh that another of them calls stale.
-fn soonest<C: AsRef<Contract>>(revisions: impl IntoIterator<Item = C>) -> Option<Horizon> {
-    (revisions.into_iter())
-        .map(|c| status_horizon(c.as_ref()))
-        .min_by_key(|h| h.ttl().unwrap_or(Duration::MAX))
-}
-
-/// The horizon a service's status is judged at, "the contract's" (v1 §2.4):
-/// that of the `health.v2` revision its descriptors name, as `held` holds
-/// it, the soonest of several. `None` where one they name is not in hand:
-/// the standard's 60 s would call a status fresh past a shorter horizon.
-fn horizon_named<C: AsRef<Contract>>(
-    named: &BTreeSet<Named>,
-    held: impl Fn(&Named) -> Option<C>,
-) -> Option<Horizon> {
-    let own = named.iter().filter(|(i, _)| *i == standard().iface);
-    soonest(own.map(held).collect::<Option<Vec<C>>>()?)
 }
 
 /// Reads the health of the services it names.
@@ -246,19 +219,20 @@ impl Reader {
                 (
                     Presence::Present(Listing::Listed { token: true }),
                     tables_named(&named, |n| held.get(n).cloned()),
-                    horizon_named(&named, |n| held.get(n).cloned()),
+                    common::horizon_named(Major::V2, &named, |n| held.get(n).cloned()),
                 )
             }
             Seen::AcrossFace => {
                 let word = self.0.contracts();
-                let own = soonest(word.iter().filter(|c| c.iface == standard().iface));
+                let own =
+                    common::soonest_horizon(word.iter().filter(|c| c.iface == standard().iface));
                 let tables: Vec<Tables> = word.iter().map(|c| Tables::of(c)).collect();
                 (
                     Presence::AcrossFace {
                         status_crosses: true,
                     },
                     Tables::of_instance(&tables),
-                    Some(own.unwrap_or_else(|| status_horizon(standard()))),
+                    Some(own.unwrap_or_else(common::status_horizon)),
                 )
             }
             other => (
@@ -301,6 +275,8 @@ impl Reader {
 mod tests {
     use super::*;
     use zenkey_model::canonical::Fingerprint;
+    use zenkey_model::freshness::{self, Horizon};
+    use zenkey_model::grammar::KindToken;
 
     /// A `health.v2` revision whose status's horizon is `ttl_s`.
     fn revision(ttl_s: i64) -> (Named, Arc<Contract>) {
@@ -324,7 +300,7 @@ mod tests {
         let read = |named: &[&(Named, Arc<Contract>)], held: &[&(Named, Arc<Contract>)]| {
             let named = named.iter().map(|(n, _)| n.clone()).collect();
             let held: BTreeMap<_, _> = held.iter().map(|(n, c)| (n.clone(), c.clone())).collect();
-            horizon_named(&named, |n| held.get(n).cloned())
+            common::horizon_named(Major::V2, &named, |n| held.get(n).cloned())
         };
         let within = |s| Some(Horizon::Within(Duration::from_secs(s)));
         assert_eq!(read(&[&a, &tc], &[&a, &tc]), within(6));
@@ -332,5 +308,10 @@ mod tests {
         assert_eq!(read(&[&a, &b], &[&b, &a]), within(6), "the soonest");
         assert_eq!(read(&[&a], &[]), None, "not in hand");
         assert_eq!(read(&[&a, &b], &[&b]), None, "one of two not in hand");
+        let mut c = standard().clone();
+        c.resources
+            .retain(|r| r.template.as_str() != common::STATUS);
+        let bare = ((c.iface.clone(), Fingerprint::of(&c)), Arc::new(c));
+        assert_eq!(read(&[&bare], &[&bare]), Some(Horizon::Undeclared));
     }
 }

@@ -127,27 +127,34 @@ pub struct ServiceReading {
     /// when the checks were not read.
     pub checks: Option<Vec<Read>>,
     /// The status's horizon: the standard contract's 60 s
-    /// ([`hm::status_horizon`]), or across a face the revision the
-    /// deployment's word names ([`ServiceReading::within`]).
-    pub horizon: Horizon,
+    /// ([`hm::status_horizon`]), or that of the revision read
+    /// ([`ServiceReading::within`]); `None` where that one is not in hand.
+    pub horizon: Option<Horizon>,
 }
 
 impl ServiceReading {
     /// §2.11's verdict, the status's freshness judged at the reading's
-    /// horizon.
+    /// horizon. With none in hand it is unobservable, `not_a_horizon`
+    /// (§2.4).
     pub fn judged(&self) -> Judged {
         hm::judge_status(
             self.presence,
-            freshness::judge_all(&self.horizon, &self.observations),
+            self.horizon.as_ref().map_or(
+                freshness::Judged {
+                    verdict: freshness::Verdict::Unobservable,
+                    reason: freshness::Reason::NotAHorizon,
+                },
+                |h| freshness::judge_all(h, &self.observations),
+            ),
             self.level,
             self.checks.as_deref(),
         )
     }
 
-    /// This reading, its status judged at `horizon`, a revision's other
-    /// than the standard's.
+    /// This reading, its status judged at `horizon`, that of the revision
+    /// read, or at none.
     #[must_use]
-    pub fn within(mut self, horizon: Horizon) -> ServiceReading {
+    pub fn within(mut self, horizon: Option<Horizon>) -> ServiceReading {
         self.horizon = horizon;
         self
     }
@@ -221,7 +228,7 @@ pub fn reading(
         observations,
         level,
         checks,
-        horizon: hm::status_horizon(),
+        horizon: Some(hm::status_horizon()),
     }
 }
 

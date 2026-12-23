@@ -5418,6 +5418,7 @@ mod tests {
                 }
             }
             o.health = Some(HealthObservation {
+                revisions: Default::default(),
                 tables: BTreeMap::new(),
                 namespace: String::new(),
                 target: HealthTarget::One("lab/m".parse().unwrap()),

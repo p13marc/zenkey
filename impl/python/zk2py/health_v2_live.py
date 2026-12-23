@@ -292,8 +292,8 @@ class Listener:
         self.sub.close()
 
 
-def _freshness(observations: list[Any]) -> tuple[str, str]:
-    v = fr.judge("state", v1.HORIZON, observations)
+def _freshness(observations: list[Any], horizon: fr.Horizon = v1.HORIZON) -> tuple[str, str]:
+    v = fr.judge("state", horizon, observations)
     return v.verdict, v.reason
 
 
@@ -330,7 +330,8 @@ def read_near(tool: Any, address: str, *, listener: Listener | None = None, trus
     ``listener`` saw it and as a GET over ``health.v2/state/**`` answered
     it, in two snapshots (§2.4 "How a late joiner reads"), each record read
     under its snapshot's tag. ``held`` maps a fingerprint to a revision the
-    reader holds, for the instance's tables. ``epoch`` is the deployment
+    reader holds, for the instance's tables, and for the horizon its status
+    is judged at (§2.4, 0.5), else retrieved. ``epoch`` is the deployment
     epoch the reader holds: the listener's where one is given and none is
     stated, else 0. The records' times and the snapshot's are read under it.
     ``catalogs`` (round 123): the catalogs the reader holds, the epoch then
@@ -351,6 +352,7 @@ def read_near(tool: Any, address: str, *, listener: Listener | None = None, trus
     info["presence"] = pres
     presence = "present" if pres.instances else "absent" if pres.complete else "incomplete"
     interfaces = None
+    horizon = v1.HORIZON
     named: list[str] | None = None
     if presence == "present":
         d = live.get_descriptor(tool, f"zk2/{address}/@zk/instance/{pres.instances[0]['instance']}", timeout=timeout)
@@ -359,6 +361,8 @@ def read_near(tool: Any, address: str, *, listener: Listener | None = None, trus
             info["descriptor"] = doc
             interfaces = [e.get("iface") for e in doc.get("interfaces") or []]
             named = [e.get("contract") for e in doc.get("interfaces") or [] if e.get("contract")]
+            find = v1.revisions(tool, IFACE, [standard()], timeout)
+            horizon = v1.horizon_named(IFACE, doc, lambda fp: (held or {}).get(fp) or find(fp))
     info["tables"] = {k: h2.instance_table(k, named, held or {}) for k in h2.KINDS}
     info["catalog"] = None
     named_catalog = (info.get("descriptor") or {}).get("catalog")
@@ -403,7 +407,7 @@ def read_near(tool: Any, address: str, *, listener: Listener | None = None, trus
         if joined.status is not None:
             record = joined.status
         checks = dict(joined.checks)
-    return h2.Reading(presence, interfaces, None, _freshness(observations), record, checks), info
+    return h2.Reading(presence, interfaces, None, _freshness(observations, horizon), record, checks), info
 
 
 def read_across(listener: Listener, address: str, status_crosses: bool) -> h2.Reading:
