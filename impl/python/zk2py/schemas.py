@@ -21,6 +21,10 @@ from . import jcs, packed, protoc
 
 JSON, PROTOBUF, RAW, PACKED = "jsonschema", "protobuf", "raw", "packed"
 
+#: core.md §9.4 "Standard schemas" (0.134): "The files are
+#: profiles/.schemas/<name>/<hex>.json".
+STANDARD = Path(__file__).resolve().parents[3] / "spec" / "profiles" / ".schemas"
+
 # core.md §7.3, the zk2 subset of JSON Schema 2020-12.
 #: "Keywords that carry meaning".
 MEANING = {
@@ -116,6 +120,24 @@ def json_pointer(doc: Any, pointer: str) -> tuple[bool, Any]:
     return True, node
 
 
+def standard_kind(doc: Any) -> str:
+    """§9.4 (0.134): "a packed one where its top level holds types (§7.6) and
+    a JSON Schema otherwise"."""
+    return PACKED if "types" in doc else JSON
+
+
+def standard_revisions(name: str) -> dict[str, tuple[str, Any]]:
+    """The revisions of the standard schema ``name`` that zk2py holds: the
+    artifact id -> (its kind, the document). Empty when it holds none."""
+    if posixpath.basename(name) != name or name in (".", ".."):
+        return {}
+    out = {}
+    for f in sorted((STANDARD / name).glob("*.json")):
+        doc = jcs.loads(f.read_bytes())
+        out[f"sha256:{f.stem}"] = (standard_kind(doc), doc)
+    return out
+
+
 def stem(listed: str) -> str:
     """core.md §9.4 (0.5): "the file's stem, the last path segment without a
     final .json"."""
@@ -131,7 +153,7 @@ class SchemaSet:
     json_files: list[Artifact] = field(default_factory=list)
     proto_files: list[Artifact] = field(default_factory=list)
     packed_files: list[Artifact] = field(default_factory=list)
-    #: Each loaded packed file's reading (§7.6), by its listed path.
+    #: Each loaded packed file's reading (§7.6), by its stem, unique (E024).
     packed_read: dict[str, packed.Linted] = field(default_factory=dict)
     #: §9.2 E051's candidates, (artifact, type name, message): each clean type
     #: at the layout tag 0 of a packed file with no E028. The contract's
@@ -151,9 +173,14 @@ class SchemaSet:
 
     @classmethod
     def load(cls, contract_dir: Path, jsonschema: list[str], protobuf: list[str],
-             proto_include: list[str] | None, packed_files: list[str] | None = None) -> SchemaSet:
+             proto_include: list[str] | None, packed_files: list[str] | None = None,
+             standard: dict[str, str] | None = None) -> SchemaSet:
         s = cls(contract_dir)
-        taken: set[str] = set()
+        # §9.4 (0.134): "The entries are taken before the listed files, in the
+        # order of their names, so E024 falls on the copy."
+        for name in sorted(standard or {}):
+            s._load_standard(name, standard[name])
+        taken: set[str] = {a.name for a in s.json_files}
         for listed in jsonschema:
             # §9.4 (0.5): a stem "MUST be unique among the listed files
             # (E024). A later file with a taken stem is not loaded." E024
@@ -170,7 +197,7 @@ class SchemaSet:
         # packed files are read after the JSON Schema ones, the order §9.1's
         # table lists the two keys in (round 94's F-427 asks whether "later"
         # spans the two lists so).
-        taken = set()
+        taken = {a.name for a in s.packed_files}
         for listed in packed_files or []:
             if stem(listed) in taken:
                 s._err("E024", f"{listed}: packed stem {stem(listed)!r} is already taken; not loaded")
@@ -184,6 +211,30 @@ class SchemaSet:
 
     def _err(self, code: str, message: str) -> None:
         self.findings.append(Finding(code, message))
+
+    def _load_standard(self, name: str, art_id: str) -> None:
+        """§9.4 (0.134): the entry stands for "the file whose id that is,
+        listed under its kind". "One it does not hold, its name or its id, is
+        E029", and §9.2 cascade 2: "One whose name the implementation does not
+        hold may be of either, JSON Schema or packed, and suppresses both."
+        It is linted as a listed file is, and "has no path", so ``listed`` is
+        None."""
+        held = standard_revisions(name)
+        if art_id not in held:
+            self._err("E029", f"standard {name}: {art_id!r} is no revision held")
+            self.broken |= {kind for kind, _ in held.values()} or {JSON, PACKED}
+            return
+        kind, doc = held[art_id]
+        add = self._add_json if kind == JSON else self._add_packed
+        add(name, doc, f"standard {name}", None)
+
+    def _check_drift(self, kind: str, listed: str, art_id: str | None) -> None:
+        """§9.4 (0.134) "A copy that is no revision": "A loaded file with the
+        kind and the stem of a standard schema, whose id is none of the
+        revisions the implementation holds, is W109"."""
+        held = {i for i, (k, _) in standard_revisions(stem(listed)).items() if k == kind}
+        if held and art_id not in held:
+            self._err("W109", f"{listed}: no published revision of the standard schema {stem(listed)}")
 
     def _load_json(self, listed: str) -> None:
         path = self.contract_dir / listed
@@ -199,23 +250,30 @@ class SchemaSet:
             self._err("E029", f"{listed}: not JSON: {e}")
             self.broken.add(JSON)
             return
+        self._add_json(stem(listed), doc, listed, listed)
+
+    def _add_json(self, name: str, doc: Any, where: str, listed: str | None) -> None:
+        """One JSON Schema document read, a listed file's or a standard
+        schema's; ``where`` names it in a finding."""
         # §9.2 E028 "in a JSON Schema artifact … once per artifact", at load.
         _, big = jcs.restriction_violations(doc)
         art_id = None
         if big:
-            self._err("E028", f"{listed}: an integer outside ±(2^53−1)")
+            self._err("E028", f"{where}: an integer outside ±(2^53−1)")
         else:
             art_id = jcs.jcs_id(doc)
             # §9.4 (0.6): "a later listed file with an earlier one's id is
             # E024, once, and is not loaded, as a later file with a taken
             # stem already was. Ids are compared, not file bytes."
             if any(a.id == art_id for a in self.json_files):
-                self._err("E024", f"{listed}: its id {art_id} is an earlier file's; not loaded")
+                self._err("E024", f"{where}: its id {art_id} is an earlier file's; not loaded")
                 return
         # §7.3: a refused keyword is E037, once per keyword and file.
         for kw in refused_keywords(doc):
-            self._err("E037", f"{listed}: keyword {kw!r} is outside the zk2 subset")
-        self.json_files.append(Artifact(JSON, stem(listed), art_id, doc, listed))
+            self._err("E037", f"{where}: keyword {kw!r} is outside the zk2 subset")
+        self.json_files.append(Artifact(JSON, name, art_id, doc, listed))
+        if listed is not None:
+            self._check_drift(JSON, listed, art_id)
 
     def _load_packed(self, listed: str) -> None:
         """§9.4 "Packed": "The artifact is the document, read as strict JSON
@@ -236,36 +294,44 @@ class SchemaSet:
             self._err("E029", f"{listed}: not JSON: {e}")
             self.broken.add(PACKED)
             return
+        self._add_packed(stem(listed), doc, listed, listed)
+
+    def _add_packed(self, name: str, doc: Any, where: str, listed: str | None) -> None:
+        """One packed document read, as :meth:`_add_json`."""
         # §9.2 E028 "in a JSON Schema or packed artifact … once per artifact".
         _, big = jcs.restriction_violations(doc)
         art_id = None
         if big:
-            self._err("E028", f"{listed}: a number outside the canonical domain")
+            self._err("E028", f"{where}: a number outside the canonical domain")
         else:
             art_id = jcs.jcs_id(doc)
             if any(a.id == art_id for a in [*self.json_files, *self.packed_files]):
-                self._err("E024", f"{listed}: its id {art_id} is an earlier file's; not loaded")
+                self._err("E024", f"{where}: its id {art_id} is an earlier file's; not loaded")
                 return
-        linted = packed.lint(doc, listed)
-        for code, where in linted.findings:
-            self._err(code, where)
-        art = Artifact(PACKED, stem(listed), art_id, doc, listed)
+        linted = packed.lint(doc, where)
+        for code, message in linted.findings:
+            self._err(code, message)
+        art = Artifact(PACKED, name, art_id, doc, listed)
         # §9.2 E051 (core 0.117; 0.118's range), cascade 7: "E051 reads a
         # type whose declaration has none of E038 to E043 and E045, in a file
         # without E028 ... but a type a profile derives (§7.6)": a candidate
         # here, judged by the contract's loader.
         if not big:
             names = sorted(n for n, r in linted.types.items() if r.tag == 0)
-            self.tag_zero += [(art, n, w) for n, (_, w) in zip(names, packed.tag_zero(linted, listed))]
-        self.packed_read[listed] = linted
+            self.tag_zero += [(art, n, w) for n, (_, w) in zip(names, packed.tag_zero(linted, where))]
+        self.packed_read[name] = linted
         self.packed_files.append(art)
+        if listed is not None:
+            self._check_drift(PACKED, listed, art_id)
 
     def _check_refs(self) -> None:
         """§9.4: a ``$ref``'s file part resolves relative to the referencing
         file, lexically normalized, and MUST name a listed file; a ``$ref``
         with a scheme is refused; its pointer MUST resolve. Each failure is
         E032 (per ``$ref``)."""
-        by_path = {posixpath.normpath(a.listed): a for a in self.json_files}
+        # §9.4 (0.134): a standard schema named "has no path, so no listed
+        # file's $ref names it (E032)".
+        by_path = {posixpath.normpath(a.listed): a for a in self.json_files if a.listed is not None}
         for art in self.json_files:
             def visit(obj: dict[str, Any], _path: str, art: Artifact = art) -> None:
                 ref = obj.get("$ref")
@@ -279,11 +345,13 @@ class SchemaSet:
                     by_path: dict[str, Artifact] | None = None) -> tuple[Artifact, Any] | None:
         """(artifact, target schema) of a ``$ref`` in ``art``, or None."""
         if by_path is None:
-            by_path = {posixpath.normpath(a.listed): a for a in self.json_files}
+            by_path = {posixpath.normpath(a.listed): a for a in self.json_files if a.listed is not None}
         file_part, _, fragment = ref.partition("#")
         if ":" in file_part:
             return None  # a scheme (§9.4)
         if file_part:
+            if art.listed is None:
+                return None  # a standard schema named: no path to start from
             target_path = posixpath.normpath(
                 posixpath.join(posixpath.dirname(art.listed), file_part))
             target = by_path.get(target_path)
@@ -378,7 +446,7 @@ class SchemaSet:
             files = [a for a in self.packed_files if a.name == want_stem]
         else:
             name, files = body, self.packed_files
-        hits = [a for a in files if name in self.packed_read[a.listed].names]
+        hits = [a for a in files if name in self.packed_read[a.name].names]
         if not hits:
             return None, [Finding("E023", f"{ref}: no listed packed file defines it")]
         if len(hits) > 1:
@@ -389,7 +457,7 @@ class SchemaSet:
         """A resolved packed type's record, when its declaration is clean."""
         for a in self.packed_files:
             if a.id == type_obj["schema"]:
-                return self.packed_read[a.listed].types.get(type_obj["name"])
+                return self.packed_read[a.name].types.get(type_obj["name"])
         return None
 
     def _resolve_json(self, ref: str) -> tuple[dict[str, Any] | None, list[Finding]]:

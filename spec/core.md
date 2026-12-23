@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.133** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.134** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -2566,7 +2566,7 @@ has a **type identity**: (kind, name, sha256 of its schema artifact).
 | `packed` | Records of bit fields, sized from declared ranges and resolutions (§7.6) |
 
 `flatbuffer`, `ros2msg` and `cdr` are reserved kinds. Authoring format
-draft 5 has no spelling for them, so a contract declares such payloads as
+draft 6 has no spelling for them, so a contract declares such payloads as
 `raw` with a media type. `[Sc: types.md §2]` What a tool that shows or
 judges a payload decodes, these kinds through a plugin included:
 [`observer.md`](observer.md) §7.3.
@@ -4710,7 +4710,7 @@ is not TOML is **E000**, reported once, and it stops the load.
 |---|---|
 | `[interface]` | `name`, `major` (an integer, 0 to 2^32−1), `minor` (W104 when absent), `summary`, `uses` (profile ids) |
 | `[defaults]`, `[defaults.<kind>]` | the defaultable fields of Appendix D, plus `annotations`. `<kind>` is an authoring kind: `stream`, `state`, `event`, `operation`. |
-| `[schemas]` | `protobuf` (files), `proto_include` (import roots), `jsonschema` (files), `packed` (files, §7.6) |
+| `[schemas]` | `protobuf` (files), `proto_include` (import roots), `jsonschema` (files), `packed` (files, §7.6), `standard` (a table: a standard schema's name to a revision's artifact id, §9.4) |
 | `[resources."<template>"]` | `kind` (`stream`, `state`, `event`, `operation`), plus the fields of Appendix D |
 | `[requires.<role>]` | `interface`, `resources`, `cardinality` (`one`, `many`), `optional`, `doc`, `annotations` |
 
@@ -4785,7 +4785,7 @@ not. An implementation MUST report, for each fixture, exactly the codes
 | E026 | `rate` not `rare`, `low` or `burst(<n>/h)` (n from 1 to 2^32−1, decimal, no leading zero); `retention` not `<n>` + `s`/`m`/`h`/`d`/`w` (n ≥ 1, decimal digits, leading zeros allowed, the seconds at most 2^64−1, unsigned) (§2.6) | per field |
 | E027 | a string in the canonical form (§9.5) outside printable ASCII (0x20–0x7E), keys included | per value |
 | E028 | a number outside the canonical domain (§9.5): an integer outside ±(2^53−1), a float that is not finite, or a float JCS writes as such an integer; in the canonical form, or in a JSON Schema or packed artifact | per value; once per artifact |
-| E029 | a schema file missing, unreadable, not JSON (a duplicate member included), or not compiling (protobuf editions, and a file under no import root, included) (§9.4) | per file |
+| E029 | a schema file missing, unreadable, not JSON (a duplicate member included), or not compiling (protobuf editions, and a file under no import root, included); or a `standard` entry that names no revision the implementation holds (§9.4) | per file or entry |
 | E030 | a role not `[a-z][a-z0-9_]*`, an `interface` not `<name>.v<major>`, a `resources` entry that is not a template, or `resources = []` | per finding |
 | E031 | `deprecated.replaced_by` names no other template of the interface, or `since` is greater than `minor` (checked only when `minor` is present) | per condition (both can fire on one resource) |
 | E032 | a `$ref` at a schema position (§7.3) whose file part has a scheme (`:`) or names no listed file, or whose fragment is not a JSON Pointer that resolves (§9.4) | per `$ref` |
@@ -4817,13 +4817,17 @@ not. An implementation MUST report, for each fixture, exactly the codes
 | W105 | an annotation key outside its profile's vocabulary: the table the profile publishes, else its interim one (Appendix D); a profile with neither has none to be outside of (§10) | per key |
 | W107 | the file is not named `<name>.v<major>.toml` | once |
 | W108 | a frame resource whose interval (§7.7) is above half its `freshness.ttl_s` ([`freshness.v1`](profiles/freshness/v1.md) §2.4): its owner puts a frame at least every ttl/2, so its stated cadence is one it cannot keep | per resource |
+| W109 | a listed file with the kind and the stem of a standard schema, and an id that is none of its revisions' (§9.4) | per file |
 
 **Cascades.** A fixture's codes do not depend on the order lints run in,
 because of these rules:
 1. **E010** stops its resource's other checks. Two checks run over the raw
    resources table anyway: `deprecated.replaced_by` (E031), and the second
    `epoch` template (E022).
-2. **E029** for one schema kind suppresses E023 for that kind.
+2. **E029** for one schema kind suppresses E023 for that kind. A `standard`
+   entry is of its name's kind. One whose name the implementation does not
+   hold may be of either, JSON Schema or packed, and suppresses both.
+   `[F: contracts/e029-standard-name, e029-standard-revision]`
 3. **E021** and the `replaced_by` half of **E031** are checked over every
    template, whatever else is wrong with its resource.
 4. **W101** is checked over the resources whose own checks found no error.
@@ -5030,6 +5034,32 @@ MUST have the same fingerprint.
   placement E044 (§7.1).
 
 `[F: contracts/ok-packed, e024-packed-ambiguous, e024-packed-twice]`
+
+**Standard schemas.** A contract that uses a profile's standard schema
+(§10 point 1) names it, or lists a copy as any file.
+- **The entry.** `standard` maps a schema's name to the artifact id of one
+  of its revisions, `"config.v2" = "sha256:…"`. The name is its file's
+  stem. The id is stated, and never "the last": two implementations hold
+  different last revisions, and a contract would change its fingerprint
+  with the tool that reads it.
+- **What it stands for:** the file whose id that is, listed under its kind.
+  So a contract that names a revision and one that lists a copy of it have
+  one canonical form, and one fingerprint. The files are
+  [`profiles/.schemas/<name>/<hex>.json`](profiles/.schemas/), a packed one
+  where its top level holds `types` (§7.6) and a JSON Schema otherwise, and
+  an implementation holds them. One it does not hold, its name or its id, is
+  E029: an older tool says so of a newer revision.
+  `[F: contracts/ok-standard-schema, ok-standard-schema-copied]`
+- **Stems and ids** are unique as above. The entries are taken before the
+  listed files, in the order of their names, so E024 falls on the copy.
+  `[F: contracts/e024-standard-twice]`
+- **It has no path,** so no listed file's `$ref` names it (E032).
+  `[F: contracts/e032-standard-ref]`
+- **A copy that is no revision.** A loaded file with the kind and the stem
+  of a standard schema, whose id is none of the revisions the
+  implementation holds, is W109: a reader knows a profile's types by the
+  artifact's id, so this file's are none of them.
+  `[F: contracts/w109-standard-drifted]`
 
 **Raw.** A media type is `<type>/<subtype>` or `<type>/*`. Each token is a
 lowercase letter or digit followed by lowercase letters, digits or
@@ -5642,8 +5672,9 @@ other:
      descriptor's `profiles`, as for any contract (§3.3), and the
      interface in its `interfaces`.
    - **A standard schema** is a schema artifact that contracts
-     list, as they list any file (§9.4). It lives in the profile's
-     directory. Its types are the profile's when the artifact's id (§7.1,
+     name, or list as they list any file (§9.4). It lives in the profile's
+     directory, and each of its revisions in
+     [`profiles/.schemas/`](profiles/.schemas/). Its types are the profile's when the artifact's id (§7.1,
      §9.4: the hash of its JCS bytes) is one the profile publishes, so a
      contract listing a copy, byte for byte or JCS-equal, carries the
      profile's types, and a type of the same name in another artifact

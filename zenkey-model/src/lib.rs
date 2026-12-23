@@ -223,6 +223,7 @@ pub mod redundancy;
 pub mod schema;
 pub mod seed;
 pub mod slug;
+pub mod standard;
 mod strict;
 pub mod telemetry;
 pub mod template;

@@ -57,6 +57,18 @@ fn main() {
 include!(concat!(env!("OUT_DIR"), "/zk2.rs"));
 ```
 
+A contract that uses a profile's standard schema names it, and the build
+holds the file (core §9.4):
+
+```toml
+[schemas.standard]
+"config.v2" = "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
+```
+
+A copy listed under `jsonschema` or `packed` gives the same fingerprint.
+One that is no revision the profile publishes is a build warning, W109:
+no reader takes its types for the profile's.
+
 A service then declares each interface on `zenkey::ServiceBuilder::new`'s
 builder with its generated `Server::declare`, and starts
 ([`zenkey`'s README](https://crates.io/crates/zenkey) has the whole

@@ -37,7 +37,8 @@ fn lexical(path: &Path) -> PathBuf {
 }
 
 /// Each string literal an `include_bytes!`, `include_str!` or `include!`
-/// names, the literal on the macro's line or the next.
+/// names, the literal on the macro's line or the next. Of a `concat!`, its
+/// first literal: the directory the path starts in.
 fn included(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for mac in ["include_bytes!(", "include_str!(", "include!("] {
@@ -45,6 +46,7 @@ fn included(text: &str) -> Vec<String> {
         while let Some(at) = rest.find(mac) {
             rest = &rest[at + mac.len()..];
             let arg = rest.trim_start();
+            let arg = arg.strip_prefix("concat!(").unwrap_or(arg).trim_start();
             if let Some(lit) = arg.strip_prefix('"')
                 && let Some(end) = lit.find('"')
             {
@@ -53,6 +55,21 @@ fn included(text: &str) -> Vec<String> {
         }
     }
     found
+}
+
+/// zenkey-model's standard schemas are compiled in by a macro, their paths
+/// a `concat!` (#1271); a build script's output has no literal to read.
+#[test]
+fn an_include_of_a_concat_is_read_to_its_first_literal() {
+    let text = r#"include_str!(concat!("../schemas/", $name)), include!(
+        "a.rs"), include!(concat!(env!("OUT_DIR"), "/zk2.rs"))"#;
+    assert_eq!(included(text), ["../schemas/", "a.rs"]);
+    let standard = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../zenkey-model/src/standard.rs"
+    );
+    let text = std::fs::read_to_string(standard).unwrap();
+    assert_eq!(included(&text), ["../schemas/"]);
 }
 
 #[test]

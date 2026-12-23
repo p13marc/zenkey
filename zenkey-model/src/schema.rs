@@ -18,6 +18,10 @@
 //!   names a `types` entry unique across the listed packed files, and
 //!   `packed:<stem>#<Name>` one in the file of that stem. Its declarations
 //!   are linted by [`crate::packed`] (E038 to E045).
+//! - **Standard schemas** (core §9.4, 0.134): `[schemas.standard]` names a
+//!   profile's by its name and a revision's artifact id, and
+//!   [`crate::standard`] holds the file. It is the artifact a listed copy
+//!   would be, so the canonical form is the same.
 //! - **Raw:** a media type (`image/jpeg`) or family (`video/*`), with no
 //!   artifact.
 //!
@@ -226,15 +230,64 @@ impl SchemaSet {
             packed_failed: false,
         };
         set.load_proto(dir, sec, report);
+        // Before the files, so that E024 refuses the copy listed beside one.
+        set.load_standard(sec, report);
         set.load_json(dir, sec, report);
         set.load_packed(dir, sec, report);
         set
     }
 
-    /// Packed files (core §7.6, §9.4): read as JSON Schema files are, then
-    /// linted by [`crate::packed::PackedDoc::read`]. A stem is unique among
-    /// the packed files, and an id among the JSON Schema and packed files,
-    /// both E024.
+    /// Standard schemas (core §9.4): each revision named, from
+    /// [`crate::standard`]. One it does not hold is E029, and the kind that
+    /// lacks it is that of the name's other revisions, or either.
+    fn load_standard(&mut self, sec: &SchemasSection, report: &mut Report) {
+        for (name, id) in &sec.standard {
+            let at = format!("schemas.standard {name:?}");
+            if let Some(s) = crate::standard::find(name, id) {
+                let doc = crate::strict::parse_json(s.text).expect("a test loads every revision");
+                match s.kind {
+                    SchemaKind::Packed => {
+                        self.add_packed(at, name.clone(), doc, report);
+                    }
+                    _ => {
+                        self.add_json(at, name.clone(), doc, report);
+                    }
+                }
+                continue;
+            }
+            let (message, kind) = match crate::standard::latest(name) {
+                Some(last) => {
+                    let ids: Vec<&str> = crate::standard::revisions(name).map(|s| s.id).collect();
+                    (
+                        format!(
+                            "{id:?} is no revision of it that this version knows, which are, \
+                             oldest first: {}",
+                            ids.join(", ")
+                        ),
+                        Some(last.kind),
+                    )
+                }
+                None => {
+                    let mut names: Vec<&str> =
+                        crate::standard::SCHEMAS.iter().map(|s| s.name).collect();
+                    names.dedup();
+                    (
+                        format!(
+                            "no profile that this version knows publishes a standard schema of \
+                             that name; they are {}",
+                            names.join(", ")
+                        ),
+                        None,
+                    )
+                }
+            };
+            report.push(Diagnostic::error("E029", at, message));
+            self.json_failed |= kind != Some(SchemaKind::Packed);
+            self.packed_failed |= kind != Some(SchemaKind::JsonSchema);
+        }
+    }
+
+    /// Packed files (core §7.6, §9.4): read as JSON Schema files are.
     fn load_packed(&mut self, dir: &Path, sec: &SchemasSection, report: &mut Report) {
         for f in &sec.packed {
             let at = format!("schemas.packed {f:?}");
@@ -261,78 +314,95 @@ impl SchemaSet {
                     continue;
                 }
             };
-            let unsafe_number = unsafe_integer(&doc);
-            if let Some(n) = &unsafe_number {
-                report.push(Diagnostic::error(
-                    "E028",
-                    at.clone(),
-                    format!("{n} is outside ±(2^53−1), so the artifact has no portable id"),
-                ));
-            }
             let stem = file_stem(f);
-            if self.packed.iter().any(|p| p.stem == stem) {
-                report.push(Diagnostic::error(
-                    "E024",
-                    at,
-                    format!(
-                        "a second listed packed file has the stem {stem:?}; stems are unique per contract"
-                    ),
-                ));
-                continue;
+            if let Some(id) = self.add_packed(at.clone(), stem.clone(), doc, report) {
+                warn_of_a_drifted_copy(SchemaKind::Packed, &stem, &id, at, report);
             }
-            let art = Artifact {
-                kind: SchemaKind::Packed,
-                name: stem.clone(),
-                data: ArtifactData::Json(doc.clone()),
+        }
+    }
+
+    /// One packed document, linted by [`crate::packed::PackedDoc::read`]. A
+    /// stem is unique among the packed files, and an id among the JSON
+    /// Schema and packed files, both E024. Its id, when it is taken.
+    fn add_packed(
+        &mut self,
+        at: String,
+        stem: String,
+        doc: Value,
+        report: &mut Report,
+    ) -> Option<String> {
+        let unsafe_number = unsafe_integer(&doc);
+        if let Some(n) = &unsafe_number {
+            report.push(Diagnostic::error(
+                "E028",
+                at.clone(),
+                format!("{n} is outside ±(2^53−1), so the artifact has no portable id"),
+            ));
+        }
+        if self.packed.iter().any(|p| p.stem == stem) {
+            report.push(Diagnostic::error(
+                "E024",
+                at,
+                format!(
+                    "a second listed packed file has the stem {stem:?}; stems are unique per \
+                     contract"
+                ),
+            ));
+            return None;
+        }
+        let art = Artifact {
+            kind: SchemaKind::Packed,
+            name: stem.clone(),
+            data: ArtifactData::Json(doc.clone()),
+        };
+        let id = art.id();
+        let taken = self
+            .json
+            .iter()
+            .map(|j| (&j.artifact, &j.stem))
+            .chain(self.packed.iter().map(|p| (&p.artifact, &p.stem)))
+            .find(|(a, _)| **a == id);
+        if let Some((_, first)) = taken {
+            report.push(Diagnostic::error(
+                "E024",
+                at,
+                format!("the same document as {first:?} (one id); list it once"),
+            ));
+            return None;
+        }
+        let read = crate::packed::PackedDoc::read(&doc);
+        for x in &read.findings {
+            let place = if x.at.is_empty() {
+                at.clone()
+            } else {
+                format!("{at} {}", x.at)
             };
-            let id = art.id();
-            let taken = self
-                .json
-                .iter()
-                .map(|j| (&j.artifact, &j.stem))
-                .chain(self.packed.iter().map(|p| (&p.artifact, &p.stem)))
-                .find(|(a, _)| **a == id);
-            if let Some((_, first)) = taken {
-                report.push(Diagnostic::error(
-                    "E024",
-                    at,
-                    format!("the same document as {first:?} (one id); list it once"),
-                ));
-                continue;
-            }
-            let read = crate::packed::PackedDoc::read(&doc);
-            for x in &read.findings {
-                let place = if x.at.is_empty() {
-                    at.clone()
-                } else {
-                    format!("{at} {}", x.at)
-                };
-                report.push(Diagnostic::error(x.code, place, x.message.clone()));
-            }
-            // E051 (core §9.2, cascade 7; #1152): a type whose layout tag is
-            // 0, the tag a record of any other kind carries (§7.5), read in
-            // every type with a layout, named by a resource or not. A file
-            // with E028 has no form every implementation hashes alike. A
-            // type a profile derives is set aside (§7.6), which the
-            // resources tell: `report_tag_zero`.
-            if unsafe_number.is_none() {
-                for (name, layout) in &read.types {
-                    if layout.as_ref().is_some_and(|l| l.tag() == 0) {
-                        self.tag_zero.push(TagZero {
-                            stem: stem.clone(),
-                            name: name.clone(),
-                            at: format!("{at} types.{name}"),
-                        });
-                    }
+            report.push(Diagnostic::error(x.code, place, x.message.clone()));
+        }
+        // E051 (core §9.2, cascade 7; #1152): a type whose layout tag is
+        // 0, the tag a record of any other kind carries (§7.5), read in
+        // every type with a layout, named by a resource or not. A file
+        // with E028 has no form every implementation hashes alike. A
+        // type a profile derives is set aside (§7.6), which the
+        // resources tell: `report_tag_zero`.
+        if unsafe_number.is_none() {
+            for (name, layout) in &read.types {
+                if layout.as_ref().is_some_and(|l| l.tag() == 0) {
+                    self.tag_zero.push(TagZero {
+                        stem: stem.clone(),
+                        name: name.clone(),
+                        at: format!("{at} types.{name}"),
+                    });
                 }
             }
-            self.artifacts.insert(id.clone(), art);
-            self.packed.push(PackedFile {
-                stem,
-                doc: read,
-                artifact: id,
-            });
         }
+        self.artifacts.insert(id.clone(), art);
+        self.packed.push(PackedFile {
+            stem,
+            doc: read,
+            artifact: id.clone(),
+        });
+        Some(id)
     }
 
     /// The layout of a packed type this set resolved, when its declaration
@@ -431,76 +501,97 @@ impl SchemaSet {
                     continue;
                 }
             };
-            if let Some(n) = unsafe_integer(&doc) {
-                report.push(Diagnostic::error(
-                    "E028",
-                    at.clone(),
-                    format!("{n} is outside ±(2^53−1), so the artifact has no portable id"),
-                ));
-            }
-            let mut refused = std::collections::BTreeSet::new();
-            refused_keywords(&doc, &mut refused);
-            for k in refused {
-                report.push(Diagnostic::error(
-                    "E037",
-                    at.clone(),
-                    format!("keyword {k:?} is outside the zk2 JSON Schema subset"),
-                ));
-            }
             let stem = file_stem(f);
-            if self.json.iter().any(|j| j.stem == stem) {
-                report.push(Diagnostic::error(
-                    "E024",
-                    at,
-                    format!(
-                        "a second listed file has the stem {stem:?}; stems are unique per contract"
-                    ),
-                ));
-                continue;
+            if let Some(id) = self.add_json(at.clone(), stem.clone(), doc, report) {
+                warn_of_a_drifted_copy(SchemaKind::JsonSchema, &stem, &id, at, report);
+                paths.push((f.clone(), normalize(&path), self.json.len() - 1));
             }
-            let art = Artifact {
-                kind: SchemaKind::JsonSchema,
-                name: stem.clone(),
-                data: ArtifactData::Json(doc.clone()),
-            };
-            let id = art.id();
-            // One id, one name (spec §9.4, 0.6): a later file with an earlier
-            // one's JCS bytes would share its id, and the canonical form
-            // could list it under one name only, so a bundle `$ref` naming
-            // the other stem would resolve to nothing.
-            if let Some(first) = self.json.iter().find(|j| j.artifact == id) {
-                report.push(Diagnostic::error(
-                    "E024",
-                    at,
-                    format!(
-                        "the same document as {:?} (one id); list it once",
-                        first.stem
-                    ),
-                ));
-                continue;
-            }
-            self.artifacts.insert(id.clone(), art);
-            self.json.push(JsonFile {
-                stem,
-                doc,
-                artifact: id,
-            });
-            paths.push((f.clone(), normalize(&path)));
         }
-        // Cross-file `$ref`s: listed files only, existing definitions only.
-        for (i, (f, path)) in paths.iter().enumerate() {
+        self.check_refs(&paths, report);
+    }
+
+    /// One JSON Schema document, its keywords linted (E037). A stem and an
+    /// id are unique among them (E024). Its id, when it is taken.
+    fn add_json(
+        &mut self,
+        at: String,
+        stem: String,
+        doc: Value,
+        report: &mut Report,
+    ) -> Option<String> {
+        if let Some(n) = unsafe_integer(&doc) {
+            report.push(Diagnostic::error(
+                "E028",
+                at.clone(),
+                format!("{n} is outside ±(2^53−1), so the artifact has no portable id"),
+            ));
+        }
+        let mut refused = std::collections::BTreeSet::new();
+        refused_keywords(&doc, &mut refused);
+        for k in refused {
+            report.push(Diagnostic::error(
+                "E037",
+                at.clone(),
+                format!("keyword {k:?} is outside the zk2 JSON Schema subset"),
+            ));
+        }
+        if self.json.iter().any(|j| j.stem == stem) {
+            report.push(Diagnostic::error(
+                "E024",
+                at,
+                format!(
+                    "a second listed file has the stem {stem:?}; stems are unique per contract"
+                ),
+            ));
+            return None;
+        }
+        let art = Artifact {
+            kind: SchemaKind::JsonSchema,
+            name: stem.clone(),
+            data: ArtifactData::Json(doc.clone()),
+        };
+        let id = art.id();
+        // One id, one name (spec §9.4, 0.6): a later file with an earlier
+        // one's JCS bytes would share its id, and the canonical form
+        // could list it under one name only, so a bundle `$ref` naming
+        // the other stem would resolve to nothing.
+        if let Some(first) = self.json.iter().find(|j| j.artifact == id) {
+            report.push(Diagnostic::error(
+                "E024",
+                at,
+                format!(
+                    "the same document as {:?} (one id); list it once",
+                    first.stem
+                ),
+            ));
+            return None;
+        }
+        self.artifacts.insert(id.clone(), art);
+        self.json.push(JsonFile {
+            stem,
+            doc,
+            artifact: id.clone(),
+        });
+        Some(id)
+    }
+
+    /// Cross-file `$ref`s: listed files only, existing definitions only. A
+    /// standard schema named has no path, so none reaches it (core §9.4).
+    /// Each listed file, its path and its place in `json`.
+    fn check_refs(&self, paths: &[(String, PathBuf, usize)], report: &mut Report) {
+        for (f, path, own) in paths {
             let mut refs = Vec::new();
-            collect_refs(&self.json[i].doc, &mut refs);
+            collect_refs(&self.json[*own].doc, &mut refs);
             for r in refs {
                 let at = format!("schemas.jsonschema {f:?}");
                 let (file_part, pointer) = r.split_once('#').unwrap_or((r.as_str(), ""));
                 let target = if file_part.is_empty() {
-                    Some(i)
+                    Some(*own)
                 } else if file_part.contains(':') {
                     None
                 } else {
                     let p = normalize(&path.parent().unwrap_or(Path::new("")).join(file_part));
-                    paths.iter().position(|(_, q)| *q == p)
+                    paths.iter().find(|(_, q, _)| *q == p).map(|(.., i)| *i)
                 };
                 let Some(t) = target else {
                     report.push(Diagnostic::error(
@@ -763,6 +854,28 @@ impl SchemaSet {
             ));
         }
     }
+}
+
+/// W109 (core §9.4): a listed file with the name and the kind of a
+/// profile's standard schema that is no revision the profile publishes. A
+/// reader knows the profile's types by the artifact's id, so this file's are
+/// none of them.
+fn warn_of_a_drifted_copy(kind: SchemaKind, stem: &str, id: &str, at: String, report: &mut Report) {
+    let mut published = crate::standard::revisions(stem)
+        .filter(|s| s.kind == kind)
+        .peekable();
+    if published.peek().is_none() || published.any(|s| s.id == id) {
+        return;
+    }
+    report.push(Diagnostic::warning(
+        "W109",
+        at,
+        format!(
+            "is no published revision of the standard schema {stem:?}, so no reader takes its \
+             types for the profile's. Name a revision under [schemas.standard], or name the \
+             file otherwise if its types are your own"
+        ),
+    ));
 }
 
 fn resolve_raw(raw: &RawType, at: &str, report: &mut Report) -> Option<TypeId> {

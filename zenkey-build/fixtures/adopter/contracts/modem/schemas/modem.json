@@ -1,0 +1,1226 @@
+{
+  "$comment": "zenoh-modem modem.v4. schemars' output from modem-contract/src/documents.rs, committed; tests/contract.rs holds the two equal, and `just schema` writes it again.",
+  "$defs": {
+    "ActionArgument": {
+      "description": "One argument of an action: what the configuration plane's schema says\nof a parameter, in a document.",
+      "properties": {
+        "description": {
+          "description": "One line, in the device's words.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "`bool` | `integer` | `text` | `enum` | `decimal`.",
+          "type": "string"
+        },
+        "max": {
+          "description": "The largest, as a decimal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_bytes": {
+          "description": "The most bytes of UTF-8 a bounded `text` holds.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "min": {
+          "description": "The smallest value an `integer` or a `decimal` takes, as a decimal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The name `ActionRequest::arguments` takes it under.",
+          "type": "string"
+        },
+        "resolution": {
+          "description": "A `decimal`'s step.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "description": "What one unit is: `s`, `MHz`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "description": "An `enum`'s names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "description"
+      ],
+      "type": "object"
+    },
+    "ActionCost": {
+      "description": "What one run of an action costs (#129, #262).",
+      "properties": {
+        "kind": {
+          "description": "`free` | `billed` | `outage`. A reader that meets another word\nshows it, and assumes the action is not free.",
+          "type": "string"
+        },
+        "outage_s": {
+          "description": "An outage: about how many seconds the device is away. An estimate.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "unit": {
+          "description": "Billed: what one costs, `session`, `message`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ActionEvent": {
+      "description": "Event `action_event` — an operator action\nran, or was refused (#129). Every invocation is one, so the record shows\nthe decisions an operator made and the scripts that were refused rather\nthan billed. The attribution is caller-claimed, never authentication (I5).",
+      "properties": {
+        "action": {
+          "description": "The action's name.",
+          "type": "string"
+        },
+        "actor": {
+          "description": "The caller's `?actor=`, as claimed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ParamValue"
+          },
+          "description": "Its arguments, as asked.",
+          "type": "object"
+        },
+        "cost": {
+          "additionalProperties": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": "What it cost, when it ran.",
+          "type": "object"
+        },
+        "detail": {
+          "description": "The device's words, or why it was refused.",
+          "type": "string"
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "outcome": {
+          "description": "`ok` | `refused` | `failed`.",
+          "type": "string"
+        },
+        "request_id": {
+          "description": "The caller's `?request_id=`, as claimed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "device",
+        "action",
+        "outcome",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "ActionInfo": {
+      "description": "One action a device offers, as [`ActionTable`] lists it.",
+      "properties": {
+        "allowed": {
+          "description": "Whether a remote caller may run it: the startup file's `actions`\nlists it. One that is not listed is refused `unavailable`.",
+          "type": "boolean"
+        },
+        "arguments": {
+          "description": "Its arguments, by name.",
+          "items": {
+            "$ref": "#/$defs/ActionArgument"
+          },
+          "type": "array"
+        },
+        "cost": {
+          "$ref": "#/$defs/ActionCost",
+          "description": "What one run costs."
+        },
+        "description": {
+          "description": "One line, in the device's words.",
+          "type": "string"
+        },
+        "interval_s": {
+          "description": "The least seconds between two runs, where the startup file sets one\n(`action_interval_s`). A call inside it is refused `busy`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The name `action/{name}` takes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "cost",
+        "allowed"
+      ],
+      "type": "object"
+    },
+    "ActionOutcome": {
+      "description": "What an action did and what it cost (#129): the reply, so an operator\nsees the bill of an operation they asked for.",
+      "properties": {
+        "cost": {
+          "additionalProperties": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "default": {},
+          "description": "What it cost, by unit: `{\"sessions\": 1, \"messages_received\": 2}`.",
+          "type": "object"
+        },
+        "detail": {
+          "description": "One line in the device's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail"
+      ],
+      "type": "object"
+    },
+    "ActionRequest": {
+      "description": "Operation `action/{name}`'s request (#129): the action's\narguments, with the configuration plane's value kinds.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ParamValue"
+          },
+          "default": {},
+          "description": "By name, as the action's spec declares them.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ActionTable": {
+      "description": "Operation `actions`'s reply (#262): what an operator may ask of the\ndevice, and what each costs, read before asking.",
+      "properties": {
+        "actions": {
+          "description": "Every action the device offers, in the device's order.",
+          "items": {
+            "$ref": "#/$defs/ActionInfo"
+          },
+          "type": "array"
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "actions"
+      ],
+      "type": "object"
+    },
+    "AdminOrder": {
+      "description": "What `admin` orders (#240): RFC 2863's administrative status, as an\noperator sets it.",
+      "oneOf": [
+        {
+          "const": "up",
+          "description": "Speak: carry traffic again.",
+          "type": "string"
+        },
+        {
+          "const": "down",
+          "description": "Fall silent: emit nothing until ordered `up`.",
+          "type": "string"
+        }
+      ]
+    },
+    "AdminOutcome": {
+      "description": "Operation `admin`'s reply (#240): the order in force.",
+      "properties": {
+        "persisted": {
+          "description": "Whether the order is kept across a restart of the device's\nprogram. `false` where its host has no state directory, or could\nnot write to it: the order is in force now, and a restart starts\nthe device as its configuration says.",
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/AdminOrder",
+          "description": "The order the device now stands under."
+        }
+      },
+      "required": [
+        "state",
+        "persisted"
+      ],
+      "type": "object"
+    },
+    "AdminRequest": {
+      "description": "Operation `admin`'s request (#240): the order.",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/AdminOrder",
+          "description": "`down` to fall silent, `up` to speak again."
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "Capabilities": {
+      "description": "What the medium behind a device can carry.",
+      "properties": {
+        "duplex": {
+          "$ref": "#/$defs/Duplex",
+          "description": "Whether transmit and receive contend."
+        },
+        "framing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Framing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the module splits an SDU into frames on the air, if it declares\nthat it does (#159). Explicitly `null` for a module that sends an SDU\nas one frame: the field is always there, so a reader can tell \"does\nnot frame\" from \"did not say\"."
+        },
+        "listen_before_talk": {
+          "description": "Whether the radio listens before it talks (#165): channel activity\ndetection before every transmission, a medium property a shared\nchannel's members need and a bare chip lacks.",
+          "type": "boolean"
+        },
+        "max_batch_size": {
+          "description": "The largest `batch_size` Zenoh may be configured with.\n\nThe number an operator cannot derive without knowing that Zenoh's\ntwo-byte length prefix lives *inside* the batch, and that over a\nmedium that stores and forwards the driver's link tag takes a byte of\nevery SDU (#207).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reliable": {
+          "description": "Whether the medium delivers in order and without loss.",
+          "type": "boolean"
+        },
+        "rx_max_sdu": {
+          "description": "Largest SDU the medium will deliver, in bytes.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sdu_time_ms": {
+          "description": "Milliseconds one full-size SDU costs the medium at the rate it can\nsustain, a duty budget included (#151): what turns the batches a\nlane holds below Zenoh's scheduler into time. Explicitly `null` where\nthe medium cannot say.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tx_max_sdu": {
+          "description": "Largest SDU the medium will transmit, in bytes.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tx_max_sdu",
+        "rx_max_sdu",
+        "reliable",
+        "duplex",
+        "max_batch_size",
+        "listen_before_talk"
+      ],
+      "type": "object"
+    },
+    "Counter": {
+      "description": "A monotonic count, published as a bare JSON number. A decrease is a reset, legitimate only across an instance. Values above 2^53 lose precision in readers that parse JSON numbers as doubles.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "DestinationState": {
+      "description": "State `destination/{destination}`: one neighbour a\nnetdev's radio reports it can reach (#137): a DLEP destination, with the\nradio's metrics for the link toward it.\n\n**Not an endpoint** (architecture §4.6): an endpoint is a remote an\noperator configured lanes toward; this is what a radio discovered, and it\ncomes and goes on its own, which is why the document is deleted when the\nradio reports it gone. A document field carries its unit in its name,\nbecause unlike a reading's stream it has no `telemetry.unit` to carry it.",
+      "properties": {
+        "addresses": {
+          "default": [],
+          "description": "The addresses the radio says it has.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "destination": {
+          "description": "How the radio names it, as the key chunk spells it: for DLEP its MAC,\nlowercase hex separated by hyphens. An addressing identifier, never a\nproof of identity (invariant I5).",
+          "type": "string"
+        },
+        "device": {
+          "description": "The local device whose radio reports it.",
+          "type": "string"
+        },
+        "heard_at_ms": {
+          "description": "When the radio last heard it (#270), in milliseconds since the Unix\nepoch, as near as the device knows and by this host's clock. Absent\nwhere the radio says nothing of it. It moves at most once a tick,\nwhile the neighbour is heard.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "latency_us": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "resources_pct": {
+          "description": "Percent.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rssi_dbm": {
+          "description": "Received signal strength from it, dBm (#260).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rx_max_rate_bps": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rx_quality_pct": {
+          "description": "Percent.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rx_rate_bps": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "snr_db": {
+          "description": "Signal-to-noise ratio of what is received from it, dB.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tx_max_rate_bps": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tx_quality_pct": {
+          "description": "Percent.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tx_rate_bps": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "device",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "DeviceFault": {
+      "description": "Event `device_fault` — the medium's own words.\n\nThe half of #51 that motivated it. Every `DeviceError` is the return value\nof a data-path call and there were exactly two consumers, both of which\nlogged: so `+CME ERROR 3`, an SPI timeout, an MO status of \"no network\" —\nthe one thing that says what is actually wrong — reached a `warn!` and was\ndiscarded. `detail` carries it verbatim.",
+      "properties": {
+        "detail": {
+          "description": "The medium's own words, verbatim.",
+          "type": "string"
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "edge": {
+          "description": "`raised` or `cleared`.\n\nEdge-triggered: one of each, never a repeat while the condition lasts.\nThat is what makes `rate = \"low\"` a statement rather than a hope.",
+          "type": "string"
+        },
+        "lane": {
+          "description": "The lane it concerns, if it concerns one.\n\nExplicitly null rather than absent when it does not, for I6's reason\napplied here: a reader must be able to tell \"device-wide\" from \"the\npublisher forgot\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "occurrences": {
+          "description": "Transitions this event stands for, including itself.\n\nNormally 1. Above that, the publisher was rate-limiting: the `events`\nsubject declares at most sixty an hour and a flapping radio can produce\nmore, so the extras are **summarised rather than dropped**. A reader\nseeing 40 knows the plane did not simply lose 39 of them.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "device",
+        "edge",
+        "detail",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "Duplex": {
+      "description": "Whether the medium can transmit and receive at once.\n\nDefined here rather than by putting serde on [`modem_device::Duplex`]:\n`modem-device` is the data-path crate CI guards, and how a value is\nrendered on the management plane is not its business.",
+      "oneOf": [
+        {
+          "const": "full",
+          "description": "Transmit and receive are independent.",
+          "type": "string"
+        },
+        {
+          "const": "half",
+          "description": "Transmitting blocks receiving and vice versa.",
+          "type": "string"
+        }
+      ]
+    },
+    "Empty": {
+      "description": "The request of an operation that takes nothing: `sdu/lanes`'.",
+      "type": "object"
+    },
+    "EndpointContact": {
+      "description": "The bearer's last word of a remote (#245): the time of its last session,\nand where the bearer placed it.\n\nWhat an operator has of a vehicle that says nothing itself: one that has\njust surfaced has run a session before its link is back. The bearer's\nword, not the remote's, and no proof of who transmitted (invariant I5).",
+      "properties": {
+        "at_ms": {
+          "description": "When, in milliseconds since the Unix epoch, by the bearer's clock.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndpointPosition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The bearer's estimate of where, if it gave one."
+        }
+      },
+      "required": [
+        "at_ms"
+      ],
+      "type": "object"
+    },
+    "EndpointLane": {
+      "description": "One lane, as an endpoint document names it.\n\n**Deliberately reduced**, and not an oversight. `sdu/endpoint/{endpoint}`\nis the state with up to 64 members, and a reader across a radio pays for\neach it reads. Carrying the full [`Lane`] here would multiply the largest\nof them about fourfold to restate what `sdu/link` already carries once.",
+      "properties": {
+        "connected": {
+          "description": "Whether Zenoh is attached to it right now.",
+          "type": "boolean"
+        },
+        "lane": {
+          "description": "The lane's own rendering.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lane",
+        "connected"
+      ],
+      "type": "object"
+    },
+    "EndpointPosition": {
+      "description": "A bearer's estimate of where a remote was: a centre, and the radius the\nremote is within as far as the bearer commits to one.",
+      "properties": {
+        "latitude_udeg": {
+          "description": "Latitude, in millionths of a degree, north positive.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "longitude_udeg": {
+          "description": "Longitude, in millionths of a degree, east positive.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "radius_km": {
+          "description": "Kilometres. Iridium's is the radius its terminal is within four\ntimes in five.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "latitude_udeg",
+        "longitude_udeg",
+        "radius_km"
+      ],
+      "type": "object"
+    },
+    "EndpointState": {
+      "description": "State `sdu/endpoint/{endpoint}`: one remote, and its lanes.",
+      "properties": {
+        "contact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndpointContact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When and where the bearer last heard from it (#245). Absent where\nthe medium is told nothing, and until it has been told once."
+        },
+        "device": {
+          "description": "The local device that reaches it.",
+          "type": "string"
+        },
+        "endpoint": {
+          "description": "The medium's name for this remote. An addressing identifier, never a\nproof of identity (invariant I5).",
+          "type": "string"
+        },
+        "heard_at_ms": {
+          "description": "When the lane driver last took an SDU of this remote off the medium\n(#270), in milliseconds since the Unix epoch, by this host's clock.\nAbsent until one has arrived since the driver started.\n\nThe driver's own word, where `contact` is the bearer's: a session\ncan run with nothing delivered, and an SDU arrives with no session\nreported. It moves at most once a tick, while the remote is heard.\nAn addressing fact (invariant I5): something arrived that names this\nremote.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "lanes": {
+          "description": "The lanes toward it.",
+          "items": {
+            "$ref": "#/$defs/EndpointLane"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "endpoint",
+        "device",
+        "lanes"
+      ],
+      "type": "object"
+    },
+    "Format": {
+      "description": "A format between the two ends of a link, as one end writes and reads it.",
+      "properties": {
+        "name": {
+          "description": "Whose it is: `sdu` for the driver's own header, or a layer's kind.",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What must be the same at the far end beside the version, by name.",
+          "type": "object"
+        },
+        "version": {
+          "description": "Its version. An end that reads another counts the frames in\n`sched/version_mismatch_total` and raises a `device_fault`.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "settings"
+      ],
+      "type": "object"
+    },
+    "Framing": {
+      "description": "A module's framing, as it declares it (#159): the number an operator\nreads loss amplification off, `frames_per_max_sdu`, beside the frame\nsize and the per-frame ARQ that decide it.",
+      "properties": {
+        "arq": {
+          "description": "The module's per-frame ARQ: `none`, `bounded(n)` or `unbounded`.",
+          "type": "string"
+        },
+        "frame": {
+          "description": "Bytes per air frame.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "frames_per_max_sdu": {
+          "description": "Frames the largest SDU becomes.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "frame",
+        "arq",
+        "frames_per_max_sdu"
+      ],
+      "type": "object"
+    },
+    "Gauge": {
+      "description": "An integer reading that may go down or below zero.",
+      "type": "integer"
+    },
+    "Identity": {
+      "description": "State `identity`: what the device is, with RFC\n8348's field names (#122). Every field optional and `#[non_exhaustive]`:\na device says what it knows. **Subscriber identifiers never appear here**\n— IMSI, ICCID, MSISDN identify a person's subscription, not equipment\n(invariant I5); the equipment identifier does, because the gateway keys\nits endpoints by it.",
+      "properties": {
+        "class": {
+          "description": "What kind of hardware it is, by its IANA hardware class name:\nRFC 8348's `class`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "firmware_rev": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hardware_rev": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "imei": {
+          "description": "The bearer's equipment identifier — an IMEI. An addressing\nidentifier, never a proof of identity (I5).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mfg_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent": {
+          "description": "The device this one is a part of, by its name on the same host:\nRFC 8348's `parent` (#259). A unit of a device made of several\nnames the whole here, and is read at `<system>/<device>` like it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "serial_num": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "software_rev": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "type": "object"
+    },
+    "IdentityChange": {
+      "description": "Event `identity_change` — the device\nbehind a name changed (#122): a terminal swapped, its firmware updated,\nor the daemon that serves it upgraded. With a state directory a change\nmade while no daemon ran is one too, at the next start (#409).",
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/Identity",
+          "description": "What it is."
+        },
+        "before": {
+          "$ref": "#/$defs/Identity",
+          "description": "What it was."
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "occurrences": {
+          "description": "Changes folded into this one under the rate floor — `1` when none\nwere.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "device",
+        "before",
+        "after",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "Lane": {
+      "description": "One lane, in full.",
+      "properties": {
+        "backlog_bytes": {
+          "description": "Bytes Zenoh has written to this lane's socket that the driver has not\nread yet (#151): which lane is backed up, where\n`sched/lane_backlog_bytes` says only how much in all. Absent where\nthe driver cannot measure it.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "connected": {
+          "description": "Whether Zenoh is attached to it right now.",
+          "type": "boolean"
+        },
+        "counters": {
+          "description": "What was counted of this lane alone since the driver started: on a\nground gateway, which vehicle a figure of the device's is about. The\ndriver's, and the medium's where it keeps them for each remote. A\ncount still at zero is left out.",
+          "items": {
+            "$ref": "#/$defs/LaneCounter"
+          },
+          "type": "array"
+        },
+        "endpoint": {
+          "description": "Which remote it reaches. An addressing identifier, never a proof of\nidentity (invariant I5).",
+          "type": "string"
+        },
+        "flaps": {
+          "description": "How many of them the far side was heard on: links that worked and\nwere lost, and handshakes that failed half way.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "generation": {
+          "description": "How many links of this lane have ended since the driver started\n(#390), so the number of the one it has or waits for. A lane that\ndials a far side that is away counts one at each attempt. In\n`sdu/lanes` only, as the two below.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "lane": {
+          "description": "The lane's own rendering: endpoint, reliability and rank.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Where its socket lives.",
+          "type": "string"
+        },
+        "queue_bound_batches": {
+          "description": "How many batches the lane's socket can hold below Zenoh's scheduler\nonce the driver stops reading (#151): the bound in batches, before\nthe driver's own queue and the batch on the air. Absent where the\ndriver cannot state it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rank": {
+          "description": "Scheduling rank; lower is more urgent.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reliable": {
+          "description": "Whether it promises ordered, loss-free delivery.",
+          "type": "boolean"
+        },
+        "transport": {
+          "description": "The kind of socket the lane is (#175): `unix-stream` or `tcp`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lane",
+        "endpoint",
+        "reliable",
+        "rank",
+        "path",
+        "connected",
+        "transport"
+      ],
+      "type": "object"
+    },
+    "LaneCounter": {
+      "description": "One count of one lane's.",
+      "properties": {
+        "name": {
+          "description": "What it counts, by the name of the device's reading of the same:\n`sched/stale_total`, `gateway/rings_total`. `sched/sent_total`, the\nbatches of this lane handed to the medium, is a lane's only.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Its value now.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "LaneTable": {
+      "description": "Operation `sdu/lanes`'s reply: the same facts, on demand.\n\nShares [`Capabilities`] with [`LinkState`] rather than carrying its own.\nBefore #37 this document omitted `duplex`, which was an artefact of two\n`json!` literals typed months apart rather than a decision — there is no\nreason the lanes procedure should answer with a version of the medium's\ncapabilities that leaves one out.",
+      "properties": {
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities",
+          "description": "What the medium behind it can carry."
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "lanes": {
+          "description": "Every lane on the device.",
+          "items": {
+            "$ref": "#/$defs/Lane"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "device",
+        "capabilities",
+        "lanes"
+      ],
+      "type": "object"
+    },
+    "LinkState": {
+      "description": "State `sdu/link`: what one device's medium is and what it carries.",
+      "properties": {
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities",
+          "description": "What the medium behind it can carry."
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "formats": {
+          "description": "The formats this end writes to the far one beside Zenoh's own bytes,\nthe driver's first. The two ends of a link must hold the same.",
+          "items": {
+            "$ref": "#/$defs/Format"
+          },
+          "type": "array"
+        },
+        "lanes": {
+          "description": "Every lane on the device.",
+          "items": {
+            "$ref": "#/$defs/Lane"
+          },
+          "type": "array"
+        },
+        "ttl_s": {
+          "description": "The state's horizon, in seconds: how long it stands unconfirmed. The\nservice's heartbeat confirms it every half of that.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "device",
+        "ttl_s",
+        "capabilities",
+        "lanes",
+        "formats"
+      ],
+      "type": "object"
+    },
+    "Measure": {
+      "description": "A real in the resource's `telemetry.unit`: a dBm has a sign and a fraction.",
+      "type": "number"
+    },
+    "ModemError": {
+      "description": "Why the device refused an operation: the `app` error's detail.\n\nThe owner's own guards answer in the core's codes (`not_found`,\n`unavailable`, `busy`). This is what is left: the device said no.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ModemErrorCode",
+          "description": "Which refusal."
+        },
+        "detail": {
+          "description": "The device's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "ModemErrorCode": {
+      "description": "The refusals `ModemError` names.",
+      "oneOf": [
+        {
+          "const": "action-refused",
+          "description": "The device refused the action.",
+          "type": "string"
+        },
+        {
+          "const": "order-refused",
+          "description": "The device could not do as ordered (`admin`): a radio that refuses\nto be switched off is not silent, and the order is not in force.",
+          "type": "string"
+        }
+      ]
+    },
+    "Oper": {
+      "description": "State `oper`: RFC 2863's operational status, typed\n(#121). Only the states something produces are declared: `up`, `down`,\n`notPresent`, `unknown`; a coverage gap is `down` with `recoverable: true`,\nnever `dormant`, because Linux's operstate defines dormant as L1 up.",
+      "properties": {
+        "admin": {
+          "description": "`up` | `down`: radio silence (EMCON) is `down` here and distinguishable\nfrom a failure.",
+          "type": "string"
+        },
+        "boot_id": {
+          "description": "One id per driver start, so two events a second apart on either side\nof a restart are told apart.",
+          "type": "string"
+        },
+        "clock_synced": {
+          "description": "Whether the wall clock here is believed synchronised. A field unit may\nhave no RTC; `uptime_s` and `boot_id` are how a reader orders its\nevents anyway.",
+          "type": "boolean"
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "last_change_ms": {
+          "description": "Milliseconds since the epoch of the last status change, as the\ndevice's clock had it.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why, in the device's words, when it is not `up`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recoverable": {
+          "description": "Whether the device expects to come back on its own — a coverage gap\ndoes, a dead medium does not. This is what a supervisor reads before\ndeciding to restart (#96).",
+          "type": "boolean"
+        },
+        "started_at_ms": {
+          "description": "Milliseconds since the epoch when this driver started, by the host's\nclock as it read when this status was put. A reader of a status that\nhas held for a month learns from it how long the driver has run.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "`up` | `down` | `notPresent` | `unknown`.",
+          "type": "string"
+        },
+        "uptime_s": {
+          "description": "Seconds since this driver started, when this status was put: an\nordering a wrong wall clock cannot corrupt. A status is put when it\nchanges, so this is the uptime at its last change.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "device",
+        "status",
+        "admin",
+        "recoverable",
+        "uptime_s",
+        "boot_id",
+        "clock_synced"
+      ],
+      "type": "object"
+    },
+    "OperChange": {
+      "description": "Event `oper_change` — the operational\nstatus changed (#121): what the device says, or what the driver knows —\na medium that failed a lane operation is `down` and not recoverable.",
+      "properties": {
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "occurrences": {
+          "description": "Transitions folded into this one under the rate floor — `1` when none\nwere (#121 damps a flapping interface, RFC 2863 §3.1.15).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Why, in the driver's or the device's words.",
+          "type": "string"
+        },
+        "status": {
+          "description": "The status after the change: `up` | `down` | `notPresent` | `unknown`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "status",
+        "reason",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "ParamValue": {
+      "anyOf": [
+        {
+          "description": "A boolean.",
+          "type": "boolean"
+        },
+        {
+          "description": "An integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        {
+          "description": "Text.",
+          "type": "string"
+        }
+      ],
+      "description": "One parameter's value, untagged on the wire: an action's argument, with\nthe configuration plane's three kinds.\n\nThe crate's own type, not `zenkey_model::config::Value`, because the\nschema is derived from the types here and that one derives none."
+    },
+    "RadioState": {
+      "description": "State `radio`: where a bearer stands with its\nnetwork (#123): registration and access technology, for a device that\nregisters with one. A point-to-point radio has none, and the subject is\ngated on `capability:registration` for it.",
+      "properties": {
+        "access_technology": {
+          "description": "ModemManager's spelling, lowercase: `lte`, `lte-cat-m`, `lte-nb-iot`,\n`5gnr`, `iridium`, …",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "registration": {
+          "description": "`idle` | `home` | `searching` | `denied` | `roaming` | `unknown`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "registration"
+      ],
+      "type": "object"
+    },
+    "SecurityState": {
+      "description": "State `security`: properties, never a boolean.\n\nInvariant I6, demonstrated rather than described. A device that provides\nno link security reports an empty guarantee set rather than omitting the\nsubject or publishing a bare `encrypted: false`, which would say nothing\nabout mode, scope, key management or peer authentication. A device, or a\nlayer above it, that does provide something reports it through\n[`modem_device::Device::security`], and this document carries exactly\nthat: what the device and its layers guarantee, hop by hop.\n\nNote there is no `encrypted` field and cannot be one: serde emits what the\ntype has. That is I6 enforced where it is enforceable, which is why the\nserved schema does not additionally need to *forbid* it.",
+      "properties": {
+        "authenticated_principal": {
+          "description": "The principal the far side authenticated as, if any.\n\nExplicitly null rather than absent: I6 is about naming what is *not*\nguaranteed, and omitting the field would be silence.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "device": {
+          "description": "The local device.",
+          "type": "string"
+        },
+        "guarantees": {
+          "description": "The properties it guarantees, named individually.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "note": {
+          "description": "Why the above reads as it does.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "Who provides link security, if anyone.",
+          "type": "string"
+        },
+        "scope": {
+          "description": "What it covers.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "provider",
+        "scope",
+        "guarantees",
+        "note"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

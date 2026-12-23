@@ -8181,6 +8181,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "zenkey-adopter-test"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
+ "zenkey",
+ "zenkey-build",
+]
+
+[[package]]
 name = "zenkey-build"
 version = "0.31.0"
 dependencies = [

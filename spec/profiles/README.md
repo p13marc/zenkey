@@ -64,6 +64,7 @@ process, below).
 profiles/
   README.md               this file: the index, the template, the process
   .history/               published revisions of the profiles' standard contracts (health.v1, health.v2, config.v1, alarms.v1, alarms.v2, freshness.v2)
+  .schemas/               every published revision of the profiles' standard schemas, <name>/<hex of the artifact id>.json (core §9.4)
   <name>/
     v<major>.md           the normative text of one wire major
     CHANGELOG.md          the versions of that text, and of a later major's beside it
@@ -172,6 +173,11 @@ thing in the same place.
   directory, and has no `.history` of its own: the text publishes each
   revision's artifact id (its §3), every one of them staying the
   profile's, and a fixture pins them (`telemetry.v1`'s `schema.json`).
+  Each revision is also a file of `spec/profiles/.schemas/<name>/`, named
+  by its id and never changed after, so that a contract can name it (core
+  §9.4). A new one is a file there, its copy in `zenkey-model/schemas/`,
+  and a row in `zenkey-model/src/standard.rs`, whose tests hold them
+  equal.
   The contracts that list it are published in their own histories, so a
   change to it republishes each of them, compatible or not as core §9.8
   classifies it. `telemetry.v1`'s moved here from

@@ -46,9 +46,9 @@ shape, built from 0.23's packaged crates: `modem.v3` 3.4 with `frames/fast` alon
   `serde`, with `derive`, and `serde_json`.
 - **The contracts** (step 3). `modem.v3` 3.4 and `sx1262_config.v1` build unchanged, at the
   catalog's `04836e17` and `dc7c0106`. E051, a packed type at layout tag 0, refuses neither.
-  `sx1262_config.v1.toml` names a copy of `config.v2`'s standard schema, its first revision,
-  beside its schemas (`config/schemas/config.v2.json`): a contract crate copies it the same
-  way, at no cost to the fingerprint.
+  `sx1262_config.v1.toml` names `config.v2`'s standard schema at its first revision, under
+  `[schemas.standard]` (core §9.4, 0.134). A contract crate that lists a copy of the file can
+  drop it for the same line, at no cost to the fingerprint.
 - **A packed record has no `Default`** (step 5). A generated packed struct, such as
   `modem_v3::types::Readings`, derives none, even with every field optional: fill each of its
   73 fields from the snapshot, `None` for an absent one, or build it from its JSON reading with

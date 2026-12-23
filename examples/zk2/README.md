@@ -33,7 +33,7 @@ cargo run -p zenkey-model --bin zk2 -- contract bundle <file> --history examples
 | [`acl/`](acl/) | Access-control enrollments (spec §11) for the walkthrough's vehicle router and the tcgui pilot: principals, the services, archives and tools they run, their bindings and calls; and the vehicle router's face policy toward the ground (`walkthrough.face.toml`, `link.v1`). `zenctl acl gen` plans them; `*.enrollment.toml` and `*.face.toml` are deployment files, not contracts | #612, #769 |
 | [`link/`](link/) | `link.v1`'s scenarios as an example: the `radio.v1` contract, every kind exposed in part, with its enrollment and the lab router's face policy. `zenctl acl gen --face-policy` compiles them into the `access_control` and `downsampling` blocks; `zenctl check face` judges a router's block against them | #769 |
 
-## The authoring format (draft 5, r3.3)
+## The authoring format (draft 6, r3.3)
 
 **Draft 1** applies r3.3's decisions (D1–D26, `docs/zk2/architecture.md`
 §0.3) to draft 0, which the mappings were first written in. `zenkey-model`
@@ -72,7 +72,13 @@ defaulted. E048 to E050 bound its values, its deadbands and its timing.
 refuses one that arrives later. An operation's alone, never defaulted
 (E052).
 
-Neither changed the canonical form of a contract that does not use it, so
+**Draft 6** (core 0.134, #1271) adds `[schemas] standard`: a profile's
+standard schema named by a revision's artifact id, in place of a copy of
+its file (core §9.4). The tools hold the files. A contract that names one
+has the fingerprint of the one that listed the copy, so a published
+contract can drop its copy with no new revision.
+
+None of them changed the canonical form of a contract that does not use it, so
 the `format` tag is still `zk2-contract/draft-1`.
 
 ### One file per interface major
@@ -120,7 +126,15 @@ defaulted or written out.
 protobuf   = ["proto/nav/v2/nav.proto"]   # proto2/proto3 only (no editions yet)
 jsonschema = ["schemas/nav.json", "../../../spec/profiles/telemetry/telemetry.v1.json"]   # a profile's standard schema, by its path
 packed     = ["packed/sensor.json"]            # draft 3: packed records (core §7.6), stem `sensor`
+
+[schemas.standard]                             # draft 6: a profile's standard schema, by name and revision
+"config.v2" = "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
 ```
+
+Write a wrong id and the lint (E029) lists the revisions there are, oldest
+first. A profile's §3 says what each holds. A copy listed as a file is
+still valid. One edited by hand is no revision of the profile's, and draws
+W109.
 
 **Type references**, used by `type`, `attachment`, `request`, `response`,
 `error` and `summary`:

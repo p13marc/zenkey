@@ -1,0 +1,23 @@
+# core §9.4 W109, once per file: a copy of telemetry.v1's and of desired.v2's
+# that are none of their revisions. `config.v2.json`, listed as a packed file,
+# has the name of a JSON Schema: no copy of it, and no W109.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+
+[schemas]
+jsonschema = ["schemas/drifted/telemetry.v1.json"]
+packed     = ["schemas/drifted/desired.v2.json", "schemas/drifted/config.v2.json"]
+
+[resources.reading]
+kind = "stream"
+type = "json:telemetry.v1.Point"
+
+[resources.report]
+kind = "state"
+type = "packed:desired.v2#Report"
+
+[resources.setting]
+kind = "state"
+type = "packed:Setting"

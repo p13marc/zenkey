@@ -107,6 +107,64 @@ def family_contracts(root: Path) -> list[Result]:
             ok = c.canonical_bytes == want_bytes
             out.append((f"{stem} (canonical bytes)", ok,
                         "" if ok else f"got {c.canonical_bytes!r}"))
+    return out + _standard_schemas(root)
+
+
+def _standard_schemas(root: Path) -> list[Result]:
+    """core §9.4 "Standard schemas" (0.134, #1271): what
+    ``profiles/.schemas/`` holds, against the ids the profiles' texts publish
+    and the file beside each text."""
+    import re
+
+    from . import config_v2, desired, desired_v2, jcs, telemetry
+    from .contract import load_contract
+    from .schemas import standard_revisions
+
+    profiles = root.parent / "profiles"
+    out: list[Result] = []
+    # config.v2 §3's table; zk2py names the first revision alone.
+    table = re.findall(r"^\| \d \| `(sha256:[0-9a-f]{64})`", (profiles / "config" / "v2.md").read_text(encoding="utf-8"), re.M)
+    out.append(_check("config.v2 §3 publishes the first revision zk2py reads", table[:1], [config_v2.STANDARD_SCHEMA_FIRST]))
+    published = {"config.v2": tuple(table), "desired.v1": desired.PUBLISHED_IDS,
+                 "desired.v2": desired_v2.PUBLISHED_IDS, "telemetry.v1": telemetry.PUBLISHED_IDS}
+    held = {d.name for d in (profiles / ".schemas").iterdir()}
+    out.append(_check("profiles/.schemas holds the four profiles' standard schemas", held, set(published)))
+    for name, ids in published.items():
+        docs = standard_revisions(name)
+        out.append(_check(f"profiles/.schemas/{name} holds each published revision, named by its artifact id",
+                          {i: jcs.jcs_id(doc) for i, (_, doc) in docs.items()}, {i: i for i in ids}))
+        last = profiles / name.split(".")[0] / f"{name}.json"
+        out.append(_check(f"{name}'s last revision is the file beside the profile's text",
+                          jcs.jcs_id(jcs.loads(last.read_bytes())), ids[-1]))
+    named, copied = (load_contract(root / "contracts" / f"ok-standard-schema{x}.toml", spec_dir=root.parent)
+                     for x in ("", "-copied"))
+    out.append(_check("a contract that names a revision has the canonical bytes of one that lists a copy",
+                      named.canonical_bytes, copied.canonical_bytes))
+    # "It stands for the file whose id that is, listed under its kind": so it
+    # draws a listed file's findings. No revision held has one, hence these.
+    import json
+    import tempfile
+    from unittest import mock
+
+    from . import schemas
+
+    zero = jcs.loads((root / "contracts" / "schemas" / "packed" / "tag.json").read_bytes())
+    for what, kind, doc, want in (
+            ("a type at the layout tag 0", schemas.PACKED, zero, "E051"),
+            ("a number outside the canonical domain", schemas.PACKED, {**zero, "x": 2**53}, "E028"),
+            ("a keyword outside the subset", schemas.JSON, {"$defs": {"T": {"unevaluatedItems": False}}}, "E037"),
+            ("a number outside ±(2^53−1)", schemas.JSON, {"$defs": {"T": {"const": 2**53}}}, "E028")):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "x.json").write_text(json.dumps(doc), encoding="utf-8")
+            doc = jcs.loads(json.dumps(doc).encode())
+            files = {schemas.JSON: ([], ["x.json"]), schemas.PACKED: (["x.json"], [])}[kind]
+            with mock.patch.object(schemas, "standard_revisions", lambda _: {}):
+                listed = schemas.SchemaSet.load(Path(tmp), files[1], [], None, files[0])
+            with mock.patch.object(schemas, "standard_revisions", lambda _, k=kind, d=doc: {"sha256:x": (k, d)}):
+                entry = schemas.SchemaSet.load(Path(tmp), [], [], None, [], {"x": "sha256:x"})
+        got, same = ([f.code for f in s.findings] + ["E051" for _ in s.tag_zero] for s in (entry, listed))
+        out.append(_check(f"a standard schema with {what} draws {want}, as the file listed does",
+                          (got, want in got), (same, True)))
     return out
 
 
@@ -6493,7 +6551,9 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
                 "packed/vectors.json and in the runtime's copy of it, two in contracts/schemas/packed/text.json, "
                 "and one in each revision of compat/payload/packed/text-bound-moved; none of them at the tag 0), "
                 "and 340 since config.v2 0.8's derive.json added five group types and three contracts of three "
-                "types each (#1236), none at the tag 0 either; "
+                "types each (#1236), none at the tag 0 either, and 344 in 104 since core 0.134's standard schemas "
+                "(#1271: desired.v2's Report as profiles/.schemas/ holds it and as two fixtures' copies do, and a "
+                "fixture's own Setting); "
                 "at the tag 0, the two cases' types and frame/layouts.json's Tick, as the "
                 "entry says; and derive.json case 2's derived Record (F-619), which the entry names since the mend "
                 "after round 126, and since config.v2 0.7 three derived Set types of one two-valued enum, which "
@@ -6502,7 +6562,7 @@ def _round126_e051(root: Path, core: str, flat: Any, missing: Any) -> list[tuple
                 + missing(log, "287 declarations in 97 files, each published bundle's included.",
                           "- **`frame/layouts.json`'s `Tick`** has it.",
                           "`config.v2`'s `derive.json` case 2 derives one at 0, and its contract loads."),
-                [340, 100, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
+                [344, 104, [("layouts.json", "Tick", False), ("tag-unsafe.json", "Zero", True),
                            ("tag.json", "Unnamed", False), ("tag.json", "Zero", False)],
                  [("derive.json", "/cases[2]/expect/derived/Record"),
                   ("derive.json", "/cases[30]/expect/derived/SetMode"),
@@ -19083,7 +19143,7 @@ def _envelope_calls(root: Path, data: dict[str, Any]) -> list[Result]:
 
     for name, want in data["types"].items():
         stem, _, tname = name.partition("#")
-        recs = [k.schemas.packed_read[a.listed].types.get(tname) for a in k.schemas.packed_files if a.name == stem]
+        recs = [k.schemas.packed_read[a.name].types.get(tname) for a in k.schemas.packed_files if a.name == stem]
         got = {"tag": recs[0].tag, "sha256": recs[0].layout_sha256()} if recs and recs[0] is not None else None
         out.append(_check(f"envelope: calls.json type {name}: its layout's sha256 and tag", got, want))
     for c in data["forms"]:

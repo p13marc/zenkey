@@ -1,0 +1,93 @@
+# zenoh-modem's simulated radio cell, configured under config.v2.
+#
+# fake-medium's `CellNode` `Configure::schema` (fake-medium/src/cell.rs), as a contract: its one
+# group, its class and its parameter's name, kind and bounds. The owner compares the two at start
+# and refuses a difference, so a bound moves in both or in neither.
+# - radio (reach): channel 0 to 255 (8 bits). A change cuts the link its reply would travel on:
+#   the reply leaves first, the change applies at the record's `apply_at`.
+#
+# **No daemon serves it.** `fake_medium::RadioCell` is a test fixture (modem-driver's
+# `config.rs` says why), so this contract is in no shipped catalog: a test that serves a cell
+# under it mints a successor of the seam's catalog with it appended
+# (`modem_contract::catalog::with`). It is what a cell changes channel under in
+# `modem-driver/tests/cell_channel_change.rs`, the node agent holding each member's change (#140).
+#
+# Keys, for a member hub on host h-3fa9c2d41b7e:
+#   zk2/h-3fa9c2d41b7e/hub/cell_config.v1/state/config          the record; a GET is the read
+#   zk2/h-3fa9c2d41b7e/hub/cell_config.v1/@op/set/radio         the one settable group
+#   zk2/h-3fa9c2d41b7e/hub/cell_config.v1/@op/{confirm,cancel,extend,persist}
+#   zk2/h-3fa9c2d41b7e/hub/cell_config.v1/events/change/<occurrence>  host only: JSON
+#
+# schemas/cell_config.json holds the group type, then the four types `zk2 config derive` writes
+# from it: Record, SetRadio, Control and Error. schemas/config.v2.json is the profile's standard
+# schema, as sim_config.v1 uses it.
+
+[interface]
+name    = "cell_config"
+major   = 1
+minor   = 0
+summary = "The simulated radio cell's configuration: the channel a member listens on"
+uses    = ["config.v2", "freshness.v2"]
+
+[schemas]
+packed     = ["schemas/cell_config.json"]
+jsonschema = ["schemas/config.v2.json"]
+
+# No operation is idempotent, and none fans out (config.v2 §3).
+[defaults.operation]
+idempotent = false
+fanout     = "forbidden"
+
+[resources.config]
+kind = "state"
+type = "packed:Record"
+doc  = "The record: the running values, the pending change, the last change and the floor (config.v2 2.3)"
+
+[resources.config.annotations]
+"freshness.ttl_s" = 300
+"config.groups"   = [
+  { name = "radio",      class = "reach",    type = "packed:Radio" },
+]
+
+[resources."set/radio"]
+kind     = "operation"
+request  = "packed:SetRadio"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Change the channel: answered first, applied at the record's apply_at, under a window"
+
+[resources.confirm]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Keep the pending change"
+
+[resources.cancel]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Undo the pending change now"
+
+[resources.extend]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move the pending change's deadline"
+
+[resources.persist]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+optional = true
+doc      = "Make the last change survive a restart; a grant of its own"
+
+[resources.change]
+kind      = "event"
+type      = "json:ConfigChangeEvent"
+rate      = "burst(600/h)"
+retention = "7d"
+doc       = "One change, as it ended"

@@ -1,0 +1,117 @@
+# zenoh-modem's Iridium SBD terminal, configured under config.v2.
+#
+# sbd-medium's `Configure::schema` (sbd-medium/src/lib.rs), as a contract: its four groups,
+# their classes and their parameters' names, kinds, units and bounds. The owner compares the
+# two at start and refuses a difference, so a bound moves in both or in neither. A bound is
+# the wire (config.v2 §2.2): moving one is a breaking revision.
+# - poll (hot): signal_poll_s 0 to 86,400 (17 bits), absence_timeout_s 0 to 604,800, a week
+#   (20 bits). Neither costs anything;
+# - mail (hot): mailbox_poll_s 0 to 86,400 (17 bits). Each poll is a billed session, so it is
+#   a group of its own: a grant of `poll` buys no session (#429). That moved it out of `poll`,
+#   a breaking revision: the catalog and every face policy name the new fingerprint;
+# - alerts (hot): ring_alerts and auto_registration (a bit each);
+# - terminal (contract): port, at most 127 bytes of text; baud 1,200 to 115,200 (17 bits);
+#   imei, its fifteen digits as a number (50 bits). It has no `set` (config.v2 §2.4).
+#
+# Keys, for sat0 on host h-3fa9c2d41b7e (the device is the service, as in modem.v4):
+#   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/state/config            the record; a GET is the read
+#   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/@op/set/{poll,mail,alerts}   one per hot group
+#   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/@op/{confirm,cancel,extend,persist}
+#   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/events/change/<occurrence>  JSON
+#
+# Nothing here is exposed to a link. The record is at most 187 bytes, most of it the port's
+# text at its bound, and a message across SBD is billed: the terminal is configured from its
+# own host. So this contract does not list link.v2.
+#
+# schemas/sbd_config.json holds the four group types, then the six types `zk2 config
+# derive` writes from them: Record, SetPoll, SetMail, SetAlerts, Control and Error.
+# schemas/config.v2.json is the profile's standard schema, its second revision (a text
+# parameter needs it), copied from zenkey's spec/profiles/config/, so that this crate
+# packages whole.
+
+[interface]
+name    = "sbd_config"
+major   = 1
+minor   = 0
+summary = "The Iridium SBD terminal's configuration: how often it is asked, how often it fetches mail at a billed session each, its ring alerts and the terminal it was started against"
+uses    = ["config.v2", "freshness.v2"]
+
+[schemas]
+packed     = ["schemas/sbd_config.json"]
+jsonschema = ["schemas/config.v2.json"]
+
+# No operation is idempotent, and none fans out (config.v2 §3).
+[defaults.operation]
+idempotent = false
+fanout     = "forbidden"
+
+[resources.config]
+kind = "state"
+type = "packed:Record"
+doc  = "The record: the running values, the pending change, the last change and the floor (config.v2 2.3)"
+
+[resources.config.annotations]
+"freshness.ttl_s" = 300
+"config.groups"   = [
+  { name = "poll",     class = "hot",      type = "packed:Poll",     units = { signal_poll_s = "s", absence_timeout_s = "s" } },
+  { name = "mail",     class = "hot",      type = "packed:Mail",     units = { mailbox_poll_s = "s" } },
+  { name = "alerts",   class = "hot",      type = "packed:Alerts" },
+  { name = "terminal", class = "contract", type = "packed:Terminal", units = { baud = "bit/s" } },
+]
+
+[resources."set/poll"]
+kind     = "operation"
+request  = "packed:SetPoll"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move how often the signal is read, and how long an absence the link survives: applied at once, at no cost"
+
+[resources."set/mail"]
+kind     = "operation"
+request  = "packed:SetMail"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move how often the terminal fetches mail unasked: each poll is a billed session, 86,400 / mailbox_poll_s a day; applied at once"
+
+[resources."set/alerts"]
+kind     = "operation"
+request  = "packed:SetAlerts"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move what the terminal does on a ring alert and when it registers again: applied at once"
+
+[resources.confirm]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Keep the pending change"
+
+[resources.cancel]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Undo the pending change now"
+
+[resources.extend]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move the pending change's deadline"
+
+[resources.persist]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+optional = true
+doc      = "Make the last change survive a restart; a grant of its own"
+
+[resources.change]
+kind      = "event"
+type      = "json:ConfigChangeEvent"
+rate      = "burst(600/h)"
+retention = "7d"
+doc       = "One change, as it ended"

@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "telemetry.v1.json",
+  "$comment": "telemetry.v1's standard schema (spec/profiles/telemetry/v1.md §2.3, §3; core §10 point 1). A contract lists this file, or a copy whose JCS bytes are equal, and a type is the profile's by this artifact's id, never by its name alone. The Point carries one measurement of any kind; a bare value carries a declared kind (§2.4). Every keyword inside telemetry.v1.Value's oneOf, and inside telemetry.v1.Histogram, which a branch reaches, is the pre-profile file's: changing one would be review (core §9.8). Descriptions and comments are annotations (core §7.3).",
+  "$defs": {
+    "telemetry.v1.Point": {
+      "description": "One measurement of one member (§2.3). The series is the key, never a label (§2.12).",
+      "type": "object",
+      "properties": {
+        "timestamp": {
+          "description": "The measurement time, Unix epoch milliseconds: when the value was taken, not when it was published (§2.12). A rate is timed by it (§2.11).",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/telemetry.v1.Value"
+        },
+        "labels": {
+          "description": "Context, never identity (§2.12): an OID, an interface description, an unslugged path. A label named unit is context too, not the member's unit (§2.5).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "unit": {
+          "description": "The member's unit when its resource declares none (§2.5): 1 to 64 printable ASCII characters, compared byte for byte (§2.2). Absent means unknown, never dimensionless. A declared telemetry.unit is authoritative, and a Point that disagrees does not conform (§2.6).",
+          "type": "string"
+        },
+        "epoch": {
+          "$ref": "#/$defs/telemetry.v1.Epoch"
+        }
+      },
+      "required": [
+        "timestamp",
+        "value"
+      ]
+    },
+    "telemetry.v1.Value": {
+      "description": "Internally tagged, {\"type\": <kind>, \"value\": ...}: the tag is a kind of §2.2, spelled as telemetry.kind spells it. Where the resource declares a kind, it is authoritative, and a tag that differs does not conform (§2.5, §2.6).",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "counter"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "gauge"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "boolean"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "binary"
+            },
+            "value": {
+              "description": "Bytes as an array of byte values, in JSON and in CBOR alike (§2.4).",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "histogram"
+            },
+            "value": {
+              "$ref": "#/$defs/telemetry.v1.Histogram"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ]
+        }
+      ]
+    },
+    "telemetry.v1.Histogram": {
+      "description": "Fixed buckets (§2.8): buckets are the bounds, strictly ascending and finite, upper-inclusive, +Inf implicit, equal by value to the resource's telemetry.buckets; counts is per bucket, not cumulative, one longer than buckets, the overflow last; count is their sum; counts and count never decrease within one epoch (§2.9), sum may.",
+      "type": "object",
+      "properties": {
+        "buckets": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sum": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "buckets",
+        "counts",
+        "count",
+        "sum"
+      ]
+    },
+    "telemetry.v1.Epoch": {
+      "description": "An in-band continuity epoch (§2.9): an opaque string, compared for equality, which the owner changes whenever a counter or histogram it carries restarts. A Point carries it as epoch; a bare counter or histogram as an attachment of this type.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    }
+  }
+}

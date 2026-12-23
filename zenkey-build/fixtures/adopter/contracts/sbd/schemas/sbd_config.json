@@ -1,0 +1,557 @@
+{
+  "description": "The Iridium SBD terminal's configuration under config.v2: its four group types, then the types config.v2 derives from them",
+  "types": {
+    "Poll": {
+      "description": "How often the terminal is asked, at no cost",
+      "fields": [
+        {
+          "name": "signal_poll_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 86400,
+          "description": "How often the signal is read, at no airtime; 0 never"
+        },
+        {
+          "name": "absence_timeout_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 604800,
+          "description": "The longest absence the link survives; 0 never"
+        }
+      ]
+    },
+    "Mail": {
+      "description": "How often the terminal fetches mail unasked, each time a billed session",
+      "fields": [
+        {
+          "name": "mailbox_poll_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 86400,
+          "description": "How often a session runs with nothing to send, to fetch mail; 0 only on a ring alert. Each is a billed session: 86,400 / this value a day, 2,880 at 30 s, 288 at 300 s, 96 at 900 s, 24 at 3,600 s. A write under the file's mailbox_poll_min_s, 900 s unless it says, is refused"
+        }
+      ]
+    },
+    "Alerts": {
+      "description": "Ring alerts",
+      "fields": [
+        {
+          "name": "ring_alerts",
+          "type": "bool",
+          "description": "Answer the gateway's ring alert with a session"
+        },
+        {
+          "name": "auto_registration",
+          "type": "bool",
+          "description": "Register again when the terminal has moved far enough that the gateway would ring the wrong place"
+        }
+      ]
+    },
+    "Terminal": {
+      "description": "The terminal this driver was started against",
+      "fields": [
+        {
+          "name": "port",
+          "type": "text",
+          "max_bytes": 127,
+          "description": "The serial port, or loopback for the fake"
+        },
+        {
+          "name": "baud",
+          "type": "int",
+          "minimum": 1200,
+          "maximum": 115200,
+          "description": "The serial rate"
+        },
+        {
+          "name": "imei",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 999999999999999,
+          "description": "The terminal expected on the port, its fifteen digits as a number"
+        }
+      ]
+    },
+    "Record": {
+      "description": "config.v2's record, derived (v2.md 2.3, 3): state/config, every reply",
+      "fields": [
+        {
+          "name": "instance",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "name": "revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "name": "floor_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "name": "would_be",
+          "type": "bool"
+        },
+        {
+          "name": "pending_token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "pending_apply_at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "pending_deadline",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "last_token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "desired",
+          "type": "enum",
+          "values": [
+            "converged",
+            "refused",
+            "failed"
+          ],
+          "escape": true,
+          "optional": true
+        },
+        {
+          "name": "desired_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "desired_code",
+          "type": "enum",
+          "values": [
+            "reach",
+            "contract",
+            "sensitive",
+            "not_found",
+            "invalid_request",
+            "unavailable",
+            "busy",
+            "device_refused"
+          ],
+          "escape": true,
+          "optional": true
+        },
+        {
+          "name": "desired_group",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 15,
+          "optional": true
+        },
+        {
+          "name": "desired_parameter",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 15,
+          "optional": true
+        },
+        {
+          "name": "poll__writable",
+          "type": "bool"
+        },
+        {
+          "name": "poll__pending",
+          "type": "bool"
+        },
+        {
+          "name": "poll__last",
+          "type": "bool"
+        },
+        {
+          "name": "poll__signal_poll_s__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "poll__signal_poll_s__differs",
+          "type": "bool"
+        },
+        {
+          "name": "poll__signal_poll_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 86400,
+          "optional": true
+        },
+        {
+          "name": "poll__absence_timeout_s__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "poll__absence_timeout_s__differs",
+          "type": "bool"
+        },
+        {
+          "name": "poll__absence_timeout_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 604800,
+          "optional": true
+        },
+        {
+          "name": "mail__writable",
+          "type": "bool"
+        },
+        {
+          "name": "mail__pending",
+          "type": "bool"
+        },
+        {
+          "name": "mail__last",
+          "type": "bool"
+        },
+        {
+          "name": "mail__mailbox_poll_s__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "mail__mailbox_poll_s__differs",
+          "type": "bool"
+        },
+        {
+          "name": "mail__mailbox_poll_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 86400,
+          "optional": true
+        },
+        {
+          "name": "alerts__writable",
+          "type": "bool"
+        },
+        {
+          "name": "alerts__pending",
+          "type": "bool"
+        },
+        {
+          "name": "alerts__last",
+          "type": "bool"
+        },
+        {
+          "name": "alerts__ring_alerts__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "alerts__ring_alerts__differs",
+          "type": "bool"
+        },
+        {
+          "name": "alerts__ring_alerts",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "alerts__auto_registration__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "alerts__auto_registration__differs",
+          "type": "bool"
+        },
+        {
+          "name": "alerts__auto_registration",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "terminal__port__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "terminal__port__differs",
+          "type": "bool"
+        },
+        {
+          "name": "terminal__port",
+          "type": "text",
+          "max_bytes": 127,
+          "optional": true
+        },
+        {
+          "name": "terminal__baud__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "terminal__baud__differs",
+          "type": "bool"
+        },
+        {
+          "name": "terminal__baud",
+          "type": "int",
+          "minimum": 1200,
+          "maximum": 115200,
+          "optional": true
+        },
+        {
+          "name": "terminal__imei__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "terminal__imei__differs",
+          "type": "bool"
+        },
+        {
+          "name": "terminal__imei",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 999999999999999,
+          "optional": true
+        },
+        "..."
+      ]
+    },
+    "SetPoll": {
+      "description": "set/poll's request, derived from Poll (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "signal_poll_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 86400,
+          "optional": true
+        },
+        {
+          "name": "absence_timeout_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 604800,
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "SetMail": {
+      "description": "set/mail's request, derived from Mail (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "mailbox_poll_s",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 86400,
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "SetAlerts": {
+      "description": "set/alerts's request, derived from Alerts (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "ring_alerts",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "auto_registration",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "Control": {
+      "description": "confirm, cancel, extend and persist's request, derived (v2.md 2.10, 3)",
+      "fields": [
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        }
+      ]
+    },
+    "Error": {
+      "description": "Every operation's error detail, derived (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "code",
+          "type": "enum",
+          "values": [
+            "device_refused"
+          ],
+          "escape": true,
+          "width": 4
+        }
+      ]
+    }
+  }
+}

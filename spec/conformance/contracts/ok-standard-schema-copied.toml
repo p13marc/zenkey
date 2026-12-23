@@ -1,0 +1,17 @@
+# core §9.4: `ok-standard-schema`, its two files listed as copies.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+
+[schemas]
+jsonschema = ["schemas/standard/telemetry.v1.json"]
+packed     = ["schemas/standard/desired.v2.json"]
+
+[resources.reading]
+kind = "stream"
+type = "json:telemetry.v1.Point"
+
+[resources.report]
+kind = "state"
+type = "packed:desired.v2#Report"

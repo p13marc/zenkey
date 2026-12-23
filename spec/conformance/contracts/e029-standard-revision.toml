@@ -1,0 +1,17 @@
+# core §9.2 E029, cascade 2: the name is telemetry.v1's, a JSON Schema, and the
+# id none of its revisions. `json:` is suppressed, and `packed:` is E023.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+
+[schemas.standard]
+"telemetry.v1" = "sha256:1ac893a1cb14a102cc1b01ea526a317b19390a8ed6c40707f08754f4429532dd"
+
+[resources.reading]
+kind = "stream"
+type = "json:telemetry.v1.Point"
+
+[resources.report]
+kind = "state"
+type = "packed:desired.v2#Report"

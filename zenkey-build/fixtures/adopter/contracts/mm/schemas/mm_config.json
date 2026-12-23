@@ -1,0 +1,513 @@
+{
+  "description": "A cellular modem's configuration under config.v2: its five group types, then the types config.v2 derives from them",
+  "types": {
+    "Link": {
+      "description": "The link as the kernel runs it",
+      "fields": [
+        {
+          "name": "mtu",
+          "type": "int",
+          "minimum": 68,
+          "maximum": 65535,
+          "description": "The interface's MTU; hot, because TCP adapts"
+        }
+      ]
+    },
+    "Queue": {
+      "description": "The transmit queue",
+      "fields": [
+        {
+          "name": "tx_queue_len",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "The transmit queue length, in packets: the first lever on a hidden queue"
+        }
+      ]
+    },
+    "Interface": {
+      "description": "The interface this driver was started against",
+      "fields": [
+        {
+          "name": "interface",
+          "type": "text",
+          "max_bytes": 15,
+          "description": "The kernel's name for it"
+        }
+      ]
+    },
+    "Bearer": {
+      "description": "The packet data connection: a wrong APN cuts the node off",
+      "fields": [
+        {
+          "name": "apn",
+          "type": "text",
+          "max_bytes": 100,
+          "description": "The access point name the bearer connects with"
+        }
+      ]
+    },
+    "Sim": {
+      "description": "The SIM",
+      "fields": [
+        {
+          "name": "pin",
+          "type": "text",
+          "max_bytes": 8,
+          "description": "The SIM PIN, sent once to unlock it; never read back"
+        }
+      ]
+    },
+    "Record": {
+      "description": "config.v2's record, derived (v2.md 2.3, 3): state/config, every reply",
+      "fields": [
+        {
+          "name": "instance",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "name": "revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "name": "floor_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "name": "would_be",
+          "type": "bool"
+        },
+        {
+          "name": "pending_token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "pending_apply_at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "pending_deadline",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "last_token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "desired",
+          "type": "enum",
+          "values": [
+            "converged",
+            "refused",
+            "failed"
+          ],
+          "escape": true,
+          "optional": true
+        },
+        {
+          "name": "desired_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "desired_code",
+          "type": "enum",
+          "values": [
+            "reach",
+            "contract",
+            "sensitive",
+            "not_found",
+            "invalid_request",
+            "unavailable",
+            "busy",
+            "device_refused"
+          ],
+          "escape": true,
+          "optional": true
+        },
+        {
+          "name": "desired_group",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 15,
+          "optional": true
+        },
+        {
+          "name": "desired_parameter",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 15,
+          "optional": true
+        },
+        {
+          "name": "link__writable",
+          "type": "bool"
+        },
+        {
+          "name": "link__pending",
+          "type": "bool"
+        },
+        {
+          "name": "link__last",
+          "type": "bool"
+        },
+        {
+          "name": "link__mtu__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "link__mtu__differs",
+          "type": "bool"
+        },
+        {
+          "name": "link__mtu",
+          "type": "int",
+          "minimum": 68,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "queue__writable",
+          "type": "bool"
+        },
+        {
+          "name": "queue__pending",
+          "type": "bool"
+        },
+        {
+          "name": "queue__last",
+          "type": "bool"
+        },
+        {
+          "name": "queue__tx_queue_len__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "queue__tx_queue_len__differs",
+          "type": "bool"
+        },
+        {
+          "name": "queue__tx_queue_len",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "interface__interface__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "interface__interface__differs",
+          "type": "bool"
+        },
+        {
+          "name": "interface__interface",
+          "type": "text",
+          "max_bytes": 15,
+          "optional": true
+        },
+        {
+          "name": "bearer__writable",
+          "type": "bool"
+        },
+        {
+          "name": "bearer__pending",
+          "type": "bool"
+        },
+        {
+          "name": "bearer__last",
+          "type": "bool"
+        },
+        {
+          "name": "bearer__apn__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "bearer__apn__differs",
+          "type": "bool"
+        },
+        {
+          "name": "bearer__apn",
+          "type": "text",
+          "max_bytes": 100,
+          "optional": true
+        },
+        {
+          "name": "sim__writable",
+          "type": "bool"
+        },
+        {
+          "name": "sim__pending",
+          "type": "bool"
+        },
+        {
+          "name": "sim__last",
+          "type": "bool"
+        },
+        {
+          "name": "sim__pin__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        "..."
+      ]
+    },
+    "SetLink": {
+      "description": "set/link's request, derived from Link (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "mtu",
+          "type": "int",
+          "minimum": 68,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "SetQueue": {
+      "description": "set/queue's request, derived from Queue (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "tx_queue_len",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "SetBearer": {
+      "description": "set/bearer's request, derived from Bearer (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "apn",
+          "type": "text",
+          "max_bytes": 100,
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "SetSim": {
+      "description": "set/sim's request, derived from Sim (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "pin",
+          "type": "text",
+          "max_bytes": 8,
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "Control": {
+      "description": "confirm, cancel, extend and persist's request, derived (v2.md 2.10, 3)",
+      "fields": [
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        }
+      ]
+    },
+    "Error": {
+      "description": "Every operation's error detail, derived (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "code",
+          "type": "enum",
+          "values": [
+            "device_refused"
+          ],
+          "escape": true,
+          "width": 4
+        }
+      ]
+    }
+  }
+}

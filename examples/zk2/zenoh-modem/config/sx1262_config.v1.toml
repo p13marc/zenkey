@@ -27,9 +27,9 @@
 # schemas/sx1262_config.json holds the three group types, then the five types
 # `zk2 config derive` writes from them: Record, SetDuty, SetRadio, Control and Error.
 #
-# schemas/config.v2.json is a copy of the standard schema's first revision (config.v2 §3): no
+# config.v2's standard schema is named at its first revision (config.v2 §3, core §9.4): no
 # parameter here is an `enum` or a `fixed`, so the contract stays on it, and its fingerprint
-# does not move when the profile's file gains a revision.
+# does not move when the profile gains a revision.
 
 [interface]
 name    = "sx1262_config"
@@ -39,8 +39,10 @@ summary = "The SX1262 radio's configuration: its duty budget, its channel and it
 uses    = ["config.v2", "freshness.v2", "link.v2"]
 
 [schemas]
-packed     = ["schemas/sx1262_config.json"]
-jsonschema = ["schemas/config.v2.json"]
+packed = ["schemas/sx1262_config.json"]
+
+[schemas.standard]
+"config.v2" = "sha256:0dadb0afae6b405abf958f23a2ff8d61063580028afb6980fdfc208d53a730f1"
 
 # No operation is idempotent, and none fans out (config.v2 §3).
 [defaults.operation]

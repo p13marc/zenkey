@@ -326,7 +326,7 @@ class _Loader:
         sch = doc.get("schemas", {})
         self.schemas = SchemaSet.load(self.c.path.parent, sch.get("jsonschema", []),
                                       sch.get("protobuf", []), sch.get("proto_include"),
-                                      sch.get("packed", []))
+                                      sch.get("packed", []), sch.get("standard", {}))
         self.c.schemas = self.schemas
         for f in self.schemas.findings:
             self.diag(f.code, f.message)

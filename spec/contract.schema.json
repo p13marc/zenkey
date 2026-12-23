@@ -38,7 +38,8 @@
         "jsonschema": [],
         "packed": [],
         "proto_include": null,
-        "protobuf": []
+        "protobuf": [],
+        "standard": {}
       }
     }
   },
@@ -1037,6 +1038,14 @@
           "items": {
             "type": "string"
           }
+        },
+        "standard": {
+          "description": "Profiles' standard schemas (core §9.4, draft 6): each one's name, its\nfile's stem (`config.v2`), and the artifact id of the revision\n(`sha256:<hex>`). The implementation holds the files.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
         }
       },
       "additionalProperties": false

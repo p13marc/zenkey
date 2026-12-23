@@ -1,0 +1,115 @@
+//! What zenoh-modem ships, as this zenkey reads and generates it (#1271).
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use zenkey::{ServiceBuilder, ServiceConfig};
+use zenkey_adopter_test::zk2;
+
+/// What a `declare` must fit in: tokio's default worker stack, which is what
+/// zenoh-modem's daemon runs on. `codegen-test`'s `wide.rs` holds the
+/// tighter bound, for `modem.v3`.
+const STACK: usize = 2 << 20;
+
+fn contracts() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("contracts")
+}
+
+fn implementations() -> Vec<zenkey::Implementation> {
+    vec![
+        zk2::modem_v4::implementation(),
+        zk2::node_v1::implementation(),
+        zk2::mm_config_v1::implementation(),
+        zk2::netdev_config_v1::implementation(),
+        zk2::sbd_config_v1::implementation(),
+        zk2::cell_config_v1::implementation(),
+        zk2::sim_config_v1::implementation(),
+        zk2::sx1262_config_v1::implementation(),
+    ]
+}
+
+/// The build script lists its directories, so a contract crate zenoh-modem
+/// adds would be copied and never generated.
+#[test]
+fn every_shipped_contract_is_generated() {
+    let mut shipped = BTreeSet::new();
+    for backend in std::fs::read_dir(contracts()).unwrap() {
+        let backend = backend.unwrap().path();
+        if !backend.is_dir() {
+            continue;
+        }
+        for file in std::fs::read_dir(backend).unwrap() {
+            let file = file.unwrap().file_name().into_string().unwrap();
+            if let Some(iface) = file.strip_suffix(".toml") {
+                shipped.insert(iface.to_owned());
+            }
+        }
+    }
+    let generated: BTreeSet<String> = implementations()
+        .iter()
+        .map(|i| i.iface().to_string())
+        .collect();
+    assert_eq!(generated, shipped);
+}
+
+/// `modem.v4`'s fingerprint is the one zenoh-modem's own catalog holds: a
+/// device in the field names its contract by it, so a zenkey that computed
+/// another would leave that device unread.
+#[test]
+fn modem_v4_keeps_the_fingerprint_its_catalog_names() {
+    let text = std::fs::read_to_string(contracts().join("modem/catalog.json")).unwrap();
+    let catalog: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let named = catalog["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["iface"] == "modem.v4")
+        .expect("the catalog lists modem.v4");
+    assert_eq!(
+        zk2::modem_v4::implementation().fingerprint().to_string(),
+        named["contract"]
+    );
+}
+
+/// Every operation answered `unavailable`, as the trait's defaults do.
+struct Unserved;
+
+impl zk2::modem_v4::Handlers for Unserved {}
+
+/// A session that reaches nobody: declaring needs no bus.
+async fn alone() -> zenkey::zenoh::Session {
+    let mut c = zenkey::zenoh::Config::default();
+    c.insert_json5("mode", "\"peer\"").unwrap();
+    c.insert_json5("scouting/multicast/enabled", "false")
+        .unwrap();
+    c.insert_json5("scouting/gossip/enabled", "false").unwrap();
+    c.insert_json5("listen/endpoints", "[]").unwrap();
+    zenkey::zenoh::open(c).await.unwrap()
+}
+
+#[test]
+fn modem_v4s_server_declares_on_a_default_worker() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_stack_size(STACK)
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let session = alone().await;
+        // Spawned, so the declare runs on a worker and not on this thread.
+        // A stack overflow aborts the process: the test fails, loudly.
+        tokio::spawn(async move {
+            let mut b =
+                ServiceBuilder::new(&session, ServiceConfig::new("site-a/rf0".parse().unwrap()));
+            let server = zk2::modem_v4::Server::declare(&mut b, Arc::new(Unserved))
+                .await
+                .unwrap();
+            drop(server);
+            session.close().await.unwrap();
+        })
+        .await
+        .expect("declaring modem.v4 on a 2 MiB worker");
+    });
+}
