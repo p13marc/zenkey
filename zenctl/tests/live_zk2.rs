@@ -456,6 +456,10 @@ fn run_watched(
         .env_remove("ZENCTL_ZENOH_CONFIG")
         .env_remove("ZENCTL_FORMAT")
         .env_remove("ZENCTL_BASE")
+        // A shell's exported width is the budget a `--format table` run
+        // squeezes its rows to, and some assertions read a cell (#1308).
+        // Without it, stdout being a pipe, a table has no budget.
+        .env_remove("COLUMNS")
         .env("ZENKEY_EXPLORER_CONFIG_DIR", home)
         .env("NO_COLOR", "1")
         .env("RUST_LOG", "off")
@@ -518,6 +522,94 @@ fn run_watched(
         stdout: out.join().expect("stdout drain"),
         stderr: err.join().expect("stderr drain"),
     }
+}
+
+/// A table wider than any terminal, with no bus: `replay --dry-run` of the
+/// offline corpus's capture into the namespace it was recorded in lists each
+/// refused row whole, some 300 cells where the table has no budget.
+fn a_wide_table() -> Vec<String> {
+    let capture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cmd/fixtures/zk2.zrec");
+    let mut argv: Vec<String> = [
+        "replay",
+        "--dry-run",
+        "--format",
+        "table",
+        "--namespace",
+        "prod",
+    ]
+    .map(String::from)
+    .to_vec();
+    argv.push(capture.to_str().expect("a UTF-8 path").into());
+    argv
+}
+
+/// A stretch of a refused row of [`a_wide_table`] that crosses its 60th
+/// cell: a row squeezed to 60 does not hold it.
+const ACROSS_60_CELLS: &str = "default/eth0: is a key host-a/tc owns";
+
+/// [`a_wide_table`] through [`run`], for
+/// [`a_table_is_whole_where_columns_is_exported`] to run in a process whose
+/// environment it chose.
+#[test]
+#[ignore = "run by a_table_is_whole_where_columns_is_exported, with COLUMNS exported"]
+fn a_wide_table_through_the_harness() {
+    let home = tempfile::tempdir().expect("a directory");
+    let r = run(&a_wide_table(), home.path(), None, None);
+    assert!(
+        r.stdout.contains(ACROSS_60_CELLS),
+        "a refused row is cut\n{r}"
+    );
+}
+
+/// A shell's exported `COLUMNS` does not reach a run of this suite (#1308).
+///
+/// `zenctl` squeezes a table to that width, and some assertions here read a
+/// cell. A test cannot change its own environment beside the other tests'
+/// threads, so the test binary runs again on one table, with `COLUMNS=60`
+/// exported.
+#[test]
+fn a_table_is_whole_where_columns_is_exported() {
+    // The control: in `run_watched`'s environment with the width let
+    // through, 60 cells cut the row. Were the row narrower, the run below
+    // would pass whatever `run_watched` removed.
+    let home = tempfile::tempdir().expect("a directory");
+    let let_through = Command::new(env!("CARGO_BIN_EXE_zenctl"))
+        .args(a_wide_table())
+        .env("COLUMNS", "60")
+        .env_remove("ZENCTL_CONTEXT")
+        .env_remove("ZENKEY_EXPLORER_CONTEXT")
+        .env_remove("ZENCTL_ZENOH_CONFIG")
+        .env_remove("ZENCTL_FORMAT")
+        .env_remove("ZENCTL_BASE")
+        .env("ZENKEY_EXPLORER_CONFIG_DIR", home.path())
+        .env("NO_COLOR", "1")
+        .env("RUST_LOG", "off")
+        .output()
+        .expect("zenctl runs");
+    let stdout = String::from_utf8_lossy(&let_through.stdout);
+    assert!(
+        stdout.contains('…') && !stdout.contains(ACROSS_60_CELLS),
+        "with COLUMNS=60, `zenctl {}` cuts no refused row, so it no longer \
+         shows whether the harness keeps the width out\n{stdout}",
+        a_wide_table().join(" ")
+    );
+
+    let again = Command::new(std::env::current_exe().expect("the test binary"))
+        .args(["a_wide_table_through_the_harness", "--exact", "--ignored"])
+        .env("COLUMNS", "60")
+        .output()
+        .expect("the test binary runs again");
+    let (out, err) = (
+        String::from_utf8_lossy(&again.stdout),
+        String::from_utf8_lossy(&again.stderr),
+    );
+    // `1 passed`: a name that matches no test would exit 0 too.
+    assert!(
+        again.status.success() && out.contains("1 passed"),
+        "with COLUMNS=60 exported, a table run through this suite's harness \
+         is squeezed: `run_watched` removes COLUMNS so that no cell an \
+         assertion reads is cut\n{out}\n{err}"
+    );
 }
 
 #[track_caller]

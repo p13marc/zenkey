@@ -58,12 +58,19 @@
 //!
 //! ## Hermeticity
 //!
-//! Three things would otherwise make this corpus a function of the developer's
+//! Four things would otherwise make this corpus a function of the developer's
 //! shell rather than of the code:
 //!
 //! * `ZENKEY_EXPLORER_CONFIG_DIR` overrides both the config file and the slice
 //!   cache (`zenkey-explorer-config`). Unset, a developer with an active context
 //!   gets different output than CI.
+//! * `COLUMNS` is the width `term_width()` (`src/render/mod.rs`) squeezes a
+//!   table to, and it is read before the terminal is. The snapshots are of
+//!   tables with no budget, so it is pinned empty, which reads as unset
+//!   (#1308). CI does not export it, and an interactive bash sets it without
+//!   exporting it, so a squeezed table shows only where something else
+//!   exports it. `the_corpus_holds_where_columns_is_exported` runs one case
+//!   there.
 //! * `--format` carries `env = "ZENCTL_FORMAT"`, and a *set* value makes clap
 //!   render the flag as **required** in every usage line — `Usage: zenctl key
 //!   includes --format <FORMAT> <A> <B>`, which is not what a user sees. So it
@@ -96,6 +103,12 @@ fn cases_in(home: PathBuf) -> trycmd::TestCases {
         // a developer's export from rewriting every case. `ZENCTL_FORMAT` gets
         // the opposite treatment — see the guard test above.
         .env("ZENCTL_BASE", "")
+        // Empty, since `TestCases` removes no variable: it does not parse as
+        // a width, so `term_width()` goes on to the terminal, and a case's
+        // stdout is a pipe. No table has a budget, which is what the
+        // snapshots hold. A shell's exported `COLUMNS` would squeeze every
+        // table wider than it (#1308).
+        .env("COLUMNS", "")
         // Colour is not in the tree yet (#200), but the corpus is what will
         // prove it changes nothing — so it is pinned off from the start.
         .env("NO_COLOR", "1")
@@ -153,6 +166,101 @@ fn the_stateful_context_family_runs_in_a_home_of_its_own() {
     let home = test_home().join("contexts");
     std::fs::create_dir_all(&home).expect("create the context family's config root");
     cases_in(home).case("tests/cmd/contexts/*.trycmd");
+}
+
+/// The case [`the_corpus_holds_where_columns_is_exported`] runs. `replay
+/// --dry-run` reads a fixture and writes nothing, and each refusal it lists
+/// is a row some 300 cells wide, which a budget of 60 squeezes.
+const A_WIDE_TABLE: &str = "tests/cmd/replay-namespace.trycmd";
+
+/// The command of [`A_WIDE_TABLE`] that lists those rows, as the case spells
+/// it after `$ zenctl`. No argument of it needs quoting.
+const ITS_WIDE_COMMAND: &str =
+    "replay --dry-run --format table --color never --namespace prod tests/cmd/fixtures/zk2.zrec";
+
+/// Whether trycmd writes in this run. Under `TRYCMD=overwrite` (`just
+/// snapshots`) the glob rewrites a case's file, by the line numbers it read
+/// at its start, so nothing else may rewrite [`A_WIDE_TABLE`] meanwhile:
+/// neither a second process nor another test in this one.
+fn trycmd_writes() -> bool {
+    std::env::var_os("TRYCMD").is_some()
+}
+
+/// [`A_WIDE_TABLE`] alone, for [`the_corpus_holds_where_columns_is_exported`]
+/// to run in a process whose environment it chose. Ignored, and no coverage
+/// is lost: the glob runs this case in every run of the corpus.
+#[test]
+#[ignore = "run by the_corpus_holds_where_columns_is_exported, with COLUMNS exported"]
+fn a_wide_table_alone() {
+    // `--include-ignored` runs this beside the glob.
+    if trycmd_writes() {
+        eprintln!("not run: TRYCMD is set, and the glob is what rewrites this case");
+        return;
+    }
+    cases().case(A_WIDE_TABLE);
+}
+
+/// A shell's exported `COLUMNS` does not reach the corpus (#1308).
+///
+/// trycmd hands each case the environment of the test process, and a test
+/// cannot change its own beside the other tests' threads. So the test binary
+/// runs again on one case, with `COLUMNS=60` exported. First it shows that 60
+/// cells cut a table of that case, so that the run can fail.
+#[test]
+fn the_corpus_holds_where_columns_is_exported() {
+    if trycmd_writes() {
+        eprintln!("not run: TRYCMD is set, and this test never rewrites a snapshot");
+        return;
+    }
+
+    // The control: the case still holds a table that 60 cells cut. Were its
+    // rows narrower, the run below would pass with no pin at all.
+    let case = std::fs::read_to_string(A_WIDE_TABLE).expect("the case file");
+    assert!(
+        case.lines()
+            .any(|line| line == format!("$ zenctl {ITS_WIDE_COMMAND}")),
+        "{A_WIDE_TABLE} no longer runs `zenctl {ITS_WIDE_COMMAND}`, the command \
+         this test knows a width of 60 squeezes"
+    );
+    let stdout_at = |columns: &str| {
+        let run = std::process::Command::new(env!("CARGO_BIN_EXE_zenctl"))
+            .args(ITS_WIDE_COMMAND.split_whitespace())
+            .env("COLUMNS", columns)
+            .env("ZENKEY_EXPLORER_CONFIG_DIR", test_home())
+            .env("ZENCTL_BASE", "")
+            .env("NO_COLOR", "1")
+            .env("RUST_LOG", "off")
+            .output()
+            .expect("zenctl runs");
+        String::from_utf8_lossy(&run.stdout).into_owned()
+    };
+    let (squeezed, whole) = (stdout_at("60"), stdout_at(""));
+    assert!(
+        squeezed != whole,
+        "`zenctl {ITS_WIDE_COMMAND}` prints the same with COLUMNS=60 as with \
+         it empty, so {A_WIDE_TABLE} no longer shows whether the corpus pins \
+         it: point this test at a case whose table is wider than 60 cells\n\
+         {squeezed}"
+    );
+
+    let run = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+        .args(["a_wide_table_alone", "--exact", "--ignored"])
+        .env("COLUMNS", "60")
+        .output()
+        .expect("the test binary runs again");
+    let (out, err) = (
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr),
+    );
+    // `1 passed`: a name that matches no test would exit 0 too.
+    assert!(
+        run.status.success() && out.contains("1 passed"),
+        "with COLUMNS=60 exported, {A_WIDE_TABLE} does not print its snapshot. \
+         Where the_offline_surface_prints_what_it_has_always_printed fails on \
+         this case too, the snapshot is stale. Where it passes, `cases_in` no \
+         longer keeps the shell's COLUMNS from a case, and its tables are \
+         squeezed to it\n{out}\n{err}"
+    );
 }
 
 /// Walk the tree the binary actually builds, and collect the leaves.
