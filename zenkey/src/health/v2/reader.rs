@@ -308,5 +308,10 @@ mod tests {
         assert_eq!(read(&[&a, &b], &[&b, &a]), within(6), "the soonest");
         assert_eq!(read(&[&a], &[]), None, "not in hand");
         assert_eq!(read(&[&a, &b], &[&b]), None, "one of two not in hand");
+        let mut c = standard().clone();
+        c.resources
+            .retain(|r| r.template.as_str() != common::STATUS);
+        let bare = ((c.iface.clone(), Fingerprint::of(&c)), Arc::new(c));
+        assert_eq!(read(&[&bare], &[&bare]), Some(Horizon::Undeclared));
     }
 }

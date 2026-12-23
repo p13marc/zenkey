@@ -60,7 +60,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use zenkey::health::v1;
@@ -216,16 +216,22 @@ impl HealthSpec {
 type Named = (IfaceId, Fingerprint);
 
 /// `major`'s standard contract, and the revision it is.
-fn standard(major: Major) -> (Named, Arc<Contract>) {
-    let (imp, hex) = match major {
-        Major::V1 => (
+fn standard(major: Major) -> &'static (Named, Arc<Contract>) {
+    static STANDARD: LazyLock<[(Named, Arc<Contract>); 2]> = LazyLock::new(|| {
+        [
             zenkey::health::implementation(),
-            zenkey::health::FINGERPRINT,
-        ),
-        Major::V2 => (zenkey::health::v2::implementation(), hv2::FINGERPRINT),
-    };
-    let fingerprint = Fingerprint::parse(&format!("sha256:{hex}")).expect("a fingerprint");
-    ((iface(major), fingerprint), imp.shared_contract())
+            zenkey::health::v2::implementation(),
+        ]
+        .map(|imp| {
+            let c = imp.shared_contract();
+            ((c.iface.clone(), imp.fingerprint().clone()), c)
+        })
+    });
+    let [v1, v2] = &*STANDARD;
+    match major {
+        Major::V1 => v1,
+        Major::V2 => v2,
+    }
 }
 
 /// The revisions `addr`'s descriptors name.
@@ -682,8 +688,8 @@ impl HealthObservation {
         let read = self.presence.as_ref()?.as_ref().ok()?;
         let (embedded, contract) = standard(major);
         hm::horizon_named(major, &named(read, addr), |n| {
-            if *n == embedded {
-                return Some(Arc::clone(&contract));
+            if n == embedded {
+                return Some(Arc::clone(contract));
             }
             self.revisions.get(n).cloned()
         })
@@ -995,7 +1001,7 @@ async fn revisions(
             }
         }
         (None, Some(o)) => {
-            let embedded = [standard(Major::V1).0, standard(Major::V2).0];
+            let embedded = [Major::V1, Major::V2].map(|m| &standard(m).0);
             let mut wanted_by: BTreeMap<Addr, (Major, BTreeSet<Named>)> = BTreeMap::new();
             for a in Catalog::new(o).addresses() {
                 let Some(major) = crate::model::health::major_of(o, a) else {
@@ -1005,7 +1011,7 @@ async fn revisions(
                 // `health.v1`'s words are its records' own text: only its
                 // horizon is read of a contract.
                 revisions.retain(|n| {
-                    !embedded.contains(n) && (major == Major::V2 || n.0 == embedded[0].0)
+                    !embedded.contains(&n) && (major == Major::V2 || n.0 == embedded[0].0)
                 });
                 wanted_by.insert(a.clone(), (major, revisions));
             }

@@ -114,7 +114,7 @@ def status_horizon(canonical: dict[str, Any]) -> fr.Horizon:
     for r in canonical.get("resources") or []:
         if r.get("token") == "state" and r.get("template") == "status":
             return fr.horizon("state", r.get("annotations") or {})
-    return NO_HORIZON
+    return fr.horizon("state", {})
 
 
 def horizon_named(iface: str, descriptor: dict[str, Any] | None,

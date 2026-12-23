@@ -752,17 +752,24 @@ def _health_horizon() -> list[Result]:
     out: list[Result] = []
     aged = [freshness.Subscription(100 * freshness.NS, last=freshness.Delivery("put", 10 * freshness.NS))]
     for iface, std in ((health.IFACE, health.standard()), (v2.IFACE, v2.standard())):
-        short = copy.deepcopy(std.canonical)
+        short, bare = copy.deepcopy(std.canonical), copy.deepcopy(std.canonical)
         next(r for r in short["resources"] if r["template"] == "status")["annotations"]["freshness.ttl_s"] = 6
-        held = {std.fingerprint: std.canonical, "short": short}
+        bare["resources"] = [r for r in bare["resources"] if r["template"] != "status"]
+        held = {std.fingerprint: std.canonical, "short": short, "bare": bare}
+        # By the fingerprint as a descriptor writes it, and with no session:
+        # a revision held is never asked for.
+        out.append(_check(f"{iface}: the standard revision is found held", [
+            std.fingerprint.startswith("sha256:"),
+            health.revisions(None, iface, [std], 1.0)(std.fingerprint) == std.canonical], [True, True]))
         for names, want in (([std.fingerprint], ("fresh", "within_horizon")), (["short"], ("stale", "beyond_horizon")),
                             ([std.fingerprint, "short"], ("stale", "beyond_horizon")),
                             (["unheld"], ("unobservable", "not_a_horizon")),
                             (["short", "unheld"], ("unobservable", "not_a_horizon")),
+                            (["bare"], ("not_asked", "no_horizon")),
                             ([], ("unobservable", "not_a_horizon"))):
             doc = {"interfaces": [{"iface": iface, "contract": n} for n in names]}
             v = freshness.judge("state", health.horizon_named(iface, doc, held.get), aged)
-            shown = [n if n in ("short", "unheld") else "standard" for n in names]
+            shown = [n if n in ("short", "bare", "unheld") else "standard" for n in names]
             out.append(_check(f"{iface} §2.4: a status 10 s old, its owner naming {shown}", (v.verdict, v.reason), want))
     return out
 
