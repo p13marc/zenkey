@@ -10091,7 +10091,7 @@ index error). See "At observer
 |---|---|---|
 | Python | ≥ 3.11 | `tomllib` (TOML 1.0) |
 | `rfc8785` | 0.1.4 | RFC 8785 (JCS) bytes. It refuses integers outside ±(2^53−1) and non-finite floats, which matches §9.5's restrictions. |
-| `protobuf` | 7.36.2 | parsing `FileDescriptorSet`s, for the classifier and the §9.7 identity. It never produces artifact bytes. |
+| `protobuf` | 7.37.1 | parsing `FileDescriptorSet`s, for the classifier and the §9.7 identity. It never produces artifact bytes. |
 | protoc | 3.21.12 | artifact bytes (§9.4). §9.5 "Portability" says the protobuf fixtures assume protoc 3.21.12 with `--include_imports` and without source info. |
 | pip | 25.2 | installed into the venv from its own wheel |
 | `eclipse-zenoh` | 1.10.2 | the live half. zk2 is specified against Zenoh 1.10.2 (§0, 0.114), each Appendix B fact read in 1.10.2 and in 1.10.1. The abi3 manylinux x86_64 wheel is used. Its four stubs are 1.10.1's byte for byte, and every zenoh-python fact zk2py relies on was run again on it (round 122). |
