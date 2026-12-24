@@ -1304,3 +1304,23 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `a_reader_retrieves_once_a_revision_two_instances_name` and
   `a_reader_finds_at_its_third_step_the_revision_its_first_kept`, which
   count a holder's GETs.
+- **What a subscription computes of its contract** (#1317). A revision's
+  heartbeat layout holds its fingerprint, the canonical bytes and the hash
+  of the whole contract: 16 ms for `modem.v3` in a debug build, where
+  declaring the subscriber takes 0.3 ms. `Consumer::layout` is the one
+  place a subscription computes it: for a collection alone
+  (`is_collection`), and once. Its heartbeat's and owner heartbeat's
+  horizons across a face are read from that layout
+  (`Followed::heartbeat_horizon`, `owner_heartbeat_horizon`), never through
+  `link::redeclare_heartbeat_horizon` and its owner twin, which compute a
+  layout each. Three unit tests hold `subscribe` to that. A `cfg(test)`
+  counter (`Consumer::layouts`) counts the calls of `Consumer::layout`:
+  none for a resource that is no collection, one for a collection. It
+  cannot see a layout computed inside the model's helpers, so
+  `the_consumer_computes_a_layout_in_one_place` reads `consumer.rs`'s own
+  text: outside its tests, one call of `heartbeat::Layout::of` and none of
+  either helper. `a_collection_and_its_horizons_are_the_layouts` holds
+  `is_collection` and the two horizons to the model's by value, an
+  `@state` collection among them. A collection still pays one layout a
+  subscription. Computing it once a revision would need the layout handed
+  to the consumer, a public item.
