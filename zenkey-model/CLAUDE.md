@@ -77,7 +77,11 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   case's `users`): `plan` refuses `near_opens_user` at `opens` before the
   view, since zenoh's usrpwd binds the opener alone; and v2 0.3, #988 L3:
   `uses_v2`, `Shape`/`crossing_v2` (`Reason::Unlisted`, `Timed`; a
-  crossing frame `Whole`), `packed_required`/`contract_findings`,
+  crossing frame `Whole`), `packed_required`/`contract_findings`
+  (`lint_contract` gives them as `words::Lint`s, `at` the resource's name
+  with its interface, an `@stream`'s words never saying to pack it (core
+  E044): an error of `zk2 contract lint` and of zenkey-build, §2.17, #979;
+  `tests/cli.rs`),
   `Face::frames` (`FrameCadence`) and `horizon_s`, `Res::new` and its
   `packed`, `block`, `longest_bytes` (`ENVELOPE_BYTES` + a packed
   record's `max_bits`, or the largest frame), `link_v2`,

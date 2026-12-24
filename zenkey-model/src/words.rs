@@ -196,7 +196,8 @@ pub fn instance_table<'a, T: PartialEq + Clone + 'a>(
 pub struct Lint {
     /// The profile whose rule the finding is under, as `uses` lists it.
     pub profile: &'static str,
-    /// The resource whose declaration drew it ([`Lint::place`]).
+    /// The resource whose declaration drew it ([`Lint::place`]; under
+    /// `link.v2`, the resource's name, which starts with its interface).
     pub at: String,
     /// The annotation key the finding is of, where it is of one key.
     pub key: Option<&'static str>,

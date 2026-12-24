@@ -29,7 +29,10 @@
 //! `contract lint` runs a profile's contract lint where the profile has
 //! one the model implements: config.v2's (its §2.2), desired.v2's (its
 //! §2.2 and §2.10, a desired resource's and a report resource's
-//! declarations) and health.v2's (its §2.10, a service's own word tables),
+//! declarations), health.v2's (its §2.10, a service's own word tables),
+//! alarms.v2's (its §4, a contract's table of rules) and link.v2's (its
+//! §2.17, `packed_required` at each resource exposed `link` whose type is
+//! not packed),
 //! whose findings are errors. The contract still loads, so its fingerprint
 //! is printed after a profile's errors (desired.v2 §2.2, core §9.2), and
 //! the exit is 1. It also warns of a governed interface's invalid
@@ -116,8 +119,10 @@ fn lint(files: &[&str]) -> ExitCode {
         match load(f) {
             // config.v2 §2.2: its lint's findings are errors. So is an
             // invalid declaration of a contract that lists desired.v2
-            // (desired.v2 §2.2, §2.10), and an invalid table of one that
-            // lists health.v2 (health.v2 §2.10) or alarms.v2 (alarms.v2 §4).
+            // (desired.v2 §2.2, §2.10), an invalid table of one that
+            // lists health.v2 (health.v2 §2.10) or alarms.v2 (alarms.v2 §4),
+            // and a resource a contract that lists link.v2 exposes `link`
+            // with a type that is not packed (link.v2 §2.17).
             Some(c) => {
                 let mut findings: Vec<String> = zenkey_model::config::v2::lint_contract(&c)
                     .iter()
@@ -128,6 +133,7 @@ fn lint(files: &[&str]) -> ExitCode {
                         .iter()
                         .chain(&zenkey_model::health::v2::lint_contract(&c))
                         .chain(&zenkey_model::alarms::v2::lint_contract(&c))
+                        .chain(&zenkey_model::link::lint_contract(&c))
                         .map(ToString::to_string),
                 );
                 // redundancy.v1 §2.2, redundancy.v2 §2.2: a linter SHOULD

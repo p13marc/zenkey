@@ -21,11 +21,16 @@
 //! [`Config::generate`] fails the consumer's build, where the contract was
 //! authored:
 //! - on **every lint error** of `zenkey-model` (stable codes; warnings go to
-//!   `cargo:warning`), a `config.v2` contract's findings (its §2.2), and
-//!   the set's checks (E035, E036). A governed interface's invalid
-//!   declaration, of either major of `redundancy` (`value`, `disagrees`,
-//!   and `explicit_stream` under `redundancy.v2`, its §2.2), is a
-//!   `cargo:warning`: its runtime refuses to start it;
+//!   `cargo:warning`), a `config.v2` contract's findings (its §2.2), a
+//!   `desired.v2` contract's invalid declarations (its §2.2, §2.10), a
+//!   `health.v2` contract's invalid tables of words (its §2.10), an
+//!   `alarms.v2` contract's invalid table of rules (its §4), a `link.v2`
+//!   contract's resource exposed `link` whose type is not packed
+//!   (`packed_required`, its §2.17), and the set's checks (E035, E036). A
+//!   governed interface's invalid declaration, of either major of
+//!   `redundancy` (`value`, `disagrees`, and `explicit_stream` under
+//!   `redundancy.v2`, its §2.2), is a `cargo:warning`: its runtime refuses
+//!   to start it;
 //! - **with a history**, on a candidate that is `breaking` against any
 //!   published revision (`zenkey_model::compat::check_history`, the rules
 //!   of `zk2 contract compat --history`), itself published or not: publishing
@@ -331,6 +336,9 @@ impl Config {
                     // health.v2 (health.v2 §2.10), or of alarm rules in one
                     // that lists alarms.v2 (alarms.v2 §4): an owner would
                     // write no word of it, and a reader would show numbers.
+                    // So is a resource that a contract listing link.v2
+                    // exposes `link` with a type that is not packed
+                    // (link.v2 §2.17).
                     Some(c) => {
                         let lints = table_lints(&c);
                         if !lints.is_empty() {
@@ -367,12 +375,14 @@ impl Config {
 
 /// The findings of the profiles whose tables a contract declares
 /// (`zenkey_model::words`): `desired.v2`'s declarations, `health.v2`'s
-/// tables of words and `alarms.v2`'s table of rules, each none for a
-/// contract that does not list its profile.
+/// tables of words and `alarms.v2`'s table of rules; and `link.v2`'s
+/// packed requirement, in the same shape. Each is none for a contract
+/// that does not list its profile.
 fn table_lints(c: &Contract) -> Vec<zenkey_model::words::Lint> {
     let mut out = zenkey_model::desired::v2::lint_contract(c);
     out.extend(zenkey_model::health::v2::lint_contract(c));
     out.extend(zenkey_model::alarms::v2::lint_contract(c));
+    out.extend(zenkey_model::link::lint_contract(c));
     out
 }
 

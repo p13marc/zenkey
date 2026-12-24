@@ -508,3 +508,149 @@ fn contract_lint_warns_of_a_governed_declaration() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `zk2 contract lint` holds a contract that lists `link.v2` to its packed
+/// requirement (link.v2 §2.17; #979). `box.v1` is shaped as the contract
+/// of `v2/plan.json`'s `packed_required` case, with a state and an event
+/// beside its stream. A JSON type exposed `link` exits 1 and names each
+/// resource by its name (link.v1 §0), and the contract still loads. Kept
+/// on the host bus, or packed, or in a contract that lists `link.v1`, it
+/// draws nothing. `v2/exposure.json`'s other two kinds are a second
+/// contract: an exposed `@stream` draws the finding in words of its own,
+/// since it is never packed (core E044), and an operation draws nothing.
+///
+/// `zenkey-build/tests/link_v2.rs` holds a build to the same contracts,
+/// from its own copy of their text: a published crate's tests read no file
+/// of another crate, so the two are kept in step by hand.
+#[test]
+fn contract_lint_reads_link_v2s_packed_requirement() {
+    let lint = |file: &Path| {
+        let out = Command::new(env!("CARGO_BIN_EXE_zk2"))
+            .args(["contract", "lint", &file.display().to_string()])
+            .output()
+            .expect("runs");
+        (
+            out.status.code().expect("exits"),
+            String::from_utf8(out.stdout).expect("UTF-8"),
+            String::from_utf8(out.stderr).expect("UTF-8"),
+        )
+    };
+    // The profile's own contract lists `link.v2`, and every resource it
+    // exposes is packed.
+    let probe = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../spec/profiles/link/conformance/contracts/probe.v1.toml");
+    let (code, _, stderr) = lint(&probe);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(stderr.is_empty(), "{stderr}");
+
+    let dir = std::env::temp_dir().join(format!("zk2-cli-link-v2-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    // `level`, `oper` and `fault` take the case's type and exposure;
+    // `packed` crosses packed and `home` stays JSON on the host bus, always.
+    let contract = |case: &str, uses: &str, ty: &str, exposure: &str| {
+        let d = dir.join(case);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("levels.json"),
+            r#"{"$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": {"Level": {"type": "object", "properties": {"value": {"type": "integer"}}, "additionalProperties": false}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            d.join("box.json"),
+            r#"{"types": {"Level": {"fields": [{"name": "value", "type": "int", "minimum": 0, "maximum": 1022}]}}}"#,
+        )
+        .unwrap();
+        let annotations = format!("annotations = {{ \"link.exposure\" = \"{exposure}\" }}");
+        let text = format!(
+            "[interface]\nname = \"box\"\nmajor = 1\nminor = 0\nuses = [\"{uses}\"]\n\n\
+             [schemas]\njsonschema = [\"levels.json\"]\npacked = [\"box.json\"]\n\n\
+             [resources.level]\nkind = \"stream\"\ntype = \"{ty}\"\n{annotations}\n\n\
+             [resources.oper]\nkind = \"state\"\ntype = \"{ty}\"\n{annotations}\n\n\
+             [resources.fault]\nkind = \"event\"\ntype = \"{ty}\"\nrate = \"low\"\nretention = \"1d\"\n{annotations}\n\n\
+             [resources.packed]\nkind = \"stream\"\ntype = \"packed:Level\"\n\
+             annotations = {{ \"link.exposure\" = \"link\" }}\n\n\
+             [resources.home]\nkind = \"stream\"\ntype = \"json:Level\"\n"
+        );
+        let file = d.join("box.v1.toml");
+        std::fs::write(&file, text).unwrap();
+        file
+    };
+
+    let (code, stdout, stderr) = lint(&contract("exposed", "link.v2", "json:Level", "link"));
+    assert_eq!(code, 1, "{stderr}");
+    for name in ["events/fault", "state/oper", "stream/level"] {
+        assert!(
+            stderr.contains(&format!(
+                "  error[link.v2 packed_required] box.v1/{name}: it is exposed `link`, and \
+                 its type is not packed (core §7.6): pack it, or keep it on the host bus\n"
+            )),
+            "{name}: {stderr}"
+        );
+    }
+    assert_eq!(
+        stderr.matches("packed_required").count(),
+        3,
+        "neither the packed stream nor the one on the host bus: {stderr}"
+    );
+    assert!(
+        stdout.contains("box.v1 sha256:"),
+        "it still loads: {stdout}"
+    );
+
+    // §2.17's "No `@stream`", and an operation, which crosses by grant.
+    // `image` is an explicit stream and takes the case's exposure; `reset`
+    // is an operation, exposed `link` always. Packing `image` would be core
+    // E044, so the line does not say to.
+    let explicit = |case: &str, exposure: &str| {
+        let d = dir.join(case);
+        std::fs::create_dir_all(&d).unwrap();
+        let text = format!(
+            "[interface]\nname = \"box\"\nmajor = 1\nminor = 0\nuses = [\"link.v2\"]\n\n\
+             [resources.image]\nkind = \"stream\"\nexplicit = true\n\
+             type = {{ raw = \"image/jpeg\" }}\n\
+             annotations = {{ \"link.exposure\" = \"{exposure}\" }}\n\n\
+             [resources.reset]\nkind = \"operation\"\n\
+             request = {{ raw = \"text/plain\" }}\nresponse = {{ raw = \"text/plain\" }}\n\
+             annotations = {{ \"link.exposure\" = \"link\" }}\n"
+        );
+        let file = d.join("box.v1.toml");
+        std::fs::write(&file, text).unwrap();
+        file
+    };
+    let (code, stdout, stderr) = lint(&explicit("explicit", "link"));
+    assert_eq!(code, 1, "{stderr}");
+    assert!(
+        stderr.contains(
+            "  error[link.v2 packed_required] box.v1/@stream/image: it is exposed `link`, and \
+             an explicit stream is never packed (core E044): keep it on the host bus, or \
+             declare a stream that is not explicit and pack it\n"
+        ),
+        "{stderr}"
+    );
+    assert_eq!(
+        stderr.matches("packed_required").count(),
+        1,
+        "the operation is not bound: {stderr}"
+    );
+    assert!(
+        stdout.contains("box.v1 sha256:"),
+        "it still loads: {stdout}"
+    );
+    // The line's first way out, with the operation still exposed.
+    let (code, _, stderr) = lint(&explicit("explicit-host", "host"));
+    assert_eq!(code, 0, "{stderr}");
+    assert!(stderr.is_empty(), "{stderr}");
+
+    for (case, uses, ty, exposure) in [
+        ("host", "link.v2", "json:Level", "host"),
+        ("packed", "link.v2", "packed:Level", "link"),
+        // link.v2 §2.17: a contract that does not list `link.v2` is not bound.
+        ("v1", "link.v1", "json:Level", "link"),
+    ] {
+        let (code, stdout, stderr) = lint(&contract(case, uses, ty, exposure));
+        assert_eq!(code, 0, "{case}: {stderr}");
+        assert!(stderr.is_empty(), "{case}: {stderr}");
+        assert!(stdout.contains("box.v1 sha256:"), "{case}: {stdout}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

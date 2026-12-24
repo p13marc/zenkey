@@ -69,6 +69,7 @@
 //! ```text
 //! crossing_v2(token, shape, …)      ─▶ link.v2's reading of one resource
 //! contract_findings(contract)       ─▶ packed_required, per exposed resource
+//! lint_contract(contract)           ─▶ the same, as a linter's errors
 //! ```
 //!
 //! ```text
@@ -1095,9 +1096,21 @@ pub fn packed_required(uses_v2: bool, token: KindToken, exposure: &Exposure, pac
 /// face. None for any other contract.
 #[must_use]
 pub fn contract_findings(c: &Contract) -> Vec<Finding> {
+    let iface = c.iface.to_string();
+    let mut out: Vec<Finding> = unpacked_exposed(c)
+        .iter()
+        .map(|r| Finding::new(Code::PackedRequired, None, res_name(&iface, r)))
+        .collect();
+    sort_findings(&mut out);
+    out
+}
+
+/// The resources of `c` that break link.v2's packed requirement
+/// ([`packed_required`]), in the contract's order: what
+/// [`contract_findings`] and [`lint_contract`] both report.
+fn unpacked_exposed(c: &Contract) -> Vec<Res> {
     let v2 = uses_v2(c);
-    let mut out: Vec<Finding> = c
-        .resources
+    c.resources
         .iter()
         .map(|r| Res::of(c, r))
         .filter(|r| {
@@ -1108,15 +1121,42 @@ pub fn contract_findings(c: &Contract) -> Vec<Finding> {
                 r.packed,
             )
         })
-        .map(|r| {
-            Finding::new(
-                Code::PackedRequired,
-                None,
-                res_name(&c.iface.to_string(), &r),
-            )
+        .collect()
+}
+
+/// What a linter reports of a contract that lists `link.v2` (v2 §2.17):
+/// `packed_required` at each resource [`contract_findings`] names, in its
+/// order, each an error in the shape the profiles' contract lints share
+/// ([`crate::words::Lint`]), which `zk2 contract lint` and a build print.
+/// Its `at` is the resource's name (§0), as the text says, where the other
+/// profiles' is [`crate::words::Lint::place`]. The words say what the
+/// author can do: pack the type, or keep the resource on the host bus; an
+/// explicit stream is never packed (§2.17's "No `@stream`", core E044), so
+/// its words do not say to pack it. None for any other contract.
+#[must_use]
+pub fn lint_contract(c: &Contract) -> Vec<crate::words::Lint> {
+    let iface = c.iface.to_string();
+    let mut out: Vec<crate::words::Lint> = unpacked_exposed(c)
+        .iter()
+        .map(|r| crate::words::Lint {
+            profile: PROFILE_V2,
+            at: res_name(&iface, r),
+            key: None,
+            token: Code::PackedRequired.as_str(),
+            says: if r.token == KindToken::ExplicitStream {
+                "it is exposed `link`, and an explicit stream is never packed \
+                 (core E044): keep it on the host bus, or declare a stream \
+                 that is not explicit and pack it"
+            } else {
+                "it is exposed `link`, and its type is not packed (core §7.6): \
+                 pack it, or keep it on the host bus"
+            },
         })
         .collect();
-    sort_findings(&mut out);
+    // In `contract_findings`' order, whatever `sort_findings` comes to
+    // sort by: each of these is one of its findings, by its `at`.
+    let order: Vec<String> = contract_findings(c).into_iter().map(|f| f.at).collect();
+    out.sort_by_key(|l| order.iter().position(|at| *at == l.at));
     out
 }
 
@@ -7391,5 +7431,67 @@ mod tests {
                 parsed.findings
             );
         }
+    }
+
+    /// v2 §2.17, as a linter words it (#979): [`lint_contract`] names what
+    /// [`contract_findings`] names, in its order, each `packed_required`.
+    /// A stream that can be packed is told to pack it; an explicit stream
+    /// cannot (core E044), and is not. An operation is not bound, nor a
+    /// resource on the host bus, nor a contract that lists `link.v1`.
+    #[test]
+    fn a_linter_words_the_packed_requirement_by_what_the_author_can_do() {
+        let load = |uses: &str| {
+            let text = format!(
+                "[interface]\nname = \"box\"\nmajor = 1\nminor = 0\nuses = [\"{uses}\"]\n\n\
+                 [resources.level]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n\
+                 annotations = {{ \"link.exposure\" = \"link\" }}\n\n\
+                 [resources.image]\nkind = \"stream\"\nexplicit = true\n\
+                 type = {{ raw = \"image/jpeg\" }}\n\
+                 annotations = {{ \"link.exposure\" = \"link\" }}\n\n\
+                 [resources.reset]\nkind = \"operation\"\n\
+                 request = {{ raw = \"text/plain\" }}\nresponse = {{ raw = \"text/plain\" }}\n\
+                 annotations = {{ \"link.exposure\" = \"link\" }}\n\n\
+                 [resources.home]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n"
+            );
+            let l = crate::contract::load_str(&text, std::path::Path::new("."), None);
+            l.contract.unwrap_or_else(|| panic!("{uses}: {}", l.report))
+        };
+        let c = load(PROFILE_V2);
+        let lints = lint_contract(&c);
+        let found = contract_findings(&c);
+        assert_eq!(
+            lints.iter().map(|l| l.at.as_str()).collect::<Vec<_>>(),
+            ["box.v1/@stream/image", "box.v1/stream/level"]
+        );
+        assert_eq!(
+            found.iter().map(|f| f.at.as_str()).collect::<Vec<_>>(),
+            lints.iter().map(|l| l.at.as_str()).collect::<Vec<_>>()
+        );
+        assert!(
+            found
+                .iter()
+                .all(|f| f.code == Code::PackedRequired && f.is_error() && f.face.is_none()),
+            "{found:?}"
+        );
+        assert!(
+            lints
+                .iter()
+                .all(|l| l.profile == "link.v2" && l.token == "packed_required" && l.key.is_none()),
+            "{lints:?}"
+        );
+        assert_eq!(
+            lints[0].to_string(),
+            "error[link.v2 packed_required] box.v1/@stream/image: it is exposed `link`, and \
+             an explicit stream is never packed (core E044): keep it on the host bus, or \
+             declare a stream that is not explicit and pack it"
+        );
+        assert_eq!(
+            lints[1].to_string(),
+            "error[link.v2 packed_required] box.v1/stream/level: it is exposed `link`, and \
+             its type is not packed (core §7.6): pack it, or keep it on the host bus"
+        );
+        let v1 = load("link.v1");
+        assert_eq!(lint_contract(&v1), []);
+        assert_eq!(contract_findings(&v1), []);
     }
 }

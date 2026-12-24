@@ -93,6 +93,14 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   table is an annotation the runtime reads. `tests/alarms_v2.rs`
   generates §4's example contract and fails on `rule_name`,
   `placeholder`, `labels_width`, `host_label`, `value` and `disagrees`.
+- **link.v2** (#979): `table_lints` runs `link::lint_contract` too: in a
+  contract that lists `link.v2`, a resource exposed `link` whose type is
+  not packed is a lint error (`packed_required`, v2.md §2.17) naming the
+  resource, and nothing is generated. `tests/link_v2.rs` generates the
+  profile's `probe.v1`, fails on a JSON stream, state and event and on an
+  explicit stream (never on an operation), and builds them on the host
+  bus, packed, or under `link.v1`. The adopter fixture's `modem.v4` lists
+  `link.v2` and packs every resource it exposes.
 - **desired.v2** (#986 J2): `generate` runs
   `desired::v2::lint_contract` on every contract, a finding a lint error
   (an invalid declaration of a desired resource, `horizon_v1` among its
