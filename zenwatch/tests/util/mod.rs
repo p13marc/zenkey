@@ -17,7 +17,8 @@
 // Each suite includes the whole module and uses the part it needs.
 #![allow(dead_code)]
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// The engine, run against a test bus (#614, FL2).
@@ -105,6 +106,69 @@ pub fn admin_config() -> std::path::PathBuf {
     ));
     std::fs::write(&path, r#"{ adminspace: { enabled: true } }"#).expect("write admin config");
     path
+}
+
+/// A TCP relay to `upstream` that a test cuts and heals, as the fleet's
+/// `watch_reopen.rs` has one. A test cuts every session that dials it at
+/// once, where a router closes its transports one by one, and orders who
+/// is back first after a restart, where each session reconnects on a
+/// timer of its own (#1028).
+pub struct Relay {
+    pub endpoint: String,
+    cut: Arc<AtomicBool>,
+    conns: Arc<Mutex<Vec<tokio::task::AbortHandle>>>,
+}
+
+impl Relay {
+    pub async fn to(upstream: &str) -> Relay {
+        let target = upstream.trim_start_matches("tcp/").to_owned();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a relay's listener");
+        let endpoint = format!("tcp/{}", listener.local_addr().expect("its address"));
+        let cut = Arc::new(AtomicBool::new(false));
+        let conns: Arc<Mutex<Vec<tokio::task::AbortHandle>>> = Arc::default();
+        let (c, cs) = (Arc::clone(&cut), Arc::clone(&conns));
+        tokio::spawn(async move {
+            while let Ok((mut down, _)) = listener.accept().await {
+                if c.load(Ordering::SeqCst) {
+                    continue;
+                }
+                let Ok(mut up) = tokio::net::TcpStream::connect(&target).await else {
+                    continue;
+                };
+                // The flag is read again under the list's lock, which
+                // `cut` takes once the flag is set: a cut made during the
+                // connect finds this connection's handle, or is found here.
+                let mut conns = cs.lock().expect("not poisoned");
+                if !c.load(Ordering::SeqCst) {
+                    let h = tokio::spawn(async move {
+                        let _ = tokio::io::copy_bidirectional(&mut down, &mut up).await;
+                    });
+                    conns.push(h.abort_handle());
+                }
+            }
+        });
+        Relay {
+            endpoint,
+            cut,
+            conns,
+        }
+    }
+
+    /// Closes every connection it carries, one still being set up
+    /// included, and refuses new ones.
+    pub fn cut(&self) {
+        self.cut.store(true, Ordering::SeqCst);
+        for c in self.conns.lock().expect("not poisoned").drain(..) {
+            c.abort();
+        }
+    }
+
+    /// Carries connections again.
+    pub fn heal(&self) {
+        self.cut.store(false, Ordering::SeqCst);
+    }
 }
 
 /// The zk2 suites' shape (#614, FL2), as the fleet's own

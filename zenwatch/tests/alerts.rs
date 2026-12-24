@@ -9,14 +9,16 @@
 //! re-raise fires again; an alarm already firing when the daemon starts is
 //! told, and its resolve delivered. New with alarms.v1: an owner that goes
 //! away leaves its alarm unobservable, last-known — never resolved, never
-//! ok; a restart with a state file is no news; a lost reading (a router's
-//! restart) is said once by the observer; `alert-firing` runs as zenctl's
-//! watchdog runs it; and the daemon publishes the alarm and its `alarms`
-//! check.
+//! ok; a restart with a state file is no news; a lost reading (the
+//! daemon's links cut and its router restarted, behind a relay that keeps
+//! it away until the owner is back) is said once by the observer;
+//! `alert-firing` runs as zenctl's watchdog runs it; and the daemon
+//! publishes the alarm and its `alarms` check.
 
 mod util;
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use util::engine::{self, Capture, Options};
@@ -462,13 +464,88 @@ async fn alert_firing_runs_as_the_watchdog_runs_it() {
     running.stop().await;
 }
 
-/// A lost reading (core §2.7, 0.27): the router restarts, so the daemon's
-/// transports close — a stall, a loss at the instant its reader sees it.
-/// The rule's observer says it once, `unobservable`; A keeps its last word
-/// through it (never resolved, never a second firing), and the GET after
-/// the clients reconnect heals the loss: `observable_again`.
+/// Until the daemon at `address` says its alarms' reader reads whole: its
+/// `health.v1` `alarms` check, read through `tool` (#1028). A first look
+/// whose GET ran to its timeout leaves it unobservable until a tick's read
+/// heals it, and `engine::start` returns either way.
+async fn reads_whole(tool: &zenoh::Session, address: &str) {
+    zk2::eventually("the daemon says its alarms' reader reads whole", || async {
+        let report = zenkey_fleet::run_health(
+            tool,
+            NS,
+            zenkey_fleet::HealthTarget::One(address.parse().expect("an address")),
+            zenkey_fleet::HealthSpec {
+                contracts: Default::default(),
+                timeout: zk2::T,
+                window: None,
+                grace: Duration::from_millis(100),
+                clocks_synced: true,
+                face: None,
+                catalogs: Default::default(),
+            },
+            |_| {},
+        )
+        .await;
+        report
+            .services
+            .first()
+            .and_then(|row| row.checks.iter().find(|c| c.check == "alarms"))
+            .is_some_and(|c| {
+                c.level == zenkey_fleet::report::LevelRead::Token("ok")
+                    && c.detail.contains("a complete read")
+            })
+    })
+    .await;
+}
+
+/// Whether A reads firing through `session`, as a reader of [`OWNER`]'s
+/// alarms reads it: its presence, then its GET.
+async fn a_reads_firing(session: &zenoh::Session) -> bool {
+    let mut spec = zenkey_fleet::AlarmSpec::new(zk2::T);
+    spec.clocks_synced = true;
+    spec.archives = false;
+    let scope = zenkey_fleet::AlarmScope::of(&OWNER.parse().expect("an address"));
+    zenkey_fleet::run_alarms(session, None, NS, scope, spec, Severity::Info, || {})
+        .await
+        .alarms
+        .iter()
+        .any(|r| {
+            r.alarm.as_ref().is_some_and(|a| a.alert_key == A_KEY)
+                && r.firing.answer == AlarmAnswerToken::Yes
+        })
+}
+
+/// A lost reading (core §2.7, 0.27): the daemon's links are cut and the
+/// router restarts, so its transports close — a stall, a loss at the
+/// instant its reader sees it. The rule's observer says it once,
+/// `unobservable`; A keeps its last word through it (never resolved, never
+/// a second firing), and the GET after the daemon is back heals the loss:
+/// `observable_again`.
+///
+/// Three steps wait on a condition that a bare router restart leaves to
+/// timers (#1028):
+/// - The loss is news only to a reader that read whole, so the daemon says
+///   it does, by its `alarms` check, before its links go.
+/// - The daemon reads again at every tick, and a read made whole as the
+///   router closes its transports one by one, folded after the loss, heals
+///   it on the spot: the observer says unobservable, ok and unobservable
+///   again within one tick, which the discipline folds into one group
+///   notice. So the daemon's sessions dial a relay, and it is cut, every
+///   link at once, while a read of the daemon's is held: a queryable under
+///   the rule's selector keeps the GET it is asked, the daemon makes one
+///   read at a time, and nothing passes the relay once cut.
+/// - Each session comes back on a timer of its own, and a daemon back
+///   before the owner reads it absent by a complete read: A unobservable,
+///   then firing again. The relay is healed once A reads firing through
+///   the new router.
+///
+/// The daemon's read timeout is `SETTLE`, so the read held ends at the cut
+/// and never on its own. A is counted once the daemon has stopped, which
+/// delivers what it made, and among the members of every group notice.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_lost_reading_is_said_once_by_the_observer_and_the_get_after_it_heals_it() {
+    use util::engine::TestPublish;
+    const ADDRESS: &str = "ops-1/zenwatch";
     let (router, ep) = zk2::router().await;
     let owners = zk2::client_ns(&ep, Some(NS)).await;
     let tool = zk2::client_ns(&ep, Some(NS)).await;
@@ -478,35 +555,65 @@ async fn a_lost_reading_is_said_once_by_the_observer_and_the_get_after_it_heals_
         .raise(alarm_a(Severity::Warning, "link to r2 down on eth0"))
         .await
         .expect("A raised");
+    let relay = util::Relay::to(&ep).await;
     let ops = Capture::default();
     let running = engine::start(
-        zk2::daemon_bus(&ep, NS).await,
+        zk2::daemon_bus(&relay.endpoint, NS).await,
         vec![alerts_rule("fleet-alerts", &["ops"])],
         ops.clone(),
         Options {
             clocks_synced: true,
+            publish: Some(TestPublish::at(ADDRESS)),
+            timeout: util::SETTLE,
             ..Options::default()
         },
     )
     .await;
     about_a(&ops, "fleet-alerts", 1).await;
+    reads_whole(&tool, ADDRESS).await;
 
-    // The router goes, and comes back on its endpoint.
-    router.close().await.expect("the router closes");
-    let observer = "fleet-alerts:observer";
-    let lost = engine::until(&ops, "the observer says the loss", |s| {
-        s.iter().any(|o| {
-            o.notification.id == observer && o.notification.state == CondState::Unobservable
-        })
+    // A read of the daemon's is held: its GET reached a queryable that
+    // answers nothing and keeps the query.
+    let holder = zk2::client_ns(&ep, Some(NS)).await;
+    let held: Arc<Mutex<Vec<zenoh::query::Query>>> = Arc::default();
+    let h = Arc::clone(&held);
+    let holding = holder
+        .declare_queryable("zk2/lab/held/alarms.v1/state/alarms/0000000000000000")
+        .callback(move |q| h.lock().unwrap().push(q))
+        .await
+        .expect("a queryable");
+    zk2::eventually("a read of the daemon's is held", || async {
+        !held.lock().unwrap().is_empty()
     })
     .await;
+
+    // The daemon's links go, all at once, then the router, and the query
+    // held with it: nothing answers that read.
+    relay.cut();
+    router.close().await.expect("the router closes");
+    drop(holding);
+    held.lock().unwrap().clear();
+    let observer = "fleet-alerts:observer";
+    let says_lost = |o: &Outgoing| {
+        o.notification.id == observer && o.notification.state == CondState::Unobservable
+    };
+    let lost = engine::until(&ops, "the observer says the loss", |s| {
+        s.iter().any(says_lost)
+    })
+    .await;
+    // The observer's first word is the loss, the healing of a first look
+    // that was not whole aside.
     let n = lost
         .iter()
         .map(|o| &o.notification)
-        .find(|n| n.id == observer)
+        .filter(|n| n.id == observer)
+        .find(|n| n.kind != NoticeKind::ObservableAgain)
         .expect("the observer");
     assert_eq!(n.kind, NoticeKind::Unobservable);
     assert!(n.evidence.contains("§2.14 step 4"), "{}", n.evidence);
+
+    // The router comes back on its endpoint, the owner to it, then the
+    // daemon.
     let mut c = zenoh::Config::default();
     c.insert_json5("scouting/multicast/enabled", "false")
         .expect("config");
@@ -516,20 +623,37 @@ async fn a_lost_reading_is_said_once_by_the_observer_and_the_get_after_it_heals_
     c.insert_json5("listen/endpoints", &format!("[\"{ep}\"]"))
         .expect("config");
     let _router = zenoh::open(c).await.expect("the router again");
+    zk2::eventually("A reads firing through the new router", || {
+        a_reads_firing(&tool)
+    })
+    .await;
+    relay.heal();
     engine::until(&ops, "the observer sees again", |s| {
-        s.iter().any(|o| {
+        s.iter().skip_while(|o| !says_lost(o)).any(|o| {
             o.notification.id == observer && o.notification.kind == NoticeKind::ObservableAgain
         })
     })
     .await;
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let all = of_a(&ops.lock().unwrap(), "fleet-alerts");
+    // The daemon says so itself at a tick after that GET, and a stopped
+    // daemon has delivered every notice it made.
+    reads_whole(&tool, ADDRESS).await;
+    running.stop().await;
+    let got = ops.lock().unwrap().clone();
+    let all = of_a(&got, "fleet-alerts");
     assert_eq!(
         all.len(),
         1,
         "A kept its word through the loss, and the healing GET found it firing: {all:?}"
     );
-    running.stop().await;
+    // Two notices of one identity flushed together go out as one group
+    // notice, under the group's id: none holds A.
+    let a = format!("fleet-alerts:{}", a_ref());
+    let folded: Vec<&Notification> = got
+        .iter()
+        .map(|o| &o.notification)
+        .filter(|n| n.group.as_ref().is_some_and(|g| g.contains(&a)))
+        .collect();
+    assert!(folded.is_empty(), "A said nothing more: {folded:?}");
 }
 
 /// A daemon with an `alerts` rule is the zk2 service it always is: its
