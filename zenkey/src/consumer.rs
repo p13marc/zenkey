@@ -4611,26 +4611,71 @@ mod tests {
     /// `heartbeat::Layout::of`, and none of the model's two horizon
     /// helpers, which compute a layout each where [`Followed`] reads the
     /// one in hand.
+    ///
+    /// What it reads past: line comments are dropped and white space is
+    /// taken out, so a call wrapped over two lines counts, and `Layout::of(`
+    /// is looked for bare, so one through an import counts. A call in a
+    /// block comment would count too, and the module has none. The tests'
+    /// opening line is the one mark it needs: where that mark is not found
+    /// once, the test says so and reads nothing.
     #[test]
     fn the_consumer_computes_a_layout_in_one_place() {
-        fn calls<'a>(code: &'a str, of: &str) -> Vec<(usize, &'a str)> {
-            code.lines()
-                .enumerate()
-                .filter(|(_, l)| !l.trim_start().starts_with("//") && l.contains(of))
-                .map(|(n, l)| (n + 1, l.trim()))
-                .collect()
-        }
-        let (code, _tests) = include_str!("consumer.rs")
-            .split_once("\n#[cfg(test)]\nmod tests {")
-            .expect("the module's tests come last");
-        let layouts = calls(code, "heartbeat::Layout::of(");
-        assert_eq!(layouts.len(), 1, "{layouts:?}");
+        const TESTS: &str = "\n#[cfg(test)]\nmod tests {";
+        let text = include_str!("consumer.rs");
+        assert_eq!(
+            text.matches(TESTS).count(),
+            1,
+            "the line that opens this module's tests is how the code before \
+             them is told apart: it must be there once, as `{TESTS}`"
+        );
+        let (code, _tests) = text.split_once(TESTS).expect("counted above");
+        let code: String = code
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .flat_map(|l| l.chars().filter(|c| !c.is_whitespace()))
+            .collect();
+        assert_eq!(
+            code.matches("Layout::of(").count(),
+            1,
+            "`Consumer::layout` is the one place a layout is computed"
+        );
         for helper in [
             "redeclare_heartbeat_horizon(",
             "redeclare_owner_heartbeat_horizon(",
         ] {
-            let found = calls(code, helper);
-            assert!(found.is_empty(), "{helper} is called: {found:?}");
+            assert!(
+                !code.contains(helper),
+                "{helper} is called: it computes a layout the counter does not see"
+            );
         }
+    }
+
+    /// #1317: [`is_collection`] is the model's rule on every standard
+    /// contract this crate embeds, beside the test contract above. It
+    /// restates [`zenkey_model::heartbeat::Layout::of`]'s membership so that
+    /// a subscription to anything else computes no layout, and a rule that
+    /// moved in the model alone would leave a collection unfollowed.
+    #[test]
+    fn a_collection_is_the_models_on_every_standard_contract() {
+        use zenkey_model::heartbeat::Layout;
+        let (mut collections, mut others) = (0, 0);
+        for i in crate::standard::implementations() {
+            let c = i.shared_contract();
+            let layout = Layout::of(&c);
+            for r in &c.resources {
+                let name = format!("{}/{}", r.token, r.template);
+                let listed = layout.index_of(&name).is_some();
+                assert_eq!(is_collection(r), listed, "{name} of {}", c.iface);
+                if listed {
+                    collections += 1;
+                } else {
+                    others += 1;
+                }
+            }
+        }
+        assert!(
+            collections > 0 && others > 0,
+            "the standard contracts hold both: {collections} collections, {others} others"
+        );
     }
 }
