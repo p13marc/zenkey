@@ -1003,7 +1003,11 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   finds. A peer that answered a read says nothing of the reader having
   judged the answer: a `desired.v2` target counts a read when its GET is
   sent and expects a section once its task judged the reply, so
-  `owner_example.rs` asks `desired watch` until it does.
+  `owner_example.rs` asks `desired watch` until it does. Two counts taken
+  along one path agree only once its source rests: an arbiter counts a
+  sample as it decides it and its application is told later, from a task
+  of its own, so `profile_arbitration.rs`' §9 holds its commander and
+  compares them until they agree.
   `common::lossy_link_to` + `Link::lose_up(text)` / `lose_next_up()` drop
   the next batch the dialler sends holding `text`, or the next but a
   keep-alive (stream-link framing), for `constrained.rs`'s §9; §8 is a 1.5 s raw queryable against
