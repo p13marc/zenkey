@@ -740,3 +740,15 @@ Claude Code loads this file when working in `zenctl/`; the root `CLAUDE.md` is t
   1; clap's group `compared` has `--check` take `--against` or `--into`. The
   table and the `idle` rows carry each `link.v2` face's idle day
   (`FacePlan::idle`). `tests/acl_into.rs` runs the binary on files.
+- **A spawned `zenctl` and `COLUMNS`** (#1308): `render::term_width()` reads
+  an exported `COLUMNS` before it looks at the terminal, and a table's rows
+  are squeezed to it. A test that spawns the binary and reads a table keeps
+  the shell's value out: `tests/cli.rs`'s `cases_in` pins it empty
+  (`TestCases` removes no variable, and empty does not parse as a width),
+  and `live_zk2.rs`'s `run_watched` removes it. Each has a test that runs
+  its binary again with `COLUMNS=60` exported, on a table it first shows 60
+  cells cut (`the_corpus_holds_where_columns_is_exported`,
+  `a_table_is_whole_where_columns_is_exported`). `tests/live/harness.rs` and
+  `tests/acl_into.rs` pass it on: no run of theirs asks for a table, and
+  `auto` on a pipe is NDJSON. A run added there with `--format table`
+  removes it first.
