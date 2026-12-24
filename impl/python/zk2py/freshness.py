@@ -22,7 +22,9 @@ The runtime half, holding a session:
 - :class:`ClockTrust` is a GET reader's trust in a stamping clock (§2.6):
   the deployment's word, or a measurement of a live put;
 - :class:`Subscriber` ages the members it receives on its monotonic clock
-  (§2.5), and feeds a :class:`ClockTrust` from each put it receives;
+  (§2.5), and feeds a :class:`ClockTrust` from each put it receives. Since
+  text 0.10 (#1305) an age counts the time its host was suspended, read
+  from the host's boot clock (:class:`Suspends`), and a suspend is a loss;
 - :func:`get_observation` reads a member as core S4 says, for §2.6.
 """
 
@@ -598,6 +600,72 @@ class ClockTrust:
         return stamp_id is not None and self.measured(stamp_id)
 
 
+def boot_ns() -> int | None:
+    """§2.5 "A suspend" (text 0.10, #1305): the host's clock "that a suspend
+    does not stop", in ns, "where the host has one": ``CLOCK_BOOTTIME``, which
+    Python has on Linux and Android. None on any other host, whose subscriber
+    cannot tell a suspend: "It ages on the monotonic clock it has. This
+    profile asks nothing more of it."."""
+    clock = getattr(time, "CLOCK_BOOTTIME", None)
+    if clock is None:
+        return None
+    try:
+        return time.clock_gettime_ns(clock)
+    except OSError:
+        return None
+
+
+class Suspends:
+    """§2.5 "A suspend" (text 0.10, #1305): how long its host has been
+    suspended, as a subscriber reads it. ``time.monotonic_ns`` stops while a
+    Linux host is suspended and :func:`boot_ns` does not, so the boot clock
+    less the monotonic one is the time suspended since the host booted.
+
+    The two clocks are read one after the other, and "It MUST NOT count more
+    than that time": "A reader that was only slow to run did not sleep". So
+    the reading kept with an arrival is made **after** its instant
+    (:meth:`arrival`: at least the time suspended then), and the one a
+    judgement uses **before** its own (:meth:`now`: at most the time
+    suspended now). :func:`slept_ns` between the two is then never more than
+    the host slept, and 0 where it did not.
+
+    ``simulated_ns`` is a check's hook, since no check suspends its host:
+    how long it has this subscriber read its host as suspended so far. On a
+    host with no boot clock it is all a subscriber sees."""
+
+    def __init__(self) -> None:
+        self.simulated_ns = 0
+
+    def arrival(self) -> tuple[int, int]:
+        """Now on the monotonic clock, and the time suspended read after it."""
+        at = time.monotonic_ns()
+        return at, self.after(at)
+
+    def after(self, at: int) -> int:
+        """The time suspended at ``at``, an instant of the monotonic clock
+        read before this call: read now, so at least what it was then."""
+        boot = boot_ns()
+        return self.simulated_ns + (0 if boot is None else max(0, boot - at))
+
+    def now(self) -> tuple[int, int]:
+        """Now on the monotonic clock, and the time suspended read before
+        it."""
+        boot = boot_ns()
+        now = time.monotonic_ns()
+        return now, self.simulated_ns + (0 if boot is None else max(0, boot - now))
+
+    def simulate(self, slept: int) -> None:
+        """The hook: the host slept ``slept`` ns more."""
+        self.simulated_ns += slept
+
+
+def slept_ns(suspended_now: int, suspended_then: int | None) -> int:
+    """How long the host slept from an arrival to a judgement, from
+    :meth:`Suspends.now`'s reading and the arrival's. 0 for an instant no
+    reading was kept for, such as a record a check wrote by hand."""
+    return 0 if suspended_then is None else max(0, suspended_now - suspended_then)
+
+
 def stamp_ns_of(ts: Any) -> int:
     """A zenoh Timestamp's time, in ns since the UNIX epoch (core §4.1's
     NTP64)."""
@@ -631,6 +699,10 @@ class Received:
     #: its member
     evidence: str = "no_word"
     confirms: bool = True
+    #: §2.5 "A suspend" (0.10): how long its host had been suspended, read
+    #: after its arrival (:meth:`Suspends.arrival`); None for a record no
+    #: reading was made for, which counts no suspend
+    suspended_ns: int | None = None
 
 
 class Subscriber:
@@ -662,7 +734,16 @@ class Subscriber:
     that is late is kept with its value and confirms nothing, and so is one
     with no time of a member whose heartbeat it follows (``freshness.v2``
     §2.5). A heartbeat late for a collection confirms nothing of it. With no
-    ``across`` no delivery's time is read, as before."""
+    ``across`` no delivery's time is read, as before.
+
+    **A suspend of its host** (§2.5 "A suspend", text 0.10; #1305): each
+    arrival keeps how long the host had been suspended (``suspends``), so
+    :meth:`observation` counts "the time suspended in each age and in
+    'listened'". A member the host slept on since its last confirmation is
+    a loss, the observation incomplete, "from that member's last
+    confirmation before the suspend to its next one"; one with no
+    confirmation "is lost once the host has slept since the
+    declaration"."""
 
     def __init__(self, session: Any, selectors: str | list[str], trust: ClockTrust | None = None,
                  max_keys: int | None = None, across: FaceWord | None = None):
@@ -677,11 +758,15 @@ class Subscriber:
         self.max_keys = seed.MAX_KEYS if max_keys is None else max_keys
         #: how many times the bound forgot a key (observer §4.1)
         self.forgotten = 0
-        #: the monotonic instant the bound last forgot a key, or None
+        #: the monotonic instant the bound last forgot a key, or None, and
+        #: how long the host had been suspended then
         self.forgot_ns: int | None = None
+        self.forgot_suspended_ns: int | None = None
         self.discarded: list[str] = []
         self.complete = True
-        self.declared_ns = time.monotonic_ns()
+        #: §2.5 "A suspend" (0.10): the host's suspends as it reads them
+        self.suspends = Suspends()
+        self.declared_ns, self.declared_suspended_ns = self.suspends.arrival()
         self.session = session
         self.subs = [session.declare_subscriber(s, zenoh.handlers.Callback(self._received))
                      for s in ([selectors] if isinstance(selectors, str) else selectors)]
@@ -757,7 +842,7 @@ class Subscriber:
                 key, zenoh.handlers.Callback(lambda smp, cls=cls: self._owner_beat(address, cls, smp))))
 
     def _owner_beat(self, address: str, cls: str, sample: Any) -> None:
-        arrival, utc = time.monotonic_ns(), time.time_ns()
+        (arrival, suspended), utc = self.suspends.arrival(), time.time_ns()
         from . import owner_heartbeat as oh
 
         payload = sample.payload.to_bytes()
@@ -788,7 +873,8 @@ class Subscriber:
                         if last is None:
                             continue
                         self._record(key, Received("put", arrival, utc, last.payload, last.encoding, None, None,
-                                                   None, last.inband, last.refusal, confirmation=True))
+                                                   None, last.inband, last.refusal, confirmation=True,
+                                                   suspended_ns=suspended))
             if "read" in answer and cls == "host":
                 # "whatever became of its groups": a read host owner heartbeat
                 # counts for the clock question of each interface followed,
@@ -820,7 +906,7 @@ class Subscriber:
         return None if len(chunks) < 4 else self.views.get(("/".join(chunks[1:3]), chunks[3]))
 
     def _beat(self, k: tuple[str, str], sample: Any) -> None:
-        arrival, utc = time.monotonic_ns(), time.time_ns()
+        (arrival, suspended), utc = self.suspends.arrival(), time.time_ns()
         from . import heartbeat as _hb
 
         try:
@@ -852,7 +938,8 @@ class Subscriber:
                     if last is None:
                         continue
                     self._record(key, Received("put", arrival, utc, last.payload, last.encoding, None, None, None,
-                                               last.inband, last.refusal, confirmation=True))
+                                               last.inband, last.refusal, confirmation=True,
+                                               suspended_ns=suspended))
 
     def read_view(self, address: str, iface: str, asked_ns: int, arrived_ns: int,
                   replies: dict[str, Any]) -> None:
@@ -887,7 +974,7 @@ class Subscriber:
     def _received(self, sample: Any) -> None:
         import zenoh
 
-        arrival, utc = time.monotonic_ns(), time.time_ns()
+        (arrival, suspended), utc = self.suspends.arrival(), time.time_ns()
         key = str(sample.key_expr)
         if "*" in key:
             with self.lock:
@@ -902,7 +989,7 @@ class Subscriber:
         record = b"" if kind == "delete" or read.refused else (
             read.record if read.record is not None else sample.payload.to_bytes())
         rec = Received(kind, arrival, utc, record, str(sample.encoding), stamp_ns, sid, text,
-                       read.stamp, read.refusal)
+                       read.stamp, read.refusal, suspended_ns=suspended)
         with self.lock:
             view = self._view_of(key)
             collection = None if view is None else view.collection_of(key)
@@ -926,7 +1013,7 @@ class Subscriber:
         while len(self.deliveries) > self.max_keys:
             self.deliveries.popitem(last=False)
             self.forgotten += 1
-            self.forgot_ns = rec.arrival_ns
+            self.forgot_ns, self.forgot_suspended_ns = rec.arrival_ns, rec.suspended_ns
 
     def keys(self) -> list[str]:
         with self.lock:
@@ -950,22 +1037,40 @@ class Subscriber:
             return list(self.deliveries.get(key, []))
 
     def observation(self, key: str, now_ns: int | None = None) -> Subscription:
-        """§2.5 at ``now_ns`` (its monotonic clock; now by default)."""
-        now = time.monotonic_ns() if now_ns is None else now_ns
+        """§2.5 at ``now_ns`` (its monotonic clock; now by default), with the
+        suspends of its host seen so far ("A suspend", 0.10)."""
+        present, suspended = self.suspends.now()
+        now = present if now_ns is None else now_ns
         with self.lock:
             got = list(self.deliveries.get(key, []))
-            forgot = self.forgot_ns
-        last = last_delivery(((r.kind, r.arrival_ns, r.confirms, r.evidence == "no_time") for r in got), now)
+            forgot, forgot_suspended = self.forgot_ns, self.forgot_suspended_ns
+        # "count the time suspended in each age": an arrival the host slept
+        # after is that much older. The same heard with none counted tells
+        # whether the host slept since the member's last confirmation.
+        heard = [(r.kind, r.arrival_ns, r.confirms, r.evidence == "no_time", slept_ns(suspended, r.suspended_ns))
+                 for r in got]
+        last = last_delivery(((kind, at - slept, ok, untimed) for kind, at, ok, untimed, slept in heard), now)
+        awake = last_delivery(((kind, at, ok, untimed) for kind, at, ok, untimed, _ in heard), now)
         # A key it holds nothing of may be one the bound forgot: it has
         # listened for it, knowing nothing, only since the last forgetting.
-        since = self.declared_ns if got or forgot is None else max(self.declared_ns, forgot)
+        since, since_suspended = (self.declared_ns, self.declared_suspended_ns) \
+            if got or forgot is None or forgot <= self.declared_ns else (forgot, forgot_suspended)
+        slept = slept_ns(suspended, since_suspended)
+        # "It is a loss": "each member's, from that member's last
+        # confirmation before the suspend to its next one". "A member the
+        # subscriber has no confirmation of is lost once the host has slept
+        # since the declaration."
+        if last is not None and awake is not None and last.kind in ("put", "delete"):
+            lost = last.age_ns != awake.age_ns
+        else:
+            lost = slept > 0
         # freshness.v2 §2.5 (round 97): "A subscriber MUST then read every
         # member of the interface's collections as v1 §2.5 rule 3 reads a
         # lost delivery, until a heartbeat arrives in sequence."
         with self.lock:
             view = self._view_of(key)
             gap = view is not None and view.collection_of(key) is not None and view.gap
-        return Subscription(now - since, self.complete and not gap, last)
+        return Subscription(now - since + slept, self.complete and not gap and not lost, last)
 
     def close(self) -> None:
         for s in self.subs:

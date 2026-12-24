@@ -801,7 +801,15 @@ class Subscriber:
     ``clocks_agree = true`` (:class:`zk2py.freshness.FaceWord`): each put's
     and each heartbeat's own time is then read against its clock. A late
     one confirms nothing, and neither does a put with no time, whose
-    member waits for a heartbeat."""
+    member waits for a heartbeat.
+
+    **A suspend of its host** (text 0.20, v1 §2.5 "A suspend"; #1305): "the
+    time suspended counts in the age", a subscriber that can tell "lost
+    each member it held, until that member's next confirmation", and "A
+    heartbeat that vouches for the member after the resume ends its loss,
+    as a put does". It keeps how long the host had been suspended at each
+    arrival (``suspended_at``, by the arrival's instant, one entry an
+    arrival), read as :class:`zk2py.freshness.Suspends` reads it."""
 
     def __init__(self, session: Any, address: str, canonical: dict[str, Any], fingerprint: str,
                  follows: Iterable[str] | None = None, seed: bool = False, reread: bool = True,
@@ -851,7 +859,11 @@ class Subscriber:
         #: removed nothing (§2.5, 0.7)
         self.incomplete_reads: list[tuple[str, int]] = []
         self.closed = False
-        self.declared_ns = time.monotonic_ns()
+        #: v1 §2.5 "A suspend" (0.10): the host's suspends as it reads them,
+        #: and the reading kept at each arrival, by its instant
+        self.suspends = freshness.Suspends()
+        self.suspended_at: dict[int, int] = {}
+        self.declared_ns, self.declared_suspended_ns = self.suspends.arrival()
         prefix = f"zk2/{address}/{self.layout.interface}"
         self.selectors = {c.resource: f"{prefix}/{c.token}/{_selector(c.template)}"
                           for c in self.layout.collections if c.resource in self.follows}
@@ -874,7 +886,7 @@ class Subscriber:
     def _state(self, sample: Any) -> None:
         import zenoh
 
-        at = time.monotonic_ns()
+        at = self._arrival()
         key = str(sample.key_expr)
         if "*" in key:
             return  # core R6
@@ -905,8 +917,21 @@ class Subscriber:
             self.heard[key] = Heard("put" if live else "delete", at if live else (prev.put_at if prev else None),
                                     at if confirms else (prev.last_confirmation if prev else at))
 
-    def _beat(self, sample: Any) -> None:
+    def _arrival(self) -> int:
+        """An arrival's instant on its monotonic clock, how long the host had
+        been suspended kept for it (v1 §2.5 "A suspend")."""
         at = time.monotonic_ns()
+        self.arrived(at)
+        return at
+
+    def arrived(self, at: int) -> None:
+        """Keeps how long the host had been suspended at ``at``, an arrival's
+        instant just read: its own, or an owner heartbeat's, which its
+        provider's reader hears (:class:`Provider`)."""
+        self.suspended_at[at] = max(self.suspends.after(at), self.suspended_at.get(at, 0))
+
+    def _beat(self, sample: Any) -> None:
+        at = self._arrival()
         try:
             # core §7.5 (0.109), "Another form on a heartbeat's key": the
             # parse, then the put's form, "before it reads a tag or a body";
@@ -995,8 +1020,17 @@ class Subscriber:
     def observation(self, key: str, now_ns: int | None = None) -> freshness.Subscription:
         """freshness.v1 §2.5's observation of ``key`` at ``now_ns``: its last
         confirmation the later of its last put and the last heartbeat that
-        confirmed it; incomplete while the last heartbeat followed a gap."""
-        now = time.monotonic_ns() if now_ns is None else now_ns
+        confirmed it; incomplete while the last heartbeat followed a gap,
+        and while the host slept since that confirmation, or since the
+        declaration with none ("A suspend", v1 0.10)."""
+        present, suspended = self.suspends.now()
+        now = present if now_ns is None else now_ns
+
+        def slept(at: int | None) -> int:
+            return freshness.slept_ns(suspended, None if at is None else self.suspended_at.get(at))
+
+        whole = freshness.slept_ns(suspended, self.declared_suspended_ns)
+        listened = now - self.declared_ns + whole
         with self.lock:
             h = self.heard.get(key)
             m = self.view.members.get(key)
@@ -1010,15 +1044,18 @@ class Subscriber:
             last = self.last_conf.get(key)
             shown = self.view.last_of(key)
         if (m is not None and not m.live) or (m is None and h is not None and h.kind == "delete"):
-            return freshness.Subscription(now - self.declared_ns, not gap, freshness.Delivery("delete", 0))
+            return freshness.Subscription(listened, not gap, freshness.Delivery("delete", 0))
         if last is None:
             # a value no delivery confirmed: only late puts showed it, or a
-            # put with no time did, whose wait runs from the first (v1 §2.5)
+            # put with no time did, whose wait runs from the first (v1 §2.5).
+            # "A member the subscriber has no confirmation of is lost once
+            # the host has slept since the declaration."
+            waited = shown["unconfirmed"] if isinstance(shown, dict) and "unconfirmed" in shown else None
             d = freshness.Delivery("late") if shown == "late" else (
-                freshness.Delivery("unconfirmed", now - shown["unconfirmed"])
-                if isinstance(shown, dict) and "unconfirmed" in shown else None)
-            return freshness.Subscription(now - self.declared_ns, not gap, d)
-        return freshness.Subscription(now - self.declared_ns, not gap, freshness.Delivery("put", now - last))
+                freshness.Delivery("unconfirmed", now - waited + slept(waited)) if waited is not None else None)
+            return freshness.Subscription(listened, not gap and whole == 0, d)
+        return freshness.Subscription(listened, not gap and slept(last) == 0,
+                                      freshness.Delivery("put", now - last + slept(last)))
 
     def judge(self, key: str, now_ns: int | None = None) -> freshness.Verdict:
         return freshness.judge_subscription(self.horizon(key), self.observation(key, now_ns))
@@ -1332,6 +1369,10 @@ class Provider:
 
     def _owner_beat(self, cls: str, sample: Any) -> None:
         at = time.monotonic_ns()
+        # v1 §2.5 "A suspend" (0.10): a group's section confirms a
+        # subscriber's members at this instant, so each keeps its reading
+        for sub in list(self.subs.values()):
+            sub.arrived(at)
         if "*" in str(sample.key_expr):
             return  # core R6
         payload = sample.payload.to_bytes()
