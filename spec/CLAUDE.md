@@ -1091,6 +1091,19 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   editorial: §2.5's `time_unknown` and `v2/clock.json`'s note name both
   causes of the unknown time, its header still at core 0.113 and
   `freshness.v2` 0.12.
+- **A subscriber whose host was suspended** (#1305; `freshness.v1` 0.10,
+  `freshness.v2` 0.20): an addition, no new major. §2.5's clock is one a
+  suspend of the host does not stop, where the host has one. The time
+  suspended counts in each age and in "listened", and never more than
+  that time (`[F: untestable]`, the first in a profile: no fixture can
+  suspend a host). To a subscriber that can tell it, a suspend is rule
+  3's loss of each member, from its last confirmation before it to its
+  next one: past ttl unobservable, `incomplete`, never stale by the
+  suspend. A member with no confirmation is lost once the host has
+  slept since the declaration. A subscriber that cannot tell a suspend
+  ages on the clock it has, and the text asks nothing more of it. No
+  reason and no fixture case is new: `judgements.json` held the
+  incomplete subscription's cases. Not verified: no host was suspended.
 - **A delete a subscriber forgot** (#1267; `freshness.v1` 0.9,
   `freshness.v2` 0.18): an addition, no new major. A subscriber MAY forget
   a deleted member ttl or longer after the delete, and then MUST judge

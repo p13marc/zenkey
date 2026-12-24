@@ -8199,8 +8199,9 @@ def _round98_readings(root: Path) -> list[tuple[str, Any, Any]]:
          # freshness.v1 0.6 (round 107): editorial, no rule; 0.7 (#1213): a
          # late delivery across a face whose clocks agree; 0.8 (#1213): the
          # judgement of an unconfirmed member; 0.9 (#1267): of a member
-         # nothing is held of, once a delete was forgotten
-         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.9 | experimental | none |"),
+         # nothing is held of, once a delete was forgotten; 0.10 (#1305):
+         # a suspend of the subscriber's host
+         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.10 | experimental | none |"),
          [True]),
     ]
     # core §4.3 "Ahead" (0.88): what the guard holds is a write that carries a Zenoh timestamp.

@@ -5,6 +5,65 @@ entry naming its text. Each entry records what changed, what deliberately
 did not, and why. A breaking change is a new major, a new file, never an
 entry here ([`../README.md`](../README.md)).
 
+## `v2.md` 0.20 and `v1.md` 0.10 — 2026-12-24: a subscriber's age counts the time its host was suspended, and a suspend is a loss (#1305)
+
+**Why.** §2.5 aged a member on the subscriber's monotonic clock, and
+named no clock. On Linux the monotonic clock stops while the host is
+suspended. A reader that slept an hour then held each value at the age
+it had when it went to sleep, and read it fresh until ttl more of time
+awake had passed. What was put meanwhile never reached it. The error was
+one horizon: 60 s for a health status, 900 s for an alarm.
+
+**What changed.**
+- **v1 §2.5, the opening:** the clock is one that a suspend of the host
+  does not stop, where the host has one.
+- **v1 §2.5, "A suspend",** new, in four parts.
+  - **The time counts.** Such a subscriber MUST count the time suspended
+    in each age and in "listened", and MUST NOT count more than that
+    time. A reader that was slow to run did not sleep. No fixture can
+    suspend a host, so both are marked `[F: untestable]`, the core's
+    mark (core §0).
+  - **It is a loss.** A subscriber that can tell its host was suspended
+    lost each member's deliveries, from its last confirmation before the
+    suspend to its next one. Past ttl it MUST judge the member
+    unobservable, `incomplete`, never stale by the suspend. Rule 2 still
+    comes first: a suspend shorter than what was left of ttl leaves the
+    member fresh.
+  - **Until it is confirmed again.** A confirmation after the resume
+    ends the loss for its member alone. A member with no confirmation
+    is lost once the host has slept since the declaration.
+  - **A subscriber that cannot tell.** Its host has no such clock, or
+    gives it nothing to tell a suspend by. It ages on the clock it has.
+    The text asks nothing more of it, and says what it then reads: fresh
+    for up to ttl awake after the resume on a clock that stops, stale
+    past ttl on one that runs on.
+- **v1 Appendix A:** the aging row names the clock.
+- **v2** restates v1 0.10. §2.5 says a suspend is v1's, and that a
+  heartbeat that vouches for the member after the resume ends its loss.
+
+**What did not.**
+- **No reason is new, and no fixture.** A suspend is rule 3's known
+  loss. `judgements.json` already holds a put older than ttl on an
+  incomplete subscription, a put within ttl on one, and a member with no
+  delivery on one.
+- **A GET reader** (§2.6) ages a reply by its stamp against a wall
+  clock, which a suspend does not stop.
+- **A reader on a host that was not suspended** reads as before.
+- **`timing.v1`** keeps its own clock for deadlines.
+
+**The reference.** A subscription keeps the host's boot clock read
+before and after each arrival's instant (`CLOCK_BOOTTIME`, Linux and
+Android). The time suspended between two arrivals is the reading before
+the later, less the reading after the earlier, less the time awake. It
+is never more than the host slept, and zero where it did not. On any
+other host it sees no suspend. zk2py's two subscribers do the same with
+Python's `time.CLOCK_BOOTTIME`.
+
+**Not verified.** No host was suspended. The reference's tests and
+zk2py's checks tell the subscription that its host slept, through a hook.
+What a subscriber does on a host with no boot clock was read from the
+code, and run on none.
+
 ## `v2.md` 0.19 — 2026-12-22: a reply per key ages from its put (#1289)
 
 **Why.** §2.6 ages a snapshot's entry from its confirmation. It said
