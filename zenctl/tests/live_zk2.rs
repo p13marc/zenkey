@@ -449,20 +449,11 @@ fn run_watched(
         }
         None => Command::new(zenctl),
     };
-    let mut child = command
-        .args(argv)
-        .env_remove("ZENCTL_CONTEXT")
-        .env_remove("ZENKEY_EXPLORER_CONTEXT")
-        .env_remove("ZENCTL_ZENOH_CONFIG")
-        .env_remove("ZENCTL_FORMAT")
-        .env_remove("ZENCTL_BASE")
+    let mut child = apart_from_the_shell(command.args(argv), home)
         // A shell's exported width is the budget a `--format table` run
         // squeezes its rows to, and some assertions read a cell (#1308).
         // Without it, stdout being a pipe, a table has no budget.
         .env_remove("COLUMNS")
-        .env("ZENKEY_EXPLORER_CONFIG_DIR", home)
-        .env("NO_COLOR", "1")
-        .env("RUST_LOG", "off")
         .stdin(if stdin.is_some() {
             Stdio::piped()
         } else {
@@ -524,6 +515,22 @@ fn run_watched(
     }
 }
 
+/// What every run of this suite takes from the shell and what it sets,
+/// `COLUMNS` aside: [`run_watched`] removes that on top, and the control of
+/// [`a_table_is_whole_where_columns_is_exported`] lets it through. One list,
+/// so the control cannot drift from the harness it stands for.
+fn apart_from_the_shell<'a>(command: &'a mut Command, home: &Path) -> &'a mut Command {
+    command
+        .env_remove("ZENCTL_CONTEXT")
+        .env_remove("ZENKEY_EXPLORER_CONTEXT")
+        .env_remove("ZENCTL_ZENOH_CONFIG")
+        .env_remove("ZENCTL_FORMAT")
+        .env_remove("ZENCTL_BASE")
+        .env("ZENKEY_EXPLORER_CONFIG_DIR", home)
+        .env("NO_COLOR", "1")
+        .env("RUST_LOG", "off")
+}
+
 /// A table wider than any terminal, with no bus: `replay --dry-run` of the
 /// offline corpus's capture into the namespace it was recorded in lists each
 /// refused row whole, some 300 cells where the table has no budget.
@@ -573,24 +580,29 @@ fn a_table_is_whole_where_columns_is_exported() {
     // through, 60 cells cut the row. Were the row narrower, the run below
     // would pass whatever `run_watched` removed.
     let home = tempfile::tempdir().expect("a directory");
-    let let_through = Command::new(env!("CARGO_BIN_EXE_zenctl"))
-        .args(a_wide_table())
-        .env("COLUMNS", "60")
-        .env_remove("ZENCTL_CONTEXT")
-        .env_remove("ZENKEY_EXPLORER_CONTEXT")
-        .env_remove("ZENCTL_ZENOH_CONFIG")
-        .env_remove("ZENCTL_FORMAT")
-        .env_remove("ZENCTL_BASE")
-        .env("ZENKEY_EXPLORER_CONFIG_DIR", home.path())
-        .env("NO_COLOR", "1")
-        .env("RUST_LOG", "off")
-        .output()
-        .expect("zenctl runs");
-    let stdout = String::from_utf8_lossy(&let_through.stdout);
+    let let_through = apart_from_the_shell(
+        Command::new(env!("CARGO_BIN_EXE_zenctl")).args(a_wide_table()),
+        home.path(),
+    )
+    .env("COLUMNS", "60")
+    .output()
+    .expect("zenctl runs");
+    let (stdout, stderr) = (
+        String::from_utf8_lossy(&let_through.stdout),
+        String::from_utf8_lossy(&let_through.stderr),
+    );
+    // A run that prints no table at all shows nothing of a width.
+    assert!(
+        !stdout.trim().is_empty(),
+        "`zenctl {}` prints no table ({}), so it cannot show what a width \
+         does to one\n{stderr}",
+        a_wide_table().join(" "),
+        let_through.status
+    );
     assert!(
         stdout.contains('…') && !stdout.contains(ACROSS_60_CELLS),
         "with COLUMNS=60, `zenctl {}` cuts no refused row, so it no longer \
-         shows whether the harness keeps the width out\n{stdout}",
+         shows whether the harness keeps the width out\n{stdout}\n{stderr}",
         a_wide_table().join(" ")
     );
 

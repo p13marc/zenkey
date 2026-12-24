@@ -222,7 +222,9 @@ fn the_corpus_holds_where_columns_is_exported() {
         "{A_WIDE_TABLE} no longer runs `zenctl {ITS_WIDE_COMMAND}`, the command \
          this test knows a width of 60 squeezes"
     );
-    let stdout_at = |columns: &str| {
+    // What the command prints, and how it ended. It exits 1 where it lists
+    // a refusal, as the case says (`? 1`), so the status alone says little.
+    let run_at = |columns: &str| {
         let run = std::process::Command::new(env!("CARGO_BIN_EXE_zenctl"))
             .args(ITS_WIDE_COMMAND.split_whitespace())
             .env("COLUMNS", columns)
@@ -232,9 +234,19 @@ fn the_corpus_holds_where_columns_is_exported() {
             .env("RUST_LOG", "off")
             .output()
             .expect("zenctl runs");
-        String::from_utf8_lossy(&run.stdout).into_owned()
+        (
+            String::from_utf8_lossy(&run.stdout).into_owned(),
+            format!("{}\n{}", run.status, String::from_utf8_lossy(&run.stderr)),
+        )
     };
-    let (squeezed, whole) = (stdout_at("60"), stdout_at(""));
+    let ((squeezed, _), (whole, its_end)) = (run_at("60"), run_at(""));
+    // A command that lists no row, a fixture that moved say, would print
+    // the same at any width too.
+    assert!(
+        whole.lines().any(|line| line.chars().count() > 60),
+        "`zenctl {ITS_WIDE_COMMAND}` prints no row wider than 60 cells, so \
+         it cannot show what a width does to one. It ended: {its_end}\n{whole}"
+    );
     assert!(
         squeezed != whole,
         "`zenctl {ITS_WIDE_COMMAND}` prints the same with COLUMNS=60 as with \
