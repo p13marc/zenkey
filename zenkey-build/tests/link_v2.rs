@@ -5,6 +5,11 @@
 //! `desired.v2`'s, `health.v2`'s and `alarms.v2`'s lints do. A face's far
 //! side decodes what crosses through the catalog, and a JSON record costs
 //! the link many times its information.
+//!
+//! `box.v1`'s text is also in `zenkey-model/tests/cli.rs`
+//! (`contract_lint_reads_link_v2s_packed_requirement`), which holds
+//! `zk2 contract lint` to the same contracts: a published crate's tests
+//! read no file of another crate, so the two are kept in step by hand.
 
 use std::path::{Path, PathBuf};
 

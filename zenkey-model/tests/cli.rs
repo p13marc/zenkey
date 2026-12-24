@@ -518,6 +518,10 @@ fn contract_lint_warns_of_a_governed_declaration() {
 /// draws nothing. `v2/exposure.json`'s other two kinds are a second
 /// contract: an exposed `@stream` draws the finding in words of its own,
 /// since it is never packed (core E044), and an operation draws nothing.
+///
+/// `zenkey-build/tests/link_v2.rs` holds a build to the same contracts,
+/// from its own copy of their text: a published crate's tests read no file
+/// of another crate, so the two are kept in step by hand.
 #[test]
 fn contract_lint_reads_link_v2s_packed_requirement() {
     let lint = |file: &Path| {

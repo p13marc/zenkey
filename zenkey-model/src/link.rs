@@ -1153,8 +1153,10 @@ pub fn lint_contract(c: &Contract) -> Vec<crate::words::Lint> {
             },
         })
         .collect();
-    out.sort_by(|a, b| a.at.cmp(&b.at));
-    out.dedup();
+    // In `contract_findings`' order, whatever `sort_findings` comes to
+    // sort by: each of these is one of its findings, by its `at`.
+    let order: Vec<String> = contract_findings(c).into_iter().map(|f| f.at).collect();
+    out.sort_by_key(|l| order.iter().position(|at| *at == l.at));
     out
 }
 
