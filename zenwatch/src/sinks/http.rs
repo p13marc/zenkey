@@ -16,6 +16,15 @@ pub const USER_AGENT: &str = concat!("zenwatch/", env!("CARGO_PKG_VERSION"));
 /// provider already being there. Called by [`client`] and by `main`, so a
 /// test binary that never runs `main` still has its precondition met.
 pub fn ensure_crypto_provider() {
+    // rustls 0.23.48 deprecates the ring provider's constructor, for ring
+    // has no post-quantum key exchange. This tree links ring alone, on
+    // purpose (the workspace manifest's crypto-provider decision, which
+    // the deny check holds), and zenoh's TLS link runs on it too, so the
+    // provider is not this function's to change.
+    #[expect(
+        deprecated,
+        reason = "the tree's one provider is ring, by the manifest's decision"
+    )]
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
