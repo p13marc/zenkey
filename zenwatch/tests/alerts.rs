@@ -713,6 +713,10 @@ async fn a_daemon_with_alerts_publishes_the_alarm_and_its_alarms_check() {
     })
     .await;
 
+    // The firing document is published a tick before the `alarms` check
+    // says ok when the daemon's first look was not whole, so the check is
+    // waited for before the one read below asserts on it (#1028).
+    reads_whole(&tool, ADDRESS).await;
     let report = zenkey_fleet::run_health(
         &tool,
         NS,
