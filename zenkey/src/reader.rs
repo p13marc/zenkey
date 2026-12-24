@@ -11,6 +11,10 @@
 //! 2. the owners' state, one collection read a provider ([`collect`]);
 //! 3. the revisions the descriptors name that it does not hold, by
 //!    fingerprint (core §8.4), each once: a bundle never changes.
+//!
+//! A compact descriptor is read through the revisions it names (core §3.3,
+//! "Reading"), so step 1 retrieves those it lacks as step 3 does, and
+//! keeps them alike (#1322).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
@@ -31,7 +35,7 @@ use zenoh::sample::Sample;
 
 use crate::consumer::Provider;
 use crate::error::{Result, zenoh};
-use crate::presence::{Found, Held};
+use crate::presence::Found;
 
 /// A revision, as a descriptor names one.
 pub type Named = (IfaceId, Fingerprint);
@@ -336,6 +340,14 @@ impl Scope {
     /// descriptors read. Every service named exactly is in it; one a
     /// wildcard selects is where its token was seen. Across a face nothing
     /// is asked, and the services named exactly alone are in it.
+    ///
+    /// A compact descriptor is read through the revisions it names (core
+    /// §3.3, "Reading"). Those of every reply are had together
+    /// ([`Scope::revisions`]) before any is read, so a revision several
+    /// instances name is retrieved once, and is kept for the reads after
+    /// (#1322). Each reply is read with the revisions it names, no other,
+    /// and in a task of its own, as it is asked for: a reply's bytes are
+    /// another program's, and a reply whose task panicked is not read.
     pub(crate) async fn owners(&self) -> Result<Owners> {
         let exact = self.providers.iter().filter_map(Provider::address);
         if self.is_across() {
@@ -365,16 +377,44 @@ impl Scope {
             Seen::Incomplete
         };
         let mut out: BTreeMap<Addr, Seen> = exact.map(|a| (a, unseen.clone())).collect();
-        let held = Held::new(Arc::clone(&self.catalogs), self.contracts.clone()).retrieving();
         let (session, wait) = (self.session.clone(), self.wait());
-        let read = each(instances, move |(addr, instance): (Addr, InstanceId)| {
-            let (session, held) = (session.clone(), held.clone());
+        let catalogs = Arc::clone(&self.catalogs);
+        let replies = each(instances, move |(addr, instance): (Addr, InstanceId)| {
+            let (session, catalogs) = (session.clone(), Arc::clone(&catalogs));
             async move {
-                crate::presence::descriptor_held(&session, &addr, &instance, &held, wait).await
+                let reply = crate::presence::descriptor_reply(&session, &addr, &instance, wait);
+                let served = reply.await.ok()??;
+                let names = served.names(&catalogs);
+                Some((served, names))
             }
         })
         .await;
-        for ((addr, _), found) in read {
+        let named: BTreeSet<Named> = replies
+            .iter()
+            .filter_map(|(_, reply)| reply.as_ref()?.as_ref())
+            .flat_map(|(_, names)| names.iter().cloned())
+            .collect();
+        // The JSON form names none: there is nothing to have.
+        let revisions = if named.is_empty() {
+            BTreeMap::new()
+        } else {
+            self.revisions(named).await
+        };
+        let (catalogs, revisions) = (Arc::clone(&self.catalogs), Arc::new(revisions));
+        let read = each(replies, move |((addr, instance), reply)| {
+            let (catalogs, revisions) = (Arc::clone(&catalogs), Arc::clone(&revisions));
+            async move {
+                let (served, names) = reply.flatten()?;
+                let held: Vec<&Contract> = names
+                    .iter()
+                    .filter_map(|n| revisions.get(n))
+                    .map(|c| &**c)
+                    .collect();
+                Some(served.read(&addr, &instance, &catalogs, &held))
+            }
+        })
+        .await;
+        for (((addr, _), _), found) in read {
             let seen = out.entry(addr).or_insert(Seen::Absent);
             if !matches!(seen, Seen::Present { .. }) {
                 *seen = Seen::Present {
@@ -389,8 +429,8 @@ impl Scope {
             else {
                 continue;
             };
-            match found {
-                Some(Ok(Found::Descriptor(d, _))) => descriptors.push(*d),
+            match found.flatten() {
+                Some(Found::Descriptor(d, _)) => descriptors.push(*d),
                 _ => *unread = true,
             }
         }
