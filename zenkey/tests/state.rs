@@ -2714,6 +2714,109 @@ async fn s5_an_archive_drops_what_the_owners_complete_snapshot_omits() {
     assert_eq!(lk.value.as_deref(), Some(&b"pa2"[..]));
 }
 
+/// §5 at an archive, a put beside its alignment (core §4.2's guard; #1028).
+/// The archive judges what the owner's complete snapshot omits, reads the
+/// owner's descriptor for the revision the snapshot is read with, and
+/// drops. A put it records while that read is out is newer than the
+/// snapshot, so its key stands: what is dropped is judged on what the
+/// archive holds as it drops.
+///
+/// The owner's second instance has put nothing when the alignment reads
+/// it, so its snapshot omits `a` and `b`, and it puts `a` while its
+/// descriptor is read. That read is held as `bindings.rs`' r5 holds one: a
+/// queryable on an instance key of the owner's address answers nothing
+/// until the test drops its query. The archive's watch session is on a
+/// router no owner is on, so the alignment the test asks is the only one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s5_an_archive_keeps_a_put_it_records_while_it_reads_the_owners_descriptor() {
+    let (_r1, ep) = router(None).await;
+    let (_r2, elsewhere) = router(None).await;
+    let owner_s = client(&ep).await;
+    let s = client(&ep).await;
+    let reader = client(&ep).await;
+    let holder = client(&ep).await;
+    let (mgr, w) = fleet_mgr(&owner_s, None, &["a", "b"]).await;
+    w["a"].put("pa").await.unwrap();
+    w["b"].put("pb").await.unwrap();
+    let archive = Arc::new(
+        Archive::start(
+            &s,
+            ArchiveConfig {
+                service: config("ground/archive"),
+                records: vec![Recorded {
+                    owner: common::addr("ground/fleet-mgr"),
+                    selector: format!("{PLANS}/*"),
+                    implementation: imp("mission_plan.v1"),
+                }],
+                peers: Vec::new(),
+                unconfirmed_horizon: None,
+                watch: Some(client(&elsewhere).await),
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    let at = common::addr("ground/archive");
+    let (a, b) = (format!("{PLANS}/a"), format!("{PLANS}/b"));
+    eventually("the archive records a and b", || async {
+        archive.align(T).await.unwrap();
+        archive.confirmed(&a) == Some(true) && archive.confirmed(&b) == Some(true)
+    })
+    .await;
+    drop(w);
+    mgr.close().await.unwrap();
+    wait_owner_seen(&s, false).await;
+
+    // A GET of the owner's instance keys is held from here on: only an
+    // alignment with something to drop asks one.
+    let held: Arc<Mutex<Vec<zenoh::query::Query>>> = Arc::default();
+    let h = Arc::clone(&held);
+    let instance = "zk2/ground/fleet-mgr/@zk/instance/00000000000000aa";
+    let _holding = holder
+        .declare_queryable(instance)
+        .callback(move |q| h.lock().unwrap().push(q))
+        .await
+        .unwrap();
+    let querier = s.declare_querier(instance).await.unwrap();
+    eventually("the archive's GETs reach the held key", || async {
+        querier.matching_status().await.unwrap().matching()
+    })
+    .await;
+
+    let (_mgr2, w2) = fleet_mgr(&owner_s, None, &["a"]).await;
+    wait_owner_seen(&s, true).await;
+    let aligning = tokio::spawn({
+        let archive = Arc::clone(&archive);
+        async move { archive.align(common::SETTLE).await }
+    });
+    eventually("the alignment reads the owner's descriptor", || async {
+        !held.lock().unwrap().is_empty()
+    })
+    .await;
+    w2["a"].put("pa2").await.unwrap();
+    let reads_pa2 = || async {
+        archive::last_known(&reader, &at, &a, T)
+            .await
+            .unwrap()
+            .is_some_and(|lk| lk.value.as_deref() == Some(&b"pa2"[..]))
+    };
+    eventually("the archive records pa2 while the read is out", reads_pa2).await;
+
+    held.lock().unwrap().clear();
+    let aligned = aligning.await.unwrap().unwrap();
+    assert!(
+        archive.confirmed(&a).is_some(),
+        "a stands: it was put after the alignment's read was asked ({aligned:?})"
+    );
+    assert_eq!(archive.confirmed(&b), None, "b is dropped: {aligned:?}");
+    assert_eq!(aligned.dropped, 1, "b alone is dropped: {aligned:?}");
+    // The snapshot did not report `a`, so the alignment keeps it
+    // unconfirmed and counts it so: that count is what makes an archive
+    // ask again.
+    assert_eq!(aligned.unconfirmed, 1, "a is unconfirmed: {aligned:?}");
+    eventually("a reader reads pa2 at the archive", reads_pa2).await;
+}
+
 // --- §16: a conditional read (core 0.110, #986's J1) ------------------------
 
 /// What a GET's reply carried, as core §7.5 reads a state GET's reply.
