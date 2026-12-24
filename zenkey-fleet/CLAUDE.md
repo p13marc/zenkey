@@ -1222,3 +1222,21 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   text, and changes one with every other byte kept; whether a file is valid
   is the parsers' to say. An adopter's tool may find the marks, so their
   words stay as they are.
+- **`check conform`'s window opens once its subscriptions stand** (#1317):
+  `bus::conform`'s `open_window` takes the window's end, and `read_at`,
+  after the suite's last `consume::watch`, so every `Heard::listened` is at
+  least `ConformSpec::window` and the first declared listens longer by the
+  others' declarations. It yields after each watch: zenoh declares in
+  place, and `observe` joins the suite with its other readers in one task.
+  The watch past the window's end is decided once the subscriptions have
+  listened (`clean_reachable`), on each one's own `listened` as the judge
+  counts it, never on the window asked: a subscription that counts its
+  period or span only by the others' declarations still gets its tail.
+  Its `window_tests` hand it declarations that take a second of a paused
+  clock, so they hold whatever a watch costs. `tests/conform_window.rs`
+  runs the suite on a `modem.v3` mock owner over the issue's 2 s window,
+  compares `listened` with the window and counts no arrival, so it is in
+  no nextest group. `listened` also holds the time the subscriptions
+  before it took to end, so that window stays well above the
+  declarations' time: at 500 ms, twelve copies run at once passed on the
+  unfixed order.

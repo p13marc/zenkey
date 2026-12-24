@@ -92,7 +92,8 @@ pub struct ConformSpec {
     /// Each read's timeout: presence, a descriptor, a retrieval, a GET, a
     /// call.
     pub timeout: Duration,
-    /// How long the data resources are listened to.
+    /// How long the data resources are listened to: the window opens once
+    /// every subscription stands, so each one listens for at least this.
     pub window: Duration,
     /// Call every exposed operation, not only the `idempotent` ones: each
     /// call is a write (`--i-know`).
@@ -826,32 +827,23 @@ async fn suite(
     } else {
         None
     };
-    // 0.25: the watch outlasts the window by the longer of a lease and
-    // `wait_before_close`, and the reply timeout (observer §5.2), where a
-    // window could read clean: a resource reliable with `block`
-    // whose span or period the window covers. Elsewhere nothing waits on it.
-    let tail = if windowed && clean_reachable(&exposed, &spec) {
-        spec.presence_tail()
-    } else {
-        Duration::ZERO
-    };
-
     // The subscriptions first, so what the GETs and the calls stir up is
     // heard too.
-    let deadline = tokio::time::Instant::now() + spec.window;
-    // The window's end on this host's wall clock: every watch observes its
-    // members then, and the GET replies are aged then (freshness.v1 §2.6).
-    obs.read_at = Some(SystemTime::now() + spec.window);
-    let mut watches = Vec::new();
-    for r in exposed.iter().filter(|r| r.kind != Kind::Operation) {
-        let name = zenkey::implementation::resource_name(r);
-        match crate::bus::consume::watch(session, &rev, &target, r, &Bindings::new()).await {
-            Ok(w) => watches.push((name, w)),
-            Err(e) => {
-                obs.heard.insert(name, Err(crate::one_line(&e)));
-            }
-        }
-    }
+    let unbound = Bindings::new();
+    let Window {
+        watches,
+        refused,
+        deadline,
+        read_at,
+    } = open_window(
+        exposed.iter().filter(|r| r.kind != Kind::Operation),
+        |r| crate::bus::consume::watch(session, &rev, &target, r, &unbound),
+        spec.window,
+    )
+    .await;
+    obs.heard
+        .extend(refused.into_iter().map(|(name, why)| (name, Err(why))));
+    obs.read_at = Some(read_at);
     let listen =
         futures_util::future::join_all(watches.into_iter().map(|(name, mut w)| async move {
             let mut heard = Heard {
@@ -934,6 +926,16 @@ async fn suite(
     obs.gets = gets;
     obs.gets_complete = complete;
     obs.calls = calls;
+    // 0.25: the watch outlasts the window by the longer of a lease and
+    // `wait_before_close`, and the reply timeout (observer §5.2), where a
+    // window could read clean: a resource reliable with `block` whose
+    // subscription listened for its span or period. Elsewhere nothing
+    // waits on it.
+    let tail = if windowed && clean_reachable(&exposed, &spec, &obs.heard) {
+        spec.presence_tail()
+    } else {
+        Duration::ZERO
+    };
     if presence_watch.as_ref().is_some_and(Result::is_ok) && !tail.is_zero() {
         tokio::time::sleep_until(deadline + tail).await;
     }
@@ -943,13 +945,70 @@ async fn suite(
     obs
 }
 
+/// The suite's subscriptions, and the window they listen in.
+struct Window<W> {
+    /// Each subscription declared, by its resource's name.
+    watches: Vec<(String, W)>,
+    /// Each one refused, and why.
+    refused: Vec<(String, String)>,
+    /// The window's end.
+    deadline: tokio::time::Instant,
+    /// The window's end on this host's wall clock: every watch observes its
+    /// members then, and the GET replies are aged then (freshness.v1 §2.6).
+    read_at: SystemTime,
+}
+
+/// Declares a subscription on each of `resources` with `watch`, one after
+/// another, then opens the window (#1317).
+///
+/// - **The window opens once every subscription stands.** Its end is taken
+///   after the last declaration, so each one listens for at least `window`,
+///   however long the others took to declare.
+/// - **It yields after each declaration.** zenoh declares in place, so a
+///   watch of an untimed resource never suspends. The readers [`observe`]
+///   joins with the suite share its task: they get their turn here,
+///   between two watches.
+async fn open_window<'r, W, F>(
+    resources: impl Iterator<Item = &'r Resource>,
+    mut watch: impl FnMut(&'r Resource) -> F,
+    window: Duration,
+) -> Window<W>
+where
+    F: Future<Output = crate::Result<W>>,
+{
+    let (mut watches, mut refused) = (Vec::new(), Vec::new());
+    for r in resources {
+        let name = zenkey::implementation::resource_name(r);
+        match watch(r).await {
+            Ok(w) => watches.push((name, w)),
+            Err(e) => refused.push((name, crate::one_line(&e))),
+        }
+        tokio::task::yield_now().await;
+    }
+    Window {
+        watches,
+        refused,
+        deadline: tokio::time::Instant::now() + window,
+        read_at: SystemTime::now() + window,
+    }
+}
+
 /// Whether a window of this run could read clean (§2.7, 0.25): some
 /// windowed resource is `reliable` with `block`, so its window can be
-/// lossless, and the window counts at least its liveness span (a
+/// lossless, and its subscription counts at least its liveness span (a
 /// templated stream or event) or its rate's period (an event).
-fn clean_reachable(exposed: &[Resource], spec: &ConformSpec) -> bool {
+///
+/// A resource's window is what its own subscription listened, in `heard`,
+/// as the judge counts it. The first declared listens for longer than
+/// [`ConformSpec::window`] by the others' declarations (#1317), so it can
+/// count a span or a period that the window asked falls short of. A
+/// subscription refused has no window.
+fn clean_reachable(
+    exposed: &[Resource],
+    spec: &ConformSpec,
+    heard: &BTreeMap<String, std::result::Result<Heard, String>>,
+) -> bool {
     use zenkey_model::authoring::{Congestion, Reliability};
-    let counted = spec.counted(spec.window);
     exposed.iter().any(|r| {
         let Body::Data(d) = &r.body else {
             return false;
@@ -957,6 +1016,10 @@ fn clean_reachable(exposed: &[Resource], spec: &ConformSpec) -> bool {
         if d.reliability != Reliability::Reliable || d.congestion != Congestion::Block {
             return false;
         }
+        let Some(Ok(h)) = heard.get(&zenkey::implementation::resource_name(r)) else {
+            return false;
+        };
+        let counted = spec.counted(h.listened);
         let span = r
             .template
             .has_params()
@@ -1814,6 +1877,200 @@ mod tail_tests {
             "a 1 s lease beside zm-1.10.2-r1's default 10 s wait_before_close (#1011)"
         );
         assert!(spec(1, 5).presence_tail() > spec(1, 0).presence_tail());
+    }
+
+    /// Two events of rate `low`, one occurrence a minute: `fault`,
+    /// `reliable` with `block` as an event is by default, and `noise`,
+    /// best-effort, no window of which is lossless.
+    fn events() -> Vec<Resource> {
+        let text = "[interface]\nname = \"beacon\"\nmajor = 1\nminor = 0\n\n\
+                    [resources.fault]\nkind = \"event\"\ntype = { raw = \"text/plain\" }\n\
+                    rate = \"low\"\nretention = \"1d\"\n\n\
+                    [resources.noise]\nkind = \"event\"\ntype = { raw = \"text/plain\" }\n\
+                    rate = \"low\"\nretention = \"1d\"\n\
+                    reliability = \"best_effort\"\ncongestion = \"drop\"\n";
+        let l = zenkey_model::contract::load_str(text, std::path::Path::new("."), None);
+        l.contract
+            .unwrap_or_else(|| panic!("{}", l.report))
+            .resources
+    }
+
+    /// What each of `events` heard, by its resource's name: `fault` for
+    /// that long, or refused, and `noise` for an hour.
+    fn heard(
+        events: &[Resource],
+        fault: Option<Duration>,
+    ) -> BTreeMap<String, std::result::Result<Heard, String>> {
+        let listened = |listened| Heard {
+            listened,
+            ..Heard::default()
+        };
+        events
+            .iter()
+            .map(|r| {
+                let name = zenkey::implementation::resource_name(r);
+                let h = if name.ends_with("fault") {
+                    fault.map(listened).ok_or_else(|| "refused".to_owned())
+                } else {
+                    Ok(listened(Duration::from_secs(3600)))
+                };
+                (name, h)
+            })
+            .collect()
+    }
+
+    /// #1317: the owner is watched past a window's end where a
+    /// subscription's own listening counts its period, as the judge counts
+    /// it, and the first declared listens for longer than the window by
+    /// the others' declarations. A 60.9 s window counts 59.9 s past the
+    /// 1 s reply timeout, short of `low`'s minute, and a subscription
+    /// declared 0.3 s before it opened counts 60.2 s. Decided on the
+    /// window asked, no watch would follow, and that subscription's rate
+    /// would read as an owner not shown present, its tokens watched 0.0 s
+    /// past the window's end.
+    #[test]
+    fn the_tail_is_waited_where_a_subscription_listened_for_its_period() {
+        let ms = Duration::from_millis;
+        let mut spec = spec(10, 5);
+        spec.window = ms(60_900);
+        let events = events();
+        assert_eq!(events.len(), 2);
+        assert!(
+            !clean_reachable(&events, &spec, &heard(&events, Some(spec.window))),
+            "the window asked alone: 59.9 s counted, short of the minute"
+        );
+        assert!(
+            clean_reachable(&events, &spec, &heard(&events, Some(ms(61_200)))),
+            "declared 0.3 s before the window opened: 60.2 s counted"
+        );
+        assert!(
+            clean_reachable(&events, &spec, &heard(&events, Some(ms(61_000)))),
+            "the minute exactly"
+        );
+        // Best-effort's hour counts for nothing, and a subscription
+        // refused has no window to read.
+        assert!(
+            !clean_reachable(&events, &spec, &heard(&events, None)),
+            "`fault` refused, `noise` an hour"
+        );
+        assert!(
+            !clean_reachable(&events, &spec, &BTreeMap::new()),
+            "nothing subscribed"
+        );
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    /// The data resources of `sensor.v1`, a contract of the runtime's
+    /// tests: four streams and two states.
+    fn data() -> Vec<Resource> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../zenkey/tests/contracts/sensor.v1.toml");
+        let l = zenkey_model::contract::load_path(&path);
+        let c = l.contract.unwrap_or_else(|| panic!("{}", l.report));
+        c.resources
+            .into_iter()
+            .filter(|r| r.kind != Kind::Operation)
+            .collect()
+    }
+
+    /// #1317: the window opens once every subscription stands. Each
+    /// declaration takes a second of tokio's paused clock, so together
+    /// they take three windows of 2 s, and each subscription still has the
+    /// whole window from its declaration to the window's end: the last
+    /// exactly, the others longer. An end set before the declarations
+    /// would pass before the third stood.
+    ///
+    /// `read_at` is that end on the wall clock, which a paused clock
+    /// leaves running: at least a window after the last declaration there
+    /// too, where one taken before the declarations falls short of it.
+    #[tokio::test(start_paused = true)]
+    async fn the_window_opens_once_every_subscription_stands() {
+        let (data, window) = (data(), Duration::from_secs(2));
+        assert_eq!(data.len(), 6, "sensor.v1's data resources");
+        let opened = open_window(
+            data.iter(),
+            |_| async {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                Ok((tokio::time::Instant::now(), SystemTime::now()))
+            },
+            window,
+        )
+        .await;
+        assert!(opened.refused.is_empty(), "{:?}", opened.refused);
+        assert_eq!(opened.watches.len(), data.len());
+        let listens: Vec<Duration> = opened
+            .watches
+            .iter()
+            .map(|(_, (declared, _))| opened.deadline.saturating_duration_since(*declared))
+            .collect();
+        for ((name, _), listens) in opened.watches.iter().zip(&listens) {
+            assert!(
+                *listens >= window,
+                "{name} stands for {listens:?} of the {window:?} window"
+            );
+        }
+        assert_eq!(listens.first(), Some(&Duration::from_secs(7)));
+        assert_eq!(listens.last(), Some(&window), "no later than it must");
+        let (_, (_, last)) = opened.watches.last().expect("six of them");
+        assert!(
+            opened.read_at >= *last + window,
+            "read_at is {:?} after the last declaration, short of the {window:?} window",
+            opened.read_at.duration_since(*last)
+        );
+    }
+
+    /// #1317: the readers `observe` joins with the suite share its task,
+    /// and get their turn between two declarations, each of which ends
+    /// without suspending, as zenoh's do. `sibling` stands for those
+    /// readers: polled beside the suite, it counts its polls, and each
+    /// declaration finds one more than the one before. A declaration
+    /// refused is told with its reason, and the rest are still made.
+    #[tokio::test]
+    async fn a_reader_beside_the_suite_gets_its_turn_between_two_declarations() {
+        use std::cell::{Cell, RefCell};
+        let data = data();
+        let polls = Cell::new(0_u32);
+        let found = RefCell::new(Vec::new());
+        let suite = open_window(
+            data.iter(),
+            |r| {
+                found.borrow_mut().push(polls.get());
+                std::future::ready(match r.kind {
+                    Kind::State => Err(crate::Error::unaskable("a state", "refused here")),
+                    _ => Ok(()),
+                })
+            },
+            Duration::ZERO,
+        );
+        let sibling = std::future::poll_fn(|_| {
+            polls.set(polls.get() + 1);
+            std::task::Poll::<()>::Pending
+        });
+        let opened = tokio::select! {
+            biased;
+            opened = suite => opened,
+            () = sibling => unreachable!("it never ends"),
+        };
+        let found = found.into_inner();
+        assert_eq!(found.len(), data.len(), "every declaration made");
+        assert!(
+            found.windows(2).all(|w| w[0] < w[1]),
+            "the sibling's polls at each declaration: {found:?}"
+        );
+        assert_eq!(opened.watches.len(), 4, "the streams");
+        assert_eq!(opened.refused.len(), 2, "the states");
+        assert!(
+            opened
+                .refused
+                .iter()
+                .all(|(_, why)| why.contains("refused here")),
+            "{:?}",
+            opened.refused
+        );
     }
 }
 
