@@ -2699,19 +2699,25 @@ async fn s5_an_archive_drops_what_the_owners_complete_snapshot_omits() {
     mgr.close().await.unwrap();
     let (_mgr2, w2) = fleet_mgr(&owner_s, None, &["a"]).await;
     w2["a"].put("pa2").await.unwrap();
+    // The drop is read in the archive's own store (#1028): `last_known`
+    // reads a GET that drew nothing as no record, and under load a GET can
+    // end at its timeout before the archive's reply.
     eventually("b is dropped on the owner's word", || async {
         archive.align(T).await.unwrap();
-        archive::last_known(&reader, &a, &b, T)
-            .await
-            .unwrap()
-            .is_none()
+        archive.confirmed(&b).is_none()
     })
     .await;
-    let lk = archive::last_known(&reader, &a, &format!("{PLANS}/a"), T)
-        .await
-        .unwrap()
-        .expect("a stands");
+    // `a` stands, and a reader is answered it: asked until the archive
+    // answers, for the same reason.
+    let pa = format!("{PLANS}/a");
+    assert!(archive.confirmed(&pa).is_some(), "a stands");
+    let lk = common::eventually_some("the archive answers a", || async {
+        archive::last_known(&reader, &a, &pa, T).await.unwrap()
+    })
+    .await;
     assert_eq!(lk.value.as_deref(), Some(&b"pa2"[..]));
+    let gone = archive::last_known(&reader, &a, &b, T).await.unwrap();
+    assert!(gone.is_none(), "a reader reads no b: {gone:?}");
 }
 
 /// §5 at an archive, a put beside its alignment (core §4.2's guard; #1028).

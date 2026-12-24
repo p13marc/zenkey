@@ -1007,7 +1007,11 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   along one path agree only once its source rests: an arbiter counts a
   sample as it decides it and its application is told later, from a task
   of its own, so `profile_arbitration.rs`' §9 holds its commander and
-  compares them until they agree. What a judgement drops is judged
+  compares them until they agree. A read that reports silence as nothing
+  held shows a drop only where the holder says it: `archive::last_known`
+  reads a GET that drew no reply as no record, so `state.rs`' §5 reads the
+  drop in the archive's own store (`Archive::confirmed`) and asks the key
+  that stands until the archive answers. What a judgement drops is judged
   again once a read made between the two returns: the archive's alignment
   reads the owner's descriptor before it drops what a snapshot omits, and
   a put it records meanwhile stands (`Inner::align`; `state.rs`'
