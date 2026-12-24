@@ -20,7 +20,8 @@ use zenkey_fleet::judge::condition::{Condition, WatchdogSpec, watchdog};
 use zenkey_fleet::report::CondState;
 
 /// A TCP relay to `upstream` the test can cut (every connection closed,
-/// new ones refused) and heal; sessions dialling it reconnect once healed.
+/// one still being set up included, and new ones refused) and heal;
+/// sessions dialling it reconnect once healed.
 struct Relay {
     endpoint: String,
     cut: Arc<AtomicBool>,
@@ -46,11 +47,18 @@ impl Relay {
                 let Ok(mut up) = tokio::net::TcpStream::connect(&target).await else {
                     continue;
                 };
-                let h = tokio::spawn(async move {
-                    let _ = tokio::io::copy_bidirectional(&mut down, &mut up).await;
-                });
-                cs.lock().unwrap().push(h.abort_handle());
-                at.lock().unwrap().push(Instant::now());
+                // The flag is read again under the list's lock, which
+                // `cut` takes once the flag is set: a cut made during the
+                // connect finds this connection's handle, or is found here
+                // (#1028, as zenwatch's `tests/util` relay).
+                let mut conns = cs.lock().unwrap();
+                if !c.load(Ordering::SeqCst) {
+                    let h = tokio::spawn(async move {
+                        let _ = tokio::io::copy_bidirectional(&mut down, &mut up).await;
+                    });
+                    conns.push(h.abort_handle());
+                    at.lock().unwrap().push(Instant::now());
+                }
             }
         });
         Relay {

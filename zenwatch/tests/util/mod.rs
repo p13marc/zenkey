@@ -128,9 +128,18 @@ impl Relay {
         let endpoint = format!("tcp/{}", listener.local_addr().expect("its address"));
         let cut = Arc::new(AtomicBool::new(false));
         let conns: Arc<Mutex<Vec<tokio::task::AbortHandle>>> = Arc::default();
-        let (c, cs) = (Arc::clone(&cut), Arc::clone(&conns));
+        let (c, cs, here) = (Arc::clone(&cut), Arc::clone(&conns), endpoint.clone());
         tokio::spawn(async move {
-            while let Ok((mut down, _)) = listener.accept().await {
+            loop {
+                let mut down = match listener.accept().await {
+                    Ok((down, _)) => down,
+                    // Said, since a relay that accepts nothing more fails
+                    // its test far from here, at a wait for a session.
+                    Err(e) => {
+                        eprintln!("the relay at {here} accepts nothing more: {e}");
+                        break;
+                    }
+                };
                 if c.load(Ordering::SeqCst) {
                     continue;
                 }

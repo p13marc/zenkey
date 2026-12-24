@@ -1368,13 +1368,13 @@ async fn s9_a_wildcard_bindings_order() {
     c["safety"].hold();
     let deadline = Instant::now() + SETTLE;
     loop {
-        let (counted, told) = (act.arb().counts(&a("lab/safety")).delivered, told());
-        if counted == told {
+        let (counted, heard) = (act.arb().counts(&a("lab/safety")).delivered, told());
+        if counted == heard {
             break;
         }
         assert!(
             Instant::now() < deadline,
-            "safety's commands: the arbiter counted {counted}, and the application was told {told}"
+            "safety's commands: the arbiter counted {counted}, and the application was told {heard}"
         );
         tokio::time::sleep(Duration::from_millis(20)).await;
     }

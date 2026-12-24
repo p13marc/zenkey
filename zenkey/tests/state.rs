@@ -2774,16 +2774,19 @@ async fn s5_an_archive_keeps_a_put_it_records_while_it_reads_the_owners_descript
     wait_owner_seen(&s, false).await;
 
     // A GET of the owner's instance keys is held from here on: only an
-    // alignment with something to drop asks one.
+    // alignment with something to drop asks one. The key that holds it is
+    // no instance's: an owner draws its instance id, and the GET is of
+    // every instance key of the address, so a queryable on any one of them
+    // is asked and, answering nothing, keeps the GET out.
     let held: Arc<Mutex<Vec<zenoh::query::Query>>> = Arc::default();
     let h = Arc::clone(&held);
-    let instance = "zk2/ground/fleet-mgr/@zk/instance/00000000000000aa";
+    let ghost = "zk2/ground/fleet-mgr/@zk/instance/00000000000000aa";
     let _holding = holder
-        .declare_queryable(instance)
+        .declare_queryable(ghost)
         .callback(move |q| h.lock().unwrap().push(q))
         .await
         .unwrap();
-    let querier = s.declare_querier(instance).await.unwrap();
+    let querier = s.declare_querier(ghost).await.unwrap();
     eventually("the archive's GETs reach the held key", || async {
         querier.matching_status().await.unwrap().matching()
     })
