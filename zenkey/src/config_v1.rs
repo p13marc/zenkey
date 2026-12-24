@@ -118,6 +118,7 @@ pub use zenkey_model::config::{
 };
 
 use crate::call::{BoxFuture, OpError};
+use crate::clock::since_boot;
 use crate::error::{Error, Result};
 use crate::implementation::Implementation;
 use crate::operation::{Call, OperationServer};
@@ -378,31 +379,6 @@ pub(crate) fn time_of(t: SystemTime) -> Time {
         .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
         .unwrap_or_else(|e| -i64::try_from(e.duration().as_millis()).unwrap_or(i64::MAX));
     Time::from_millis(ms)
-}
-
-/// The time since this host booted, the time it was suspended counted;
-/// `None` where the host has no such clock.
-#[cfg(any(target_os = "linux", target_os = "android"))]
-fn since_boot() -> Option<Duration> {
-    let mut t = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `clock_gettime` writes one `timespec` through a valid pointer.
-    let rc = unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &raw mut t) };
-    if rc != 0 {
-        return None;
-    }
-    Some(Duration::new(
-        u64::try_from(t.tv_sec).ok()?,
-        u32::try_from(t.tv_nsec).ok()?,
-    ))
-}
-
-/// No clock of this host is known here to count a suspend.
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn since_boot() -> Option<Duration> {
-    None
 }
 
 /// The instant an owner started, on a clock that counts the time its host

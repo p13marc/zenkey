@@ -139,6 +139,8 @@ pub mod budget;
 pub mod call;
 #[cfg(feature = "zenoh")]
 pub mod client;
+#[cfg(feature = "zenoh")]
+mod clock;
 pub mod codec;
 pub mod config;
 #[cfg(feature = "zenoh")]

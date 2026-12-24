@@ -396,7 +396,8 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   (`config_v1::OwnerClock`, `config_v2`'s too) counts every window on the
   time elapsed since the start and sets the model's wall offset before
   each call, so a step of the system clock moves no window (#1278). The
-  time elapsed is `CLOCK_BOOTTIME`'s on Linux, which counts a suspend, and
+  time elapsed is `CLOCK_BOOTTIME`'s on Linux (`clock::since_boot`), which
+  counts a suspend, and
   `OwnerClock::until` reads it again every second, since a tokio timer
   stops with the host (#1287):
   `simulate_offset` moves both clocks, as time passing would,
@@ -1342,3 +1343,41 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `@state` collection among them. A collection still pays one layout a
   subscription. Computing it once a revision would need the layout handed
   to the consumer, a public item.
+- **A subscription whose host was suspended** (#1305; `freshness.v1` 0.10
+  §2.5, "A suspend"). `Instant` is `CLOCK_MONOTONIC` on Linux and stops
+  with the host, so a member kept the age it had when the host went to
+  sleep. The public types keep `Instant` (`Delivery::arrival`,
+  `Subscription::confirmed`, `since`, `last_seen`); what a subscription
+  holds for an age is `clock::Moment`, crate-private: the `Instant`, with
+  how far `CLOCK_BOOTTIME` (`clock::since_boot`) read ahead of the
+  monotonic time just before it and just after it.
+  - **The bound.** `Moment::slept_since` is the reading before the later
+    instant less the reading after the earlier. It is never more than the
+    host was suspended between the two, so a thread preempted or stopped
+    between two clock reads is never a sleep, and it is exactly zero where
+    the host did not sleep. It falls short by the time the two moments
+    took to read. A difference of the two clocks kept once a subscription
+    would err both ways.
+  - **What reads it.** `Moment` is the model's `Arrival`, so
+    `Delivered<Moment>` and `Views<Moment>` age with the sleep counted:
+    `Subscription::freshness` and `listened`. `Turn` (core §4.3),
+    `timing.v1`'s engine and every back-off stay on `Instant`, and so does
+    the time a deletion is kept (`Members::forget`): what a face held
+    arrives after the resume, and a put older than a deletion must still
+    find it. `Moment::of` wraps an instant a caller hands over (`seed`'s
+    `asked`), and counts no sleep.
+  - **The loss.** `freshness` computes the member's last delivery twice,
+    with the sleep and without. Where the two ages differ the host slept
+    since its last confirmation, and `complete` is false until its next
+    one, so past ttl it is `incomplete`, never stale by the sleep. With no
+    confirmation (never heard, late, unconfirmed) the sleep counts from the
+    declaration. The mark has no end of its own.
+  - **`None`.** On a host that is neither Linux nor Android `since_boot`
+    is `None`: a `Moment` counts no sleep and the subscription reads as it
+    did, on whatever `Instant` is there.
+  - **The hook.** `Subscription::simulate_suspend` (`#[doc(hidden)]`) adds
+    to what every later `Moment` of that subscription reads, as the boot
+    clock does over a suspend. It works on every host. No test suspends
+    one: `tests/heartbeat.rs`' last four tests use the hook on a copy of
+    `beacon.v1` with a 60 s horizon, so no wall time decides them, and
+    `clock.rs`'s unit tests hold the bound over a busy 50 ms.

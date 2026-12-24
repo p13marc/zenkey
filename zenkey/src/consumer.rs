@@ -83,8 +83,8 @@ use std::time::{Duration, Instant, SystemTime};
 use zenkey_model::authoring::Kind;
 use zenkey_model::contract::{Body, Contract, Resource};
 use zenkey_model::freshness::{
-    Applied, Arrived, ClockMeasure, ClockTrust, Delivered, Evidence, Horizon, Judged, Last,
-    Observation, SectionRead, StampAge, View, Views,
+    Applied, Arrival, Arrived, ClockMeasure, ClockTrust, Delivered, Evidence, Horizon, Judged,
+    Last, Observation, SectionRead, StampAge, View, Views,
 };
 use zenkey_model::grammar::{Addr, IfaceId, KindToken, ZkKey, parse};
 use zenkey_model::packed::Layout;
@@ -96,6 +96,7 @@ use zenoh::pubsub::Subscriber;
 use zenoh::sample::Sample;
 use zenoh::time::Timestamp;
 
+use crate::clock::Moment;
 use crate::error::{Error, Result, zenoh};
 use crate::state::{ConditionalAnswer, Current, Minter, StateAnswer, StateGet, ValueOrder};
 use crate::timing::{self, LifespanSample, MemberState, OwnerState, TimingEvent};
@@ -523,21 +524,21 @@ fn own_time_ms(sample: &Sample, frame: Option<&FrameRead>, epoch: i64) -> Option
 /// delete it forgot").
 #[derive(Default)]
 struct Members {
-    held: BTreeMap<String, Delivered<Instant>>,
+    held: BTreeMap<String, Delivered<Moment>>,
     deletions: VecDeque<Deletion>,
     forgotten: u64,
 }
 
 /// One delete heard: when, whose, and of which key.
 struct Deletion {
-    at: Instant,
+    at: Moment,
     provider: Addr,
     key: String,
 }
 
 impl Members {
     /// Holds what the last delivery of `key` showed.
-    fn insert(&mut self, provider: &Addr, key: &str, m: Delivered<Instant>) {
+    fn insert(&mut self, provider: &Addr, key: &str, m: Delivered<Moment>) {
         if m.deleted() {
             self.deletions.push_back(Deletion {
                 at: m.at(),
@@ -550,12 +551,17 @@ impl Members {
 
     /// Forgets each deletion heard more than `kept` before `now`, unless
     /// its member was delivered since, and returns those forgotten.
-    fn forget(&mut self, now: Instant, kept: Duration) -> Vec<Deletion> {
+    ///
+    /// The time is the monotonic clock's, as [`Turn`]'s is, never an age's:
+    /// a deletion is kept through a suspend of the host. What a face held
+    /// meanwhile arrives after the resume, and a put older than the
+    /// deletion must still find it.
+    fn forget(&mut self, now: Moment, kept: Duration) -> Vec<Deletion> {
         let mut out = Vec::new();
         while self
             .deletions
             .front()
-            .is_some_and(|d| now.saturating_duration_since(d.at) > kept)
+            .is_some_and(|d| now.instant().saturating_duration_since(d.at.instant()) > kept)
         {
             let Some(d) = self.deletions.pop_front() else {
                 break;
@@ -681,9 +687,12 @@ pub struct Subscription {
     /// The collection it follows by heartbeats, if any.
     followed: Option<Arc<Followed>>,
     seen: Arc<Seen>,
-    /// When it was declared: how long it has listened (`freshness.v1` §2.5),
-    /// and the origin of its deadlines (`timing.v1` §2.5).
+    /// When it was declared: the origin of its deadlines (`timing.v1`
+    /// §2.5).
     since: Instant,
+    /// The same instant as an age counts from it: how long it has listened
+    /// (`freshness.v1` §2.5), the time its host was suspended counted.
+    declared: Moment,
     timing: Option<timing::Running>,
 }
 
@@ -749,8 +758,9 @@ struct Seen {
     turn: Mutex<Turn>,
     outdated: AtomicU64,
     /// Each member's last delivery and last confirmation, on this host's
-    /// monotonic clock (`freshness.v1` §2.5): a state's and a stream's. An
-    /// event's occurrences are not held: each has a key of its own, no
+    /// monotonic clock, with what tells how long the host was suspended
+    /// since ([`Moment`]; `freshness.v1` §2.5): a state's and a stream's.
+    /// An event's occurrences are not held: each has a key of its own, no
     /// horizon and no confirmation to keep.
     members: Mutex<Members>,
     /// Deliveries refused as late, heartbeats among them, and those that
@@ -767,7 +777,7 @@ struct Seen {
     clocks: Mutex<BTreeMap<String, ClockMeasure>>,
     /// For a collection, each provider's view as heartbeats confirm it
     /// (#978's F2), behind a sequence per owner heartbeat key (#1110).
-    views: Mutex<BTreeMap<Addr, Views<Instant>>>,
+    views: Mutex<BTreeMap<Addr, Views<Moment>>>,
     /// Heartbeats folded into a view, a group read for the interface
     /// among them, and those heard that could not be: another revision's
     /// tag, a body or a group refused, a sample on a heartbeat key that is
@@ -801,6 +811,17 @@ struct Seen {
     reread_failed: Mutex<BTreeMap<Addr, Instant>>,
     /// For a frame resource, each key's reader (core §7.7).
     frames: Mutex<BTreeMap<String, zenkey_model::frame::Reader>>,
+    /// How long a test has this subscription read its host as suspended,
+    /// in nanoseconds ([`Subscription::simulate_suspend`]).
+    simulated: AtomicU64,
+}
+
+impl Seen {
+    /// Now, as an age counts from it (`freshness.v1` §2.5): an arrival's
+    /// instant, and the instant a member is judged at.
+    fn now(&self) -> Moment {
+        Moment::now(Duration::from_nanos(self.simulated.load(Ordering::Relaxed)))
+    }
 }
 
 /// What a follower makes of each heartbeat its subscription hears
@@ -1018,9 +1039,9 @@ impl Followed {
     /// first heard of.
     fn view_in<'a>(
         &self,
-        views: &'a mut BTreeMap<Addr, Views<Instant>>,
+        views: &'a mut BTreeMap<Addr, Views<Moment>>,
         addr: &Addr,
-    ) -> &'a mut View<Instant> {
+    ) -> &'a mut View<Moment> {
         let vs = views.entry(addr.clone()).or_default();
         if vs.view(&self.layout.iface).is_none() {
             let mut v = View::new(self.layout.clone());
@@ -1742,7 +1763,8 @@ impl Consumer {
             self.epsilon,
         );
         let premise = plan.premise();
-        let since = Instant::now();
+        let declared = Moment::now(Duration::ZERO);
+        let since = declared.instant();
         let prepared = timing::prepare(plan, since);
         let engine = prepared.as_ref().map(|p| Arc::clone(&p.engine));
         let callback = Arc::new(callback);
@@ -1813,8 +1835,10 @@ impl Consumer {
             let on_refused = self.refused.clone();
             let on_sample: crate::redeclare::Callback = Arc::new(move |sample: Sample| {
                 // timing.v1 §2.5, §2.6: its arrival, on both clocks,
-                // read here, before anything else.
-                let arrival = Instant::now();
+                // read here, before anything else. `heard` is that instant
+                // as an age counts from it (`freshness.v1` §2.5).
+                let heard = seen.now();
+                let arrival = heard.instant();
                 let wall = SystemTime::now();
                 let key = sample.key_expr().as_str();
                 if key.contains('*') {
@@ -1947,7 +1971,7 @@ impl Consumer {
                     }
                     None => premise,
                 };
-                let now = arrival;
+                let now = heard;
                 // `freshness.v1` §2.5, "A late delivery": across a face on
                 // the deployment's word, a put or a sample whose own time
                 // is behind this reader's clock by more than ttl plus the
@@ -1998,7 +2022,7 @@ impl Consumer {
                     seen.last
                         .lock()
                         .expect("not poisoned")
-                        .insert(addr.clone(), now);
+                        .insert(addr.clone(), arrival);
                 }
                 // A heartbeat's confirmation of the value a late put
                 // replaces, which the view forgets with that value.
@@ -2100,6 +2124,7 @@ impl Consumer {
             followed,
             seen,
             since,
+            declared,
             timing,
         })
     }
@@ -2150,7 +2175,8 @@ impl Consumer {
             let gate = gate.cloned();
             let late_check = self.late_check();
             let on_sample: crate::redeclare::Callback = Arc::new(move |sample: Sample| {
-                let arrival = Instant::now();
+                let heard = seen.now();
+                let arrival = heard.instant();
                 // Its reader's clock at its arrival, where a gate reads it
                 // in a later turn (`freshness.v2` §2.5, "A late heartbeat").
                 let across = late_check.as_ref().map(LateCheck::across);
@@ -2193,8 +2219,7 @@ impl Consumer {
                     let (applied, owner_time, due) = {
                         let mut views = seen.views.lock().expect("not poisoned");
                         let view = f.view_in(&mut views, &addr);
-                        let applied =
-                            view.apply_across(tag, stamp, &body, arrival, across.as_ref());
+                        let applied = view.apply_across(tag, stamp, &body, heard, across.as_ref());
                         (
                             applied,
                             view.owner_time(),
@@ -2343,7 +2368,8 @@ impl Consumer {
             let gate = gate.cloned();
             let late_check = late_check.clone();
             let on_sample: crate::redeclare::Callback = Arc::new(move |sample: Sample| {
-                let arrival = Instant::now();
+                let heard = reader.seen.now();
+                let arrival = heard.instant();
                 let unread = || {
                     reader
                         .seen
@@ -2381,7 +2407,7 @@ impl Consumer {
                     stamp,
                     tag,
                     body: sample.payload().to_bytes().into_owned(),
-                    arrival,
+                    arrival: heard,
                     across: late_check.as_ref().map(LateCheck::across),
                     decided: None,
                 };
@@ -3337,7 +3363,9 @@ impl Subscription {
     }
 
     /// The instant this subscription was declared: its deadlines' origin
-    /// (`timing.v1` §2.5).
+    /// (`timing.v1` §2.5). The time elapsed since it is the monotonic
+    /// clock's, which a suspend of the host stops on Linux:
+    /// [`Subscription::listened`] is how long it has listened.
     #[must_use]
     pub fn since(&self) -> Instant {
         self.since
@@ -3383,6 +3411,10 @@ impl Subscription {
     /// When `provider` last delivered. A delivery that arrived late
     /// ([`Delivery::late`]) is not one: it is no evidence its provider is
     /// live now (`freshness.v1` §2.9).
+    ///
+    /// The time elapsed since that instant is the monotonic clock's, which
+    /// a suspend of the host stops on Linux. It can then be less than the
+    /// age [`Subscription::freshness`] reports, which counts the suspend.
     #[must_use]
     pub fn last_seen(&self, provider: &Addr) -> Option<Instant> {
         self.seen
@@ -3418,10 +3450,23 @@ impl Subscription {
         self.seen.members.lock().expect("not poisoned").forgotten
     }
 
-    /// How long it has listened: since it was declared.
+    /// How long it has listened: since it was declared, the time its host
+    /// was suspended counted where the host has a clock that tells it
+    /// (`freshness.v1` §2.5, "A suspend"). It is then more than
+    /// [`Subscription::since`]'s time elapsed.
     #[must_use]
     pub fn listened(&self) -> Duration {
-        self.since.elapsed()
+        self.seen.now().since(self.declared)
+    }
+
+    /// A test's hook (#1305): from now on this subscription reads its host
+    /// as suspended for `slept` longer, as the host's boot clock moves on
+    /// over a suspend and [`Instant`] does not. No test can suspend its
+    /// host; a deployment never calls it.
+    #[doc(hidden)]
+    pub fn simulate_suspend(&self, slept: Duration) {
+        let ns = u64::try_from(slept.as_nanos()).unwrap_or(u64::MAX);
+        self.seen.simulated.fetch_add(ns, Ordering::Relaxed);
     }
 
     /// The member `key` as a `freshness.v1` observation now (§2.5): its last
@@ -3449,23 +3494,55 @@ impl Subscription {
     /// of may be one it heard deleted: it is then [`Last::Forgotten`],
     /// unobservable, never stale for its silence nor fresh at ttl 0 (§2.5,
     /// "A delete it forgot").
+    ///
+    /// **A suspend of the host** (§2.5, "A suspend"; #1305). The monotonic
+    /// clock stops while a Linux host is suspended. The age and the time
+    /// listened count the time suspended all the same, read from the
+    /// host's boot clock.
+    /// - A member the host slept on since its last confirmation is a loss.
+    ///   The observation is incomplete until the member is confirmed
+    ///   again. Past its ttl it is judged unobservable, never stale by the
+    ///   sleep.
+    /// - A member the subscription has no confirmation of is a loss once
+    ///   the host has slept since the declaration.
+    /// - A member confirmed after the host woke carries nothing of the
+    ///   sleep.
+    /// - On a host with no such clock known to this crate, anything but
+    ///   Linux and Android, no suspend is seen: the age is the monotonic
+    ///   clock's.
     #[must_use]
     pub fn freshness(&self, key: &str) -> Observation {
-        let now = Instant::now();
+        let now = self.seen.now();
         let members = self.seen.members.lock().expect("not poisoned");
         let forgot = members.forgotten > 0;
-        let delivered = members.held.get(key).map(|m| m.last(now));
+        let held = members.held.get(key).copied();
         drop(members);
         // A heartbeat that vouched for the value held. A read's answer is
         // no delivery: it is judged as a GET's reply is (§2.6).
-        let heartbeat = self.view_of(key, |v| {
-            v.confirmed(key).map(|c| now.saturating_duration_since(c))
-        });
-        let delivered = delivered.or(forgot.then_some(Last::Forgotten));
+        let vouched = self.view_of(key, |v| v.confirmed(key));
+        let last_at = |now: Moment| {
+            let delivered = held.map(|m| m.last(now));
+            zenkey_model::freshness::confirmed_last(
+                delivered.or(forgot.then_some(Last::Forgotten)),
+                vouched.map(|c| now.since(c)),
+            )
+        };
+        let last = last_at(now);
+        let listened = now.since(self.declared);
+        // The same instant with no suspend counted: what the age holds
+        // beyond it is the time the host slept since the member's last
+        // confirmation. A member with no confirmation is lost once the
+        // host has slept since the declaration (§2.5, "Until it is
+        // confirmed again").
+        let awake = Moment::of(now.instant());
+        let slept = match (confirmed_age(last), confirmed_age(last_at(awake))) {
+            (Some(with), Some(without)) => with.saturating_sub(without),
+            _ => now.slept_since(self.declared),
+        };
         Observation::Subscribed {
-            last: zenkey_model::freshness::confirmed_last(delivered, heartbeat),
-            listened: self.listened(),
-            complete: !self.lost(key),
+            last,
+            listened,
+            complete: !self.lost(key) && slept.is_zero(),
         }
     }
 
@@ -3479,7 +3556,7 @@ impl Subscription {
 
     /// `f` over the view of the provider whose key `key` is, or its
     /// defaults with none.
-    fn view_of<R: Default>(&self, key: &str, f: impl FnOnce(&View<Instant>) -> R) -> R {
+    fn view_of<R: Default>(&self, key: &str, f: impl FnOnce(&View<Moment>) -> R) -> R {
         let views = self.seen.views.lock().expect("not poisoned");
         let iface = self.followed.as_ref().map(|f| &f.layout.iface);
         Self::provider_of(key)
@@ -3594,9 +3671,13 @@ impl Subscription {
 
     /// The last heartbeat of `key`'s provider that vouched for it, with
     /// the view's digest (#978's F2).
+    ///
+    /// The time elapsed since that instant is the monotonic clock's, which
+    /// a suspend of the host stops on Linux. It can then be less than the
+    /// age [`Subscription::freshness`] reports, which counts the suspend.
     #[must_use]
     pub fn confirmed(&self, key: &str) -> Option<Instant> {
-        self.view_of(key, |v| v.confirmed(key))
+        self.view_of(key, |v| v.confirmed(key)).map(Moment::instant)
     }
 
     /// Heartbeats folded into a provider's view (#978's F2).
@@ -3702,7 +3783,9 @@ impl Subscription {
         let Some(f) = &self.followed else {
             return;
         };
-        let now = Instant::now();
+        // `asked` is the caller's instant: it orders what was heard since,
+        // and counts no suspend.
+        let (asked, now) = (Moment::of(asked), self.seen.now());
         let mut by: BTreeMap<Addr, Vec<(String, Option<zenkey_model::wire::Stamp>)>> =
             BTreeMap::new();
         for c in &answer.current {
@@ -3745,13 +3828,22 @@ impl Subscription {
     }
 }
 
+/// The age of a member's last confirmation, or of its delete. `None` for a
+/// member that has neither: one never heard, one that only late puts or
+/// puts with no time showed, and one forgotten.
+fn confirmed_age(last: Option<Last>) -> Option<Duration> {
+    match last? {
+        Last::Put(age) | Last::Delete(age) => Some(age),
+        Last::Unconfirmed(_) | Last::Late | Last::Forgotten => None,
+    }
+}
+
 /// When a snapshot's entry says the owner last vouched for its member, on
 /// this host's monotonic clock: `arrived`, the page's arrival, less how long
 /// before building the snapshot the owner vouched, both on its clock
 /// (`freshness.v2` §2.6). `None` for confirmation 0 or a time unknown.
-fn confirmed_at(c: &crate::state::Confirmed, arrived: Instant) -> Option<Instant> {
-    let before = c.before_snapshot()?;
-    Some(arrived.checked_sub(before).unwrap_or(arrived))
+fn confirmed_at(c: &crate::state::Confirmed, arrived: Moment) -> Option<Moment> {
+    Some(arrived.earlier(c.before_snapshot()?))
 }
 
 /// Starts a re-read of `addr`'s collection after two divergences in a row
@@ -3829,7 +3921,7 @@ struct OwnerBeat {
     stamp: zenkey_model::wire::Stamp,
     tag: zenkey_model::wire::Tag,
     body: Vec<u8>,
-    arrival: Instant,
+    arrival: Moment,
     /// Its reader at its arrival, across a face whose policy states
     /// `clocks_agree = true`: the clock its time is read against, whenever
     /// its turn comes (`freshness.v2` §2.5, "A late heartbeat").
@@ -4047,7 +4139,7 @@ where
                         index: g.index,
                     }),
                     heartbeat: beat.stamp,
-                    arrival: beat.arrival,
+                    arrival: beat.arrival.instant(),
                     owner_time,
                     lost,
                     section,
@@ -4120,7 +4212,7 @@ async fn reread(
         seen.rereading.lock().expect("not poisoned").remove(&addr);
         return;
     };
-    let asked = Instant::now();
+    let asked = seen.now();
     let rx = match session
         .get(ke)
         .target(zenoh::query::QueryTarget::All)
@@ -4204,7 +4296,7 @@ async fn reread(
             }
         }
     }
-    let arrived = Instant::now();
+    let arrived = seen.now();
     let live: Vec<(String, Option<zenkey_model::wire::Stamp>)> = held
         .iter()
         .filter(|(_, (_, put, _))| *put)
@@ -4245,7 +4337,7 @@ async fn reread(
                 f.index,
                 live.iter().map(|(k, s)| (k.as_str(), *s)),
                 asked,
-                Instant::now(),
+                seen.now(),
             );
             for (k, (_, _, c)) in &held {
                 if let Some(at) = c.as_ref().and_then(|c| confirmed_at(c, arrived)) {
@@ -4385,7 +4477,7 @@ mod tests {
     #[test]
     fn deletions_are_forgotten_and_live_members_kept() {
         let t0 = Instant::now();
-        let at = |s: u64| t0 + Duration::from_secs(s);
+        let at = |s: u64| Moment::of(t0 + Duration::from_secs(s));
         let kept = Duration::from_secs(10);
         let a: Addr = "lab/x".parse().unwrap();
         let seen = |s, deleted| {

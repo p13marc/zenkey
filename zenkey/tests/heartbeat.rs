@@ -8,6 +8,12 @@
 //! client of R1, its status's re-puts off; S a tool's consumer of it on
 //! another client, subscribed to `state/status` (a collection: a state
 //! with `freshness.ttl_s` = 2).
+//!
+//! The last four tests are a reader whose host was suspended (#1305,
+//! `freshness.v1` §2.5, "A suspend"). They sit here because nothing
+//! confirms a member in this setup but what the test itself puts. No test
+//! can suspend its host: each tells the subscription that its host slept
+//! ([`Subscription::simulate_suspend`]).
 
 mod common;
 
@@ -15,13 +21,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{client, config, contract, eventually, imp, router};
-use zenkey::ServiceBuilder;
-use zenkey::consumer::{Confirmation, Consumer, Delivery};
-use zenkey::model::freshness::{Horizon, Reason, Verdict, judge};
+use zenkey::consumer::{Confirmation, Consumer, Delivery, Subscription};
+use zenkey::model::contract::Contract;
+use zenkey::model::freshness::{Horizon, Last, Observation, Reason, Verdict, judge};
 use zenkey::model::grammar::IfaceId;
 use zenkey::model::heartbeat::{Digest, Heartbeat, Layout, Members, Section, Time};
 use zenkey::model::template::Bindings;
 use zenkey::model::wire::{Run, Seq, Stamp, Tag};
+use zenkey::state::StateWriter;
+use zenkey::{Implementation, Service, ServiceBuilder};
 
 const STATUS: &str = "state/status";
 const KEY: &str = "zk2/lab/beacon/beacon.v1/state/status";
@@ -454,5 +462,286 @@ async fn a_re_read_and_a_seed_under_a_namespace() {
             .iter()
             .any(|k| k == "site/zk2/lab/beacon/freshness.v2/stream/heartbeat/beacon.v2"),
         "the heartbeat's wire key carries the namespace"
+    );
+}
+
+/// The other owner's status, in the suspend tests.
+const BUOY: &str = "zk2/lab/buoy/beacon.v1/state/status";
+
+/// The suspend tests' horizon. A simulated sleep is 30 s or 90 s, either
+/// side of it, so the wall time a test takes is never mistaken for one.
+const SLOW: Duration = Duration::from_secs(60);
+
+const FRESH: (Verdict, Reason) = (Verdict::Fresh, Reason::WithinHorizon);
+const LOST: (Verdict, Reason) = (Verdict::Unobservable, Reason::Incomplete);
+
+/// `beacon.v1` with its status's horizon at [`SLOW`]: a copy made in
+/// memory.
+fn slow_beacon() -> Contract {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/contracts/beacon.v1.toml");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let slow = format!("\"freshness.ttl_s\" = {}", SLOW.as_secs());
+    let copy = text.replace("\"freshness.ttl_s\" = 2", &slow);
+    assert_ne!(copy, text, "beacon.v1's status has a horizon of 2 s");
+    let l = zenkey::model::contract::load_str(&copy, path.parent().unwrap(), None);
+    l.contract.unwrap_or_else(|| panic!("{}", l.report))
+}
+
+/// An owner of [`slow_beacon`] that confirms nothing by itself: every
+/// resource exposed, its status's re-puts off.
+struct Quiet {
+    session: zenoh::Session,
+    status: StateWriter,
+    _rest: (StateWriter, StateWriter, zenkey::writer::Writer),
+    _svc: Service,
+}
+
+async fn quiet(ep: &str, address: &str, contract: &Contract) -> Quiet {
+    let session = client(ep).await;
+    let mut b = ServiceBuilder::new(&session, config(address));
+    b.implement(Implementation::new(contract.clone())).unwrap();
+    let none = Bindings::new();
+    let status = b
+        .declare_state_writer(&beacon(), STATUS, &none)
+        .await
+        .unwrap();
+    status.set_refresh(false);
+    let intent = b
+        .declare_state_writer(&beacon(), "state/intent", &none)
+        .await
+        .unwrap();
+    let note = b
+        .declare_state_writer(&beacon(), "state/note", &none)
+        .await
+        .unwrap();
+    let level = b
+        .declare_writer(&beacon(), "stream/level", &none)
+        .await
+        .unwrap();
+    let svc = b.start().await.unwrap();
+    Quiet {
+        session,
+        status,
+        _rest: (intent, note, level),
+        _svc: svc,
+    }
+}
+
+/// The suspend tests' setup: `lab/beacon` and `lab/buoy`, each a [`Quiet`]
+/// owner, and S, one subscription to both statuses.
+struct Asleep {
+    beacon: Quiet,
+    buoy: Quiet,
+    sub: Subscription,
+    delivered: Arc<Mutex<Vec<(String, Stamp)>>>,
+    confirmed: Arc<Mutex<Vec<Confirmation>>>,
+    layout: Layout,
+    _reader: zenoh::Session,
+    _router: zenoh::Session,
+}
+
+/// One member as S observes it now, judged at [`SLOW`].
+#[derive(Debug)]
+struct Seen {
+    judged: (Verdict, Reason),
+    /// Its last confirmation's age, where it has one.
+    age: Option<Duration>,
+    listened: Duration,
+    complete: bool,
+}
+
+impl Asleep {
+    async fn up() -> Self {
+        let (router, ep) = router(None).await;
+        let contract = slow_beacon();
+        let beacon = quiet(&ep, "lab/beacon", &contract).await;
+        let buoy = quiet(&ep, "lab/buoy", &contract).await;
+        let reader = client(&ep).await;
+        let layout = Layout::of(&contract);
+        let c = Consumer::for_tool(
+            &reader,
+            Arc::new(contract),
+            &["lab/beacon", "lab/buoy"],
+            &Default::default(),
+        )
+        .unwrap();
+        let delivered: Arc<Mutex<Vec<(String, Stamp)>>> = Arc::default();
+        let confirmed: Arc<Mutex<Vec<Confirmation>>> = Arc::default();
+        let (d, k) = (Arc::clone(&delivered), Arc::clone(&confirmed));
+        let sub = c
+            .subscribe_confirmed(
+                STATUS,
+                move |x: Delivery| {
+                    let key = x.sample.key_expr().as_str().to_owned();
+                    d.lock().unwrap().extend(x.inband.map(|s| (key, s)));
+                },
+                move |x: Confirmation| k.lock().unwrap().push(x),
+            )
+            .await
+            .unwrap();
+        for o in [&beacon, &buoy] {
+            eventually("the status is matched", || async {
+                o.status.writer().matching().await.unwrap()
+            })
+            .await;
+        }
+        Self {
+            beacon,
+            buoy,
+            sub,
+            delivered,
+            confirmed,
+            layout,
+            _reader: reader,
+            _router: router,
+        }
+    }
+
+    /// Puts `owner`'s status and waits for S to hold `n` deliveries: the
+    /// last one's stamp.
+    async fn put(&self, owner: &Quiet, n: usize) -> Stamp {
+        owner.status.put("up").await.unwrap();
+        eventually("the put is delivered", || async {
+            self.delivered.lock().unwrap().len() >= n
+        })
+        .await;
+        self.delivered.lock().unwrap()[n - 1].1
+    }
+
+    fn seen(&self, key: &str) -> Seen {
+        let o = self.sub.freshness(key);
+        let judged = judge(&Horizon::Within(SLOW), &o);
+        let Observation::Subscribed {
+            last,
+            listened,
+            complete,
+        } = o
+        else {
+            panic!("a subscription's observation: {o:?}")
+        };
+        Seen {
+            judged: (judged.verdict, judged.reason),
+            age: match last {
+                Some(Last::Put(age)) => Some(age),
+                _ => None,
+            },
+            listened,
+            complete,
+        }
+    }
+}
+
+/// #1305, `freshness.v1` §2.5, "A suspend": a member held when its host
+/// went to sleep, whose age the time slept carries past its horizon, is
+/// unobservable, `incomplete`. It is not fresh, which it read while its age
+/// stood still, and not stale by the sleep alone. Its next delivery makes
+/// it fresh again, and so does the next heartbeat that vouches for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_member_held_across_a_suspend_past_its_horizon_is_unobservable_until_confirmed() {
+    let t = Asleep::up().await;
+    t.put(&t.beacon, 1).await;
+    let before = t.seen(KEY);
+    assert_eq!(before.judged, FRESH, "{before:?}");
+    assert!(before.complete, "{before:?}");
+
+    t.sub.simulate_suspend(Duration::from_secs(90));
+    let slept = t.seen(KEY);
+    assert_eq!(
+        slept.judged, LOST,
+        "90 s asleep, past its 60 s: unobservable, never fresh and never stale: {slept:?}"
+    );
+    assert!(
+        slept.age >= Some(Duration::from_secs(90)),
+        "its age counts the sleep: {slept:?}"
+    );
+    assert!(!slept.complete, "what it held is a loss: {slept:?}");
+
+    // Heard again: fresh, and the loss is behind its confirmation.
+    let stamp = t.put(&t.beacon, 2).await;
+    let heard = t.seen(KEY);
+    assert_eq!(heard.judged, FRESH, "{heard:?}");
+    assert!(heard.complete, "{heard:?}");
+    assert!(heard.age < Some(SLOW), "{heard:?}");
+
+    // Asleep once more, and this time a heartbeat vouches for it.
+    t.sub.simulate_suspend(Duration::from_secs(90));
+    let again = t.seen(KEY);
+    assert_eq!(again.judged, LOST, "{again:?}");
+    let hb_key = zenkey::model::heartbeat::key("lab", "beacon", &beacon());
+    let held = Digest::of([(KEY, stamp)]);
+    t.beacon
+        .session
+        .put(&hb_key, heartbeat(&t.layout, held, true, 0))
+        .await
+        .unwrap();
+    eventually("the heartbeat confirms the status", || async {
+        !t.confirmed.lock().unwrap().is_empty()
+    })
+    .await;
+    let vouched = t.seen(KEY);
+    assert_eq!(vouched.judged, FRESH, "{vouched:?}");
+    assert!(vouched.complete, "{vouched:?}");
+    assert!(vouched.age < Some(SLOW), "{vouched:?}");
+}
+
+/// #1305: a sleep shorter than what was left of the horizon leaves the
+/// member fresh, and the time slept is in its age.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_suspend_shorter_than_what_was_left_of_the_horizon_leaves_a_member_fresh() {
+    let t = Asleep::up().await;
+    t.put(&t.beacon, 1).await;
+    t.sub.simulate_suspend(Duration::from_secs(30));
+    let slept = t.seen(KEY);
+    assert_eq!(slept.judged, FRESH, "30 s of its 60 s: {slept:?}");
+    assert!(
+        slept.age >= Some(Duration::from_secs(30)),
+        "its age counts the sleep: {slept:?}"
+    );
+    assert!(slept.age < Some(SLOW), "{slept:?}");
+}
+
+/// #1305: the loss is of what the subscription held when its host went to
+/// sleep. A member first put after it woke is untouched: fresh, complete,
+/// and no time slept in its age, while the member held before reads lost.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_member_put_after_a_suspend_is_untouched_by_it() {
+    let t = Asleep::up().await;
+    t.put(&t.beacon, 1).await;
+    t.sub.simulate_suspend(Duration::from_secs(90));
+    t.put(&t.buoy, 2).await;
+    let (held, after) = (t.seen(KEY), t.seen(BUOY));
+    assert_eq!(held.judged, LOST, "held across the sleep: {held:?}");
+    assert!(!held.complete, "{held:?}");
+    assert_eq!(after.judged, FRESH, "put after it: {after:?}");
+    assert!(after.complete, "no loss marks it: {after:?}");
+    assert!(
+        after.age < Some(Duration::from_secs(30)),
+        "no time slept in its age: {after:?}"
+    );
+}
+
+/// #1305: how long a subscription has listened counts the time its host
+/// slept. A member it knows and never heard is then no stale member: the
+/// subscription did not listen while it slept, so it reads lost.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_time_a_subscription_listened_counts_a_suspend() {
+    let t = Asleep::up().await;
+    assert!(t.sub.listened() < SLOW, "{:?}", t.sub.listened());
+    t.sub.simulate_suspend(Duration::from_secs(90));
+    assert!(
+        t.sub.listened() >= Duration::from_secs(90),
+        "{:?}",
+        t.sub.listened()
+    );
+    // `lab/buoy` put nothing: S holds nothing of its status.
+    let silent = t.seen(BUOY);
+    assert!(
+        silent.listened >= Duration::from_secs(90),
+        "the observation's too: {silent:?}"
+    );
+    assert_eq!(
+        silent.judged, LOST,
+        "never stale for a silence it slept through: {silent:?}"
     );
 }
