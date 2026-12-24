@@ -1349,15 +1349,35 @@ async fn s9_a_wildcard_bindings_order() {
         sw(Some("lab/autopilot"), Some("lab/safety"), Cause::Sample),
         "the exact entry above the wildcard"
     );
-    // `lab/safety` is matched by both entries, and counted at its first.
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let delivered = act
-        .rec
-        .delivered()
-        .into_iter()
-        .filter(|(_, src, _)| src.to_string() == "lab/safety")
-        .count() as u64;
-    assert_eq!(act.arb().counts(&a("lab/safety")).delivered, delivered);
+    // `lab/safety` is matched by both entries, and counted at its first:
+    // over ten of its commands, the arbiter's count is what the application
+    // was told. The arbiter counts a command as it decides it, and the
+    // application is told later, from a task of its own: the two are
+    // compared once C_s holds, until what it put has been told (#1028).
+    let told = || {
+        act.rec
+            .delivered()
+            .into_iter()
+            .filter(|(_, src, _)| src.to_string() == "lab/safety")
+            .count() as u64
+    };
+    eventually("ten of safety's commands delivered", || async {
+        told() >= 10
+    })
+    .await;
+    c["safety"].hold();
+    let deadline = Instant::now() + SETTLE;
+    loop {
+        let (counted, heard) = (act.arb().counts(&a("lab/safety")).delivered, told());
+        if counted == heard {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "safety's commands: the arbiter counted {counted}, and the application was told {heard}"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     let payloads: Vec<String> = act.rec.delivered().into_iter().map(|(_, _, p)| p).collect();
     let distinct: std::collections::BTreeSet<&String> = payloads.iter().collect();
     assert_eq!(distinct.len(), payloads.len(), "each delivered once");

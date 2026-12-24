@@ -28,7 +28,8 @@
 //!   evidence: a `reply_del` of a per-key resource or from a peer, a
 //!   snapshot's tombstone, or its absence from the owner's complete
 //!   snapshot (core §4.2's omission rule, whose guard keeps a value heard
-//!   after the read was asked); a key the source neither reports nor
+//!   after the read was asked, and is judged on what is held as the key
+//!   drops); a key the source neither reports nor
 //!   tombstones is kept, `confirmed: false`. An owner's `reply_del` on a
 //!   member of a collection it answers by snapshot is no answer, and is not
 //!   aligned from (#977's E4). It
@@ -553,8 +554,8 @@ impl Inner {
             // no value, unless what is held is newer than the snapshot.
             for (h, pages) in heard.iter().filter(|(h, _)| h.complete()) {
                 let contract = src.rec.implementation.contract();
-                let drop: Vec<String> = {
-                    let store = self.store.lock().expect("not poisoned");
+                // What the snapshot omits of the keys `store` holds.
+                let omitted = |store: &HashMap<String, Rec>| -> Vec<String> {
                     let held = store
                         .iter()
                         .filter(|(o, _)| {
@@ -571,7 +572,9 @@ impl Inner {
                         .map(str::to_owned)
                         .collect()
                 };
-                if drop.is_empty()
+                // With nothing to drop, the owner's descriptor is not read.
+                let nothing = omitted(&self.store.lock().expect("not poisoned")).is_empty();
+                if nothing
                     || !crate::answer::runs_revision(
                         &self.session,
                         &h.key,
@@ -584,8 +587,12 @@ impl Inner {
                 {
                     continue;
                 }
+                // Judged again as it drops (#1028): the descriptor's read
+                // took time, and a mutation recorded meanwhile is newer than
+                // the snapshot or was heard after the read was asked, which
+                // the guard keeps (core §4.2).
                 let mut store = self.store.lock().expect("not poisoned");
-                for k in drop {
+                for k in omitted(&store) {
                     if store.remove(&k).is_some() {
                         a.dropped += 1;
                     }

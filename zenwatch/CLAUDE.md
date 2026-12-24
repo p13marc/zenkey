@@ -51,7 +51,18 @@ Claude Code loads this file when working in `zenwatch/`; the root `CLAUDE.md` is
   `alerts` ids written by `alarms.v1` key are read onto references at
   `Discipline::restore` (`alarms::migrate_id`); `tests/alerts.rs`'
   `a_notice_is_its_alarms_reference_across_both_majors_and_a_restart`
-  and `alert_firing_reads_an_alarms_v2_owner_by_its_snapshot`). They are **not**
+  and `alert_firing_reads_an_alarms_v2_owner_by_its_snapshot`; the lost
+  reading's test puts the daemon behind `tests/util`'s `Relay` (#1028):
+  it waits for the daemon's `alarms` check, since a loss is news only to
+  a reader that read whole; it cuts the relay while a queryable under the
+  rule's selector holds the daemon's read, since a read made whole as a
+  router closes its transports, folded after the loss, heals it on the
+  spot (unobservable, ok, unobservable within a tick, one group notice);
+  it heals the relay once the owner reads firing through the new
+  router, since a daemon back first reads the owner absent by a complete
+  read; and it counts A among each group notice's members too, since two
+  notices of one identity flushed together go out under the group's id,
+  which `of_a` does not match). They are **not**
   `Condition`s: a `Condition` is one state per rule, these are one state
   per address, token or alarm. `presence.rs`
   reads FL1's live projection (a `PresenceFeed` on its own monitor; patterns
