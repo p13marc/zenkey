@@ -1000,7 +1000,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   another reader hear the frames before S joins, then waits for O to
   know it gone); and a presence wait whose first round its deadline cuts
   reads once, so `bindings.rs`' r5 first waits for the token that read
-  finds.
+  finds. A peer that answered a read says nothing of the reader having
+  judged the answer: a `desired.v2` target counts a read when its GET is
+  sent and expects a section once its task judged the reply, so
+  `owner_example.rs` asks `desired watch` until it does.
   `common::lossy_link_to` + `Link::lose_up(text)` / `lose_next_up()` drop
   the next batch the dialler sends holding `text`, or the next but a
   keep-alive (stream-link framing), for `constrained.rs`'s §9; §8 is a 1.5 s raw queryable against

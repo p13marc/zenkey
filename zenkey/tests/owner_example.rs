@@ -1813,7 +1813,21 @@ async fn the_owner_example_implements_desired_v2() {
         );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    let watch = t.ask("desired watch").await;
+    // The author has answered the read; the target counts it when its GET
+    // is sent, and expects a section once it has judged the answer (§2.5,
+    // "The answer"), which is later: it is asked until it has (#1028).
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let watch = loop {
+        let watch = t.ask("desired watch").await;
+        if !watch.contains("expects=none") {
+            break watch;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "never the answer judged: {watch}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
     assert!(
         watch.starts_with("desired watch watches=true expects=")
             && !watch.contains("expects=none")
