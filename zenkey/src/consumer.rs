@@ -427,6 +427,10 @@ pub struct Consumer {
     /// whose deployment gave its word on the clocks (`freshness.v1` §2.5,
     /// "A late delivery").
     clock: ReaderClock,
+    /// The tests' count (`cfg(test)`) of the layouts its subscriptions
+    /// computed ([`Consumer::layout`]).
+    #[cfg(test)]
+    layouts: Arc<AtomicU64>,
 }
 
 /// A reader's clock, and whether it trusts it (`freshness.v1` §2.5, "A
@@ -989,6 +993,27 @@ impl Followed {
         self.layout.collections[self.index].class
     }
 
+    /// The horizon of a subscription to the heartbeat covering `contract`,
+    /// the revision this layout is of (core §8.5):
+    /// [`zenkey_model::link::redeclare_heartbeat_horizon`]'s, read from the
+    /// layout in hand.
+    fn heartbeat_horizon(&self, contract: &Contract) -> Option<Duration> {
+        zenkey_model::freshness::uses_v2(contract)
+            .then(|| self.layout.horizon())
+            .flatten()
+    }
+
+    /// The horizon of a subscription to the owner heartbeat key of the
+    /// collection's class, as a reader holding `contract` alone can tell
+    /// it (core §8.5):
+    /// [`zenkey_model::link::redeclare_owner_heartbeat_horizon`]'s, read
+    /// from the layout in hand.
+    fn owner_heartbeat_horizon(&self, contract: &Contract) -> Option<Duration> {
+        zenkey_model::freshness::uses_v2(contract)
+            .then(|| self.layout.class_horizon(self.class()))
+            .flatten()
+    }
+
     /// One provider's view of the collection, in `views`, made when it is
     /// first heard of.
     fn view_in<'a>(
@@ -1004,6 +1029,14 @@ impl Followed {
         }
         vs.view_mut(&self.layout.iface).expect("just inserted")
     }
+}
+
+/// Whether `r` is one of its revision's collections, as
+/// [`zenkey_model::heartbeat::Layout::of`] lists them: a `state` or
+/// `@state` resource with a horizon above 0 (core §7.5).
+fn is_collection(r: &Resource) -> bool {
+    matches!(r.token, KindToken::State | KindToken::ExplicitState)
+        && zenkey_model::freshness::horizon_of(r).ttl().is_some()
 }
 
 impl Consumer {
@@ -1055,6 +1088,8 @@ impl Consumer {
             catalogs: Arc::default(),
             redeclaring: Arc::default(),
             clock: ReaderClock::default(),
+            #[cfg(test)]
+            layouts: Arc::default(),
         })
     }
 
@@ -1630,6 +1665,16 @@ impl Consumer {
             .await
     }
 
+    /// Its revision's layout. A layout holds the revision's fingerprint,
+    /// the canonical bytes and the hash of the whole contract, which cost
+    /// far more than declaring a subscriber does. A subscription computes
+    /// it for a collection alone, and once (#1317).
+    fn layout(&self) -> zenkey_model::heartbeat::Layout {
+        #[cfg(test)]
+        self.layouts.fetch_add(1, Ordering::Relaxed);
+        zenkey_model::heartbeat::Layout::of(&self.contract)
+    }
+
     /// The collection `r` is, followed by heartbeats: a state with a
     /// horizon above 0 (core §7.5's collections) none of whose template
     /// parameters this consumer binds, so it hears every member of each
@@ -1639,10 +1684,10 @@ impl Consumer {
             .template
             .params()
             .any(|(name, _)| self.params.contains_key(name));
-        if bound {
+        if bound || !is_collection(r) {
             return None;
         }
-        let layout = zenkey_model::heartbeat::Layout::of(&self.contract);
+        let layout = self.layout();
         let index = layout.index_of(&format!("{}/{}", r.token, r.template))?;
         Some(Followed {
             layout,
@@ -2083,7 +2128,7 @@ impl Consumer {
     where
         F: Fn(HeartbeatRead) + Send + Sync + 'static,
     {
-        let horizon = zenkey_model::link::redeclare_heartbeat_horizon(&self.contract);
+        let horizon = f.heartbeat_horizon(&self.contract);
         let rt = tokio::runtime::Handle::try_current().ok();
         let mut out = Vec::new();
         for p in &self.providers {
@@ -2264,7 +2309,7 @@ impl Consumer {
             return Ok(Vec::new());
         }
         let class = f.class();
-        let horizon = zenkey_model::link::redeclare_owner_heartbeat_horizon(&self.contract, class);
+        let horizon = f.owner_heartbeat_horizon(&self.contract);
         let late_check = self.late_check();
         let rt = tokio::runtime::Handle::try_current().ok();
         // Core §8.5, §8.6: where presence is unavailable no descriptor
@@ -4415,5 +4460,222 @@ mod tests {
         assert_eq!(rd.keys().len(), 2);
         drop(sub);
         assert!(rd.keys().is_empty(), "forgotten when it drops");
+    }
+
+    /// Collections of both classes, one templated and one explicit
+    /// (`@state`), states that are none, a stream with a horizon and an
+    /// event, under `uses`.
+    fn layout_contract(uses: &str) -> Arc<Contract> {
+        let text = format!(
+            "[interface]\nname = \"beacon\"\nmajor = 2\nminor = 0\nuses = [{uses}]\n\n\
+             [resources.status]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\
+             annotations = {{ \"freshness.ttl_s\" = 2, \"link.exposure\" = \"link\" }}\n\n\
+             [resources.\"peer/{{peer}}\"]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\
+             params = {{ peer = \"string\" }}\ncardinality = 8\n\
+             annotations = {{ \"freshness.ttl_s\" = 4 }}\n\n\
+             [resources.intent]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\
+             annotations = {{ \"freshness.ttl_s\" = 0 }}\n\n\
+             [resources.note]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\n\
+             [resources.mark]\nkind = \"state\"\nexplicit = true\n\
+             type = {{ raw = \"text/plain\" }}\nannotations = {{ \"freshness.ttl_s\" = 6 }}\n\n\
+             [resources.level]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n\
+             annotations = {{ \"freshness.ttl_s\" = 1 }}\n\n\
+             [resources.fault]\nkind = \"event\"\ntype = {{ raw = \"text/plain\" }}\n\
+             rate = \"low\"\nretention = \"1d\"\n"
+        );
+        let loaded = zenkey_model::contract::load_str(&text, std::path::Path::new("."), None);
+        Arc::new(
+            loaded
+                .contract
+                .unwrap_or_else(|| panic!("{}", loaded.report)),
+        )
+    }
+
+    /// #1317: what a subscription reads without a layout is what the
+    /// layout says. A resource is a collection exactly where the layout
+    /// lists it, and a collection's two horizons across a face are the
+    /// model's, which compute a layout each.
+    #[test]
+    fn a_collection_and_its_horizons_are_the_layouts() {
+        use zenkey_model::heartbeat::Layout;
+        use zenkey_model::link::{redeclare_heartbeat_horizon, redeclare_owner_heartbeat_horizon};
+        for uses in [
+            "\"freshness.v2\", \"link.v1\"",
+            "\"freshness.v1\", \"link.v1\"",
+        ] {
+            let c = layout_contract(uses);
+            let layout = Layout::of(&c);
+            let mut classes = std::collections::BTreeSet::new();
+            for r in &c.resources {
+                let name = format!("{}/{}", r.token, r.template);
+                let index = layout.index_of(&name);
+                assert_eq!(is_collection(r), index.is_some(), "{name} under {uses}");
+                let Some(index) = index else { continue };
+                let f = Followed {
+                    layout: layout.clone(),
+                    index,
+                    per_key: false,
+                };
+                classes.insert(f.class());
+                assert_eq!(
+                    f.heartbeat_horizon(&c),
+                    redeclare_heartbeat_horizon(&c),
+                    "{name} under {uses}"
+                );
+                assert_eq!(
+                    f.owner_heartbeat_horizon(&c),
+                    redeclare_owner_heartbeat_horizon(&c, f.class()),
+                    "{name} under {uses}"
+                );
+            }
+            assert_eq!(
+                layout.collections.len(),
+                3,
+                "status, peer/{{peer}} and @state's mark"
+            );
+            assert_eq!(classes.len(), 2, "one collection of each class");
+        }
+        // Under `freshness.v2` the horizons are stated, each class its own.
+        let c = layout_contract("\"freshness.v2\", \"link.v1\"");
+        assert_eq!(
+            redeclare_heartbeat_horizon(&c),
+            Some(Duration::from_secs(2))
+        );
+        let host = zenkey_model::heartbeat::Class::Host;
+        assert_eq!(
+            redeclare_owner_heartbeat_horizon(&c, host),
+            Some(Duration::from_secs(4))
+        );
+    }
+
+    /// #1317: a subscription computes its revision's layout, and with it
+    /// the fingerprint of the whole contract, for a collection alone: none
+    /// for a stream, an event or a state with no horizon above 0, and one
+    /// call of [`Consumer::layout`] for a collection, declared here across
+    /// a face with its heartbeat's and owner heartbeat's subscribers.
+    ///
+    /// The count is of that function's calls. A layout computed inside the
+    /// model's horizon helpers is not in it, and
+    /// `the_consumer_computes_a_layout_in_one_place` holds this module to
+    /// calling neither.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_subscription_computes_its_layout_once_and_for_a_collection_alone() {
+        let mut c = zenoh::Config::default();
+        c.insert_json5("scouting/multicast/enabled", "false")
+            .unwrap();
+        c.insert_json5("scouting/gossip/enabled", "false").unwrap();
+        let session = zenoh::open(c).await.unwrap();
+        let contract = layout_contract("\"freshness.v2\", \"link.v1\"");
+        let far = zenkey_model::link::FarSide {
+            face: "radio".into(),
+            reply_timeout_ms: 1000,
+            arq: false,
+            clocks_agree: false,
+            transport: zenkey_model::link::Binding::Zenoh1_10_1.defaults(),
+            link_protocols: vec!["tcp".into()],
+        };
+        let catalog = zenkey_model::catalog::Catalog::new(0).expect("a catalog");
+        let consumer = Consumer::for_tool(&session, contract, &["v/a"], &BTreeMap::new())
+            .unwrap()
+            .with_presence(Presence::Unavailable)
+            .with_catalogs([catalog])
+            .across(&far);
+        let rd = consumer
+            .redeclaring()
+            .await
+            .unwrap()
+            .expect("across a face");
+        let layouts = || consumer.layouts.load(Ordering::Relaxed);
+        let mut subs = Vec::new();
+        for resource in ["stream/level", "events/fault", "state/intent", "state/note"] {
+            subs.push(consumer.subscribe(resource, |_| {}).await.unwrap());
+            assert_eq!(layouts(), 0, "{resource} is no collection");
+        }
+        let alone = rd.keys().len();
+        assert_eq!(alone, 4, "a subscriber each: {:?}", rd.keys());
+        for (n, resource) in ["state/status", "state/peer/{peer}"]
+            .into_iter()
+            .enumerate()
+        {
+            subs.push(consumer.subscribe(resource, |_| {}).await.unwrap());
+            assert_eq!(layouts(), n as u64 + 1, "{resource}: one layout");
+        }
+        // Each collection declared its own subscriber, its heartbeat's and
+        // its class's owner heartbeat's: the two horizons were read.
+        assert_eq!(rd.keys().len(), alone + 6, "{:?}", rd.keys());
+    }
+
+    /// #1317: [`Consumer::layout`] is the one place this module computes a
+    /// heartbeat layout, so its count misses none of the module's own. The
+    /// module's text is read, its tests and comments apart: one call of
+    /// `heartbeat::Layout::of`, and none of the model's two horizon
+    /// helpers, which compute a layout each where [`Followed`] reads the
+    /// one in hand.
+    ///
+    /// What it reads past: line comments are dropped and white space is
+    /// taken out, so a call wrapped over two lines counts, and `Layout::of(`
+    /// is looked for bare, so one through an import counts. A call in a
+    /// block comment would count too, and the module has none. The tests'
+    /// opening line is the one mark it needs: where that mark is not found
+    /// once, the test says so and reads nothing.
+    #[test]
+    fn the_consumer_computes_a_layout_in_one_place() {
+        const TESTS: &str = "\n#[cfg(test)]\nmod tests {";
+        let text = include_str!("consumer.rs");
+        assert_eq!(
+            text.matches(TESTS).count(),
+            1,
+            "the line that opens this module's tests is how the code before \
+             them is told apart: it must be there once, as `{TESTS}`"
+        );
+        let (code, _tests) = text.split_once(TESTS).expect("counted above");
+        let code: String = code
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .flat_map(|l| l.chars().filter(|c| !c.is_whitespace()))
+            .collect();
+        assert_eq!(
+            code.matches("Layout::of(").count(),
+            1,
+            "`Consumer::layout` is the one place a layout is computed"
+        );
+        for helper in [
+            "redeclare_heartbeat_horizon(",
+            "redeclare_owner_heartbeat_horizon(",
+        ] {
+            assert!(
+                !code.contains(helper),
+                "{helper} is called: it computes a layout the counter does not see"
+            );
+        }
+    }
+
+    /// #1317: [`is_collection`] is the model's rule on every standard
+    /// contract this crate embeds, beside the test contract above. It
+    /// restates [`zenkey_model::heartbeat::Layout::of`]'s membership so that
+    /// a subscription to anything else computes no layout, and a rule that
+    /// moved in the model alone would leave a collection unfollowed.
+    #[test]
+    fn a_collection_is_the_models_on_every_standard_contract() {
+        use zenkey_model::heartbeat::Layout;
+        let (mut collections, mut others) = (0, 0);
+        for i in crate::standard::implementations() {
+            let c = i.shared_contract();
+            let layout = Layout::of(&c);
+            for r in &c.resources {
+                let name = format!("{}/{}", r.token, r.template);
+                let listed = layout.index_of(&name).is_some();
+                assert_eq!(is_collection(r), listed, "{name} of {}", c.iface);
+                if listed {
+                    collections += 1;
+                } else {
+                    others += 1;
+                }
+            }
+        }
+        assert!(
+            collections > 0 && others > 0,
+            "the standard contracts hold both: {collections} collections, {others} others"
+        );
     }
 }
