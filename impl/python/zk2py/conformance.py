@@ -659,6 +659,10 @@ def _freshness_suspend() -> list[Result]:
     def put(key: str, seq: int) -> Any:
         return sample(key, zk2c.write("mutation", 16, 1, seq, 0, b"{}"))
 
+    def delete(key: str) -> Any:
+        return SimpleNamespace(key_expr=key, encoding=zk2c.ENCODING, kind=zenoh.SampleKind.DELETE,
+                               payload=SimpleNamespace(to_bytes=lambda: b""), attachment=None, timestamp=None)
+
     def vouching(seq: int, hb_seq: int) -> Any:
         """A heartbeat whose status section vouches for the put ``seq``."""
         body = heartbeat.write(lo, {"time": None, "sections": {"state/status": {
@@ -671,6 +675,11 @@ def _freshness_suspend() -> list[Result]:
         o = sub.observation(key)
         v = freshness.judge_subscription(freshness.Horizon("within", ttl_s), o)
         return v.verdict, v.reason, o.complete, (0 if o.last is None else o.last.age_ns) // s_, o.listened_ns // s_
+
+    def gone(sub: Any, key: str, ttl_s: int) -> tuple[str, str, bool, int]:
+        """:func:`read` without the age."""
+        got = read(sub, key, ttl_s)
+        return got[:3] + got[4:]
 
     def run(sub: Any, hear: Any, beat: Any) -> dict[str, Any]:
         got: dict[str, Any] = {}
@@ -689,6 +698,14 @@ def _freshness_suspend() -> list[Result]:
         got["slept 5 s more"] = read(sub, status, 2)
         beat(vouching(2, 0))
         got["vouched for"] = read(sub, status, 2)
+        # a delete is what it holds of the member: its age is not compared,
+        # no rule reading one
+        hear(delete(route))
+        got["deleted"] = gone(sub, route, 4)
+        sub.suspends.simulate(5 * s_)
+        got["deleted, slept 5 s more"] = gone(sub, route, 4)
+        hear(delete(status))
+        got["deleted after the resume"] = gone(sub, status, 2)
         return got
 
     want = {
@@ -712,6 +729,15 @@ def _freshness_suspend() -> list[Result]:
         # ends its loss, as a put does"
         "vouched for": ("fresh", "within_horizon", True, 0, 11),
     }
+    # Rule 1 comes first, so no verdict moves. "It lost each member's, from
+    # that member's last confirmation before the suspend to its next one": a
+    # delete held across a sleep is incomplete, a put may have followed it,
+    # and one heard since the host woke is complete.
+    want_gone = {
+        "deleted": ("not_asked", "deleted", True, 11),
+        "deleted, slept 5 s more": ("not_asked", "deleted", False, 16),
+        "deleted after the resume": ("not_asked", "deleted", True, 16),
+    }
     out: list[Result] = []
     v2 = freshness_v2.Subscriber(session, "lab/beacon", c.canonical, c.fingerprint, wait_s=0, reread=False)
     v1 = freshness.Subscriber(session, "zk2/lab/beacon/beacon.v2/state/**")
@@ -722,6 +748,9 @@ def _freshness_suspend() -> list[Result]:
         for step, expect in want.items():
             out.append(_check(f"a suspend, simulated, in {name}: {step}: verdict, reason, complete, age and "
                               f"listened in s", got[step], expect))
+        for step, expect in want_gone.items():
+            out.append(_check(f"a suspend, simulated, in {name}: {step}: verdict, reason, complete and listened "
+                              f"in s", got[step], expect))
     # "It MUST NOT count more than that time": "A reader that was only slow
     # to run did not sleep." Over 50 ms kept busy, on a host that was not
     # suspended, no reading counts any time slept, and an observation stays

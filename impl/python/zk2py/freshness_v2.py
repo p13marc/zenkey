@@ -760,6 +760,7 @@ class Heard:
     kind: str                 # "put" or "delete": the last mutation heard
     put_at: int | None        # the last put's arrival
     last_confirmation: int    # its monotonic clock
+    at: int = 0               # the last mutation's arrival, a delete's too
 
 
 @dataclass
@@ -915,7 +916,7 @@ class Subscriber:
                 self.last_conf.pop(key, None)
             prev = self.heard.get(key)
             self.heard[key] = Heard("put" if live else "delete", at if live else (prev.put_at if prev else None),
-                                    at if confirms else (prev.last_confirmation if prev else at))
+                                    at if confirms else (prev.last_confirmation if prev else at), at)
 
     def _arrival(self) -> int:
         """An arrival's instant on its monotonic clock, how long the host had
@@ -1044,7 +1045,14 @@ class Subscriber:
             last = self.last_conf.get(key)
             shown = self.view.last_of(key)
         if (m is not None and not m.live) or (m is None and h is not None and h.kind == "delete"):
-            return freshness.Subscription(listened, not gap, freshness.Delivery("delete", 0))
+            # v1 §2.5 "A suspend": "It lost each member's, from that member's
+            # last confirmation before the suspend to its next one". A delete
+            # is what it held of the member, so it counts from the delete's
+            # arrival, as v1's subscriber counts it and the reference: one
+            # heard since the host woke is complete. A deletion a read
+            # brought kept no reading, and counts no sleep.
+            gone = h.at if h is not None and h.kind == "delete" else m.at
+            return freshness.Subscription(listened, not gap and slept(gone) == 0, freshness.Delivery("delete", 0))
         if last is None:
             # a value no delivery confirmed: only late puts showed it, or a
             # put with no time did, whose wait runs from the first (v1 §2.5).
