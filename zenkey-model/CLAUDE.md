@@ -5,7 +5,7 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
 - **`zenkey-model/`** (MIT, on crates.io from 0.20.0, first in the lane's order, #929) is zk2's session-free
   half (#608): keys, templates, §1.3's kind selectors and what a selector
   cannot see (`grammar::blind_spots`, #614 FL4), the authoring format
-  (draft 6: draft 5 plus `[schemas] standard`, a profile's standard schema named by a revision's artifact id and held by `standard::SCHEMAS`, whose files are
+  (draft 7: draft 6 plus `[annotations]`, the contract's own annotations, `Contract::annotations`, held once in the canonical form under the tag `zk2-contract/draft-2` (`canonical::FORMAT_ANNOTATED`, `format_of`, `check_format`; a contract that writes none keeps `draft-1` and its bytes), `compat`'s `contract_annotations_changed`, and E054 for a key in the wrong table (`contract::CONTRACT_KEYS`: `alarms.rules`, `health.v2`'s three, `redundancy.election`), core 0.137, #1248; draft 6: draft 5 plus `[schemas] standard`, a profile's standard schema named by a revision's artifact id and held by `standard::SCHEMAS`, whose files are
   copies of `spec/profiles/.schemas/` a test holds equal, with W109 for a listed copy that is no revision, core 0.134, #1271; draft 5: draft 4 plus an operation's `expires_ms`, core 0.122; draft 4: draft 3 plus a plain stream's `frame` table, core 0.83; draft 3: draft 2 plus `[schemas] packed` and `packed:` references, core 0.75; draft 2: draft 1 plus `cardinality = "unbounded"`, the no-ceiling
   value's name, resolved to 4294967295 so no fingerprint moved, and the
   canonical form's tag still `zk2-contract/draft-1`; #937) and its lints
@@ -216,9 +216,10 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   is a restart seeds as a start does, §2.5, round 88's F-347),
   `redundancy.v1`'s
   (`redundancy`, #841 RA: the declaration, governed through `uses`, its
-  `election` `claim` or `external` written once on `[defaults]` and read
-  from every resource, invalid `not_used`, `value`, `disagrees` or
-  `tokenless`; instance ids compared as unsigned integers; the descriptor's
+  `election` `claim` or `external` written once in `[annotations]` and read
+  from the contract's own annotations, invalid `not_used`, `value`,
+  `misplaced` (a resource carries the key: a bundle of the form before
+  core 0.137) or `tokenless`; instance ids compared as unsigned integers; the descriptor's
   standby mark read and checked (core 0.39: `InterfaceEntry::standby`,
   D012, a standby exposing nothing); `elect` and `elect_external` over one
   read of the address's `@zk/**` — a live incumbent wins, then a complete
@@ -248,7 +249,7 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   reads, `[v1, v2]` governed), `either_declaration_of`, `Revision` and
   `governance(revisions)` (an address's, the major taking no part),
   `read_descriptor` (the run, the entry, the mark), `draw_again`, and
-  `lint_contract` → `Warning` (`value`, `disagrees`, v2's
+  `lint_contract` → `Warning` (`value` at `annotations`, `misplaced` on each resource, v2's
   `explicit_stream`; `zk2 contract lint` prints them and keeps its exit,
   zenkey-build makes each a `cargo:warning`); `Fence<T>` in
   `redundancy/fence.rs` is arbitration's `Incumbents` moved
@@ -750,8 +751,8 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   65,534, `NotAvailable` for none; `Fault::clock_ahead`, `Status::starting`.
   Words: `Word` (0 to 62, `NONE`, `OUT_OF_RANGE` 63), `Kind`
   (`key()`, `table()`, `profile()`), `REASONS` (8), `DETAILS` (5),
-  `CODES` (1), `names(value)`, `declaration(uses_v2, carried)` →
-  `Declared::{None, Table, Invalid(not_used | value | disagrees)}` and
+  `CODES` (1), `names(value)`, `declaration(uses_v2, own, on_a_resource)` →
+  `Declared::{None, Table, Invalid(not_used | misplaced | value)}` and
   `declaration_of(&Contract, kind)`, `Tables` (`of(&Contract)`,
   `of_instance(named)` → `InstanceTables`, each kind an
   `Instance::{None, Table, Differ}`, `own(kind)`), `instance_table`,
@@ -759,8 +760,9 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   instance's own), `read_word` → `Named::{None, Profile, Service, Number,
   OutOfRange}`, `growth` (`same`, `appended`, `moved`), and
   `lint_contract`, for a contract that lists `health.v2` alone, which
-  `zk2 contract lint` prints as `error[health.v2 <reason>] <resource>:
-  <key>` and exits 1 on (`tests/cli.rs`). A late joiner: `Reading::of(replies,
+  `zk2 contract lint` prints as `error[health.v2 <reason>] <place>:
+  <key>`, the place `annotations` for the contract's own value
+  (`words::Lint::CONTRACT`), and exits 1 on (`tests/cli.rs`). A late joiner: `Reading::of(replies,
   epoch)` reads a GET's pages by key and collection index
   (`Collection::of`) into a `StatusSnapshot` (`StatusEntry::{None,
   Tombstone, Live}`) and a `ChecksSnapshot` (`live`, `retired`), each
@@ -831,9 +833,9 @@ Claude Code loads this file when working in `zenkey-model/`; the root `CLAUDE.md
   epoch)`, `read(tag, bytes, epoch)`, `layout()` the schema restated).
   The table: `Rule { name, summary, category, argument: Option<ArgumentDecl>,
   labels: Vec<Label> }` (`encode`, `decode`, `argument(reading)`,
-  `reading`, `summary`), `rules(value)`, `declaration(uses_v2, carried)`/
-  `declaration_of`/`table_of` → `Declared::{None, Table,
-  Invalid(Invalid)}` (§4's eight findings), `instance_table`, `growth` →
+  `reading`, `summary`), `rules(value)`, `declaration(uses_v2, own,
+  on_a_resource)`/`declaration_of`/`table_of` → `Declared::{None, Table,
+  Invalid(Invalid)}` (§4's eight findings, `misplaced` second), `instance_table`, `growth` →
   `same`/`kept`/`moved`, and `lint_contract` (a contract that lists
   `alarms.v2` alone; `not_used` is core W105's), which `zk2 contract lint`
   and zenkey-build run. Naming: `write_alarm(table, rule, labels,
@@ -906,7 +908,8 @@ reads, every refusal; every accepted read writes back).
   `expiry_added`, `expiry_removed`, `expiry_changed`). `contract::load`
   reports E053 (core 0.125, #1246) for each annotation a defaults table
   writes in a file with no `[resources]`: read on the file as written,
-  before any resource resolves.
+  before any resource resolves. E054 (core 0.137, #1248) is a key in the
+  wrong table, and E053 skips a key that draws it.
   `envelope::Code::Expired` is the ninth code: the error byte's bit 0 is
   the code's high bit, a code from 9 to 15 is `wire::Refusal::Code`, and
   `Refusal::Extension` is gone. `tests/conformance.rs` runs

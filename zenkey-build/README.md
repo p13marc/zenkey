@@ -171,9 +171,9 @@ an annotation on `[defaults]` now fails with E053 (core 0.125,
     table of rules. Each is an error, since an owner would write no word
     of it.
   - A governed interface's invalid declaration, under either major of
-    `redundancy` (`value`, `disagrees`, and `explicit_stream` under
-    `redundancy.v2`), is a `cargo:warning`: its runtime refuses to start
-    it.
+    `redundancy` (`value`, and `explicit_stream` under `redundancy.v2`;
+    `disagrees` too until 0.33), is a `cargo:warning`: its runtime
+    refuses to start it.
 - **The authoring format and the canonical form did not move:** a
   contract that builds under 0.22 builds under 0.23, at the same
   fingerprint, unless one of the checks above refuses it.

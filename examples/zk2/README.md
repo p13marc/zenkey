@@ -33,7 +33,7 @@ cargo run -p zenkey-model --bin zk2 -- contract bundle <file> --history examples
 | [`acl/`](acl/) | Access-control enrollments (spec §11) for the walkthrough's vehicle router and the tcgui pilot: principals, the services, archives and tools they run, their bindings and calls; and the vehicle router's face policy toward the ground (`walkthrough.face.toml`, `link.v1`). `zenctl acl gen` plans them; `*.enrollment.toml` and `*.face.toml` are deployment files, not contracts | #612, #769 |
 | [`link/`](link/) | `link.v1`'s scenarios as an example: the `radio.v1` contract, every kind exposed in part, with its enrollment and the lab router's face policy. `zenctl acl gen --face-policy` compiles them into the `access_control` and `downsampling` blocks; `zenctl check face` judges a router's block against them | #769 |
 
-## The authoring format (draft 6, r3.3)
+## The authoring format (draft 7, r3.3)
 
 **Draft 1** applies r3.3's decisions (D1–D26, `docs/zk2/architecture.md`
 §0.3) to draft 0, which the mappings were first written in. `zenkey-model`
@@ -78,8 +78,18 @@ its file (core §9.4). The tools hold the files. A contract that names one
 has the fingerprint of the one that listed the copy, so a published
 contract can drop its copy with no new revision.
 
-None of them changed the canonical form of a contract that does not use it, so
-the `format` tag is still `zk2-contract/draft-1`.
+**Draft 7** (core 0.137, #1248) adds `[annotations]`: the contract's own
+annotations, which no default resolves onto a resource (core §9.3). A
+service's tables are written there: `alarms.rules`, `health.reasons`,
+`health.details`, `health.codes` and `redundancy.election`. One of them on
+`[defaults]` or on a resource is E054. A contract that writes the table
+holds it once in its canonical form, as the member `annotations`, and
+states the `format` tag `zk2-contract/draft-2`. It is the first draft to
+move the tag ([`ok-annotations-no-resource`](../../spec/conformance/contracts/ok-annotations-no-resource.toml)).
+
+None of them changed the canonical form of a contract that does not use it. A
+contract with no `[annotations]` still states `zk2-contract/draft-1`, at the
+fingerprint it had.
 
 ### One file per interface major
 
@@ -118,6 +128,20 @@ encoding = "cbor"
 A resource's own field overrides a default. Defaults are expanded *before*
 canonicalization, so the fingerprint is the same whether a value is
 defaulted or written out.
+
+### `[annotations]` (draft 7)
+
+```toml
+[annotations]                 # the contract's own: merged onto no resource
+"redundancy.election" = "claim"
+```
+
+What a profile reads of the contract as a whole is written here, once: a
+service's alarm rules (`alarms.v2` §4), its health words (`health.v2`
+§2.10) and its election (`redundancy.v1` §2.2). The canonical form holds
+it once, at the contract's level, so a contract may declare a table and no
+resource. One of those keys on `[defaults]` or on a resource is E054, and
+so is a resource's key written here (core §9.3, Appendix D).
 
 ### `[schemas]`
 
@@ -247,7 +271,7 @@ profile must be listed in `uses`.
 | `alarms.v1` | none: published empty by [`alarms.v1`](../../spec/profiles/alarms/v1.md) §4 (core 0.34), which dropped `severity_default`, every document carrying its severity. The key recipe is fixed by the profile (§2.2), not annotated |
 | `media.v1` | `tiers` (list), `tier_param` (template parameter naming the tier), `frame_clock` (`capture` \| `encode`, or the FrameMeta clock field), `control` and `receiver_report` (bool: mark the stream-control and receiver-feedback operations) |
 | `views.v1` | `document` (`sha256:…` of a presentation artifact carried in the bundle's `extras`) |
-| `redundancy.v1` | `election` (`claim` \| `external`, default `claim`; written once on `[defaults]`): published by [`redundancy.v1`](../../spec/profiles/redundancy/v1.md) §4 (core 0.39), unchanged from the interim row. An interface whose contract lists the profile in `uses` is governed; its standby is marked in the descriptor (`"standby": true`, core §3.3) |
+| `redundancy.v1` | `election` (`claim` \| `external`, default `claim`; written once in `[annotations]`): published by [`redundancy.v1`](../../spec/profiles/redundancy/v1.md) §4 (core 0.39), unchanged from the interim row. An interface whose contract lists the profile in `uses` is governed; its standby is marked in the descriptor (`"standby": true`, core §3.3) |
 
 ### What stays out of the contract
 
