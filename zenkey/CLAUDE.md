@@ -396,7 +396,8 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   (`config_v1::OwnerClock`, `config_v2`'s too) counts every window on the
   time elapsed since the start and sets the model's wall offset before
   each call, so a step of the system clock moves no window (#1278). The
-  time elapsed is `CLOCK_BOOTTIME`'s on Linux, which counts a suspend, and
+  time elapsed is `CLOCK_BOOTTIME`'s on Linux (`clock::since_boot`), which
+  counts a suspend, and
   `OwnerClock::until` reads it again every second, since a tokio timer
   stops with the host (#1287):
   `simulate_offset` moves both clocks, as time passing would,
@@ -1342,3 +1343,54 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `@state` collection among them. A collection still pays one layout a
   subscription. Computing it once a revision would need the layout handed
   to the consumer, a public item.
+- **A subscription whose host was suspended** (#1305; `freshness.v1` 0.10
+  §2.5, "A suspend"). `Instant` is `CLOCK_MONOTONIC` on Linux and stops
+  with the host, so a member kept the age it had when the host went to
+  sleep. The public types keep `Instant` (`Delivery::arrival`,
+  `Subscription::confirmed`, `since`, `last_seen`); what a subscription
+  holds for an age is `clock::Moment`, crate-private: the `Instant`, with
+  how far `CLOCK_BOOTTIME` (`clock::since_boot`) read ahead of the
+  monotonic time just before it and just after it.
+  - **The bound.** `Moment::slept_since` is the reading before the later
+    instant less the reading after the earlier. It is never more than the
+    host was suspended between the two, so a thread preempted or stopped
+    between two clock reads is never a sleep, and it is exactly zero where
+    the host did not sleep. It falls short by the time the two moments
+    took to read. A difference of the two clocks kept once a subscription
+    would err both ways.
+  - **What reads it.** `Moment` is the model's `Arrival`, so
+    `Delivered<Moment>` and `Views<Moment>` age with the sleep counted:
+    `Subscription::freshness` and `listened`. `Consumer::liveness` across
+    a face judges its window from the provider's last delivery, a `Moment`
+    too (`Seen::last`; `freshness.v1` §2.9), and `last_seen` returns its
+    instant. `Turn` (core §4.3),
+    `timing.v1`'s engine and every back-off stay on `Instant`, and so does
+    the time a deletion is kept (`Members::forget`): what a face held
+    arrives after the resume, and a put older than a deletion must still
+    find it. `Moment::of` wraps an instant a caller hands over (`seed`'s
+    `asked`), and counts no sleep.
+  - **The loss.** `freshness` takes the time slept since the confirmation
+    the member's age runs from. For a heartbeat's, or a snapshot's entry
+    that a seed or a re-read brought, that is `Moment::slept_since`. For
+    the last delivery's it is what its age holds beyond the same instant
+    with no sleep counted. Where it is not zero, `complete` is false until
+    the member's next confirmation, so past ttl it is `incomplete`, never
+    stale by the sleep. With no confirmation (never heard, late,
+    unconfirmed) the sleep counts from the declaration. The mark has no
+    end of its own. Never the difference of two ages that two
+    confirmations give: an entry its owner vouched for some time before
+    the snapshot (`confirmed_at`, `Moment::earlier`) has an earlier instant
+    than a put heard before the sleep, and was read after it.
+  - **`None`.** On a host that is neither Linux nor Android `since_boot`
+    is `None`: a `Moment` counts no sleep and the subscription reads as it
+    did, on whatever `Instant` is there.
+  - **The hook.** `Subscription::simulate_suspend` (`#[doc(hidden)]`) adds
+    to what every later `Moment` of that subscription reads, as the boot
+    clock does over a suspend, up to `u64::MAX` ns, where it stays. It
+    works on every host. No test suspends one. `tests/heartbeat.rs`' last
+    five tests use the hook on a copy of `beacon.v1` with a 60 s horizon,
+    so no wall time decides them; the last seeds from a GET's answer into
+    which it writes the entry's confirmation. `owner_heartbeat.rs`' last
+    test crosses a suspend on an owner heartbeat, and `constrained.rs`'
+    `s3_liveness_across_a_face_counts_a_suspend` on a liveness with a 60 s
+    window. `clock.rs`'s unit tests hold the bound over a busy 50 ms.

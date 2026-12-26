@@ -850,7 +850,10 @@ struct Window {
 enum Docs {
     V1 {
         view: zenkey::consumer::Subscription,
-        status: zenkey::consumer::Subscription,
+        /// Boxed so that the two variants are near in size: a subscription
+        /// is some 250 bytes since it counts a suspend (#1305), and `V1`
+        /// holds two.
+        status: Box<zenkey::consumer::Subscription>,
         last_view: Last<ConfigView>,
         last_status: Last<ConfigStatus>,
     },
@@ -966,7 +969,7 @@ impl Window {
         Ok(Window {
             docs: Docs::V1 {
                 view,
-                status,
+                status: Box::new(status),
                 last_view,
                 last_status,
             },
@@ -1097,7 +1100,7 @@ impl Window {
                 last_view,
                 last_status,
             } => {
-                out.clocks = merge(&[&view, &status, &self.events]);
+                out.clocks = merge(&[&view, &*status, &self.events]);
                 out.seen = BTreeMap::from([
                     (view_key(address), view.freshness(&view_key(address))),
                     (status_key(address), status.freshness(&status_key(address))),

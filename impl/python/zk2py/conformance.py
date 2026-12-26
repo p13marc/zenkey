@@ -628,6 +628,147 @@ def _freshness_judgements(path: Path) -> list[Result]:
     for c in _load_json(path)["cases"]:
         got = freshness.judge(c["kind"], c["annotations"], [_freshness_observation(o) for o in c["observations"]])
         out.append(_check(f"judgements: {c['note']}", got.pair(), c["expect"]))
+    return out + _freshness_suspend()
+
+
+def _freshness_suspend() -> list[Result]:
+    """freshness.v1 0.10 §2.5 "A suspend" (#1305; freshness.v2 0.20 §2.5) in
+    zk2py's two live subscribers. No check suspends its host: each tells its
+    subscriber that the host slept (:meth:`zk2py.freshness.Suspends.simulate`),
+    which reads as the boot clock moving on while the monotonic one stood
+    still. ``status`` has a horizon of 2 s and ``route`` of 4 s. No session
+    is opened."""
+    from types import SimpleNamespace
+
+    import zenoh
+
+    from . import freshness, freshness_v2, heartbeat, zk2c
+    from .contract import load_contract
+
+    c = load_contract(Path(__file__).resolve().parents[1] / "interop" / "freshness" / "beacon.v2.toml")
+    lo = heartbeat.layout_of(c.canonical, c.fingerprint)
+    session = SimpleNamespace(declare_subscriber=lambda *_: None)
+    s_ = freshness.NS
+    status, route = (f"zk2/lab/beacon/beacon.v2/state/{name}" for name in ("status", "route"))
+    hb_key = heartbeat.heartbeat_key("lab", "beacon", lo.interface)
+
+    def sample(key: str, payload: bytes) -> Any:
+        return SimpleNamespace(key_expr=key, encoding=zk2c.ENCODING, kind=zenoh.SampleKind.PUT,
+                               payload=SimpleNamespace(to_bytes=lambda: payload), attachment=None, timestamp=None)
+
+    def put(key: str, seq: int) -> Any:
+        return sample(key, zk2c.write("mutation", 16, 1, seq, 0, b"{}"))
+
+    def delete(key: str) -> Any:
+        return SimpleNamespace(key_expr=key, encoding=zk2c.ENCODING, kind=zenoh.SampleKind.DELETE,
+                               payload=SimpleNamespace(to_bytes=lambda: b""), attachment=None, timestamp=None)
+
+    def vouching(seq: int, hb_seq: int) -> Any:
+        """A heartbeat whose status section vouches for the put ``seq``."""
+        body = heartbeat.write(lo, {"time": None, "sections": {"state/status": {
+            "digest": f"{heartbeat.digest([(status, 16, 1, seq)]):08x}", "vouched": True}}})
+        return sample(hb_key, zk2c.heartbeat(zk2c.InBand(16, 1, hb_seq), body, lo.tag))
+
+    def read(sub: Any, key: str, ttl_s: int) -> tuple[str, str, bool, int, int]:
+        """The verdict, its reason, whether the observation is complete, and
+        the age and the time listened in whole seconds."""
+        o = sub.observation(key)
+        v = freshness.judge_subscription(freshness.Horizon("within", ttl_s), o)
+        return v.verdict, v.reason, o.complete, (0 if o.last is None else o.last.age_ns) // s_, o.listened_ns // s_
+
+    def gone(sub: Any, key: str, ttl_s: int) -> tuple[str, str, bool, int]:
+        """:func:`read` without the age."""
+        got = read(sub, key, ttl_s)
+        return got[:3] + got[4:]
+
+    def run(sub: Any, hear: Any, beat: Any) -> dict[str, Any]:
+        got: dict[str, Any] = {}
+        hear(put(status, 0))
+        got["held"] = read(sub, status, 2)
+        sub.suspends.simulate(1 * s_)
+        got["slept 1 s"] = read(sub, status, 2)
+        sub.suspends.simulate(5 * s_)
+        got["slept 6 s"] = read(sub, status, 2)
+        got["never heard"] = read(sub, route, 4)
+        hear(put(route, 1))
+        got["put after the resume"] = read(sub, route, 4)
+        hear(put(status, 2))
+        got["heard again"] = read(sub, status, 2)
+        sub.suspends.simulate(5 * s_)
+        got["slept 5 s more"] = read(sub, status, 2)
+        beat(vouching(2, 0))
+        got["vouched for"] = read(sub, status, 2)
+        # a delete is what it holds of the member: its age is not compared,
+        # no rule reading one
+        hear(delete(route))
+        got["deleted"] = gone(sub, route, 4)
+        sub.suspends.simulate(5 * s_)
+        got["deleted, slept 5 s more"] = gone(sub, route, 4)
+        hear(delete(status))
+        got["deleted after the resume"] = gone(sub, status, 2)
+        return got
+
+    want = {
+        "held": ("fresh", "within_horizon", True, 0, 0),
+        # "Rule 2 comes first: a member whose age is still ttl or less is
+        # fresh", and the time suspended is in its age
+        "slept 1 s": ("fresh", "within_horizon", False, 1, 1),
+        # "Past ttl, the subscriber MUST judge it unobservable
+        # (`incomplete`), never stale by the suspend"
+        "slept 6 s": ("unobservable", "incomplete", False, 6, 6),
+        # "A member the subscriber has no confirmation of is lost once the
+        # host has slept since the declaration. Rules 5 and 6 do not judge
+        # it until its first confirmation."
+        "never heard": ("unobservable", "incomplete", False, 0, 6),
+        # "A confirmation received after the resume ends the loss for its
+        # member, and that member alone"
+        "put after the resume": ("fresh", "within_horizon", True, 0, 6),
+        "heard again": ("fresh", "within_horizon", True, 0, 6),
+        "slept 5 s more": ("unobservable", "incomplete", False, 5, 11),
+        # v2 §2.5: "A heartbeat that vouches for the member after the resume
+        # ends its loss, as a put does"
+        "vouched for": ("fresh", "within_horizon", True, 0, 11),
+    }
+    # Rule 1 comes first, so no verdict moves. "It lost each member's, from
+    # that member's last confirmation before the suspend to its next one": a
+    # delete held across a sleep is incomplete, a put may have followed it,
+    # and one heard since the host woke is complete.
+    want_gone = {
+        "deleted": ("not_asked", "deleted", True, 11),
+        "deleted, slept 5 s more": ("not_asked", "deleted", False, 16),
+        "deleted after the resume": ("not_asked", "deleted", True, 16),
+    }
+    out: list[Result] = []
+    v2 = freshness_v2.Subscriber(session, "lab/beacon", c.canonical, c.fingerprint, wait_s=0, reread=False)
+    v1 = freshness.Subscriber(session, "zk2/lab/beacon/beacon.v2/state/**")
+    v1.follow("lab/beacon", c.canonical, c.fingerprint)
+    for name, got in (("freshness_v2.Subscriber", run(v2, v2._state, v2._beat)),
+                      ("freshness.Subscriber", run(v1, v1._received,
+                                                   lambda smp: v1._beat(("lab/beacon", lo.interface), smp)))):
+        for step, expect in want.items():
+            out.append(_check(f"a suspend, simulated, in {name}: {step}: verdict, reason, complete, age and "
+                              f"listened in s", got[step], expect))
+        for step, expect in want_gone.items():
+            out.append(_check(f"a suspend, simulated, in {name}: {step}: verdict, reason, complete and listened "
+                              f"in s", got[step], expect))
+    # "It MUST NOT count more than that time": "A reader that was only slow
+    # to run did not sleep." Over 50 ms kept busy, on a host that was not
+    # suspended, no reading counts any time slept, and an observation stays
+    # complete.
+    clock, slept = freshness.Suspends(), 0
+    _, first = clock.arrival()
+    idle = freshness.Subscriber(session, "zk2/lab/beacon/beacon.v2/state/**")
+    idle._received(put(status, 0))
+    end = time.monotonic_ns() + 50 * freshness.NS // 1000
+    while time.monotonic_ns() < end:
+        _, then = clock.arrival()
+        _, now = clock.now()
+        slept = max(slept, freshness.slept_ns(now, first), freshness.slept_ns(now, then))
+    o = idle.observation(status)
+    out.append(_check("a suspend: 50 ms kept busy is no time slept, by any reading, and loses nothing; the host's "
+                      "boot clock is read on Linux",
+                      (slept, o.complete, freshness.boot_ns() is not None or not sys.platform.startswith("linux")),
+                      (0, True, True)))
     return out
 
 
@@ -8199,8 +8340,9 @@ def _round98_readings(root: Path) -> list[tuple[str, Any, Any]]:
          # freshness.v1 0.6 (round 107): editorial, no rule; 0.7 (#1213): a
          # late delivery across a face whose clocks agree; 0.8 (#1213): the
          # judgement of an unconfirmed member; 0.9 (#1267): of a member
-         # nothing is held of, once a delete was forgotten
-         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.9 | experimental | none |"),
+         # nothing is held of, once a delete was forgotten; 0.10 (#1305):
+         # a suspend of the subscriber's host
+         + missing(idx, "| [`freshness.v1`](freshness/v1.md) | 0.10 | experimental | none |"),
          [True]),
     ]
     # core §4.3 "Ahead" (0.88): what the guard holds is a write that carries a Zenoh timestamp.
