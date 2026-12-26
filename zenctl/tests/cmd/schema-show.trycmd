@@ -69,7 +69,7 @@ contract — the frontend's bindings — is said on stderr and skipped.
 
 ```console
 $ zenctl schema show tc.netem.v1 --contracts ../examples/zk2/tcgui --format table
-contracts: ../examples/zk2/tcgui/frontend.bindings.toml: error[E000] file: TOML parse error at line 5, column 2   | 5 | [bindings.netif]   |  ^^^^^^^^ unknown field `bindings`, expected one of `interface`, `defaults`, `schemas`, `resources`, `requires`
+contracts: ../examples/zk2/tcgui/frontend.bindings.toml: error[E000] file: TOML parse error at line 5, column 2   | 5 | [bindings.netif]   |  ^^^^^^^^ unknown field `bindings`, expected one of `interface`, `annotations`, `defaults`, `schemas`, `resources`, `requires`
 tc.netem.v1 sha256:1e7f691aeb09b1245f64385b83d4631db5de783b947d48c1f616a913b4f1c459  (file)
   @op/config/{ns}/{iface}/set  request   json:TcRequest           sha256:b1e64344ce96a422…
   @op/config/{ns}/{iface}/set  response  json:TcResponse          sha256:b1e64344ce96a422…

@@ -22,6 +22,33 @@ from .shape import Checker, load_schema
 from .templates import REST, Template, TemplateError, overlap, parse_template
 
 FORMAT = "zk2-contract/draft-1"
+#: core §9.5 (0.137): "A contract that writes at least one holds the member
+#: `annotations`, and its `format` is `zk2-contract/draft-2`. A contract that
+#: writes none holds no such member and keeps `zk2-contract/draft-1`, with its
+#: bytes and its fingerprint. The two go together."
+FORMAT_ANNOTATED = "zk2-contract/draft-2"
+
+
+def format_refusal(contract: Any) -> str | None:
+    """§9.6 step 5 (0.137), for a canonical contract read from a bundle:
+    "`contract.format` is `zk2-contract/draft-1` and `contract` holds no
+    `annotations`, or it is `zk2-contract/draft-2` and
+    `contract.annotations` is an object with at least one member (a
+    `contract` that is not an object fails here)". ``None`` when it passes,
+    else why it does not."""
+    if not isinstance(contract, dict):
+        return "contract is not an object"
+    fmt = contract.get("format")
+    if fmt == FORMAT:
+        if "annotations" in contract:
+            return f"contract.format is {FORMAT} and the contract holds annotations"
+        return None
+    if fmt == FORMAT_ANNOTATED:
+        own = contract.get("annotations")
+        if isinstance(own, dict) and own:
+            return None
+        return f"contract.format is {FORMAT_ANNOTATED} and contract.annotations is not an object with a member"
+    return f"contract.format is neither {FORMAT} nor {FORMAT_ANNOTATED}"
 #: §2.2 (0.57): the no-ceiling value's name in the authoring format (draft 2),
 #: and what it is "from resolution on" (§9.1): the canonical form's
 #: 4294967295. "The two spellings have one canonical form (§9.5), so one
@@ -331,6 +358,12 @@ class _Loader:
         for f in self.schemas.findings:
             self.diag(f.code, f.message)
 
+        # core §9.1 (0.137): `[annotations]`, "the contract's own
+        # annotations: keys `<profile>.<key>`, as a resource's". §9.3: "It is
+        # merged onto no resource, and no defaults table adds to it. An empty
+        # table is the same as none."
+        self.own = doc.get("annotations") or {}
+        self.check_annotations(self.own, "[annotations]")
         self.defaults = doc.get("defaults") or {}
         self.check_defaults()
         resources = doc.get("resources", {})
@@ -926,6 +959,12 @@ class _Loader:
             "resources": resources,
             "requires": requires,
         }
+        # core §9.5 (0.137): `annotations`, "the contract's own annotations
+        # (§9.1), as written. Present only when the contract writes at least
+        # one", and then the format is `zk2-contract/draft-2`.
+        if self.own:
+            canonical["format"] = FORMAT_ANNOTATED
+            canonical["annotations"] = dict(self.own)
         # §9.5 restrictions: E027 / E028, per value, only when no other error.
         ascii_bad, int_bad = jcs.restriction_violations(canonical)
         for _ in range(ascii_bad):

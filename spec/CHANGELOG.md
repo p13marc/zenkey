@@ -3,6 +3,78 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.137 — 2026-12-26: §9.1, §9.3, §9.5, §9.6, §9.8: a contract's own annotations, a member of its canonical form under a second format tag (#1248)
+
+A contract had one place for an annotation that is not a resource's or a
+requirement's: `[defaults]`, which resolves it onto each resource. A
+contract with 40 resources then held it 40 times in its canonical form,
+and one with no resource could not hold it at all (0.125, E053).
+
+**What changed.**
+- **§9.1, `[annotations]`.** A contract has a table of its own for
+  annotations, beside `[defaults]`. Its keys are checked as any other's:
+  E020, and W105.
+- **§9.3.** What is written there is no default. It is merged onto no
+  resource, and no defaults table adds to it. An empty table is the same
+  as none.
+- **§9.5, the member `annotations`.** A contract that writes at least one
+  holds them at its own level, as written, and states the format
+  `zk2-contract/draft-2`. It is the first authoring draft to move the
+  tag.
+- **§9.6, step 5** reads the tag and the member together. A `draft-1`
+  contract that holds the member is refused `format`. So is a `draft-2`
+  contract without it, or with an empty one. The restrictions of step 6
+  hold of the member as of every other.
+- **§9.8, `contract_annotations_changed`.** The member changed, appeared
+  or went: a review, as a resource's `annotations_changed` is. What a
+  key's change means is its profile's to say.
+- **§7.1** no longer numbers the authoring draft that has no spelling for
+  the reserved kinds.
+
+**What it breaks.** Nothing yet: no key is the contract's until a profile
+says so, and a contract that writes no `[annotations]` keeps its bytes,
+its tag and its fingerprint. Every existing fixture is unchanged, the
+published histories included.
+
+**Why a second tag.** A reader of `draft-1` alone reads the members it
+knows and refuses none. With the tag kept, it would take a contract that
+holds its tables in `annotations`, find none, and show numbers where the
+contract gives words. Under `draft-2` it refuses the contract by its
+`format`, and says so. The other way was to keep the tag and accept the
+numbers.
+
+**Run, 2026-12-26, with the `zk2` of zenkey 0.32.0.**
+- `zk2 contract compat` on `bundles/annotations.bundle.json` exits 1:
+  `the contract's format is "zk2-contract/draft-2", not "zk2-contract/draft-1"`.
+- On `bundles/valid.bundle.json` it prints `compatible`, as before.
+- On `bundles/format-annotations-under-draft-1.bundle.json`, the member
+  under the first tag, it prints `compatible` too: it reads past the
+  member. That is the reading the second tag prevents.
+- `zk2 contract lint` on `contracts/ok-annotations-no-resource.toml` is
+  E000, an unknown field `annotations`.
+
+**Deliberately not changed.**
+- **A contract with no `[annotations]`.** No member, the first tag, the
+  bytes it had.
+- **No rule is added.** §9.5's and §9.6's existing rules bind the new
+  fixtures. RULES.md lists 327 rules still.
+- **Extras.** The contract's own annotations carry none: step 11 reads the
+  resources.
+
+**Evidence.**
+- `contracts/ok-annotations-no-resource`: #1246's example, a table and no
+  resource. It lints clean. Its canonical form holds `annotations`,
+  `"resources":[]` and the second tag.
+- `contracts/ok-annotations-empty`: `ok-minimal` with an empty table. It
+  has `ok-minimal`'s bytes and fingerprint.
+- `contracts/e020-annotations`: a key whose profile `uses` does not list.
+- `bundles/annotations.bundle.json` verifies. Four more are refused:
+  `format-annotations-under-draft-1`, `format-draft-2-no-annotations` and
+  `format-draft-2-empty-annotations` at step 5, and
+  `restrictions-annotations` at step 6.
+- `compat/contract/contract-annotations-changed` and
+  `contract-annotations-added`: both a review.
+
 ## 0.136 — 2026-12-24: §0, every MUST cites what checks it, or says that no test can (#965)
 
 Editorial: 327 rules, as before. No rule changes, and nothing on the wire

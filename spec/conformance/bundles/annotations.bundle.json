@@ -1,0 +1,1 @@
+{"contract":{"annotations":{"alarms.rules":[{"argument":{"minimum":"-40","resolution":"0.5"},"category":"environmental","name":"overheat","summary":"The unit is at {argument} C"}]},"format":"zk2-contract/draft-2","interface":"unit.v1","requires":{},"resources":[],"schemas":[],"uses":["alarms.v2"]},"extras":{},"schemas":{}}

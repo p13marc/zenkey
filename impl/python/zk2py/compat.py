@@ -841,6 +841,10 @@ def contract_compare(old: Revision, new: Revision) -> Verdict:
         return v
     if oc["uses"] != nc["uses"]:
         v.add(REVIEW, "uses_changed", "uses changed")
+    # §9.8 (0.137): "The contract's own `annotations` changed, appeared or
+    # went": review, `contract_annotations_changed`.
+    if oc.get("annotations") != nc.get("annotations"):
+        v.add(REVIEW, "contract_annotations_changed", "the contract's own annotations changed")
     # Resources, 0.5: "paired by kind (stream, state, event, operation) and
     # template … a toggled explicit, which changes the kind token, still
     # pairs … A resource whose kind changed does not pair: the old one is

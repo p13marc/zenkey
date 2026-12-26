@@ -6,6 +6,12 @@
 //!   resource alone, and `expires_ms` (core §5.1, draft 5), present on an
 //!   expiring operation alone, so no earlier contract's bytes move.
 //!   Documentation (`doc`, `summary`) and `minor` are excluded.
+//! - **The contract's own annotations** (core §9.5, draft 7) are the
+//!   member `annotations` at the contract's level, present only when the
+//!   contract writes at least one. Such a contract states the second
+//!   format tag, [`FORMAT_ANNOTATED`]; every other keeps [`FORMAT`] and
+//!   its bytes. The two go together: a bundle that pairs them otherwise
+//!   is refused (core §9.6 step 5).
 //! - **Resources are a list sorted by (kind token, template).** Gates and
 //!   requirement resources are sorted sets; objects are ordered by JCS.
 //! - **`schemas` lists every artifact the contract carries**, so a change
@@ -21,14 +27,65 @@ use std::fmt;
 
 use serde_json::{Map, Value, json};
 
+use crate::bundle::BundleError;
 use crate::contract::{Body, Contract, Requirement, Resource};
 use crate::diag::{Diagnostic, Report};
 use crate::grammar::{KeyError, Sha256Hex};
 use crate::schema::{TypeId, jcs, sha256_id};
 
-/// The format tag inside every canonical contract. It changes when the
-/// canonical form does, so a format revision is visible in the fingerprint.
+/// The format tag inside the canonical form of a contract that holds no
+/// annotation of its own. A tag changes when the canonical form does, so
+/// a format revision is visible in the fingerprint.
 pub const FORMAT: &str = "zk2-contract/draft-1";
+
+/// The format tag of a contract that holds the member `annotations`, its
+/// own annotations (core §9.5, draft 7). A reader of [`FORMAT`] alone
+/// reads the members it knows: under that tag it would take such a
+/// contract and find no table of words. Under this one it refuses the
+/// contract by its `format`.
+pub const FORMAT_ANNOTATED: &str = "zk2-contract/draft-2";
+
+/// The member of the canonical form that holds a contract's own
+/// annotations.
+pub(crate) const ANNOTATIONS: &str = "annotations";
+
+/// The format tag a contract's canonical form states (core §9.5):
+/// [`FORMAT_ANNOTATED`] exactly when it holds an annotation of its own.
+#[must_use]
+pub fn format_of(c: &Contract) -> &'static str {
+    if c.annotations.is_empty() {
+        FORMAT
+    } else {
+        FORMAT_ANNOTATED
+    }
+}
+
+/// Core §9.6 step 5, for both readers of a bundle: the canonical
+/// contract's `format` is [`FORMAT`] and it holds no `annotations`, or it
+/// is [`FORMAT_ANNOTATED`] and `annotations` is an object with at least
+/// one member. Anything else is no canonical contract of this version, a
+/// value that is no object included.
+///
+/// # Errors
+/// [`BundleError::Format`], saying which of the two it is.
+pub(crate) fn check_format(contract: &Value) -> Result<(), BundleError> {
+    let format = contract.get("format").and_then(Value::as_str).unwrap_or("");
+    let own = contract.get(ANNOTATIONS);
+    let says = match (format, own) {
+        (FORMAT, None) => return Ok(()),
+        (FORMAT_ANNOTATED, Some(Value::Object(m))) if !m.is_empty() => return Ok(()),
+        (FORMAT, Some(_)) => format!(
+            "{FORMAT:?}, and it holds `annotations`: a contract that holds an annotation of \
+             its own states {FORMAT_ANNOTATED:?}"
+        ),
+        (FORMAT_ANNOTATED, _) => format!(
+            "{FORMAT_ANNOTATED:?}, and its `annotations` is not an object with at least one \
+             member: a contract that holds no annotation of its own states {FORMAT:?}"
+        ),
+        (other, _) => format!("{other:?}, neither {FORMAT:?} nor {FORMAT_ANNOTATED:?}"),
+    };
+    Err(BundleError::Format(says))
+}
 
 /// The largest integer the canonical form admits: 2^53 − 1.
 pub const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
@@ -149,14 +206,20 @@ pub fn canonical(c: &Contract) -> Value {
         .iter()
         .map(|(k, r)| (k.clone(), requirement_value(r)))
         .collect();
-    json!({
-        "format": FORMAT,
+    let mut v = json!({
+        "format": format_of(c),
         "interface": c.iface.to_string(),
         "uses": c.uses.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "schemas": schemas,
         "resources": c.resources.iter().map(resource_value).collect::<Vec<_>>(),
         "requires": requires,
-    })
+    });
+    // Draft 7 (core §9.5): on a contract that writes an annotation of its
+    // own alone, so a contract with none keeps its bytes and its tag.
+    if !c.annotations.is_empty() {
+        v[ANNOTATIONS] = ser(&c.annotations);
+    }
+    v
 }
 
 /// The canonical bytes: JCS of [`canonical`].
@@ -364,6 +427,99 @@ type = { raw = "text/plain" }
             load_str(&src, Path::new("."), None).report.codes(),
             ["E020"]
         );
+    }
+
+    /// The table of #1246's example, in the contract's own annotations.
+    const RULES: &str = "[[annotations.\"alarms.rules\"]]\nname = \"overheat\"\n\
+                         summary = \"The unit is at {argument} C\"\n\
+                         argument = { minimum = \"-40\", resolution = \"0.5\" }\n";
+
+    /// Core §9.5 (draft 7): a contract's own annotations are one member at
+    /// its level, under the second tag, and none of a contract that writes
+    /// none, which keeps its tag and its bytes. An empty table is none.
+    #[test]
+    fn a_contracts_own_annotations_are_one_member_under_the_second_tag() {
+        let head = "[interface]\nname = \"t\"\nmajor = 1\nminor = 0\nuses = [\"alarms.v2\"]\n";
+        let load = |src: &str| {
+            let l = load_str(src, Path::new("."), None);
+            l.contract.unwrap_or_else(|| panic!("{}", l.report))
+        };
+        // #1246's example: a table and no resource.
+        let own = load(&format!("{head}{RULES}"));
+        let v = canonical(&own);
+        assert_eq!(v["format"], FORMAT_ANNOTATED);
+        assert_eq!(format_of(&own), FORMAT_ANNOTATED);
+        assert_eq!(v["resources"], json!([]));
+        assert_eq!(v["annotations"]["alarms.rules"][0]["name"], "overheat");
+        assert_eq!(
+            String::from_utf8(canonical_bytes(&own)).unwrap(),
+            "{\"annotations\":{\"alarms.rules\":[{\"argument\":{\"minimum\":\"-40\",\
+             \"resolution\":\"0.5\"},\"name\":\"overheat\",\
+             \"summary\":\"The unit is at {argument} C\"}]},\
+             \"format\":\"zk2-contract/draft-2\",\"interface\":\"t.v1\",\"requires\":{},\
+             \"resources\":[],\"schemas\":[],\"uses\":[\"alarms.v2\"]}"
+        );
+        check_format(&v).unwrap();
+
+        // None, and an empty table: no member, the first tag, one form.
+        let none = load(head);
+        let empty = load(&format!("{head}[annotations]\n"));
+        for c in [&none, &empty] {
+            let v = canonical(c);
+            assert_eq!(v["format"], FORMAT);
+            assert!(v.get("annotations").is_none());
+            check_format(&v).unwrap();
+        }
+        assert_eq!(canonical_bytes(&none), canonical_bytes(&empty));
+        assert_ne!(Fingerprint::of(&none), Fingerprint::of(&own));
+    }
+
+    /// #1248: a contract of 40 resources holds its table once in its
+    /// canonical form, and no default carries it onto a resource.
+    #[test]
+    fn forty_resources_hold_the_contracts_table_once() {
+        use std::fmt::Write as _;
+        let mut src = String::from(
+            "[interface]\nname = \"t\"\nmajor = 1\nminor = 0\nuses = [\"alarms.v2\"]\n",
+        );
+        src.push_str(RULES);
+        for i in 0..40 {
+            write!(
+                src,
+                "[resources.r{i}]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n"
+            )
+            .unwrap();
+        }
+        let l = load_str(&src, Path::new("."), None);
+        let c = l.contract.unwrap_or_else(|| panic!("{}", l.report));
+        assert_eq!(c.resources.len(), 40);
+        assert!(c.resources.iter().all(|r| r.annotations.is_empty()));
+        let bytes = String::from_utf8(canonical_bytes(&c)).unwrap();
+        assert_eq!(bytes.matches("alarms.rules").count(), 1);
+        assert_eq!(bytes.matches("overheat").count(), 1);
+    }
+
+    /// Core §9.6 step 5: a tag and what the contract holds go together.
+    #[test]
+    fn a_format_that_does_not_go_with_its_annotations_is_refused() {
+        let ok = json!({"format": FORMAT});
+        let own = json!({"format": FORMAT_ANNOTATED, "annotations": {"a.b": 1}});
+        check_format(&ok).unwrap();
+        check_format(&own).unwrap();
+        for wrong in [
+            json!({"format": FORMAT, "annotations": {"a.b": 1}}),
+            json!({"format": FORMAT, "annotations": {}}),
+            json!({"format": FORMAT_ANNOTATED}),
+            json!({"format": FORMAT_ANNOTATED, "annotations": {}}),
+            json!({"format": FORMAT_ANNOTATED, "annotations": [1]}),
+            json!({"format": "zk2-contract/draft-3", "annotations": {"a.b": 1}}),
+            json!({"format": "zk2-contract/draft-0"}),
+            json!({}),
+            json!([]),
+        ] {
+            let e = check_format(&wrong).unwrap_err();
+            assert_eq!(e.tag(), "format", "{wrong}");
+        }
     }
 
     /// Spec §9.5: a float is in the domain when it is finite and, if JCS

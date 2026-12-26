@@ -42,6 +42,11 @@ pub struct Contract {
     pub summary: Option<String>,
     /// The profiles used, sorted.
     pub uses: Vec<IfaceId>,
+    /// The contract's own annotations (core §9.1, §9.5): what
+    /// `[annotations]` writes, as written. No default resolves one onto a
+    /// resource, and the canonical form holds them once, at the
+    /// contract's level, only when there is at least one.
+    pub annotations: BTreeMap<String, Value>,
     /// Sorted by (kind token, template).
     pub resources: Vec<Resource>,
     pub requires: BTreeMap<String, Requirement>,
@@ -383,6 +388,9 @@ fn resolve(
         profiles,
         minor: i.minor,
     };
+    // Core §9.1: the contract's own annotations are checked as any
+    // other's (E020, W105), at the place `annotations`.
+    check_annotations(&file.annotations, "annotations", &cx.profiles, cx.report);
     check_defaults(&mut cx);
     // Core §9.3, E053: a default is resolved onto resources, and this
     // contract declares none, so an annotation it writes on a defaults
@@ -473,6 +481,7 @@ fn resolve(
         minor: i.minor,
         summary: i.summary.clone(),
         uses: uses.into_iter().collect(),
+        annotations: file.annotations.clone(),
         resources,
         requires,
         artifacts: cx.schemas.artifacts().clone(),

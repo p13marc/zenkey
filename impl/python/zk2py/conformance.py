@@ -4789,8 +4789,120 @@ def family_readings(root: Path) -> list[Result]:
         + _round126_readings(root) + _round127_readings(root) + _round127b_readings(root) \
         + _round127c_readings(root) \
         + _round128_readings(root) + _round128b_readings(root) + _text_field_readings(root) \
-        + _defaults_reach_readings(root) + _untrusted_clock_readings(root)
+        + _defaults_reach_readings(root) + _untrusted_clock_readings(root) \
+        + _contract_annotations_readings(root)
     return out + [_check(note, got, want) for note, got, want in computed]
+
+
+def _contract_annotations_readings(root: Path) -> list[tuple[str, Any, Any]]:
+    """Core 0.137 (#1248): a contract's own annotations, `[annotations]`,
+    a member of its canonical form under a second format tag. The
+    sentences zk2py's loader, canonical form, bundle check and
+    compatibility rule quote, read where they are stated, and what no
+    fixture holds: the table beside 40 resources is in the canonical
+    bytes once, and no resource carries it. No session is opened."""
+    import re
+    import tempfile
+
+    from . import bundle, compat
+    from .contract import FORMAT, FORMAT_ANNOTATED, format_refusal, load_contract
+
+    spec = root.parent
+    flat = lambda rel: " ".join((spec / rel).read_text(encoding="utf-8").split())  # noqa: E731
+
+    def missing(text: str, *sentences: str) -> list[str]:
+        return [x for x in sentences if " ".join(x.split()) not in text]
+
+    core, rules = flat("core.md"), flat("RULES.md")
+    at = re.search(r"\*\*Version (\d+\.\d+)\*\*", core)
+    log = (spec / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
+    out: list[tuple[str, Any, Any]] = []
+    out.append(("core 0.137 or later, with its entry (#1248): `[annotations]`, the contract's own annotations, no "
+                "default; the member `annotations` and the second format tag, which go together; step 5 and the "
+                "compatibility rule as they read; no rule added, the index's rules as before, 327",
+                [at is not None and _at_least(at.group(1), "0.137"),
+                 any(line.startswith("## 0.137 ") and "#1248" in line for line in log),
+                 int(once.group(1)) if once else None]
+                + missing(core, "| `[annotations]` | the contract's own annotations: keys `<profile>.<key>`, as a "
+                                "resource's. No default resolves one onto a resource (§9.3). |",
+                          "**`[annotations]` is no default.** What a contract writes there is the contract's own. "
+                          "It is merged onto no resource, and no defaults table adds to it. An empty table is the "
+                          "same as none.",
+                          "The canonical form of a valid contract is this JSON object. Every member but "
+                          "`annotations` is always present.",
+                          "| `format` | `\"zk2-contract/draft-1\"`, or `\"zk2-contract/draft-2\"` for a contract "
+                          "that holds `annotations` |",
+                          "| `annotations` | the contract's own annotations (§9.1), as written. Present only when "
+                          "the contract writes at least one. |",
+                          "**A contract's own annotations.** A contract that writes at least one holds the member "
+                          "`annotations`, and its `format` is `zk2-contract/draft-2`. A contract that writes none "
+                          "holds no such member and keeps `zk2-contract/draft-1`, with its bytes and its "
+                          "fingerprint. The two go together. A `draft-1` contract that holds the member is not "
+                          "canonical. Neither is a `draft-2` contract without it, or with an empty one (§9.6, "
+                          "step 5).",
+                          "| 5 | `contract.format` is `zk2-contract/draft-1` and `contract` holds no "
+                          "`annotations`, or it is `zk2-contract/draft-2` and `contract.annotations` is an object "
+                          "with at least one member (a `contract` that is not an object fails here) | `format` |",
+                          "- **The contract's own annotations carry no extras.** Step 11 reads `views.document` "
+                          "on the contract's resources alone.",
+                          "| The contract's own `annotations` changed, appeared or went | review | "
+                          "`contract_annotations_changed` |"),
+                [True, True, 327]))
+
+    # §9.6 step 5, the pairs a fixture holds and those it does not.
+    refused = [format_refusal(c) is not None for c in (
+        {"format": FORMAT}, {"format": FORMAT_ANNOTATED, "annotations": {"a.b": 1}},
+        {"format": FORMAT, "annotations": {"a.b": 1}}, {"format": FORMAT, "annotations": {}},
+        {"format": FORMAT_ANNOTATED}, {"format": FORMAT_ANNOTATED, "annotations": {}},
+        {"format": FORMAT_ANNOTATED, "annotations": [1]}, {"format": "zk2-contract/draft-3", "annotations": {"a.b": 1}},
+        {}, [])]
+    out.append(("§9.6 step 5: the first tag with no `annotations` and the second with an object of at least one "
+                "member pass; the first tag with the member (an empty one too), the second without it, with an "
+                "empty one or with a list, another tag, no tag and a contract that is no object are refused",
+                refused, [False, False] + [True] * 8))
+
+    fixture = root / "contracts" / "ok-annotations-no-resource.toml"
+    bare = load_contract(fixture, spec_dir=spec)
+    text = fixture.read_text(encoding="utf-8")
+    forty = "".join(f'\n[resources.r{i}]\nkind = "stream"\ntype = {{ raw = "text/plain" }}\n' for i in range(40))
+    with tempfile.TemporaryDirectory() as tmp:
+        held = Path(tmp) / "unit.v1.toml"
+        held.write_text(text + forty, encoding="utf-8")
+        with_forty = load_contract(held, spec_dir=spec)
+        none = Path(tmp) / "none" / "unit.v1.toml"
+        none.parent.mkdir()
+        none.write_text(text.split("[[annotations.")[0] + forty, encoding="utf-8")
+        without = load_contract(none, spec_dir=spec)
+    canon = with_forty.canonical or {}
+    data = (with_forty.canonical_bytes or b"").decode("utf-8")
+    out.append(("contracts/ok-annotations-no-resource: a table and no resource lint clean, under the second tag; "
+                "the same file with 40 resources holds `alarms.rules` once in its canonical bytes, and none of "
+                "the 40 carries a key; without its `[annotations]` it states the first tag and holds no member",
+                [bare.codes, (bare.canonical or {}).get("format"), (bare.canonical or {}).get("resources"),
+                 with_forty.codes, len(canon.get("resources", [])), data.count("alarms.rules"),
+                 data.count("overheat"), sorted({k for r in canon.get("resources", []) for k in r["annotations"]}),
+                 canon.get("format"), without.codes, (without.canonical or {}).get("format"),
+                 "annotations" in (without.canonical or {"annotations": 0})],
+                [[], FORMAT_ANNOTATED, [], [], 40, 1, 1, [], FORMAT_ANNOTATED, [], FORMAT, False]))
+
+    # §9.8: the member changed, appeared or went is a review, both ways.
+    def verdict(old: Any, new: Any) -> list[str]:
+        v = compat.contract_compare(compat.Revision(old.canonical, {}), compat.Revision(new.canonical, {}))
+        return sorted({r.split(":")[0] for r in v.reasons})
+
+    out.append(("§9.8: the contract's own annotations appeared, and went: a review, `contract_annotations_changed`, "
+                "and nothing else of a contract whose resources did not move",
+                [verdict(without, with_forty), verdict(with_forty, without), verdict(with_forty, with_forty)],
+                [["review contract_annotations_changed"], ["review contract_annotations_changed"], []]))
+
+    # The bundle of the fixture is the fixture's file, and step 5 takes it.
+    built = bundle.build(bare)
+    on_disk = (root / "bundles" / "annotations.bundle.json").read_bytes()
+    out.append(("bundles/annotations.bundle.json is the bundle zk2py builds of contracts/ok-annotations-no-resource, "
+                "byte for byte, and it verifies with the fixture's fingerprint",
+                [built == on_disk, bundle.verify(on_disk).fingerprint == bare.fingerprint], [True, True]))
+    return out
 
 
 def _untrusted_clock_readings(root: Path) -> list[tuple[str, Any, Any]]:

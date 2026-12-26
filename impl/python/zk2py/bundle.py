@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import jcs
-from .contract import FORMAT, Contract
+from .contract import Contract, format_refusal
 from .schemas import JSON, PACKED, PROTOBUF
 
 EXTRA_ANNOTATION = "views.document"
@@ -124,9 +124,10 @@ def verify(data: bytes, expect_fingerprint: str | None = None) -> Verified:
     if "contract" not in doc:
         raise BundleError("shape", "no contract")
     contract = doc["contract"]
-    # 5. contract.format.
-    if not isinstance(contract, dict) or contract.get("format") != FORMAT:
-        raise BundleError("format", "contract.format is not " + FORMAT)
+    # 5. contract.format, and the annotations that go with it (0.137).
+    refusal = format_refusal(contract)
+    if refusal is not None:
+        raise BundleError("format", refusal)
     # 6. §9.5's restrictions.
     ascii_bad, int_bad = jcs.restriction_violations(contract)
     if ascii_bad or int_bad:

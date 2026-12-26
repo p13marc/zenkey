@@ -177,6 +177,12 @@
       ],
       "fingerprint": null
     },
+    "e020-annotations": {
+      "codes": [
+        "E020"
+      ],
+      "fingerprint": null
+    },
     "e020-datetime": {
       "codes": [
         "E020"
@@ -656,6 +662,14 @@
     "ok-alarms-v2-rules": {
       "codes": [],
       "fingerprint": "sha256:f5f8920ecbec57188db9c0025b0a048ac2eab002c3b7ffc29eacdc7ae84a6584"
+    },
+    "ok-annotations-empty": {
+      "codes": [],
+      "fingerprint": "sha256:8c7493396b63865ef028879e04c641c76fd18178f4d6a6cac8c166f7b94c8577"
+    },
+    "ok-annotations-no-resource": {
+      "codes": [],
+      "fingerprint": "sha256:fcc32392493ccd4cbc4b059bdb8a49f4f0d83bd79896f159f5238c32b9865d23"
     },
     "ok-cardinality-no-ceiling": {
       "codes": [],

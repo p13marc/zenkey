@@ -256,6 +256,10 @@ fn contracts() {
         fps.get("ok-cardinality-no-ceiling")
     );
     assert!(fps.contains_key("ok-cardinality-unbounded"));
+    // An empty `[annotations]` is the same as none (§9.3, §9.5, 0.137):
+    // `ok-minimal`'s bytes and fingerprint, under the first format tag.
+    assert_eq!(fps.get("ok-annotations-empty"), fps.get("ok-minimal"));
+    assert!(fps.contains_key("ok-annotations-empty"));
     if bless() {
         want["cases"] = Value::Object(got);
         write_json(&expect_path, &want);
@@ -569,6 +573,49 @@ fn bless_bundles(dir: &Path) {
         "schema-hash-packed.bundle.json",
         jcs(&v),
         json!({"ok": false, "error": "schema_hash"}),
+    ));
+
+    // Step 5 (core §9.5, §9.6, 0.137): a contract's own annotations and
+    // the second format tag go together. Built from
+    // `contracts/ok-annotations-no-resource`, a table and no resource.
+    let own = zenkey_model::contract::load_path(
+        &dir.join("../contracts/ok-annotations-no-resource.toml"),
+    );
+    let own = Bundle::build(&own.contract.unwrap_or_else(|| panic!("{}", own.report)));
+    assert_eq!(own.contract["format"], "zk2-contract/draft-2");
+    out.push((
+        "annotations.bundle.json",
+        own.to_bytes(),
+        json!({"ok": true, "fingerprint": own.fingerprint().to_string()}),
+    ));
+    let mut v = own.to_value();
+    v["contract"]["format"] = json!("zk2-contract/draft-1");
+    out.push((
+        "format-annotations-under-draft-1.bundle.json",
+        jcs(&v),
+        json!({"ok": false, "error": "format"}),
+    ));
+    let mut v = valid.clone();
+    v["contract"]["format"] = json!("zk2-contract/draft-2");
+    out.push((
+        "format-draft-2-no-annotations.bundle.json",
+        jcs(&v),
+        json!({"ok": false, "error": "format"}),
+    ));
+    let mut v = own.to_value();
+    v["contract"]["annotations"] = json!({});
+    out.push((
+        "format-draft-2-empty-annotations.bundle.json",
+        jcs(&v),
+        json!({"ok": false, "error": "format"}),
+    ));
+    // The restrictions hold of the member as of every other.
+    let mut v = own.to_value();
+    v["contract"]["annotations"]["alarms.rules"][0]["key"] = json!(9_007_199_254_740_992_u64);
+    out.push((
+        "restrictions-annotations.bundle.json",
+        jcs(&v),
+        json!({"ok": false, "error": "restrictions"}),
     ));
 
     let mut cases = serde_json::Map::new();

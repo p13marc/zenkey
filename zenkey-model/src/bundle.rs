@@ -22,7 +22,7 @@ use base64::Engine as _;
 use serde_json::{Map, Value, json};
 use thiserror::Error;
 
-use crate::canonical::{FORMAT, Fingerprint, canonical, check_restrictions};
+use crate::canonical::{Fingerprint, canonical, check_format, check_restrictions};
 use crate::contract::Contract;
 use crate::diag::Report;
 use crate::schema::{jcs, sha256_id};
@@ -34,7 +34,10 @@ pub enum BundleError {
     Json(#[from] serde_json::Error),
     #[error("bundle shape: {0}")]
     Shape(String),
-    #[error("the contract's format is {0:?}, not {FORMAT:?}")]
+    /// The tag found, and why it is refused (core §9.6 step 5): a tag
+    /// this version does not read, or one that does not go with what the
+    /// contract holds.
+    #[error("the contract's format is {0}")]
     Format(String),
     #[error("the canonical contract breaks the restrictions: {0}")]
     Restrictions(String),
@@ -149,10 +152,7 @@ impl Bundle {
             .get("contract")
             .cloned()
             .ok_or_else(|| shape("no `contract`"))?;
-        let format = contract.get("format").and_then(Value::as_str).unwrap_or("");
-        if format != FORMAT {
-            return Err(BundleError::Format(format.to_owned()));
-        }
+        check_format(&contract)?;
         let mut report = Report::default();
         check_restrictions(&contract, &mut report);
         if report.has_errors() {
