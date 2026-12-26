@@ -4883,7 +4883,7 @@ pub fn redundancy_report() -> RedundancyReport {
     let ledger = |minor: u32, uses: &str| {
         let text = format!(
             "[interface]\nname = \"ledger\"\nmajor = 1\nminor = {minor}\nuses = [\"{uses}\"]\n\
-             [defaults]\nannotations = {{ \"redundancy.election\" = \"claim\" }}\n\
+             [annotations]\n\"redundancy.election\" = \"claim\"\n\
              [resources.balance]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\
              [resources.append]\nkind = \"operation\"\nrequest = {{ raw = \"text/plain\" }}\n\
              response = {{ raw = \"text/plain\" }}\n"

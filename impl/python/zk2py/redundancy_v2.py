@@ -43,7 +43,7 @@ ELECTIONS = v1.ELECTIONS
 
 #: §2.2's reasons in the text's order: "This text adds one before them and
 #: one after them", v1's four between.
-REASONS = ("majors", "not_used", "value", "disagrees", "tokenless", "explicit_stream")
+REASONS = ("majors", "not_used", "value", "misplaced", "tokenless", "explicit_stream")
 
 
 def majors_of(uses: Iterable[str]) -> set[int]:
@@ -64,10 +64,11 @@ def governing_major(uses: Iterable[str]) -> int | None:
     return None
 
 
-def declaration(uses: Iterable[str], resources: Iterable[dict[str, Any]], tokenless: bool = False) -> v1.Declaration:
-    """§2.2 over a contract's ``uses`` and its resources, each
-    ``{kind, explicit, annotations}`` with its resolved annotations (core
-    §9.3).
+def declaration(uses: Iterable[str], own: Any, resources: Iterable[dict[str, Any]],
+                tokenless: bool = False) -> v1.Declaration:
+    """§2.2 over a contract's ``uses``, its own annotations (a mapping, or
+    none: core §9.5) and its resources, each ``{kind, explicit,
+    annotations}``.
     - "Governed is a contract's uses listing redundancy.v2. A contract whose
       uses lists redundancy.v1 and no redundancy.v2 is v1's, and not this
       text's": ``not_governed`` here.
@@ -75,7 +76,7 @@ def declaration(uses: Iterable[str], resources: Iterable[dict[str, Any]], tokenl
       before them and one after them": ``majors`` ("uses lists
       redundancy.v2 and another major of redundancy … The interface is read
       as governed for the checks after it"), then v1's ``not_used``,
-      ``value``, ``disagrees`` and ``tokenless``, then ``explicit_stream``
+      ``value``, ``misplaced`` and ``tokenless``, then ``explicit_stream``
       ("the interface is governed, and declares a stream resource with
       explicit = true")."""
     uses = list(uses)
@@ -86,40 +87,30 @@ def declaration(uses: Iterable[str], resources: Iterable[dict[str, Any]], tokenl
     if not governed and majors:
         # another major's: "that major's text then deciding"
         return v1.Declaration("not_governed")
-    carried = [a for a in anns if KEY in a]
-    if not governed and not carried:
+    written = isinstance(own, dict) and KEY in own
+    on_a_resource = any(KEY in a for a in anns)
+    if not governed and not written and not on_a_resource:
         return v1.Declaration("not_governed")
     reasons: list[str] = []
     if governed and majors - {2}:
         reasons.append("majors")
     if not governed:
         reasons.append("not_used")
-    valid: list[str] = []
-    bad = False
-    for a in anns:
-        if KEY not in a:
-            valid.append(CLAIM)
-        elif isinstance(a[KEY], str) and a[KEY] in ELECTIONS:
-            valid.append(a[KEY])
-        else:
-            bad = True
-    if bad:
-        reasons.append("value")
-    if len(set(valid)) > 1:
-        reasons.append("disagrees")
+    election = v1.election_of(own, on_a_resource, reasons)
     if governed and tokenless:
         reasons.append("tokenless")
     if governed and any(r.get("kind") == "stream" and r.get("explicit") is True for r in res):
         reasons.append("explicit_stream")
     if reasons:
         return v1.Declaration("invalid", reasons=tuple(reasons))
-    return v1.Declaration("governed", election=valid[0] if valid else CLAIM)
+    return v1.Declaration("governed", election=election)
 
 
 def declaration_of(canonical: dict[str, Any], tokenless: bool = False) -> v1.Declaration:
-    """§2.2 over a contract's canonical form (core §9.5): each resource's
-    kind, its ``explicit`` and its annotations."""
-    return declaration(canonical.get("uses") or [],
+    """§2.2 over a contract's canonical form (core §9.5): its own
+    annotations, and each resource's kind, its ``explicit`` and its
+    annotations."""
+    return declaration(canonical.get("uses") or [], canonical.get("annotations"),
                        [{"kind": r.get("kind"), "explicit": r.get("explicit", False),
                          "annotations": r.get("annotations") or {}} for r in canonical.get("resources") or []],
                        tokenless)
@@ -138,20 +129,22 @@ def either_declaration(canonical: dict[str, Any], tokenless: bool = False) -> tu
 
 def lint(canonical: dict[str, Any]) -> list[tuple[str, str]]:
     """§2.2: "A contract linter SHOULD warn of explicit_stream, as v1 §2.2
-    says of value and disagrees", for either major's governed contract:
-    (reason, the resource it names or "" for the interface)."""
+    says of value and misplaced", for either major's governed contract:
+    (reason, the place it names). ``value`` is of the contract's own
+    annotations, so its place is ``annotations``. ``misplaced`` names each
+    resource that carries the key: v1 §2.2 warns of it "in a contract it
+    reads from a bundle", which a canonical form is."""
     m = governing_major(canonical.get("uses") or [])
     if m is None:
         return []
     out: list[tuple[str, str]] = []
     rs = canonical.get("resources") or []
-    for r in rs:
-        a = r.get("annotations") or {}
-        if KEY in a and not (isinstance(a[KEY], str) and a[KEY] in ELECTIONS):
-            out.append(("value", f"{r.get('token', r.get('kind'))}/{r.get('template')}"))
     d = declaration_of(canonical) if m == 2 else v1.declaration_of(canonical)
-    if "disagrees" in d.reasons:
-        out.append(("disagrees", ""))
+    if "value" in d.reasons:
+        out.append(("value", "annotations"))
+    for r in rs:
+        if KEY in (r.get("annotations") or {}):
+            out.append(("misplaced", f"{r.get('token', r.get('kind'))}/{r.get('template')}"))
     if m == 2:
         for r in rs:
             if r.get("kind") == "stream" and r.get("explicit") is True:

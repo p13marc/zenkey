@@ -1065,7 +1065,7 @@ health.v2 (spec/profiles/health/v2.md)
   A reason, a detail and a fault's code are words (§2.10): a name of the
   profile's tables (reasons: starting, serving, stopping, check, upstream_lost,
   fallback, backlog, misconfigured; details: ok, unreachable, timeout, refused,
-  cannot_run), or of the tables a contract file given declares on [defaults]
+  cannot_run), or of the tables a contract file given declares in [annotations]
   (health.reasons, health.details, health.codes; it lists health.v2 in uses).
   No text is no word. Any other text is written out_of_range, and logged on
   standard error.

@@ -1984,7 +1984,7 @@ fn redundancy_declaration(obs: &ConformObservation) -> ConformCase {
             C,
             subject,
             format!(
-                "governed by {major}, election {e}, every resource resolving to it; no \
+                "governed by {major}, election {e}, the contract's own and on no resource; no \
                  descriptor puts the interface in a tokenless set"
             ),
         ),
@@ -7002,10 +7002,9 @@ mod tests {
             .join("../zenkey/tests/contracts/ledger.v1.toml");
         let mut text = std::fs::read_to_string(&path).unwrap();
         if !governed {
-            text = text.replace("uses  = [\"redundancy.v1\"]\n", "").replace(
-                "[defaults]\nannotations = { \"redundancy.election\" = \"claim\" }\n",
-                "",
-            );
+            text = text
+                .replace("uses  = [\"redundancy.v1\"]\n", "")
+                .replace("[annotations]\n\"redundancy.election\" = \"claim\"\n", "");
         }
         let l = zenkey_model::contract::load_str(&text, path.parent().unwrap(), None);
         Arc::new(Revision::from_contract(

@@ -1,0 +1,19 @@
+# core §9.3, "A key has one place": `freshness.ttl_s` is a key of a
+# published vocabulary and no contract's (Appendix D): it is a resource's.
+# In `[annotations]` it would reach no resource: E054. The same key on
+# `[defaults]` is in its place and draws nothing.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+uses  = ["freshness.v1"]
+
+[annotations]
+"freshness.ttl_s" = 30
+
+[defaults.annotations]
+"freshness.ttl_s" = 60
+
+[resources.a]
+kind = "state"
+type = { raw = "text/plain" }

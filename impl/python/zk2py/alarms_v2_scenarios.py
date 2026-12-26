@@ -312,7 +312,7 @@ def section1(rep: Report) -> None:
                                        "argument": "not_available"}], {"puts": puts, "answer": ans})
         at_ok = rec is not None and "at" in rec and abs(rec["at"] / 1000 - time.time()) < 3
         rep.check(sec, "Expected 2: at within 1 s of the step", at_ok, rec)
-        steps = al.read_slots(S, a2.Table(tuple(held[next(iter(held))]["resources"][0]["annotations"]["alarms.rules"])))
+        steps = al.read_slots(S, a2.Table(tuple(held[next(iter(held))]["annotations"]["alarms.rules"])))
         rep.check(sec, "Expected 2: S reads raised", [st.expect() for _, st in steps.get(0, [])] == [["raised"]])
         r = al.read_owner(bus.g, "lab/svc", held)
         j = r.slots.get(0)
@@ -475,7 +475,7 @@ def section4(rep: Report) -> None:
                   [a1.get("slot"), [st.expect() for _, st in al.read_slots(S).get(0, [])][-1]]
                   == [0, ["replaced", "raised"]], a1)
         L1 = al.read_owner(bus.g, "lab/svc", held)
-        rd = a2.SlotReader(a2.Table(tuple(held[next(iter(held))]["resources"][0]["annotations"]["alarms.rules"])))
+        rd = a2.SlotReader(a2.Table(tuple(held[next(iter(held))]["annotations"]["alarms.rules"])))
         rd.step(a2.Read(l_rec), l_run)
         st = rd.step(a2.Read(L1.slots[0].record), L1.collection.run_hex())
         ans = a2.judge_reading(a2.Reading("present", {"lists": True}, None, ("fresh", "within_horizon"), "rebound",
@@ -594,7 +594,7 @@ def section5(rep: Report) -> None:
                       == [[0, 1, 2], [YES_FIRING] * 3, "disk_full", "719d159937e54eb8"], g)
         time.sleep(0.5)
         steps = al.read_slots(S, a2.Table(tuple(held_revisions(TC_LATER)[next(iter(held_revisions(TC_LATER)))]
-                                                ["resources"][0]["annotations"]["alarms.rules"])))
+                                                ["annotations"]["alarms.rules"])))
         rep.keep(sec, "3 restart", S, t)
         rep.check(sec, "Expected 3: S reads A confirmed on 0, B confirmed on 1, D refreshed on 2",
                   [steps.get(k, [(None, None)])[-1][1].expect() if steps.get(k) else None for k in (0, 1, 2)]
@@ -828,7 +828,7 @@ def section12(rep: Report) -> None:
         a1 = o1.raise_(A, severity="critical")
         time.sleep(0.5)
         t0 = (a1.get("document") or {}).get("timestamp")
-        nt = a2.Notifier("lab", "svc", a2.Table(tuple(held_revisions(TC)[next(iter(held_revisions(TC)))]["resources"][0]
+        nt = a2.Notifier("lab", "svc", a2.Table(tuple(held_revisions(TC)[next(iter(held_revisions(TC)))]
                                                      ["annotations"]["alarms.rules"])))
         told = {("lab", "svc", KA): ("yes", "critical")}
         nt.told.update(told)
@@ -896,7 +896,7 @@ def section8(rep: Report) -> None:
                 continue
             rd = a2.read(a2.record().tag, r.payload)
             arch_recs[r.key] = rd.value if rd.reads else {"undecodable": rd.undecodable}
-        held_tab = a2.Table(tuple(held_revisions(TC)[next(iter(held_revisions(TC)))]["resources"][0]["annotations"]
+        held_tab = a2.Table(tuple(held_revisions(TC)[next(iter(held_revisions(TC)))]["annotations"]
                                   ["alarms.rules"]))
         named = {k: a2.name_record(held_tab, v).shown() if "undecodable" not in v else None for k, v in arch_recs.items()}
         unnamed = {k: a2.numbers_of(v) for k, v in arch_recs.items() if "undecodable" not in v}

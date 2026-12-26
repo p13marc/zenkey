@@ -7,6 +7,51 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `health.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## health.v2 0.6 — 2026-12-26: §2.10, §4: a service's tables are the contract's, written in `[annotations]` (#1248)
+
+A service has one table of each kind. 0.5 had a contract write each key
+on `[defaults]`, which resolved it onto every resource: a contract of
+130 resources held its reasons 130 times in its canonical form, and one
+with no resource could hold none (core E053, #1246).
+
+**What changed.**
+- **§2.10, "Where".** `health.reasons`, `health.details` and
+  `health.codes` are the contract's own keys. A contract writes each
+  once, in `[annotations]` (core §9.1), and its canonical form holds it
+  once, at the contract's level (core §9.5). §1's row and §4's table say
+  so.
+- **§2.10, "A contract's table".** A contract holds the table its own
+  `annotations` carry. `misplaced` is new: a resource carries the key.
+  It stands second, after `not_used`. `value` is of the contract's
+  value. `disagrees` is gone, since one value cannot disagree.
+- **§2.10, "What a linter reports".** `value` is the linter's error.
+  `misplaced` is the core's E054 in a file.
+- **`scenarios-v2.md` §9.** `tc.v1` declares its tables in
+  `[annotations]`.
+
+**It restates §2.10 and §4 over core 0.137's §9.5.** The header's core
+stays 0.113: no other section reads a later core.
+
+**What it breaks.** A contract that writes a key moves it, and its
+fingerprint changes. The core refuses the key on `[defaults]` or on a
+resource (E054), under `health.v1` too. No record and no key on the
+wire moves, and no published revision writes a key, so no new major is
+made (owner, 2026-12-26). A reader of this text holds no table from a
+bundle built under 0.5: it reads the key there as `misplaced`, and
+shows numbers until the owner is rebuilt.
+
+**Deliberately not changed.** A name's form, the 31, an instance's
+table across revisions, the numbers a word is written as, and every
+record.
+
+**Evidence.**
+- `conformance/v2/tables.json`: the 23 `declarations` restated by hand,
+  each list moved from the resources to the case's `annotations`. The
+  two `disagrees` cases and the two that read a list off a resource
+  became `misplaced` cases, and two cases were added: 25. No
+  expectation was blessed, and the reference and zk2py both run them.
+- `core contracts/e054-resource`: the key on a resource, in a file.
+
 ## 0.12 and health.v2 0.5 — 2026-12-23: §2.4: the horizon is the revision's, and a revision not in hand gives none (#1316)
 
 §2.4 had a status judged "at the contract's horizon", and did not say

@@ -9,7 +9,7 @@
 //! ```text
 //! Status · Check · Fault   ─▶ the three packed records (§3): write, put, read, each refusal core §7.6's
 //! Word, Kind, Tables       ─▶ §2.10: 0 none, 1–31 the profile's, 32–62 the service's own, 63 out_of_range
-//! declaration(uses, values)─▶ a contract's table of one kind: none │ a list │ not_used │ value │ disagrees
+//! declaration(uses, own, …)─▶ a contract's table of one kind: none │ a list │ not_used │ misplaced │ value
 //! instance_table(named…)   ─▶ the one table among the revisions a descriptor names: none │ a list │ differ
 //! write_word · read_word   ─▶ a name ⇄ its number, by the profile's table and the instance's own
 //! Reading::of(replies)     ─▶ a late joiner's two snapshots (§2.4), and whether they are one instant (§2.2)
@@ -65,6 +65,11 @@ pub fn is_published(id: &str) -> bool {
 /// The annotation keys' names (§4): what W105 reads for a contract that
 /// lists `health.v2` (core §10). `health.v1` publishes none.
 pub const VOCABULARY: &[&str] = &["reasons", "details", "codes"];
+
+/// The keys of this profile that are the contract's own (core Appendix D,
+/// §9.3): written in `[annotations]`, whichever major `uses` lists, and
+/// core E054 on a defaults table or a resource. Each [`Kind::key`].
+pub const CONTRACT_KEYS: &[&str] = &["health.reasons", "health.details", "health.codes"];
 
 /// The collection's index of `state/checks/{check}` in a snapshot (§3):
 /// the contract's `state` resources in the canonical form's order.
@@ -263,13 +268,15 @@ pub fn names(v: &Value) -> Option<Vec<String>> {
 /// first that applies. An invalid declaration holds no table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Invalid {
-    /// A resource carries the key, and the contract's `uses` does not
-    /// list `health.v2`.
+    /// The contract or one of its resources carries the key, and the
+    /// contract's `uses` does not list `health.v2`.
     NotUsed,
-    /// A resource's value is not a list of at most 31 names, none twice.
+    /// A resource carries the key. A contract that loads cannot (core
+    /// E054); a bundle of the earlier form can, and it holds no table.
+    Misplaced,
+    /// The contract's value is not a list of at most 31 names, none
+    /// twice.
     Value,
-    /// Two resources carry two different lists.
-    Disagrees,
 }
 
 impl Invalid {
@@ -278,8 +285,8 @@ impl Invalid {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::NotUsed => "not_used",
+            Self::Misplaced => "misplaced",
             Self::Value => "value",
-            Self::Disagrees => "disagrees",
         }
     }
 
@@ -288,11 +295,12 @@ impl Invalid {
     pub fn says(self) -> &'static str {
         match self {
             Self::NotUsed => "the contract's `uses` does not list health.v2",
+            Self::Misplaced => {
+                "a resource carries the key, and the table is the contract's: write it once, \
+                 in [annotations]"
+            }
             Self::Value => {
                 "its value is not a list of at most 31 names, each [a-z][a-z0-9_]*, none twice"
-            }
-            Self::Disagrees => {
-                "two resources carry two different lists: write the key once, on [defaults]"
             }
         }
     }
@@ -307,9 +315,9 @@ impl std::fmt::Display for Invalid {
 /// The table of one kind a contract holds (§2.10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Declared {
-    /// No resource carries the key.
+    /// Neither the contract nor a resource carries the key.
     None,
-    /// The one list its resources carry.
+    /// The list the contract's own annotations carry.
     Table(Vec<String>),
     /// An invalid declaration, which holds none.
     Invalid(Invalid),
@@ -327,49 +335,39 @@ impl Declared {
     }
 }
 
-/// [`declaration`], with the place of the value that made it invalid: its
-/// index among the values given.
-fn declared<'v>(
-    uses_v2: bool,
-    carried: impl IntoIterator<Item = &'v Value>,
-) -> (Declared, Option<usize>) {
-    let carried: Vec<&Value> = carried.into_iter().collect();
-    if carried.is_empty() {
-        return (Declared::None, None);
+/// A contract's table of one kind (§2.10), from whether its `uses` lists
+/// `health.v2`, the value of the kind's key in the contract's own
+/// annotations (core §9.5), and whether one of its resources carries the
+/// key. The first finding that applies: `not_used`, `misplaced`, `value`.
+/// A value on a resource is not read.
+#[must_use]
+pub fn declaration(uses_v2: bool, own: Option<&Value>, on_a_resource: bool) -> Declared {
+    if own.is_none() && !on_a_resource {
+        return Declared::None;
     }
     if !uses_v2 {
-        return (Declared::Invalid(Invalid::NotUsed), Some(0));
+        return Declared::Invalid(Invalid::NotUsed);
     }
-    let mut lists = Vec::with_capacity(carried.len());
-    for (i, v) in carried.iter().enumerate() {
-        match names(v) {
-            Some(list) => lists.push(list),
-            None => return (Declared::Invalid(Invalid::Value), Some(i)),
-        }
+    if on_a_resource {
+        return Declared::Invalid(Invalid::Misplaced);
     }
-    if let Some(i) = lists.iter().position(|l| *l != lists[0]) {
-        return (Declared::Invalid(Invalid::Disagrees), Some(i));
+    match own.and_then(names) {
+        Some(list) => Declared::Table(list),
+        None => Declared::Invalid(Invalid::Value),
     }
-    (Declared::Table(lists.swap_remove(0)), None)
 }
 
-/// A contract's table of one kind (§2.10), from whether its `uses` lists
-/// `health.v2` and the value of the kind's key on each resource that
-/// carries it. A resource that does not carry the key takes no part.
-#[must_use]
-pub fn declaration<'v>(uses_v2: bool, carried: impl IntoIterator<Item = &'v Value>) -> Declared {
-    declared(uses_v2, carried).0
-}
-
-/// [`declaration`] over a loaded contract's resolved annotations, where
-/// the canonical form carries a key written on `[defaults]` (core §9.5).
+/// [`declaration`] over a loaded contract: its own annotations, where the
+/// canonical form holds a key a contract writes in `[annotations]` (core
+/// §9.5), and whether a resource of it carries the key.
 #[must_use]
 pub fn declaration_of(c: &Contract, kind: Kind) -> Declared {
     declaration(
         uses_v2(c),
+        c.annotations.get(kind.key()),
         c.resources
             .iter()
-            .filter_map(|r| r.annotations.get(kind.key())),
+            .any(|r| r.annotations.contains_key(kind.key())),
     )
 }
 
@@ -583,17 +581,20 @@ pub fn growth(old: &[String], new: &[String]) -> Growth {
     }
 }
 
-/// One finding of [`lint_contract`]: the resource whose value drew it, by
-/// its kind token and template, the key, and the reason's token and words
+/// One finding of [`lint_contract`]: where the value that drew it is
+/// ([`Lint::CONTRACT`], or a resource by its kind token and template),
+/// the key, and the reason's token and words
 /// ([`Invalid::as_str`], [`Invalid::says`]). [`crate::words`]'s shape,
 /// which `desired.v2` shares.
 pub use crate::words::Lint;
 
 /// What a linter reports of a contract that lists `health.v2` (§2.10):
-/// each kind whose declaration is invalid, at the first resource whose
-/// value is no table, or the first whose list differs from the one before
-/// it. None for any other contract: `health.v1` defines no key, and a key
-/// of a profile `uses` does not list is core E020's.
+/// each kind whose declaration is invalid. A finding of the contract's
+/// value is at [`Lint::CONTRACT`]; `misplaced` is at the first resource
+/// that carries the key, which only a contract read from a bundle of the
+/// earlier form can (a file draws core E054 and does not load). None for
+/// any other contract: `health.v1` defines no key, and a key of a profile
+/// `uses` does not list is core E020's.
 #[must_use]
 pub fn lint_contract(c: &Contract) -> Vec<Lint> {
     if !uses_v2(c) {
@@ -601,21 +602,24 @@ pub fn lint_contract(c: &Contract) -> Vec<Lint> {
     }
     let mut out = Vec::new();
     for kind in Kind::ALL {
-        let carrying: Vec<_> = c
+        let Declared::Invalid(reason) = declaration_of(c, kind) else {
+            continue;
+        };
+        let carrying = c
             .resources
             .iter()
-            .filter(|r| r.annotations.contains_key(kind.key()))
-            .collect();
-        let values = carrying.iter().map(|r| &r.annotations[kind.key()]);
-        if let (Declared::Invalid(reason), Some(i)) = declared(true, values) {
-            out.push(Lint {
-                profile: PROFILE,
-                at: Lint::place(carrying[i]),
-                key: Some(kind.key()),
-                token: reason.as_str(),
-                says: reason.says(),
-            });
-        }
+            .find(|r| r.annotations.contains_key(kind.key()));
+        let at = match (reason, carrying) {
+            (Invalid::Misplaced, Some(r)) => Lint::place(r),
+            _ => Lint::CONTRACT.to_owned(),
+        };
+        out.push(Lint {
+            profile: PROFILE,
+            at,
+            key: Some(kind.key()),
+            token: reason.as_str(),
+            says: reason.says(),
+        });
     }
     out
 }

@@ -127,7 +127,7 @@ def tables(path: Path) -> list[Result]:
     tabs = data["tables"]
     out: list[Result] = []
     for i, c in enumerate(data["declarations"]):
-        got = a2.contract_table(c["uses"], list(c["resources"].values()))
+        got = a2.contract_table(c["uses"], c.get("annotations"), list(c["resources"].values()))
         out.append(_check(f"v2 tables, declaration #{i}: {c['note']}", _declared(got), c["expect"]))
     for i, c in enumerate(data["instances"]):
         held = {fp: a2.Declared(None if t is None else tuple(t)) for fp, t in c["holds"].items()}

@@ -151,6 +151,24 @@ VOCABULARY_BY_MAJOR = {"telemetry.v2": {"kind", "unit", "buckets", "semantic", "
                        "health.v2": {"reasons", "details", "codes"},
                        "alarms.v2": {"rules"}}
 
+#: Appendix D (core 0.137, #1248), "Keys of the contract (E054 anywhere
+#: else)": "They are the contract's whichever major of the profile `uses`
+#: lists."
+CONTRACT_KEYS = frozenset({"alarms.rules", "health.reasons", "health.details", "health.codes",
+                           "redundancy.election"})
+
+
+def is_elsewhere_key(key: str) -> bool:
+    """§9.3, "A key has one place": whether ``key`` is "any other key of a
+    published or interim vocabulary", a resource's or a requirement's,
+    which is E054 in ``[annotations]``. By its name, whichever major
+    ``uses`` lists; a key of a profile with no vocabulary is neither."""
+    profile, _, name = key.rpartition(".")
+    tables = [VOCABULARY.get(profile, set())]
+    tables += [keys for pid, keys in VOCABULARY_BY_MAJOR.items() if pid.rpartition(".v")[0] == profile]
+    return key not in CONTRACT_KEYS and any(name in t for t in tables)
+
+
 # -- §2.4 / §9.3: built-in defaults -----------------------------------------
 
 #: §2.4's QoS table, by kind token.
@@ -364,18 +382,30 @@ class _Loader:
         # table is the same as none."
         self.own = doc.get("annotations") or {}
         self.check_annotations(self.own, "[annotations]")
+        # E054 (core 0.137, #1248), §9.3 "A key has one place": "any other
+        # key of a published or interim vocabulary in `[annotations]`".
+        for key in self.own:
+            if is_elsewhere_key(key):
+                place = "the requirement it is of" if key.startswith("arbitration.") \
+                    else "the resource it is of, [defaults] or [defaults.<kind>]"
+                self.diag("E054", f"[annotations]: annotation {key!r} is not the contract's own: write it on {place}")
         self.defaults = doc.get("defaults") or {}
         self.check_defaults()
         resources = doc.get("resources", {})
+        tables = [("[defaults]", self.defaults)]
+        tables += [(f"[defaults.{kind}]", self.defaults.get(kind) or {}) for kind in KINDS]
+        for where, table in tables:
+            self.misplaced_contract_keys(table.get("annotations") or {}, where)
         if not resources:
             # E053 (core 0.125, #1246): "An annotation on `[defaults]` or
             # `[defaults.<kind>]` in a contract that declares no resource",
             # "per key, in each table that writes it". §9.3: "A default
-            # reaches resources only." Read on the file as written.
-            tables = [("[defaults]", self.defaults)]
-            tables += [(f"[defaults.{kind}]", self.defaults.get(kind) or {}) for kind in KINDS]
+            # reaches resources only." Read on the file as written. "E053
+            # does not fall on a key that draws E054" (0.137).
             for where, table in tables:
                 for key in table.get("annotations") or {}:
+                    if key in CONTRACT_KEYS:
+                        continue
                     self.diag("E053", f"{where}: annotation {key!r} reaches nothing: the contract "
                                       "declares no resource to carry it")
         self.parsed: dict[str, Template] = {}
@@ -430,6 +460,16 @@ class _Loader:
         for art, name, where in cands:
             if (art.name, name) not in derived:
                 self.diag("E051", where)
+
+    def misplaced_contract_keys(self, table: dict[str, Any], where: str, resource: str | None = None) -> None:
+        """E054 (core 0.137, #1248), §9.3: "A profile says which of its keys
+        are the contract's (Appendix D). One of those on `[defaults]`, on
+        `[defaults.<kind>]` or on a resource is E054", "per key, in each
+        table that writes it"."""
+        for key in table:
+            if key in CONTRACT_KEYS:
+                self.diag("E054", f"{where}: annotation {key!r} is the contract's own: write it once, in "
+                                  "[annotations]", resource)
 
     def check_annotations(self, table: dict[str, Any], where: str, resource: str | None = None) -> None:
         """E020 and W105 over one table (§9.2). A key is ``<profile>.<key>``
@@ -587,6 +627,7 @@ class _Loader:
             self.check_history_depth(spec.get("history"), text, text)
         # E020 / W105.
         self.check_annotations(spec.get("annotations", {}), text, text)
+        self.misplaced_contract_keys(spec.get("annotations", {}), text, text)
         # E031, since half: only when minor is present.
         if dep is not None and self.c.minor is not None and dep["since"] > self.c.minor:
             self.diag("E031", f"{text}: deprecated.since {dep['since']} > minor {self.c.minor}", text)

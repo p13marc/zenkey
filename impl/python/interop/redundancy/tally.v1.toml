@@ -12,8 +12,8 @@ major = 1
 minor = 0
 uses  = ["freshness.v1", "redundancy.v2"]
 
-[defaults]
-annotations = { "redundancy.election" = "claim" }
+[annotations]
+"redundancy.election" = "claim"
 
 [resources.count]
 kind        = "state"

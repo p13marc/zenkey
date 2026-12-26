@@ -8,8 +8,8 @@ minor   = 0
 summary = "an empty table of reasons"
 uses    = ["health.v2"]
 
-[defaults]
-annotations = { "health.reasons" = [] }
+[annotations]
+"health.reasons" = []
 
 [resources.rates]
 kind = "stream"

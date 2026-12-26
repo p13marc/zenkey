@@ -28,9 +28,11 @@
 //!   contract's resource exposed `link` whose type is not packed
 //!   (`packed_required`, its §2.17), and the set's checks (E035, E036). A
 //!   governed interface's invalid declaration, of either major of
-//!   `redundancy` (`value`, `disagrees`, and `explicit_stream` under
-//!   `redundancy.v2`, its §2.2), is a `cargo:warning`: its runtime refuses
-//!   to start it;
+//!   `redundancy` (`value`, and `explicit_stream` under `redundancy.v2`,
+//!   its §2.2), is a `cargo:warning`: its runtime refuses to start it. A
+//!   key of the contract's written on a defaults table or a resource
+//!   (`alarms.rules`, `health.reasons`, `health.details`, `health.codes`,
+//!   `redundancy.election`) is core E054, one of the lint errors;
 //! - **with a history**, on a candidate that is `breaking` against any
 //!   published revision (`zenkey_model::compat::check_history`, the rules
 //!   of `zk2 contract compat --history`), itself published or not: publishing
@@ -352,7 +354,8 @@ impl Config {
                         // redundancy.v1 §2.2, redundancy.v2 §2.2: a
                         // governed interface's invalid declaration, which
                         // its runtime refuses to start, is a linter's
-                        // warning (`value`, `disagrees`, `explicit_stream`).
+                        // warning (`value`, `explicit_stream`). `misplaced`
+                        // is core E054 in a file, and never reaches here.
                         for w in zenkey_model::redundancy::lint_contract(&c) {
                             warnings.push(format!("{shown}: {w}"));
                         }

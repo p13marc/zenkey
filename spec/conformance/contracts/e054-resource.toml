@@ -1,0 +1,22 @@
+# core §9.3, "A key has one place": `health.reasons` is the contract's own
+# (Appendix D). On a resource it is E054, once; the contract's own list in
+# `[annotations]` beside it is in its place and draws nothing. Before the
+# key was the contract's, two lists on two resources were a profile's
+# `disagrees`; no file can write them now.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+uses  = ["health.v2"]
+
+[annotations]
+"health.reasons" = ["tc_netns_gone", "tc_qdisc_missing"]
+
+[resources.a]
+kind = "stream"
+type = { raw = "text/plain" }
+annotations = { "health.reasons" = ["tc_netns_gone"] }
+
+[resources.b]
+kind = "stream"
+type = { raw = "text/plain" }

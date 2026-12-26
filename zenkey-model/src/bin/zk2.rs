@@ -37,10 +37,11 @@
 //! is printed after a profile's errors (desired.v2 §2.2, core §9.2), and
 //! the exit is 1. It also warns of a governed interface's invalid
 //! declaration, of either major of `redundancy` (`redundancy.v1` §2.2,
-//! `redundancy.v2` §2.2): `value`, `disagrees`, and `explicit_stream` under
+//! `redundancy.v2` §2.2): `value`, and `explicit_stream` under
 //! `redundancy.v2`. A runtime refuses to start such an interface, and the
-//! core has no code for any of them, so they are warnings, and the exit is
-//! not moved by them.
+//! core has no code for either, so they are warnings, and the exit is not
+//! moved by them. A key of the contract's left on a resource or a defaults
+//! table, a profile's `misplaced`, is core E054 in a file: an error.
 //!
 //! Exit codes follow zenctl's contract: 0 asked and clean, 1 asked and a
 //! finding (an invalid contract, a review or breaking change, a history

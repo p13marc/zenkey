@@ -20,8 +20,8 @@ The reference runs the runtime's. Its default is `alarms.v1`.
 - **The contract** is the standard one, [`alarms.v2.toml`](alarms.v2.toml),
   with the packed records of [`alarms.v2.json`](alarms.v2.json).
 - **The owner** is `lab/svc`. It implements `alarms.v2`, and a contract
-  of its own, `tc.v1`, which lists `alarms.v2` in `uses` and declares on
-  `[defaults]` the table `T1` of
+  of its own, `tc.v1`, which lists `alarms.v2` in `uses` and declares in
+  `[annotations]` the table `T1` of
   [`conformance/v2/tables.json`](conformance/v2/tables.json). Its rules
   are `hot` at index 0, `link_down` at 1, `sensor_lost` at 2 and
   `door_open` at 3. Its keys are

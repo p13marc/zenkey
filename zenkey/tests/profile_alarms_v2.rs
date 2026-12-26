@@ -688,6 +688,78 @@ fn the_conventions_alert_keys() {
     assert_eq!(&later[..6], &t1[..]);
 }
 
+/// Core 0.137 §9.5, `alarms.v2` §4 (#1248, #1246's example): a contract
+/// that declares a table and no resource gives its service the table. The
+/// owner implements `contracts/ok-annotations-no-resource` beside
+/// `alarms.v2` and exposes nothing of it. Its descriptor names the
+/// revision, a tool that holds it reads the table from there, and the
+/// alarm is one record written by the table: rule 0, its argument, and no
+/// words.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_contract_with_no_resource_gives_its_service_a_table() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_r1, ep) = router(None).await;
+    let os = client(&ep).await;
+    let rs = client(&ep).await;
+    let s = record(&rs, SVC).await;
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../spec/conformance/contracts/ok-annotations-no-resource.toml");
+    let l = zenkey::model::contract::load_str(
+        &std::fs::read_to_string(&path).unwrap(),
+        path.parent().unwrap(),
+        None,
+    );
+    let unit = Implementation::new(l.contract.unwrap_or_else(|| panic!("{}", l.report)));
+    assert!(unit.contract().resources.is_empty(), "no resource");
+    let table = table_of(&unit);
+    assert_eq!(
+        table.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
+        ["overheat"]
+    );
+
+    let mut b = ServiceBuilder::new(&os, config(SVC));
+    b.run_store(Arc::new(FileRunStore::new(run_file(dir.path(), "svc"))))
+        .unwrap();
+    b.implement(unit.clone()).unwrap();
+    let a = b
+        .alarms_v2_with(av2::implementation(), Startup::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        a.table().as_deref(),
+        Some(&table[..]),
+        "the instance's table"
+    );
+    let _svc = b.start().await.unwrap();
+    let d = descriptor_of(&rs, SVC, None).await;
+    assert_eq!(
+        table_for(&d, &[unit.clone(), av2::implementation()]),
+        Some(table.clone()),
+        "a tool reads the table from the revision the descriptor names: {d:?}"
+    );
+
+    // 61.5 C at a minimum of -40 and a resolution of 0.5: code 203.
+    let done = a
+        .raise(
+            Condition::new("overheat", Severity::Warning, "The unit is at 61.5 C").reading("61.5"),
+        )
+        .await
+        .unwrap();
+    assert_eq!((done.act, done.slot), (Act::Raised, 0));
+    let recs = at_least(&s.log, 1).await;
+    let rec = recs[0].record();
+    assert_eq!(
+        (rec.rule, rec.labels, rec.argument, rec.key),
+        (RuleIndex::Table(0), None, Argument::Code(203), None),
+        "by the table"
+    );
+    assert!(words_of(&snapshot(&s.log)).is_empty(), "no words");
+    assert_eq!(
+        transitions(&reads(&snapshot(&s.log), 0, Some(&table))),
+        [Transition::Raised]
+    );
+}
+
 /// §2.1: an owner that implements one major of alarms is refused the
 /// other, through either major's call and through `implement`, in either
 /// order; nothing of the second is declared, and the first stands.

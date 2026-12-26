@@ -1181,20 +1181,24 @@ SECTIONS["bytes"] = side_by_side
 # -- words by table, beyond the scenarios (F-593, F-594, F-599) ---------------------------
 
 WORDS = REPO / "impl" / "python" / "interop" / "health-v2" / "words"
-#: (case, the owner's own contracts, the word put, what §2.10 makes of it)
+#: (case, the owner's own contracts, the word put, what §2.10 makes of it:
+#: the number written, or None where the contract does not load and the
+#: owner does not start)
 WORD_CASES = [
     ("not_used (F-593)", ["hv1tab.v1.toml"], "tc_netns_gone", 63),
     ("differ (F-599)", ["empty.v1.toml", "full.v1.toml"], "tc_a", 63),
     ("value (F-594)", ["badname.v1.toml"], "tc_gone", 63),
-    ("disagrees (F-594)", ["disagree.v1.toml"], "tc_a", 63),
+    ("misplaced (#1248)", ["misplaced.v1.toml"], "tc_a", None),
     ("valid, beside", ["full.v1.toml"], "tc_a", 32),
 ]
 
 
 def words(report: Any) -> None:
     """Each owner given a contract of its own whose table §2.10 makes
-    ``not_used``, ``differ``, ``value`` or ``disagrees``: whether it starts,
-    the word it writes, and what ``zenctl health`` and zk2py's reader show.
+    ``not_used``, ``differ`` or ``value``: whether it starts, the word it
+    writes, and what ``zenctl health`` and zk2py's reader show. And one
+    whose contract carries a table on a resource, ``misplaced``: "A
+    contract that loads cannot (core E054)", so the owner does not start.
     Each case is run with zk2py's owner and the reference's."""
     from . import health_v2 as h2
     from . import health_v2_live as hl
@@ -1212,6 +1216,21 @@ def words(report: Any) -> None:
                 flags = ["--level", "ok", "--reason", "serving"]
                 for p_ in paths:
                     flags += ["--contract", p_]
+                if want is None:
+                    codes = [c for p_ in paths for c in load_contract(p_).codes]
+                    try:
+                        o = bus.owner(addr, *flags, impl=impl)
+                    except Exception as e:  # noqa: BLE001 - the refusal this case expects
+                        refused, why = True, f"{type(e).__name__}: {str(e)[-400:]}"
+                    else:
+                        refused, why = False, f"it started: {getattr(o, 'ready', '')!r}"
+                    time.sleep(0.4)
+                    report.check(sec, f"the owner does not start with {files}: its contract does not load, E054 "
+                                      "for the table on a resource; nothing of it is put",
+                                 refused and "E054" in codes and not s.of("state/status"),
+                                 f"zk2py's lint {codes}; {why}; heard {len(s.of('state/status'))}")
+                    s.close()
+                    continue
                 try:
                     o = bus.owner(addr, *flags, impl=impl)
                 except Exception as e:  # noqa: BLE001 - an owner that refuses to start, named

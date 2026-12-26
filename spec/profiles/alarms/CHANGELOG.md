@@ -7,6 +7,49 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `alarms.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## alarms.v2 0.4 — 2026-12-26: §4: the table is the contract's, written in `[annotations]` (#1248)
+
+A service has one table of rules. 0.3 had a contract write it on
+`[defaults]`, which resolved it onto every resource: a contract of 40
+resources held the list 40 times in its canonical form, and one with no
+resource could hold none (core E053, #1246).
+
+**What changed.**
+- **§4, where the table is written.** `alarms.rules` is the contract's
+  own key. A contract writes it once, in `[annotations]` (core §9.1),
+  and its canonical form holds the list once, at the contract's level
+  (core §9.5). §1's row and the example say so. The example declares no
+  resource, since it needs none.
+- **§4, "A contract's table".** A contract holds the table its own
+  `annotations` carry. `misplaced` is new: a resource carries the key.
+  It stands second, after `not_used`. `value` is of the contract's
+  value. `disagrees` is gone, since one value cannot disagree.
+- **`scenarios-v2.md`.** `tc.v1` declares `T1` in `[annotations]`.
+
+**It restates §4 over core 0.137's §9.5.** The header's core stays
+0.115: no other section reads a later core.
+
+**What it breaks.** A contract that writes the key moves it, and its
+fingerprint changes. The core refuses the key on `[defaults]` or on a
+resource (E054). No record and no key on the wire moves, and no
+published revision writes the key, so no new major is made (owner,
+2026-12-26). A reader of this text holds no table from a bundle built
+under 0.3: it reads the key there as `misplaced`, and shows numbers
+until the owner is rebuilt.
+
+**Deliberately not changed.** A rule's shape, the five findings of a
+list, an instance's table across revisions, and every record.
+
+**Evidence.**
+- `conformance/v2/tables.json`: the 49 `declarations` restated by hand,
+  each list moved from the resources to the case's `annotations`. The
+  one `disagrees` case and the two cases that read a list off a
+  resource became `misplaced` cases, and two cases of the reasons'
+  order were added: 51. No expectation was blessed, and the reference
+  and zk2py both run them.
+- `core contracts/ok-annotations-no-resource`: a table and no resource.
+  The reference reads its table.
+
 ## alarms.v2 0.3 — 2026-12-08: it restates `alarms.v1` at text 0.15 (#1213)
 
 `v2.md`'s header named `alarms.v1` at text 0.14. It names 0.15, the

@@ -6,8 +6,8 @@ major = 1
 minor = 0
 uses  = ["redundancy.v1"]
 
-[defaults]
-annotations = { "redundancy.election" = "vote" }
+[annotations]
+"redundancy.election" = "vote"
 
 [resources.balance]
 kind = "state"

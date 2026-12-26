@@ -59,50 +59,60 @@ def _majors(uses: Iterable[str], name: str) -> set[int]:
     return out
 
 
-def declaration(uses: Iterable[str], annotations: Iterable[dict[str, Any]], tokenless: bool = False) -> Declaration:
-    """§2.2 over a contract's ``uses`` and each resource's resolved
-    annotations (core §9.3). "Governed is a contract's uses listing
+def election_of(own: Any, on_a_resource: bool, reasons: list[str]) -> str:
+    """§2.2's ``value`` and ``misplaced``, which both majors check alike,
+    appended to ``reasons`` in that order. "The interface's election is
+    that value, or claim where the contract writes none." "On a resource
+    the key is misplaced (below), and its value is not read." ``own`` is
+    the contract's own annotations, a mapping or none. Returns the election
+    the contract writes, ``claim`` where it writes none or one outside the
+    vocabulary."""
+    election = CLAIM
+    if isinstance(own, dict) and KEY in own:
+        if isinstance(own[KEY], str) and own[KEY] in ELECTIONS:
+            election = own[KEY]
+        else:
+            reasons.append("value")
+    if on_a_resource:
+        reasons.append("misplaced")
+    return election
+
+
+def declaration(uses: Iterable[str], own: Any, annotations: Iterable[dict[str, Any]],
+                tokenless: bool = False) -> Declaration:
+    """§2.2 over a contract's ``uses``, its own annotations (a mapping, or
+    none) and each resource's. "Governed is a contract's uses listing
     redundancy.v1"; "one listing another major of redundancy is that
-    major's". The reasons, "checked in this order, each alone": not_used,
-    value, disagrees, tokenless. "Each resource's election is its resolved
-    value, or claim where it carries none"; "A resource found value takes
-    no part" in disagrees; "An interface with no resource is claim"."""
+    major's". The reasons, "checked in this order, each alone": not_used
+    ("the contract or a resource carries redundancy.election, and uses
+    names no major of redundancy"), value ("the contract's
+    redundancy.election is not the string claim or external"), misplaced
+    ("a resource carries redundancy.election"), tokenless."""
     uses = list(uses)
     anns = [a if isinstance(a, dict) else {} for a in annotations]
     majors = _majors(uses, "redundancy")
     governed = 1 in majors
     if not governed and majors:
         return Declaration("not_governed")
-    carried = [a for a in anns if KEY in a]
-    if not governed and not carried:
+    written = isinstance(own, dict) and KEY in own
+    on_a_resource = any(KEY in a for a in anns)
+    if not governed and not written and not on_a_resource:
         return Declaration("not_governed")
     reasons: list[str] = []
     if not governed:
         reasons.append("not_used")
-    valid: list[str] = []
-    bad = False
-    for a in anns:
-        if KEY not in a:
-            valid.append(CLAIM)
-        elif isinstance(a[KEY], str) and a[KEY] in ELECTIONS:
-            valid.append(a[KEY])
-        else:
-            bad = True
-    if bad:
-        reasons.append("value")
-    if len(set(valid)) > 1:
-        reasons.append("disagrees")
+    election = election_of(own, on_a_resource, reasons)
     if governed and tokenless:
         reasons.append("tokenless")
     if reasons:
         return Declaration("invalid", reasons=tuple(reasons))
-    return Declaration("governed", election=valid[0] if valid else CLAIM)
+    return Declaration("governed", election=election)
 
 
 def declaration_of(canonical: dict[str, Any], tokenless: bool = False) -> Declaration:
     """§2.2 over a contract's canonical form, where "the canonical form
-    carries it on each" resource (core §9.5)."""
-    return declaration(canonical.get("uses") or [],
+    holds it once, at the contract's level (core §9.5)"."""
+    return declaration(canonical.get("uses") or [], canonical.get("annotations"),
                        [r.get("annotations") or {} for r in canonical.get("resources") or []], tokenless)
 
 

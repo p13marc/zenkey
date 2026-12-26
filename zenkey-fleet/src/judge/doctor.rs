@@ -8566,10 +8566,9 @@ mod tests {
         )
         .unwrap();
         if !governed {
-            t = t.replace("uses  = [\"redundancy.v1\"]\n", "").replace(
-                "[defaults]\nannotations = { \"redundancy.election\" = \"claim\" }\n",
-                "",
-            );
+            t = t
+                .replace("uses  = [\"redundancy.v1\"]\n", "")
+                .replace("[annotations]\n\"redundancy.election\" = \"claim\"\n", "");
         }
         load(&t)
     }

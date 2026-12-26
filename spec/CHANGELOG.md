@@ -3,7 +3,7 @@
 Amendments to [`core.md`](core.md). Each entry records what changed, what
 deliberately did not, and why.
 
-## 0.137 — 2026-12-26: §9.1, §9.3, §9.5, §9.6, §9.8: a contract's own annotations, a member of its canonical form under a second format tag (#1248)
+## 0.137 — 2026-12-26: §9.1, §9.2, §9.3, §9.5, §9.6, §9.8, §10, Appendix D: a contract's own annotations, and a service's tables written there (#1248)
 
 A contract had one place for an annotation that is not a resource's or a
 requirement's: `[defaults]`, which resolves it onto each resource. A
@@ -17,6 +17,20 @@ and one with no resource could not hold it at all (0.125, E053).
 - **§9.3.** What is written there is no default. It is merged onto no
   resource, and no defaults table adds to it. An empty table is the same
   as none.
+- **§9.3 and §9.2, "A key has one place", E054.** A profile says which
+  of its keys are the contract's. One of those on `[defaults]`, on
+  `[defaults.<kind>]` or on a resource is E054. So is any other key of a
+  published or interim vocabulary in `[annotations]`. The message names
+  the table the key goes in. E053 does not fall on a key that draws
+  E054, and its paragraph no longer tells a contract to declare a
+  resource to carry a table.
+- **§10, point 2,** says a profile places each key: on a resource, on a
+  requirement, or on the contract.
+- **Appendix D, "Keys of the contract".** Five keys: `alarms.rules`;
+  `health.reasons`, `health.details` and `health.codes`;
+  `redundancy.election`. They are the contract's whichever major of the
+  profile `uses` lists. The three paragraphs on those vocabularies say
+  `[annotations]`.
 - **§9.5, the member `annotations`.** A contract that writes at least one
   holds them at its own level, as written, and states the format
   `zk2-contract/draft-2`. It is the first authoring draft to move the
@@ -31,10 +45,27 @@ and one with no resource could not hold it at all (0.125, E053).
 - **§7.1** no longer numbers the authoring draft that has no spelling for
   the reserved kinds.
 
-**What it breaks.** Nothing yet: no key is the contract's until a profile
-says so, and a contract that writes no `[annotations]` keeps its bytes,
-its tag and its fingerprint. Every existing fixture is unchanged, the
-published histories included.
+**What it breaks.** The canonical form and the fingerprint of every
+contract that writes one of the five keys. Such a contract moves the key
+to `[annotations]`: E054 refuses it where it was. Its canonical form
+then holds the value once, under the second tag, and no resource
+carries it. A reader of the earlier form does not take the new one
+(the run below), so an owner and its readers move together. No
+published revision of a standard contract writes one of the five keys,
+and the histories are unchanged.
+
+A contract that writes none of the five keeps its bytes, its tag and
+its fingerprint. The fixtures that existed before this entry are
+unchanged, but the three that wrote one of the keys:
+`contracts/ok-alarms-v2-rules`, `w105-alarms-rules` and
+`w105-redundancy-epoch`.
+
+**The profiles' texts move in place:** `alarms.v2` 0.4, `health.v2` 0.6,
+`redundancy.v1` 0.12 and `redundancy.v2` 0.2. Each is experimental or a
+draft, no record and no key on the wire moves, and no new major is made
+(owner, 2026-12-26). Each one's changelog says what its readers do with
+a contract of the earlier form. `arbitration.v1` 0.8 is editorial: its
+scenario §11 names the place.
 
 **Why a second tag.** A reader of `draft-1` alone reads the members it
 knows and refuses none. With the tag kept, it would take a contract that
@@ -57,7 +88,14 @@ numbers.
 - **A contract with no `[annotations]`.** No member, the first tag, the
   bytes it had.
 - **No rule is added.** §9.5's and §9.6's existing rules bind the new
-  fixtures. RULES.md lists 327 rules still.
+  fixtures. RULES.md lists 327 rules still, and one lint more.
+- **A requirement's annotations.** E054 reads the contract's table, the
+  defaults tables and the resources. `arbitration.policy` stays on its
+  requirement.
+- **A key of a profile with no vocabulary** draws no E054, wherever it
+  is written.
+- **E053.** A defaults table's annotation in a contract with no
+  resource is still lost, and still an error.
 - **Extras.** The contract's own annotations carry none: step 11 reads the
   resources.
 
@@ -68,6 +106,16 @@ numbers.
 - `contracts/ok-annotations-empty`: `ok-minimal` with an empty table. It
   has `ok-minimal`'s bytes and fingerprint.
 - `contracts/e020-annotations`: a key whose profile `uses` does not list.
+- `contracts/e054-defaults`: `alarms.rules` on `[defaults]` and on
+  `[defaults.state]`, E054 twice. `contracts/e054-resource`:
+  `health.reasons` on a resource. `contracts/e054-annotations`:
+  `freshness.ttl_s` in `[annotations]`.
+- `contracts/e053-defaults-no-resource` gains one E054, for its
+  `alarms.rules` on `[defaults]`. E053 falls on its `freshness.ttl_s`
+  alone, once in each table.
+- `contracts/ok-alarms-v2-rules`, `w105-alarms-rules` and
+  `w105-redundancy-epoch` write their key in `[annotations]`. Their
+  canonical forms and fingerprints moved, and their lints did not.
 - `bundles/annotations.bundle.json` verifies. Four more are refused:
   `format-annotations-under-draft-1`, `format-draft-2-no-annotations` and
   `format-draft-2-empty-annotations` at step 5, and
