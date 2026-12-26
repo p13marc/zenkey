@@ -3479,11 +3479,17 @@ impl Subscription {
     /// A test's hook (#1305): from now on this subscription reads its host
     /// as suspended for `slept` longer, as the host's boot clock moves on
     /// over a suspend and [`Instant`] does not. No test can suspend its
-    /// host; a deployment never calls it.
+    /// host; a deployment never calls it. It counts up to `u64::MAX` ns
+    /// and stays there, so one more call never takes a sleep back.
     #[doc(hidden)]
     pub fn simulate_suspend(&self, slept: Duration) {
         let ns = u64::try_from(slept.as_nanos()).unwrap_or(u64::MAX);
-        self.seen.simulated.fetch_add(ns, Ordering::Relaxed);
+        let add = |held: u64| Some(held.saturating_add(ns));
+        // `add` never refuses, so the update never fails.
+        let _ = self
+            .seen
+            .simulated
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, add);
     }
 
     /// The member `key` as a `freshness.v1` observation now (§2.5): its last

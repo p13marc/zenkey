@@ -1380,9 +1380,9 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
     did, on whatever `Instant` is there.
   - **The hook.** `Subscription::simulate_suspend` (`#[doc(hidden)]`) adds
     to what every later `Moment` of that subscription reads, as the boot
-    clock does over a suspend. It works on every host. No test suspends
-    one. `tests/heartbeat.rs`' last four tests use the hook on a copy of
-    `beacon.v1` with a 60 s horizon, so no wall time decides them, and
-    `constrained.rs`' `s3_liveness_across_a_face_counts_a_suspend` on a
-    liveness with a 60 s window. `clock.rs`'s unit tests hold the bound
-    over a busy 50 ms.
+    clock does over a suspend, up to `u64::MAX` ns, where it stays. It
+    works on every host. No test suspends one. `tests/heartbeat.rs`' last
+    four tests use the hook on a copy of `beacon.v1` with a 60 s horizon,
+    so no wall time decides them, and `constrained.rs`'
+    `s3_liveness_across_a_face_counts_a_suspend` on a liveness with a 60 s
+    window. `clock.rs`'s unit tests hold the bound over a busy 50 ms.

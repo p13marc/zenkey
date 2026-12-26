@@ -744,4 +744,12 @@ async fn the_time_a_subscription_listened_counts_a_suspend() {
         silent.judged, LOST,
         "never stale for a silence it slept through: {silent:?}"
     );
+
+    // The hook counts up to the longest time it can hold and stays there:
+    // one more sleep takes nothing back.
+    t.sub.simulate_suspend(Duration::MAX);
+    let most = t.sub.listened();
+    assert!(most >= Duration::from_nanos(u64::MAX), "{most:?}");
+    t.sub.simulate_suspend(Duration::from_secs(1));
+    assert!(t.sub.listened() >= most, "{:?}", t.sub.listened());
 }
