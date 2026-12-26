@@ -22,7 +22,8 @@ one horizon: 60 s for a health status, 900 s for an alarm.
     in each age and in "listened", and MUST NOT count more than that
     time. A reader that was slow to run did not sleep. No fixture can
     suspend a host, so both are marked `[F: untestable]`, the core's
-    mark (core §0).
+    mark (core 0.136 §0). Both headers stay: v1 is written against core
+    0.22 and v2 against 0.108.
   - **It is a loss.** A subscriber that can tell its host was suspended
     lost each member's deliveries, from its last confirmation before the
     suspend to its next one. Past ttl it MUST judge the member
