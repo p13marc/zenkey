@@ -135,6 +135,84 @@ async fn s3_static_binding_and_unobservable_liveness() {
     );
 }
 
+/// §3 over a suspend of the ground's host (#1305; `freshness.v1` §2.9, by
+/// §2.5's clock, "A suspend"): the window a provider's liveness is judged
+/// in counts the time the host slept. A provider heard just before a sleep
+/// longer than the window is unobservable when the host wakes, where it
+/// read fresh for one window more of time awake; a sleep shorter than what
+/// was left of the window leaves it fresh; and what crosses after the
+/// resume makes it fresh again. No test can suspend its host: the
+/// subscription is told that it slept (`Subscription::simulate_suspend`).
+/// The window is 60 s, so the wall time the test takes decides nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s3_liveness_across_a_face_counts_a_suspend() {
+    let (_r1, ep) = router(None).await;
+    let vehicle = client(&ep).await;
+    let ground = client(&ep).await;
+    let det: IfaceId = "detections.v1".parse().unwrap();
+
+    let mut b = ServiceBuilder::new(
+        &ground,
+        config("ground/tracker").bind("sources", &["vehicle-01/det"]),
+    );
+    b.require("sources", det.clone(), false);
+    let ground_svc = b.start().await.unwrap();
+    let consumer = ground_svc
+        .consumer("sources", Arc::new(contract("detections.v1")))
+        .unwrap()
+        .with_presence(Presence::Unavailable);
+    let sub = consumer.subscribe("stream/objects", |_| {}).await.unwrap();
+    let provider = common::addr("vehicle-01/det");
+    let window = Duration::from_secs(60);
+
+    let mut b = ServiceBuilder::new(&vehicle, config("vehicle-01/det"));
+    b.implement(imp("detections.v1")).unwrap();
+    let w = b
+        .declare_writer(&det, "stream/objects", &Bindings::new())
+        .await
+        .unwrap();
+    let _veh = b.start().await.unwrap();
+    eventually("a sample crossed", || async {
+        w.put("x").await.unwrap();
+        consumer.liveness(&sub, &provider, window, T).await.unwrap() == Liveness::Fresh
+    })
+    .await;
+
+    // 20 s asleep, of a window of 60 s: still fresh.
+    sub.simulate_suspend(Duration::from_secs(20));
+    assert_eq!(
+        consumer.liveness(&sub, &provider, window, T).await.unwrap(),
+        Liveness::Fresh,
+        "20 s of its 60 s"
+    );
+
+    // 70 s more: last heard 90 s ago, past the window. Unobservable, never
+    // fresh by a clock that stood still.
+    sub.simulate_suspend(Duration::from_secs(70));
+    assert_eq!(
+        consumer.liveness(&sub, &provider, window, T).await.unwrap(),
+        Liveness::Unobservable,
+        "90 s asleep since the provider was last heard"
+    );
+    // `last_seen` keeps its instant on the monotonic clock, which counted
+    // none of the sleep.
+    let last = sub.last_seen(&provider).expect("it delivered");
+    assert!(last.elapsed() < window, "{:?}", last.elapsed());
+
+    // Heard after the resume: fresh again, nothing of the sleep counted.
+    let heard = Instant::now();
+    eventually("a sample crossed after the resume", || async {
+        w.put("x").await.unwrap();
+        sub.last_seen(&provider).is_some_and(|t| t > heard)
+    })
+    .await;
+    assert_eq!(
+        consumer.liveness(&sub, &provider, window, T).await.unwrap(),
+        Liveness::Fresh,
+        "heard since it woke"
+    );
+}
+
 /// §3, the GET: the ground's GET through a static binding is answered
 /// whenever the link is up, and is silent, not a verdict, while it is cut.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

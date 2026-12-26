@@ -1360,7 +1360,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
     would err both ways.
   - **What reads it.** `Moment` is the model's `Arrival`, so
     `Delivered<Moment>` and `Views<Moment>` age with the sleep counted:
-    `Subscription::freshness` and `listened`. `Turn` (core §4.3),
+    `Subscription::freshness` and `listened`. `Consumer::liveness` across
+    a face judges its window from the provider's last delivery, a `Moment`
+    too (`Seen::last`; `freshness.v1` §2.9), and `last_seen` returns its
+    instant. `Turn` (core §4.3),
     `timing.v1`'s engine and every back-off stay on `Instant`, and so does
     the time a deletion is kept (`Members::forget`): what a face held
     arrives after the resume, and a put older than a deletion must still
@@ -1378,6 +1381,8 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   - **The hook.** `Subscription::simulate_suspend` (`#[doc(hidden)]`) adds
     to what every later `Moment` of that subscription reads, as the boot
     clock does over a suspend. It works on every host. No test suspends
-    one: `tests/heartbeat.rs`' last four tests use the hook on a copy of
+    one. `tests/heartbeat.rs`' last four tests use the hook on a copy of
     `beacon.v1` with a 60 s horizon, so no wall time decides them, and
-    `clock.rs`'s unit tests hold the bound over a busy 50 ms.
+    `constrained.rs`' `s3_liveness_across_a_face_counts_a_suspend` on a
+    liveness with a 60 s window. `clock.rs`'s unit tests hold the bound
+    over a busy 50 ms.

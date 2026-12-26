@@ -753,7 +753,10 @@ struct Seen {
     discarded: AtomicU64,
     unresolved: AtomicU64,
     undecodable: AtomicU64,
-    last: Mutex<BTreeMap<Addr, Instant>>,
+    /// Each provider's last delivery that is evidence it is live
+    /// (`freshness.v1` §2.9), as an age counts from it ([`Moment`]):
+    /// [`Consumer::liveness`] judges its window on it across a face.
+    last: Mutex<BTreeMap<Addr, Moment>>,
     /// A state's deliveries in order, and those dropped as outdated.
     turn: Mutex<Turn>,
     outdated: AtomicU64,
@@ -2022,7 +2025,7 @@ impl Consumer {
                     seen.last
                         .lock()
                         .expect("not poisoned")
-                        .insert(addr.clone(), arrival);
+                        .insert(addr.clone(), heard);
                 }
                 // A heartbeat's confirmation of the value a late put
                 // replaces, which the view forgets with that value.
@@ -3250,6 +3253,13 @@ impl Consumer {
     /// observable, from the freshness of `sub`'s deliveries when not.
     /// `window` is the horizon of what crosses (`freshness.v1` §2.9).
     ///
+    /// The time since the provider's last delivery is counted as
+    /// [`Subscription::freshness`] counts an age (`freshness.v1` §2.5, "A
+    /// suspend"; #1305): the time the host was suspended is in it, where the
+    /// host has a clock that tells it. A provider last heard longer ago than
+    /// `window`, the sleep counted, is [`Liveness::Unobservable`] until it is
+    /// heard again.
+    ///
     /// Presence is read at `provider`'s own address, as
     /// [`Consumer::presence`] reads a binding: its interface token, else,
     /// tokenless, its instance tokens and descriptors (#1015). It is
@@ -3284,8 +3294,8 @@ impl Consumer {
                     Liveness::Unobservable
                 }
             }
-            Presence::Unavailable => match sub.last_seen(provider) {
-                Some(t) if t.elapsed() <= window => Liveness::Fresh,
+            Presence::Unavailable => match sub.last_delivery(provider) {
+                Some(last) if sub.seen.now().since(last) <= window => Liveness::Fresh,
                 _ => Liveness::Unobservable,
             },
         })
@@ -3414,9 +3424,16 @@ impl Subscription {
     ///
     /// The time elapsed since that instant is the monotonic clock's, which
     /// a suspend of the host stops on Linux. It can then be less than the
-    /// age [`Subscription::freshness`] reports, which counts the suspend.
+    /// age [`Subscription::freshness`] reports, which counts the suspend,
+    /// and than the time [`Consumer::liveness`] judges its window on.
     #[must_use]
     pub fn last_seen(&self, provider: &Addr) -> Option<Instant> {
+        self.last_delivery(provider).map(Moment::instant)
+    }
+
+    /// [`Subscription::last_seen`] as an age counts from it: the instant,
+    /// with what tells how long the host was suspended since.
+    fn last_delivery(&self, provider: &Addr) -> Option<Moment> {
         self.seen
             .last
             .lock()
