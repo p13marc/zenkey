@@ -9,7 +9,7 @@
 //! another client, subscribed to `state/status` (a collection: a state
 //! with `freshness.ttl_s` = 2).
 //!
-//! The last four tests are a reader whose host was suspended (#1305,
+//! The last five tests are a reader whose host was suspended (#1305,
 //! `freshness.v1` §2.5, "A suspend"). They sit here because nothing
 //! confirms a member in this setup but what the test itself puts. No test
 //! can suspend its host: each tells the subscription that its host slept
@@ -533,6 +533,7 @@ async fn quiet(ep: &str, address: &str, contract: &Contract) -> Quiet {
 struct Asleep {
     beacon: Quiet,
     buoy: Quiet,
+    consumer: Consumer,
     sub: Subscription,
     delivered: Arc<Mutex<Vec<(String, Stamp)>>>,
     confirmed: Arc<Mutex<Vec<Confirmation>>>,
@@ -589,6 +590,7 @@ impl Asleep {
         Self {
             beacon,
             buoy,
+            consumer: c,
             sub,
             delivered,
             confirmed,
@@ -752,4 +754,89 @@ async fn the_time_a_subscription_listened_counts_a_suspend() {
     assert!(most >= Duration::from_nanos(u64::MAX), "{most:?}");
     t.sub.simulate_suspend(Duration::from_secs(1));
     assert!(t.sub.listened() >= most, "{:?}", t.sub.listened());
+}
+
+/// #1305: a seed's confirmation across a suspend. A late joiner's own GET
+/// seeds the view, and a snapshot's entry says when its owner last vouched
+/// for the member (`freshness.v2` §2.6), which the view keeps as it keeps
+/// a heartbeat's confirmation. `beacon.v1`'s owner answers per key and
+/// vouches for nothing, so the test writes the entry's confirmation into
+/// the answer of S's own GET, as this file writes its heartbeats.
+/// - A seed whose answer carries no confirmation ends no loss: a read's
+///   answer is no delivery.
+/// - One whose entry the owner vouched for ends the member's loss. Its age
+///   is the entry's, nothing of the sleep in it, also where the owner
+///   vouched before the snapshot, further back than S has been awake since
+///   the put.
+/// - A member a seed confirmed before the host slept is lost from that
+///   confirmation on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_seeds_confirmation_counts_a_suspend_as_a_heartbeats_does() {
+    use zenkey::model::collection::{Confirmation, Time as Built};
+    use zenkey::state::Confirmed;
+    let t = Asleep::up().await;
+    t.put(&t.beacon, 1).await;
+    t.sub.simulate_suspend(Duration::from_secs(90));
+    assert_eq!(t.seen(KEY).judged, LOST);
+
+    // S reads the collection itself, once awake. The owner's answer holds
+    // the member and no confirmation of it: the member stays lost.
+    let asked = Instant::now();
+    let mut answer = common::eventually_some("the owner answers", || async {
+        let a = t
+            .consumer
+            .get_answer(STATUS, None, common::T)
+            .await
+            .unwrap();
+        a.current.iter().any(|c| c.key() == KEY).then_some(a)
+    })
+    .await;
+    assert!(answer.confirmations.is_empty(), "{answer:?}");
+    t.sub.seed(&answer, asked);
+    let read = t.seen(KEY);
+    assert_eq!(read.judged, LOST, "no confirmation in the answer: {read:?}");
+    assert!(!read.complete, "{read:?}");
+
+    // The same answer as a snapshot built at 1,000 s on the owner's clock,
+    // whose entry the owner vouched for as it built it (confirmation 1).
+    let built = Built::Known { s: 1000, ms: 0 };
+    let mut vouched = |confirmation| {
+        answer.confirmations.insert(
+            KEY.to_owned(),
+            Confirmed {
+                confirmation,
+                time: built,
+            },
+        );
+        t.sub.seed(&answer, asked);
+    };
+    vouched(Confirmation::AtTime);
+    let seeded = t.seen(KEY);
+    assert_eq!(seeded.judged, FRESH, "{seeded:?}");
+    assert!(seeded.complete, "the loss ends at the seed: {seeded:?}");
+    assert!(seeded.age < Some(Duration::from_secs(30)), "{seeded:?}");
+
+    // Asleep again: lost from the seed's confirmation, 90 s ago, where the
+    // put's own age holds both sleeps.
+    t.sub.simulate_suspend(Duration::from_secs(90));
+    let again = t.seen(KEY);
+    assert_eq!(again.judged, LOST, "{again:?}");
+    assert!(!again.complete, "{again:?}");
+    assert!(
+        again.age >= Some(Duration::from_secs(90)) && again.age < Some(Duration::from_secs(180)),
+        "from the seed's confirmation: {again:?}"
+    );
+
+    // Seeded once more, the owner having vouched 10 s before it built the
+    // snapshot (confirmation 2): that is the member's age, and the loss is
+    // over all the same. The entry's instant is then earlier on S's
+    // monotonic clock than the put's arrival, and later by what S slept.
+    vouched(Confirmation::At(Built::Known { s: 990, ms: 0 }));
+    let earlier = t.seen(KEY);
+    assert_eq!(earlier.judged, FRESH, "{earlier:?}");
+    assert!(
+        earlier.age >= Some(Duration::from_secs(10)) && earlier.age < Some(Duration::from_secs(40)),
+        "the entry's age: {earlier:?}"
+    );
+    assert!(earlier.complete, "the loss ends at the seed: {earlier:?}");
 }

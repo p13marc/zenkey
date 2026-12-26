@@ -3543,24 +3543,32 @@ impl Subscription {
         // A heartbeat that vouched for the value held. A read's answer is
         // no delivery: it is judged as a GET's reply is (§2.6).
         let vouched = self.view_of(key, |v| v.confirmed(key));
-        let last_at = |now: Moment| {
-            let delivered = held.map(|m| m.last(now));
-            zenkey_model::freshness::confirmed_last(
-                delivered.or(forgot.then_some(Last::Forgotten)),
-                vouched.map(|c| now.since(c)),
-            )
+        let delivered = |now: Moment| {
+            held.map(|m| m.last(now))
+                .or(forgot.then_some(Last::Forgotten))
         };
-        let last = last_at(now);
+        let by_heartbeat = vouched.map(|c| now.since(c));
+        let last = zenkey_model::freshness::confirmed_last(delivered(now), by_heartbeat);
         let listened = now.since(self.declared);
-        // The same instant with no suspend counted: what the age holds
-        // beyond it is the time the host slept since the member's last
-        // confirmation. A member with no confirmation is lost once the
-        // host has slept since the declaration (§2.5, "Until it is
-        // confirmed again").
-        let awake = Moment::of(now.instant());
-        let slept = match (confirmed_age(last), confirmed_age(last_at(awake))) {
-            (Some(with), Some(without)) => with.saturating_sub(without),
-            _ => now.slept_since(self.declared),
+        // How long the host slept since the member's last confirmation,
+        // the one `last` ages from (§2.5, "It is a loss").
+        let slept = match (last, by_heartbeat.zip(vouched)) {
+            // The heartbeat's, or the snapshot's that a read brought. Its
+            // instant may be earlier than the last delivery's while it was
+            // read later: an entry its owner vouched for some time before
+            // it built the snapshot, read after the host woke.
+            (Some(Last::Put(age)), Some((by, c))) if by <= age => now.slept_since(c),
+            // The last delivery's: what its age holds beyond the same
+            // instant with no suspend counted. A member with no
+            // confirmation is lost once the host has slept since the
+            // declaration ("Until it is confirmed again").
+            _ => {
+                let awake = Moment::of(now.instant());
+                match (confirmed_age(last), confirmed_age(delivered(awake))) {
+                    (Some(with), Some(without)) => with.saturating_sub(without),
+                    _ => now.slept_since(self.declared),
+                }
+            }
         };
         Observation::Subscribed {
             last,

@@ -9,6 +9,11 @@
 //! off; one tool's consumer per interface on another client, each
 //! subscribed to `state/status`, a collection of the `host` class.
 //! `charlie.v1`'s `state/reach` is of the `link` class.
+//!
+//! The last test is a reader whose host was suspended (#1305,
+//! `freshness.v1` §2.5, "A suspend"). No test can suspend its host: it
+//! tells the subscription that its host slept
+//! ([`zenkey::consumer::Subscription::simulate_suspend`]).
 
 mod common;
 
@@ -19,7 +24,7 @@ use common::{client, config, contract, eventually, imp, router};
 use zenkey::consumer::{Consumer, Delivery, HeartbeatRead, HeartbeatSection, OwnerGroup};
 use zenkey::model::canonical::Fingerprint;
 use zenkey::model::catalog::Catalog;
-use zenkey::model::freshness::{Horizon, Observation, Verdict, judge};
+use zenkey::model::freshness::{Horizon, Last, Observation, Reason, Verdict, judge};
 use zenkey::model::grammar::IfaceId;
 use zenkey::model::heartbeat::{
     Class, Digest, Group, Layout, Members, OwnerHeartbeat, Section, Time, owner_key,
@@ -1146,4 +1151,102 @@ async fn a_successor_catalog_reads_the_link_keys_group() {
         )]
     );
     assert!(reader.sub.confirmed(key).is_some());
+}
+
+/// #1305 (`freshness.v1` §2.5, "A suspend"; `freshness.v2` §2.5): an owner
+/// heartbeat's confirmation counts the time its reader's host was
+/// suspended, as a put's does and a heartbeat's.
+/// - One heard after the resume ends the loss of the member its group
+///   vouches for.
+/// - A member one confirmed before the host slept is lost from that
+///   confirmation on, the time slept in its age.
+///
+/// Each sleep is 90 s and the member is judged at 60 s, not at its
+/// contract's 2 s, so the wall time the test takes decides nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_owner_heartbeat_confirms_across_a_suspend_as_a_put_does() {
+    const FRESH: (Verdict, Reason) = (Verdict::Fresh, Reason::WithinHorizon);
+    const LOST: (Verdict, Reason) = (Verdict::Unobservable, Reason::Incomplete);
+    let (_r1, ep) = router(None).await;
+    let os = client(&ep).await;
+    let rs = client(&ep).await;
+    let cat = catalog();
+    let (_svc, statuses, _reach) = owner(&os, Some(cat.clone())).await;
+    let reader = Reader::of(&rs, "alpha.v1", STATUS, Some(&cat)).await;
+    let stamps = put_statuses(&statuses[..1], std::slice::from_ref(&reader)).await;
+    let key = status_key("alpha.v1");
+    let host = owner_key("lab", "trio", Class::Host);
+    let held = Digest::of([(key.as_str(), stamps[0])]);
+    let horizon = Horizon::Within(Duration::from_secs(60));
+    let slept = Duration::from_secs(90);
+    // The member as its reader observes it now: the judgement at 60 s, its
+    // last confirmation's age, and whether the observation is complete.
+    let seen = || {
+        let o = reader.sub.freshness(&key);
+        let j = judge(&horizon, &o);
+        let Observation::Subscribed {
+            last: Some(Last::Put(age)),
+            complete,
+            ..
+        } = o
+        else {
+            panic!("a put's observation: {o:?}")
+        };
+        ((j.verdict, j.reason), age, complete)
+    };
+    // The owner heartbeat at `seq` whose group vouches for the status, read.
+    let vouch = async |seq: u32| {
+        os.put(
+            &host,
+            owner_heartbeat(vec![group(0, "alpha.v1", STATUS, held)], stamps[0], seq),
+        )
+        .await
+        .unwrap();
+        eventually("its group is handed over", || async {
+            reader.got().len() == seq as usize + 1
+        })
+        .await;
+        assert_eq!(
+            reader.got()[seq as usize].3,
+            HeartbeatSection::Confirmed(vec![key.clone()]),
+            "seq {seq}"
+        );
+    };
+
+    // 1. Held, then 90 s asleep: lost, as the put alone leaves it.
+    assert_eq!(seen().0, FRESH);
+    reader.sub.simulate_suspend(slept);
+    let (judged, age, complete) = seen();
+    assert_eq!(judged, LOST, "age {age:?}");
+    assert!(age >= slept && !complete, "{age:?}, complete {complete}");
+
+    // 2. An owner heartbeat heard after the resume vouches for it: the
+    // loss is over, and nothing of the sleep is in its age.
+    vouch(0).await;
+    let (judged, age, complete) = seen();
+    assert_eq!(judged, FRESH, "age {age:?}");
+    assert!(
+        age < Duration::from_secs(60) && complete,
+        "{age:?}, complete {complete}"
+    );
+
+    // 3. Asleep again. The sleep counts from the owner heartbeat's
+    // confirmation: 90 s, where the put's own age holds both sleeps.
+    reader.sub.simulate_suspend(slept);
+    let (judged, age, complete) = seen();
+    assert_eq!(judged, LOST, "age {age:?}");
+    assert!(
+        age >= slept && age < 2 * slept && !complete,
+        "{age:?}, complete {complete}"
+    );
+
+    // 4. The next one in sequence ends that loss too.
+    vouch(1).await;
+    let (judged, age, complete) = seen();
+    assert_eq!(judged, FRESH, "age {age:?}");
+    assert!(
+        age < Duration::from_secs(60) && complete,
+        "{age:?}, complete {complete}"
+    );
+    assert_eq!(reader.sub.owner_heartbeats(), 2);
 }

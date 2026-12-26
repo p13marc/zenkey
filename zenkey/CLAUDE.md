@@ -1369,12 +1369,18 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
     arrives after the resume, and a put older than a deletion must still
     find it. `Moment::of` wraps an instant a caller hands over (`seed`'s
     `asked`), and counts no sleep.
-  - **The loss.** `freshness` computes the member's last delivery twice,
-    with the sleep and without. Where the two ages differ the host slept
-    since its last confirmation, and `complete` is false until its next
-    one, so past ttl it is `incomplete`, never stale by the sleep. With no
-    confirmation (never heard, late, unconfirmed) the sleep counts from the
-    declaration. The mark has no end of its own.
+  - **The loss.** `freshness` takes the time slept since the confirmation
+    the member's age runs from. For a heartbeat's, or a snapshot's entry
+    that a seed or a re-read brought, that is `Moment::slept_since`. For
+    the last delivery's it is what its age holds beyond the same instant
+    with no sleep counted. Where it is not zero, `complete` is false until
+    the member's next confirmation, so past ttl it is `incomplete`, never
+    stale by the sleep. With no confirmation (never heard, late,
+    unconfirmed) the sleep counts from the declaration. The mark has no
+    end of its own. Never the difference of two ages that two
+    confirmations give: an entry its owner vouched for some time before
+    the snapshot (`confirmed_at`, `Moment::earlier`) has an earlier instant
+    than a put heard before the sleep, and was read after it.
   - **`None`.** On a host that is neither Linux nor Android `since_boot`
     is `None`: a `Moment` counts no sleep and the subscription reads as it
     did, on whatever `Instant` is there.
@@ -1382,7 +1388,9 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
     to what every later `Moment` of that subscription reads, as the boot
     clock does over a suspend, up to `u64::MAX` ns, where it stays. It
     works on every host. No test suspends one. `tests/heartbeat.rs`' last
-    four tests use the hook on a copy of `beacon.v1` with a 60 s horizon,
-    so no wall time decides them, and `constrained.rs`'
+    five tests use the hook on a copy of `beacon.v1` with a 60 s horizon,
+    so no wall time decides them; the last seeds from a GET's answer into
+    which it writes the entry's confirmation. `owner_heartbeat.rs`' last
+    test crosses a suspend on an owner heartbeat, and `constrained.rs`'
     `s3_liveness_across_a_face_counts_a_suspend` on a liveness with a 60 s
     window. `clock.rs`'s unit tests hold the bound over a busy 50 ms.
