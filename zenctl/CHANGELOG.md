@@ -6,6 +6,13 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
+## Unreleased
+
+- **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
+  `zm-1.10.2-r8`. A router's file read under a stock `binding` may hold
+  two keys more that a stock router refuses, with no finding: `keep_last` on
+  a `downsampling` rule, and `transport/link/tls/use_public_pki`.
+
 ## 0.32.0 (2026-12-23)
 
 Released with zenkey 0.32.0 at the `0.32.0` tag. No flag is spelled

@@ -44,6 +44,10 @@ crate takes the release's version:
 
 **The tools**
 
+- **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
+  `zm-1.10.2-r8`. It mends three faults: a failed link that waits for a peer that is gone, an
+  admin query that hangs the router asked, and a failed TLS handshake that holds up the next
+  one. The libraries on crates.io still build on the zenoh their user's workspace names.
 - **`zengui` no longer asks the desktop for its colour scheme over D-Bus.** It never used the
   answer: its theme is its own preference. zbus 5 goes with it, which RUSTSEC-2026-0724
   affects.
