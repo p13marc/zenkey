@@ -39,12 +39,12 @@ default `zenoh` feature, this crate builds with no zenoh crate but
 
 ```toml
 [dependencies]
-zenkey = "0.32"
+zenkey = "0.33"
 zenoh = "1.10"
 tokio = { version = "1", features = ["full"] }
 
 [build-dependencies]
-zenkey-build = "0.32"
+zenkey-build = "0.33"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code is
@@ -100,6 +100,43 @@ The walkthrough is the worked example: its contracts are in
 [`examples/zk2/walkthrough/`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/examples/zk2/walkthrough),
 and `examples/owner.rs` is a service to interoperate with, driven from
 its standard input.
+
+## Changes since 0.32
+
+- **Breaking: an owner serves the second majors unless its code asks for the
+  first** ([#1335](https://git.marcpardo.eu/marcpardo/zenkey/issues/1335)). Move the readers before the owners: a reader older than
+  0.23 does not see such an owner.
+  - `ServiceBuilder::alarms` and `alarms_with` take and return `alarms.v2`'s
+    types, and `Service::alarms` returns its handle. For the first major, call
+    `alarms_v1`, `alarms_v1_with` and `Service::alarms_v1`.
+  - `ServiceBuilder::health` and `health_with` implement `health.v2`. They
+    build unchanged, and write other bytes under other keys. For the first
+    major, call `health_v1` and `health_v1_with`.
+  - `health_v2`, `alarms_v2`, their `_with` forms and `Service::alarms_v2`
+    stay, as other names for the same.
+  - Give the builder its catalog before either (`ServiceBuilder::catalog`).
+- **Breaking: a service's own words, its alarm rules and its election are
+  written in the contract's `[annotations]`** (core 0.137, [#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)).
+  `zenkey-model`'s README, "Changes since 0.32", has the move.
+- **Changed: a subscription counts a suspend of its host** on Linux and
+  Android ([#1305](https://git.marcpardo.eu/marcpardo/zenkey/issues/1305)), as the config runtimes do since 0.32.
+  - After a resume, a value past its ttl reads unobservable (`incomplete`)
+    until it is heard or read again. It read fresh for up to one ttl more.
+  - A member whose owner went away during the sleep stays unobservable, not
+    stale.
+  - `Subscription::listened` counts the sleep. `since`, `last_seen` and
+    `confirmed` are still instants of the monotonic clock.
+  - Across a constrained face, `Consumer::liveness` reads `Unobservable` for
+    a provider last heard longer ago than the window, the sleep counted.
+  - `timing.v1`'s deadlines still count the time awake alone.
+- **Fixed: an archive keeps a record it makes while it aligns** ([#1028](https://git.marcpardo.eu/marcpardo/zenkey/issues/1028)).
+  It read the owner's descriptor, and then dropped a key whose put it had
+  recorded during that read.
+- **`alarms::v2::Reader` and `health::v2::Reader`** keep the revisions a
+  compact descriptor names ([#1322](https://git.marcpardo.eu/marcpardo/zenkey/issues/1322)), which they retrieved again at every
+  read. A read that lacks one retrieves it once every instance has answered.
+- **A subscription is cheaper to declare** ([#1317](https://git.marcpardo.eu/marcpardo/zenkey/issues/1317)): it computes its
+  contract's fingerprint for a collection alone, and once.
 
 ## Changes since 0.31
 
@@ -400,27 +437,23 @@ No change of its own. A contract with no resource and an annotation on
   - `archive::LastKnown` gains `unresolved`.
 - **A subscription across a face that re-declaring cannot repair is repaired** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)). Where another reader of the key shares the far router, a re-declaration sends nothing across. The consumer declares a repair subscription on a key new at that router, the last literal chunk with `$*`, at most three for a subscription's life, and filters its samples locally. An event's subscription is re-declared with the others. `Subscription::repaired()` counts them.
 
-## What 0.32 does not promise
+## What 0.33 does not promise
 
-zk2c, the bandwidth-first wire (epic
-[#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.32, and a 0.33 may break them:
+zk2c, the bandwidth-first wire (epic [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is built, and its epic is
+open. No part of the wire is declared stable yet. These may still change,
+and a 0.34 may break them:
 
-- **The texts zk2py has not read yet.** The independent implementation's
-  rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
-  were paused for zenoh-modem's needs. Core 0.120's compact descriptor and
-  archive attachment ([#980](https://git.marcpardo.eu/marcpardo/zenkey/issues/980))
-  link.v2 0.30's batch allowance
-  ([#1136](https://git.marcpardo.eu/marcpardo/zenkey/issues/1136)) and
-  core 0.121's repair subscription
-  ([#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)) are the
-  reference's reading alone, and a round may amend them.
-- **#980's rest:** the near side's descriptor size, and the minor.
+- **The texts no second implementation has read cold** ([#1337](https://git.marcpardo.eu/marcpardo/zenkey/issues/1337)). zk2py
+  last read them on 2026-11-28, at core 0.119, observer 0.38, link.v2 0.29
+  and freshness.v2 0.14. What they say since is the reference's reading
+  alone, and a round may amend it: the compact descriptor and the archive's
+  compact attachment, the repair subscription, a packed text, a contract's
+  own annotations, and link.v2's later rules.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.32 may need editing under 0.33,
+  over. A contract that builds under 0.33 may need editing under 0.34,
   and its fingerprint may change.
 
-A 0.32.x patch release changes none of them. The rules are the spec's
+A 0.33.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

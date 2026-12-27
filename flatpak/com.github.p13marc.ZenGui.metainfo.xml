@@ -53,6 +53,11 @@
     <keyword>iced</keyword>
   </keywords>
   <releases>
+    <release version="0.33.0" date="2026-12-27">
+      <description>
+        <p>zengui 0.33.0, built on zenkey 0.33.0's libraries. It no longer asks the desktop for its colour scheme over D-Bus: its theme is its own preference, as before.</p>
+      </description>
+    </release>
     <release version="0.32.0" date="2026-12-23">
       <description>
         <p>zengui 0.32.0, built on zenkey 0.32.0's libraries and on a zenoh whose TLS links hold. The Inspector counts the members nothing has confirmed yet, and a node's health is judged by its own contract.</p>

@@ -41,6 +41,28 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 
 ## Changes since 0.32
 
+- **Breaking, the contract: a service's tables are the contract's own** (core
+  0.137, authoring draft 7, [#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)). `alarms.rules`, `health.reasons`,
+  `health.details`, `health.codes` and `redundancy.election` move from
+  `[defaults]` to `[annotations]`. One of them left on `[defaults]` or on a
+  resource is E054, and so is a resource's key written in `[annotations]`.
+  - The contract's fingerprint changes, and its canonical form states
+    `zk2-contract/draft-2`. 0.32 refuses it by that tag, and this release
+    reads no table from a 0.32 bundle: move its owners and readers together.
+  - A contract that writes none of the five keeps its fingerprint.
+- **Breaking, source, for the same** ([#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)):
+  - `contract::Contract` and `authoring::ContractFile` gain `annotations`.
+  - The `declaration` functions of `alarms::v2`, `health::v2`, `redundancy`
+    and `redundancy::v2` take the contract's value. `declaration_of`,
+    `table_of` and `Tables::of` keep their signatures.
+  - `Invalid::Disagrees` is `Invalid::Misplaced`.
+  - `BundleError::Format` holds the tag and why it is refused, where it held
+    the tag alone.
+- **Breaking, a lint: a contract that lists `link.v2` packs what it exposes**
+  ([#979](https://git.marcpardo.eu/marcpardo/zenkey/issues/979)). `link::lint_contract` is new. `zk2 contract lint` reports
+  `packed_required`, and exits 1, for a JSON Schema, protobuf or raw resource
+  or an `@stream` exposed `link`. Pack the type, or keep the resource on the
+  host bus.
 - **Breaking, source** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)):
   - `link::Local::limit` maps a key to a `link::Limit`, its `interval_s` and
     `keep_last`, where it mapped one to its interval.
@@ -54,6 +76,9 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 - **Changed:** a policy that names `zm-1.10.2-r10` or a later release of the
   fork reads as `Binding::Zm1_10_2R10`, where it read as `Zm1_10_2R3`. Its
   link protocols and defaults are the same.
+- **The spec texts read by the model** are core 0.137, freshness.v1 0.10,
+  freshness.v2 0.20, health.v2 0.7, alarms.v1 0.16, alarms.v2 0.5,
+  redundancy.v1 0.12, redundancy.v2 0.2, arbitration.v1 0.8 and link.v2 0.49.
 
 ## Changes since 0.31
 
@@ -380,30 +405,23 @@ zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
   ([#987](https://git.marcpardo.eu/marcpardo/zenkey/issues/987)'s N1).
 - **The repair key** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `link::repair_key` and `REPAIRS`, read against `conformance/repair/keys.json`.
 
-## What 0.32 does not promise
+## What 0.33 does not promise
 
-zk2c, the bandwidth-first wire (epic
-[#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.32, and a 0.33 may break them:
+zk2c, the bandwidth-first wire (epic [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is built, and its epic is
+open. No part of the wire is declared stable yet. These may still change,
+and a 0.34 may break them:
 
-- **The texts zk2py has not read yet.** The independent implementation's
-  rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
-  were paused for zenoh-modem's needs. Core 0.120's compact descriptor and
-  archive attachment ([#980](https://git.marcpardo.eu/marcpardo/zenkey/issues/980))
-  link.v2 0.30's batch allowance
-  ([#1136](https://git.marcpardo.eu/marcpardo/zenkey/issues/1136)) and
-  core 0.121's repair subscription
-  ([#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)) are the
-  reference's reading alone, and a round may amend them.
-- **Owners' defaults that wait for these readers.** #986's Q3 and #984's
-  S5 flip an owner's default once 0.23's readers are deployed: readers
-  move first.
-- **#980's rest:** the near side's descriptor size, and the minor.
+- **The texts no second implementation has read cold** ([#1337](https://git.marcpardo.eu/marcpardo/zenkey/issues/1337)). zk2py
+  last read them on 2026-11-28, at core 0.119, observer 0.38, link.v2 0.29
+  and freshness.v2 0.14. What they say since is the reference's reading
+  alone, and a round may amend it: the compact descriptor and the archive's
+  compact attachment, the repair subscription, a packed text, a contract's
+  own annotations, and link.v2's later rules.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that lints under 0.32 may need editing under 0.33,
+  over. A contract that lints under 0.33 may need editing under 0.34,
   and its fingerprint may change.
 
-A 0.32.x patch release changes none of them. The rules are the spec's
+A 0.33.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

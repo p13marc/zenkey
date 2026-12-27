@@ -7,19 +7,23 @@ its own migration table in [`zenctl/CHANGELOG.md`](zenctl/CHANGELOG.md).
 Versions per crate. They moved independently until 0.23.0; from 0.23.0 every
 crate takes the release's version:
 
-| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 | 0.32.0 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | **0.31.0** | **0.32.0** |
-| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** | **0.32.0** |
-| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own | **0.32.0** |
-| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** | **0.32.0** |
-| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** | **0.32.0** |
-| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own | **0.32.0** |
-| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own | 0.32.0 — no change of its own |
+| Crate | 0.6.0 | 0.7.0 | 0.7.1 | 0.7.2 | 0.8.0 | 0.9.0 | 0.10.0 | 0.11.0 | 0.11.1 | 0.12.0 | 0.13.0 | 0.14.0 | 0.23.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 | 0.32.0 | 0.33.0 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `zenkey` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | 0.24.0 — no change of its own | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | **0.31.0** | **0.32.0** | **0.33.0** |
+| `zenkey-model` | — | — | — | — | — | — | — | — | — | — | — | — | **0.23.0** (new on crates.io from 0.20.0) | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** | **0.32.0** | **0.33.0** |
+| `zenkey-build` | 0.6.0 | 0.7.0 | 0.7.0 — unchanged | 0.7.0 — unchanged | **0.8.0** | **0.8.1** | **0.9.0** | **0.10.0** | **0.10.1** | **0.11.0** | 0.11.0 — unchanged | **0.11.1** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own | **0.32.0** | **0.33.0** |
+| `zenkey-fleet` | 0.9.0 | 0.10.0 | **0.11.0** | **0.11.1** | **0.12.0** | **0.13.0** | **0.14.0** | **0.15.0** | **0.15.1** | **0.16.0** | **0.17.0** | **0.18.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** | **0.32.0** | **0.33.0** |
+| `zenctl` | 0.4.0 | 0.5.0 | **0.5.1** | 0.5.1 — unchanged | **0.6.0** | **0.7.0** | **0.8.0** | **0.9.0** | **0.9.1** | **0.10.0** | **0.11.0** | **0.12.0** | **0.23.0** | **0.24.0** | **0.25.0** | **0.26.0** | **0.27.0** | **0.28.0** | **0.29.0** | **0.30.0** | **0.31.0** | **0.32.0** | **0.33.0** |
+| `zengui` | 0.2.0 | 0.3.0 | **0.3.1** | 0.3.1 — unchanged | **0.4.0** | **0.5.0** | 0.5.0 — unchanged | **0.5.1** | 0.5.1 — unchanged | **0.5.2** | **0.6.0** | **0.7.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | **0.26.0** | **0.27.0** | **0.28.0** | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own | **0.32.0** | **0.33.0** |
+| `zenwatch` | — | — | — | — | **0.1.0** (new) | 0.1.0 — unchanged | **0.2.0** | 0.2.0 — unchanged | 0.2.0 — unchanged | **0.3.0** | **0.4.0** | **0.5.0** | **0.23.0** | **0.24.0** | 0.25.0 — no change of its own | 0.26.0 — no change of its own | 0.27.0 — no change of its own | 0.28.0 — no change of its own | 0.29.0 — no change of its own | 0.30.0 — no change of its own | 0.31.0 — no change of its own | 0.32.0 — no change of its own | **0.33.0** |
 
 ---
 
-## Unreleased (0.33.0)
+## 0.33.0 — second majors by default, a service's tables on its contract, and a suspend that counts (2026-12-27)
+
+**Release commit** on 2026-12-27, with the `0.33.0` tag:
+- **To crates.io:** `zenkey-model`, `zenkey`, `zenkey-build` and `zenkey-fleet` 0.33.0.
+- **As release binaries:** `zenctl`, `zengui` and `zenwatch` 0.33.0.
 
 **What breaks for an adopter**
 
@@ -62,12 +66,29 @@ crate takes the release's version:
   - A reader older than 0.23 does not see such an owner. It answers `not_listed`, and its
     "is anything firing?" can read no while the owner fires. Move the readers first.
   - A service's own words are written in its contract's `[annotations]` (#1248, above).
+- **A `link.v2` contract that exposes a resource it does not pack fails its build** ([#979](https://git.marcpardo.eu/marcpardo/zenkey/issues/979)).
+  Such a resource is a JSON Schema, protobuf or raw one, or an `@stream`, exposed `link`. The
+  finding is `packed_required`, and `zk2 contract lint` exits 1 on it too. Before, only the face
+  plan refused the contract.
+  - Pack the type, or keep the resource on the host bus. An `@stream` cannot be packed: declare a
+    stream that is not explicit, and pack that.
+  - A contract that lists `link.v1` is not bound.
+- **After its host was suspended, a subscription does not read an old value as fresh**
+  (freshness.v1 0.10, freshness.v2 0.20, [#1305](https://git.marcpardo.eu/marcpardo/zenkey/issues/1305)). On Linux and Android an age counts the time
+  suspended.
+  - After a resume, a value past its ttl reads unobservable (`incomplete`) until it is heard or
+    read again. It read fresh for up to one ttl more. Take `Unobservable` as "not known".
+  - A member whose owner went away during the sleep stays unobservable, not stale.
+  - Across a constrained face, `Consumer::liveness` reads `Unobservable` for a provider last heard
+    longer ago than the window, the sleep counted. It read `Fresh`.
+  - `timing.v1`'s deadlines and the tools' own views still count the time awake alone.
 - **`zenkey_model::link`'s types gain the option `keep_last`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)). `Local::limit` maps a
   key to a `Limit`, `Rule` and `BlockRule` have a new field, `Binding` and `Code` a new
-  variant, and `zenkey_fleet::report::DownsamplingRuleDoc` a new field.
+  variant, and `zenkey_fleet::report::DownsamplingRuleDoc` a new field. A struct literal adds the
+  field, and an exhaustive `match` the variant.
 - **A face policy that names `zm-1.10.2-r10` or a later release of the fork** plans under the
   name `zm-1.10.2-r10` ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), where it planned under `zm-1.10.2-r3`. What is generated for it
-  is the same.
+  is the same: there is nothing to do.
 
 **A face's own keys**
 
@@ -76,6 +97,17 @@ crate takes the release's version:
   `limit` entry with `keep_last = true` has the rule keep it, and send it when the interval
   ends. It needs a router of the fork from `zm-1.10.2-r10`: under any other `binding` the
   policy is refused, `keep_last_unsupported`.
+
+**The runtime**
+
+- **An archive keeps a record it makes while it aligns** ([#1028](https://git.marcpardo.eu/marcpardo/zenkey/issues/1028)). It read the owner's
+  descriptor, and then dropped a key whose put it had recorded during that read.
+- **`alarms::v2::Reader` and `health::v2::Reader` keep the revisions a compact descriptor names**
+  ([#1322](https://git.marcpardo.eu/marcpardo/zenkey/issues/1322)). They retrieved each one again at every read, once an instance. A read that lacks one
+  now retrieves it once every instance has answered.
+- **A subscription is cheaper to declare** ([#1317](https://git.marcpardo.eu/marcpardo/zenkey/issues/1317)). It computes its contract's fingerprint for a
+  collection alone, and once.
+- **No requirement of the four libraries on another crate moved** since 0.32.0.
 
 **The tools**
 
@@ -87,11 +119,19 @@ crate takes the release's version:
   `zm-1.10.2-r8`. It mends three faults: a failed link that waits for a peer that is gone, an
   admin query that hangs the router asked, and a failed TLS handshake that holds up the next
   one. The libraries on crates.io still build on the zenoh their user's workspace names.
+- **`zenctl check conform` listens to each resource for the whole of `--for`** ([#1317](https://git.marcpardo.eu/marcpardo/zenkey/issues/1317)). The
+  window opened before the subscriptions were declared, so on a loaded host the last one heard
+  little or nothing of a short window. A run lasts longer by the time the declarations take.
+- **A TLS 1.3 handshake offers P-384 first**, where it offered X25519 (rustls 0.23.49, [#31](https://git.marcpardo.eu/marcpardo/zenkey/issues/31)).
+  An older rustls client, which supports P-384 and sends an X25519 share, pays one more round trip
+  at a listener built on it.
 - **`zengui` no longer asks the desktop for its colour scheme over D-Bus.** It never used the
   answer: its theme is its own preference. zbus 5 goes with it, which RUSTSEC-2026-0724
   affects.
 
----
+**The texts:** core 0.137, freshness.v1 0.10, freshness.v2 0.20, health.v2 0.7, alarms.v1 0.16,
+alarms.v2 0.5, redundancy.v1 0.12, redundancy.v2 0.2, arbitration.v1 0.8, link.v2 0.49, and
+draft 7 of the authoring format. Core 0.136 changed no rule ([#965](https://git.marcpardo.eu/marcpardo/zenkey/issues/965)).
 
 ## 0.32.0 — TLS links that hold, readers for alarms and health, and faces with several far principals (2026-12-23)
 

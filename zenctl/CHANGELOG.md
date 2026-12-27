@@ -6,12 +6,26 @@ of carrying it — and what it costs is this file, which has to be complete
 enough that a script written against the old spellings can be moved in one
 sitting.
 
-## Unreleased
+## 0.33.0 (2026-12-27)
+
+Released with zenkey 0.33.0 at the `0.33.0` tag. No flag is spelled
+differently, and no exit code means something else.
 
 - **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
   `zm-1.10.2-r8`. A router's file read under a stock `binding` may hold
   one key more that a stock router refuses, with no finding:
   `transport/link/tls/use_public_pki`.
+- **`check conform` listens to each resource for the whole of `--for`**
+  ([#1317](https://git.marcpardo.eu/marcpardo/zenkey/issues/1317)). The window opened before the subscriptions were declared, so
+  on a loaded host the last one heard little or nothing of a short window.
+  A run lasts longer by the time the declarations take.
+- **A contract file that holds a service's table on `[defaults]` or on a
+  resource is refused**, E054 ([#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)): `--contracts` says why and
+  does not load it, and `compat` exits 2. Move the key to
+  `[annotations]`. An owner built on 0.32 whose own contract holds a table
+  shows its words as numbers until it is built again.
+- **A TLS 1.3 handshake offers P-384 first**, where it offered X25519
+  (rustls 0.23.49, [#31](https://git.marcpardo.eu/marcpardo/zenkey/issues/31)).
 
 ### `health` across a face reads `health.v2` by default ([#1335](https://git.marcpardo.eu/marcpardo/zenkey/issues/1335))
 

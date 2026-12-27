@@ -31,10 +31,10 @@ contracts it:
 
 ```toml
 [dependencies]
-zenkey = "0.32"
+zenkey = "0.33"
 
 [build-dependencies]
-zenkey-build = "0.32"
+zenkey-build = "0.33"
 ```
 
 Take `zenkey` and `zenkey-build` at the same 0.x: the generated code names
@@ -75,6 +75,21 @@ builder with its generated `Server::declare`, and starts
 example). `Config::contract_crate(true)` puts every runtime item behind a
 `zenoh` feature, for a crate of contracts whose default build has no
 zenoh dependency (`zenkey` with `default-features = false`).
+
+## Changes since 0.32
+
+- **Breaking: a build fails on a service's table that is not in
+  `[annotations]`** (E054, core 0.137, authoring draft 7, [#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)):
+  `alarms.rules`, `health.reasons`, `health.details`, `health.codes` and
+  `redundancy.election`. Move the key from `[defaults]`. The fingerprint
+  changes, and the history gate reads the move as a review.
+- **Breaking: a build fails on a contract that lists `link.v2` and exposes a
+  resource it does not pack** (`packed_required`, [#979](https://git.marcpardo.eu/marcpardo/zenkey/issues/979)): a JSON Schema,
+  protobuf or raw one, or an `@stream`, exposed `link`. Pack the type, or
+  keep the resource on the host bus.
+- **A contract may declare a table and no resource** ([#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)). The
+  placeholder resource that E053 asked for goes.
+- What it generates did not change.
 
 ## Changes since 0.31
 
@@ -178,32 +193,25 @@ an annotation on `[defaults]` now fails with E053 (core 0.125,
   contract that builds under 0.22 builds under 0.23, at the same
   fingerprint, unless one of the checks above refuses it.
 
-## What 0.32 does not promise
+## What 0.33 does not promise
 
-zk2c, the bandwidth-first wire (epic
-[#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.32, and a 0.33 may break them:
+zk2c, the bandwidth-first wire (epic [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is built, and its epic is
+open. No part of the wire is declared stable yet. These may still change,
+and a 0.34 may break them:
 
-- **The texts zk2py has not read yet.** The independent implementation's
-  rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
-  were paused for zenoh-modem's needs. Core 0.120's compact descriptor and
-  archive attachment ([#980](https://git.marcpardo.eu/marcpardo/zenkey/issues/980))
-  link.v2 0.30's batch allowance
-  ([#1136](https://git.marcpardo.eu/marcpardo/zenkey/issues/1136)) and
-  core 0.121's repair subscription
-  ([#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)) are the
-  reference's reading alone, and a round may amend them.
-- **Owners' defaults that wait for these readers.** #986's Q3 and #984's
-  S5 flip an owner's default once 0.23's readers are deployed: readers
-  move first.
-- **#980's rest:** the near side's descriptor size, and the minor.
+- **The texts no second implementation has read cold** ([#1337](https://git.marcpardo.eu/marcpardo/zenkey/issues/1337)). zk2py
+  last read them on 2026-11-28, at core 0.119, observer 0.38, link.v2 0.29
+  and freshness.v2 0.14. What they say since is the reference's reading
+  alone, and a round may amend it: the compact descriptor and the archive's
+  compact attachment, the repair subscription, a packed text, a contract's
+  own annotations, and link.v2's later rules.
 - **The authoring format** and the canonical form a fingerprint is taken
-  over. A contract that builds under 0.32 may need editing under 0.33,
+  over. A contract that builds under 0.33 may need editing under 0.34,
   and its fingerprint may change.
 - **The generated API.** What a generated module names, and what its
   types derive, may still change.
 
-A 0.32.x patch release changes none of them. The rules are the spec's
+A 0.33.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

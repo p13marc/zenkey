@@ -18,7 +18,7 @@ something is *wrong* (`judge/`), does it turn a stream into a recording or
 back (`tape/`)? A new serde-pinned struct is not a module question at all —
 it goes to `report/`, by the rule that module's docs state.
 
-It reads a deployment through the zk2 runtime (`zenkey` 0.32) and its
+It reads a deployment through the zk2 runtime (`zenkey` 0.33) and its
 session-free model (`zenkey-model`): presence from instance and interface
 tokens, descriptors, contract bundles retrieved by fingerprint, and every
 payload rendered through the contract that declares it. **`main` is the zk2
@@ -147,6 +147,13 @@ library consumer of this crate does not pay for `dirs` and `toml`.
     names it under a zenoh without it.
   - A router's file with a rule that names `keep_last` is read as data under
     every binding (`report::ConfigRead::of_file`).
+- **`check conform` listens to each resource for the whole window**
+  ([#1317](https://git.marcpardo.eu/marcpardo/zenkey/issues/1317)). `ConformSpec::window` opens once every subscription stands,
+  where it opened before the first was declared. A run lasts longer by the
+  time the declarations take.
+- **Words and rules are read from the contract's `[annotations]`** (core
+  0.137, [#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)). A bundle that holds them on a resource, as 0.32 wrote
+  them, reads as one with no table: its words show as numbers.
 
 ## Changes since 0.31
 
@@ -402,33 +409,26 @@ library consumer of this crate does not pay for `dirs` and `toml`.
   checks.
 - **A watch across a face is repaired as the runtime's is** (core 0.121 §8.5, [#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)): `Monitor::repaired()` counts the repair subscriptions.
 
-## What 0.32 does not promise
+## What 0.33 does not promise
 
-zk2c, the bandwidth-first wire (epic
-[#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is not
-finished. These are still moving under 0.32, and a 0.33 may break them:
+zk2c, the bandwidth-first wire (epic [#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), is built, and its epic is
+open. No part of the wire is declared stable yet. These may still change,
+and a 0.34 may break them:
 
-- **The texts zk2py has not read yet.** The independent implementation's
-  rounds ([#609](https://git.marcpardo.eu/marcpardo/zenkey/issues/609))
-  were paused for zenoh-modem's needs. Core 0.120's compact descriptor and
-  archive attachment ([#980](https://git.marcpardo.eu/marcpardo/zenkey/issues/980))
-  link.v2 0.30's batch allowance
-  ([#1136](https://git.marcpardo.eu/marcpardo/zenkey/issues/1136)) and
-  core 0.121's repair subscription
-  ([#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)) are the
-  reference's reading alone, and a round may amend them.
-- **Owners' defaults that wait for these readers.** #986's Q3 and #984's
-  S5 flip an owner's default once 0.23's readers are deployed: readers
-  move first.
-- **#980's rest:** the near side's descriptor size, and the minor.
+- **The texts no second implementation has read cold** ([#1337](https://git.marcpardo.eu/marcpardo/zenkey/issues/1337)). zk2py
+  last read them on 2026-11-28, at core 0.119, observer 0.38, link.v2 0.29
+  and freshness.v2 0.14. What they say since is the reference's reading
+  alone, and a round may amend it: the compact descriptor and the archive's
+  compact attachment, the repair subscription, a packed text, a contract's
+  own annotations, and link.v2's later rules.
 - **What the readers decode, and how the plans are drawn,** move with the
   texts above.
 - **The authoring format** and the canonical form a fingerprint is taken
   over, which the lens and the contract retrieval read. A contract that
-  lints under 0.32 may need editing under 0.33, and its fingerprint may
+  lints under 0.33 may need editing under 0.34, and its fingerprint may
   change.
 
-A 0.32.x patch release changes none of them. The rules are the spec's
+A 0.33.x patch release changes none of them. The rules are the spec's
 ([`spec/core.md`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/main/spec/core.md),
 its version in its header), and a release implements the spec as it
 stood when it was cut.

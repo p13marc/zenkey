@@ -43,7 +43,7 @@ they land:
 
 ## Components
 
-The latest release is 0.32.0. zk2's four libraries, `zenkey-model`,
+The latest release is 0.33.0. zk2's four libraries, `zenkey-model`,
 `zenkey`, `zenkey-build` and `zenkey-fleet`, go to crates.io from `main` at
 one version, since 0.20.0
 ([#929](https://git.marcpardo.eu/marcpardo/zenkey/issues/929)). The tools
@@ -84,8 +84,8 @@ subsystem invents its own layout, none of those can be written down.
 ## Adopting zk2
 
 An application adopts zk2 through a contract, `zenkey-build` and the
-runtime's `ServiceBuilder`: `zenkey = "0.32"` among its dependencies and
-`zenkey-build = "0.32"` among its build dependencies, or both from `main`.
+runtime's `ServiceBuilder`: `zenkey = "0.33"` among its dependencies and
+`zenkey-build = "0.33"` among its build dependencies, or both from `main`.
 
 1. **A contract** per interface major, in the authoring format
    ([`examples/zk2/README.md`](examples/zk2/README.md)), checked by the
