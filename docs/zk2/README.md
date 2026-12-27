@@ -1,15 +1,26 @@
 # zk2: the zenkey redesign
 
-zk2 is the next zenkey: a small, typed, introspectable **interface-contract
-and reflection layer over Zenoh**. It serves control, perception, mission,
+zk2 is what zenkey is on `main`: a small, typed, introspectable
+**interface-contract and reflection layer over Zenoh**. It serves control, perception, mission,
 payloads, hardware abstraction, simulation and ground segments, and also
 supervision. v1 (the RFC set in the `v1` branch's [`rfcs/`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/v1/rfcs), frozen at v1.50) is the keyspace of
 a fleet-observability product; zk2 keeps v1's hard-won lessons and drops its
 observability shape.
 
-**Status: in design.** The work is tracked by epic
-[#585](https://git.marcpardo.eu/marcpardo/zenkey/issues/585) in milestone
-`zk2`.
+**Status: built, and released from `main`.** The four libraries are on
+crates.io since 0.20.0 (2026-11-07), and the three tools ship with each
+release since 0.23.0 (2026-11-28). [`CHANGELOG.md`](../../CHANGELOG.md) has
+an entry for each release from 0.23.0 on. The wire and the authoring format
+may still change from one 0.x to the next. One adopter runs zk2,
+zenoh-modem.
+
+**What is open** is under epic
+[#585](https://git.marcpardo.eu/marcpardo/zenkey/issues/585): the wire
+([#975](https://git.marcpardo.eu/marcpardo/zenkey/issues/975)), the guide and
+the examples ([#921](https://git.marcpardo.eu/marcpardo/zenkey/issues/921)),
+the profiles with no text yet
+([#613](https://git.marcpardo.eu/marcpardo/zenkey/issues/613)) and the
+adopters ([#614](https://git.marcpardo.eu/marcpardo/zenkey/issues/614)).
 
 ## The record, in order
 

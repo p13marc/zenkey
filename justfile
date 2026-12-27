@@ -186,9 +186,9 @@ ci:
     # The zk2 spec's version and inventory, stated once (#922): core.md's
     # header names spec/CHANGELOG.md's newest amendment, observer.md's its
     # changelog's newest text (#925), README.md and spec/README.md state
-    # neither version, and the profiles index lists every profile text. CI
-    # runs it on both lanes: ci.yml for code pushes, docs.yml for doc-only
-    # ones (#420).
+    # neither version, the profiles index lists every profile text, and
+    # README.md names the current release (#1333). CI runs it on both lanes:
+    # ci.yml for code pushes, docs.yml for doc-only ones (#420).
     ./scripts/check-spec-status.sh
     # The spec's prose, held to a ratchet (#935): no text's mean sentence,
     # sentences over the limit or inline history tags rise above
