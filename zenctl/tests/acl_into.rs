@@ -45,6 +45,10 @@ impl Router {
     }
 
     fn run(&self, enrollment: &Path, link: &Path, more: &[&str]) -> Output {
+        self.run_policy(enrollment, link, &link.join("media/rf.face.toml"), more)
+    }
+
+    fn run_policy(&self, enrollment: &Path, link: &Path, policy: &Path, more: &[&str]) -> Output {
         let mut c = Command::new(env!("CARGO_BIN_EXE_zenctl"));
         for (k, _) in std::env::vars().filter(|(k, _)| k.starts_with("ZENCTL_")) {
             c.env_remove(k);
@@ -55,7 +59,7 @@ impl Router {
             .arg("--contracts")
             .arg(link.join("radio.v1.toml"))
             .arg("--face-policy")
-            .arg(link.join("media/rf.face.toml"))
+            .arg(policy)
             .args(more)
             .output()
             .unwrap()
@@ -127,6 +131,34 @@ fn the_file_carries_the_plan_and_keeps_the_rest() {
     assert_eq!(code, Some(0));
     assert!(!err.contains("written"), "{err}");
     assert_eq!(r.text(), new);
+}
+
+/// A `keep_last` somebody wrote into the router's file by hand is gone with
+/// the new block, unless the face policy states it: `--into` says so
+/// (link.v2 §2.24, #1332).
+#[test]
+fn a_keep_last_the_policy_does_not_state_is_named() {
+    let link = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/zk2/link");
+    let rf = std::fs::read_to_string(link.join("media/rf.face.toml")).unwrap();
+    for (option, named) in [("", true), (", keep_last = true", false)] {
+        let r = Router::new(
+            "rf0.json5",
+            "{ downsampling: [{ id: \"radio:local\", link_protocols: [\"unixsock-stream\"], \
+             flows: [\"egress\"], messages: [\"put\"], rules: [{ key_expr: \"site/log\", \
+             freq: 0.5, keep_last: true }] }] }\n",
+        );
+        let policy = r.dir.path().join("rf.face.toml");
+        let text = rf.replace("zenoh-1.10.1", "zm-1.10.2-r10")
+            + &format!(
+                "\n[face.radio.local]\nlimit = [{{ key = \"site/log\", interval_s = 2{option} }}]\n"
+            );
+        std::fs::write(&policy, text).unwrap();
+        let enrollment = link.join("radio.enrollment.toml");
+        let (code, _, err) = said(&r.run_policy(&enrollment, &link, &policy, &["--into", r.at()]));
+        assert_eq!(code, Some(0), "{err}");
+        assert_eq!(err.contains("keep_last on site/log"), named, "{err}");
+        assert_eq!(r.text().contains("keep_last: true"), !named, "{}", r.text());
+    }
 }
 
 #[cfg(unix)]

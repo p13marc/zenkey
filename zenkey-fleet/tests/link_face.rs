@@ -162,18 +162,20 @@ fn check_against(
 
 /// [`check_against`], the block given as the text N runs: a hand edit of
 /// what `acl_plan_json5` wrote, which zenoh's loader reads as it reads N's
-/// (§12: what a block omits).
+/// (§12: what a block omits), or as data under a fork's binding and where a
+/// rule names `keep_last` (link.v2 §2.19).
 fn check_text(
     block: &str,
     planned: &AclPlan,
     policy: &str,
     windows: Option<&BTreeMap<String, u64>>,
 ) -> zenkey_fleet::report::FaceCheck {
-    let config = RouterConfig::from_json5(&format!("{{\n{block}}}")).unwrap();
     let parsed = link::parse(policy);
+    let policy = parsed.policy.as_ref().unwrap();
+    let config = RouterConfig::from_json5_for(&format!("{{\n{block}}}"), policy.binding).unwrap();
     check_face(
         planned,
-        parsed.policy.as_ref().unwrap(),
+        policy,
         &config,
         &FaceAsk {
             windows,
@@ -1035,6 +1037,7 @@ async fn s3_one_rule_per_key_and_a_service_not_listed() {
     hand.downsampling[0].rules = vec![link::Rule {
         key_expr: "zk2/lab/*/radio.v1/stream/air/dropped_total".into(),
         freq: 1.0,
+        keep_last: false,
     }];
     let one_listed = plan(&policy(&[]));
 
@@ -3828,6 +3831,138 @@ async fn v2_s9_the_deployments_own_keys() {
             !states,
             "{name}: whether a denied key's name crossed the face"
         );
+    }
+}
+
+/// link.v2 scenarios §11 (§2.24, 0.49, #1332): a limit with `keep_last`
+/// sends the newest put of a burst when its interval ends, and one without
+/// it loses that put.
+///
+/// The option is the fork's, from `zm-1.10.2-r10`, which this workspace
+/// builds on. On crates.io's zenoh (`just stock-test`) no router runs the
+/// block, and its loader's refusal is what is read instead: step 5.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn v2_s11_a_local_limit_keeps_the_last_value() {
+    let under = |binding: &str, option: &str| {
+        let text = V2_POLICY.replace("zenoh-1.10.2", binding).replace(
+            "reply_timeout_ms = 1000\n",
+            &format!(
+                "reply_timeout_ms = 1000\nlocal = {{ limit = [{{ key = \"site/log\", \
+                 interval_s = 2{option} }}] }}\n"
+            ),
+        );
+        assert!(text.contains(binding) && text.contains("site/log"));
+        text
+    };
+    let kept_text = under("zm-1.10.2-r10", ", keep_last = true");
+    let control_text = under("zm-1.10.2-r10", "");
+    // 1. The item's one rule, with the option and without it; the rest of
+    // the block is the same.
+    let kept = plan_with(&kept_text, &contracts(), AclPermission::Allow);
+    let control = plan_with(&control_text, &contracts(), AclPermission::Allow);
+    let (kept_block, control_block) = (acl_plan_json5(&kept), acl_plan_json5(&control));
+    let rule = "{ key_expr: \"site/log\", freq: 0.5, keep_last: true },";
+    assert!(kept_block.contains(rule), "{kept_block}");
+    assert!(!control_block.contains("keep_last"), "{control_block}");
+    let without: String = kept_block
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("// link.v2 §2.24: keep_last"))
+        .map(|l| format!("{}\n", l.replace(", keep_last: true", "")))
+        .collect();
+    assert_eq!(without, control_block);
+
+    // 2. Clean against the policy that states it, and another item than the
+    // one planned against the policy that does not.
+    let clean = check_against(&kept, &kept, &kept_text, None);
+    assert!(clean.findings.is_empty(), "{:?}", clean.findings);
+    let differs = &clean.comparison.findings;
+    assert!(differs.is_empty(), "{differs:?}");
+    let other = check_against(&kept, &control, &control_text, None);
+    assert!(other.findings.is_empty(), "{:?}", other.findings);
+    let kinds: Vec<(AclFindingKind, &str)> = (other.comparison.findings.iter())
+        .map(|f| (f.kind, f.id.as_str()))
+        .collect();
+    assert_eq!(
+        kinds,
+        [(AclFindingKind::DownsamplingDiffers, "radio:local")]
+    );
+
+    // 6. A release before the option: refused at the key.
+    let before = link::parse(&under("zm-1.10.2-r9", ", keep_last = true"));
+    assert!(before.policy.is_none());
+    let errors: Vec<(link::Code, &str)> = (before.findings.iter())
+        .filter(|f| f.is_error())
+        .map(|f| (f.code, f.at.as_str()))
+        .collect();
+    assert_eq!(errors, [(link::Code::KeepLastUnsupported, "site/log")]);
+
+    if std::env::var_os("ZENKEY_STOCK_ZENOH").is_some() {
+        // 5. The field is one stock zenoh does not know.
+        let refused = zenoh::Config::from_json5(&format!("{{\n{kept_block}}}"))
+            .expect_err("stock zenoh has no keep_last")
+            .to_string();
+        assert!(refused.contains("keep_last"), "{refused}");
+        return;
+    }
+
+    // 3 and 4. Ten puts within a second, then nothing.
+    for (block, name, keeps) in [
+        (&kept_block, "v2-s11", true),
+        (&control_block, "v2-s11-control", false),
+    ] {
+        let (n, _) = v2_near(block, name, None).await;
+        let f = client(&n.face, "ground").await;
+        let l = client(&n.tcp, "local").await;
+        let at_f: Arc<Mutex<Vec<(Instant, String, String)>>> = Arc::default();
+        let log = at_f.clone();
+        let _sub = f
+            .declare_subscriber("site/**")
+            .callback(move |s| {
+                let payload = s.payload().try_to_string().unwrap().into_owned();
+                let key = s.key_expr().to_string();
+                log.lock().unwrap().push((Instant::now(), key, payload));
+            })
+            .await
+            .unwrap();
+        let of = |key: &str| -> Vec<(Instant, String)> {
+            (at_f.lock().unwrap().iter())
+                .filter(|(_, k, _)| k == key)
+                .map(|(t, _, p)| (*t, p.clone()))
+                .collect()
+        };
+        eventually("a key of no limit crosses", || async {
+            l.put("site/ready", "1").await.unwrap();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            !of("site/ready").is_empty()
+        })
+        .await;
+        for i in 0..10 {
+            l.put("site/log", format!("{i}")).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(80)).await;
+        }
+        if keeps {
+            // The interval is 2 s from the first; the bound is a loaded
+            // machine's.
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while of("site/log").len() < 2 {
+                assert!(Instant::now() < deadline, "{name}: {:?}", of("site/log"));
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+        // Past the interval's end by as much again: nothing else comes.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        let got = of("site/log");
+        let payloads: Vec<&str> = got.iter().map(|(_, p)| p.as_str()).collect();
+        if keeps {
+            assert_eq!(payloads, ["0", "9"], "{name}: the first and the newest");
+            let after = got[1].0 - got[0].0;
+            assert!(
+                (Duration::from_millis(1500)..Duration::from_secs(6)).contains(&after),
+                "{name}: the kept put came {after:?} after the first"
+            );
+        } else {
+            assert_eq!(payloads, ["0"], "{name}: the first alone");
+        }
     }
 }
 

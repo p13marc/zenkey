@@ -94,13 +94,20 @@ BINDINGS = {
                      "vsock", "ws"],
     # link.v2 0.34 (#1219): "the nine of `zenoh-1.10.2`, in its order".
     "zm-1.10.2-r3": list(link.LINK_PROTOCOL_ORDER),
+    # link.v2 0.49 (#1332): "the fork with `keep_last` (§2.24): the same
+    # nine, in the same order".
+    "zm-1.10.2-r10": list(link.LINK_PROTOCOL_ORDER),
 }
+#: §2.4 (link.v2 0.49, #1332): "`keep_last` is the fork's, from
+#: `zm-1.10.2-r10`". Each binding answers, so a new one has to.
+KEEPS_LAST = {"zenoh-1.10.1": False, "zenoh-1.10.2": False, "zm-1.10.2-r1": False, "zm-1.10.2-r3": False,
+              "zm-1.10.2-r10": True}
 #: §2.4 (link.v2 0.31, 0.34): ``zm-1.10.2-r<n>``, ``n`` a decimal from 1 with
 #: no leading zero, names a release of the fork. One the text does not list
 #: "reads as the last release at or before it that this text lists".
 FORK_RELEASE = "zm-1.10.2-r"
 #: The releases §2.4 lists, in order.
-FORK_LISTED = (1, 3)
+FORK_LISTED = (1, 3, 10)
 
 
 def binding_of(name: Any) -> Any:
@@ -149,6 +156,10 @@ DEFAULTS = {
     "zm-1.10.2-r3": {"lease_ms": 10_000, "keep_alive": 4, "wait_before_close_ms": 5_000_000, "sequence": "32bit",
                      "batch_bytes": 65535, "open_timeout_ms": 10_000, "accept_timeout_ms": 10_000,
                      "interests_timeout_ms": 10_000},
+    # link.v2 0.49 (#1332): r10's column is r3's.
+    "zm-1.10.2-r10": {"lease_ms": 10_000, "keep_alive": 4, "wait_before_close_ms": 5_000_000, "sequence": "32bit",
+                      "batch_bytes": 65535, "open_timeout_ms": 10_000, "accept_timeout_ms": 10_000,
+                      "interests_timeout_ms": 10_000},
 }
 FACE_KEYS = ("far", "attach", "region", "select", "class", "expose", "interval_s", "max_outage_s", "link_bps",
              "loss_ppm", "arq", "reply_timeout_ms", "frames", "events", "horizon_s", "devices", "owners",
@@ -207,8 +218,9 @@ class FaceV2:
     #: §2.1 (0.43): the same value, for the calls that leave over the face.
     refuse_calls_out: Any = None
     #: §2.1, §2.24 (0.44): the deployment's own keys: ``{"deny": [..],
-    #: "limit": {key: interval_s}}``, each sorted by its bytes; None where
-    #: the face states none.
+    #: "limit": {key: interval_s}, "keep_last": {key, ..}}``, the first two
+    #: sorted by their bytes, the third the limits that state ``keep_last``
+    #: true (0.49); None where the face states none.
     local: dict[str, Any] | None = None
 
 
@@ -289,7 +301,8 @@ def parse_policy(text: str) -> tuple[PolicyV2 | None, list[dict[str, Any]]]:
             if not is_plain_chunk(name) or type(body) is not dict:
                 out.append(link.finding("bad_value", name, ""))
                 continue
-            f, protos = _face(name, body, protocols_of, transport, out, "trunk" in doc)
+            f, protos = _face(name, body, protocols_of, transport, out, "trunk" in doc,
+                              KEEPS_LAST.get(binding) if type(binding) is str else None)
             if protos is not None:
                 good[name] = protos
             if f is not None:
@@ -499,7 +512,8 @@ def _spread(body: dict[str, Any], entries: list[dict[str, Any]]) -> dict[str, An
 
 
 def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, transport: dict[str, Any] | None,
-          out: list[dict[str, Any]], trunk: bool = False) -> tuple[FaceV2 | None, list[str] | None]:
+          out: list[dict[str, Any]], trunk: bool = False,
+          keeps: bool | None = None) -> tuple[FaceV2 | None, list[str] | None]:
     before = len(out)
 
     def bad(at: str, code: str = "bad_value", severity: str = "error") -> None:
@@ -608,7 +622,7 @@ def _face(name: str, body: dict[str, Any], protocols_of: list[str] | None, trans
     for at in ("refuse_calls", "refuse_calls_out"):
         if at in body and not _refuse_calls_ok(body[at]):
             bad(at)
-    local = _local(body["local"], bad) if "local" in body else None
+    local = _local(body["local"], bad, keeps) if "local" in body else None
     protocols: list[str] | None = None
     if "select" not in body:
         bad("select", "missing_field")
@@ -719,14 +733,20 @@ def may_be_zk2(key: str, namespace: str = "") -> bool:
     return True
 
 
-def _local(v: Any, bad: Any) -> dict[str, Any] | None:
+def _local(v: Any, bad: Any, keeps: bool | None) -> dict[str, Any] | None:
     """§2.1 (0.44): "local is a table of deny, limit or both. deny is a
     non-empty array of key expressions, none repeated. limit is a non-empty
     array of tables {key, interval_s}: a concrete key, none repeated, and an
     integer from 1 to 2^32−1. Any other value is bad_value, at local,
     local.deny or local.limit, and any other key unknown_field at
     local.<key>"; §2.24: a key that can be zk2's is ``local_in_zk2`` at the
-    key."""
+    key.
+
+    0.49 (#1332): "An entry may also state keep_last, a boolean, false when
+    left out", any other value "makes local.limit bad_value", and true
+    "under a binding without the option is keep_last_unsupported, at the
+    key …. It is checked only when binding is valid and limit reads":
+    ``keeps`` is whether the binding has it, None where there is none."""
     if type(v) is not dict:
         bad("local")
         return None
@@ -736,7 +756,7 @@ def _local(v: Any, bad: Any) -> dict[str, Any] | None:
     if not {"deny", "limit"} & set(v):
         bad("local")
     is_ke = lambda k: type(k) is str and link._keyexpr(k) is not None  # noqa: E731
-    out: dict[str, Any] = {"deny": [], "limit": {}}
+    out: dict[str, Any] = {"deny": [], "limit": {}, "keep_last": set()}
     if "deny" in v:
         d = v["deny"]
         if type(d) is not list or not d or not all(map(is_ke, d)) or len(set(d)) != len(d):
@@ -746,12 +766,17 @@ def _local(v: Any, bad: Any) -> dict[str, Any] | None:
     if "limit" in v:
         m = v["limit"]
         if type(m) is not list or not m or not all(
-                type(e) is dict and set(e) == {"key", "interval_s"} and is_ke(e["key"]) and "*" not in e["key"]
-                and type(e["interval_s"]) is int and 1 <= e["interval_s"] <= 2**32 - 1 for e in m) \
+                type(e) is dict and set(e) - {"keep_last"} == {"key", "interval_s"} and is_ke(e["key"])
+                and "*" not in e["key"] and type(e["interval_s"]) is int and 1 <= e["interval_s"] <= 2**32 - 1
+                and type(e.get("keep_last", False)) is bool for e in m) \
                 or len({e["key"] for e in m}) != len(m):
             bad("local.limit")
         else:
             out["limit"] = {e["key"]: e["interval_s"] for e in sorted(m, key=lambda e: link._bytes(e["key"]))}
+            out["keep_last"] = {e["key"] for e in m if e.get("keep_last", False)}
+            if keeps is False:
+                for k in sorted(out["keep_last"], key=link._bytes):
+                    bad(k, "keep_last_unsupported")
     for k in sorted({*out["deny"], *out["limit"]}, key=link._bytes):
         if may_be_zk2(k):
             bad(k, "local_in_zk2")
@@ -1299,10 +1324,14 @@ def plan(policy_text: str, implements: dict[str, list[str]], interfaces: dict[st
         if f.local and f.local["limit"]:
             # "one downsampling item <face>:local, beside the face's own: put
             # on egress over the face's link protocols, one rule for each
-            # key, sorted, at 1/interval_s Hz".
+            # key, sorted, at 1/interval_s Hz". §2.3 (0.49): "A rule of
+            # limits carries keep_last, true, where its entry states it true.
+            # Any other rule carries none."
             fp["limits"] = {"id": f"{f.face.name}:local", "link_protocols": list(f.face.link_protocols),
                             "flows": ["egress"], "messages": ["put"],
-                            "rules": [{"key_expr": k, "freq": 1 / n} for k, n in f.local["limit"].items()]}
+                            "rules": [{"key_expr": k, "freq": 1 / n,
+                                       **({"keep_last": True} if k in f.local["keep_last"] else {})}
+                                      for k, n in f.local["limit"].items()]}
         if f.clocks_agree:
             # §2.3 (0.33): "A face's clocks_agree: true where the policy
             # states it true. It is absent otherwise, for a face that states
@@ -1734,4 +1763,10 @@ def lint(policy_text: str, block: dict[str, Any] | None = None, *, implements: d
         face = next((f for f in policy.faces if f.face.name == block.get("face")), None)
         device = face is not None and face.face.attach == "device"
         out += link.check_block(block, policy.as_v1(), device=device)
+        if policy.v1 is None and not KEEPS_LAST[policy.binding]:
+            # §2.15 (0.49): "a rule that states it, true or false, is
+            # keep_last_unsupported. at is the rule's key expression"; "A
+            # link.v1 policy draws no such code."
+            out += [link.finding("keep_last_unsupported", block["face"], r["key_expr"])
+                    for r in block.get("downsampling", []) if "keep_last" in r]
     return link.sort_findings(out)

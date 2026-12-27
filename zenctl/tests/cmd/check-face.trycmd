@@ -455,7 +455,7 @@ transport (link.v2 §2.19), an omitted key read at the defaults of zm-1.10.2-r1:
 catalog: the far side holds 8982cc41, the policy names 8982cc41
 PASS
 judged against the config file tests/cmd/fixtures/link/router-zm-rf0.json5 read as data, in zenoh 1.10.1's shapes and the link protocols of zm-1.10.2-r1: what a router runs is not observable on the bus, so a file that differs from what it was started with is invisible here (core §11.3, link.v1 §2.14)
-stock zenoh's loader refuses the link protocols of zm-1.10.2-r1, so no zenoh loaded the file: whether the router's own loader accepts it is not checked (link.v2 §2.4)
+the loader of zm-1.10.2-r1 may not be the one this tool holds, so no zenoh loaded the file: whether the router's own loader accepts it is not checked (link.v2 §2.4)
 tombstone windows not asked: pass --window ADDRESS=SECS for each listed owner of state (link.v1 §2.11)
 
 ```
@@ -470,6 +470,43 @@ $ zenctl check face tests/cmd/fixtures/link/router-zm-rf0-unread.json5 --face-po
 ? 2
 Error: tests/cmd/fixtures/link/router-zm-rf0-unread.json5: read as data under zm-1.10.2-r1 (link.v2 §2.4), 2 key(s) do not read as zenoh 1.10.1's: access_control.rules[14] (id "face:rf:zk"): missing field `permission`; access_control.subjects (id "lora-node"): "unixsock-dgrm" is not a link protocol of zm-1.10.2-r1 (tcp, udp, tls, quic, serial, unixpipe, unixsock-stream, unixsock-dgram, vsock, ws)
 check face: the question could not be asked — exit 2, the reserved non-verdict (1 here would claim a verdict this run never reached)
+
+```
+
+A router's file with a rule that states `keep_last` is read as data under
+every binding (link.v2 0.49 §2.19, #1332). The block `acl gen` wrote for
+`keep-last.face.toml`, on the fork's `zm-1.10.2-r10`, guards its face as
+planned: exit 0.
+
+```console
+$ zenctl check face tests/cmd/fixtures/link/router-keep-last.json5 --face-policy tests/cmd/fixtures/link/keep-last.face.toml --enrollment ../examples/zk2/link/radio.enrollment.toml --contracts ../examples/zk2/link/radio.v1.toml --format table
+...
+tests/cmd/fixtures/link/router-keep-last.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 4 downsampling rule(s) on its transports
+...
+PASS
+judged against the config file tests/cmd/fixtures/link/router-keep-last.json5 read as data, in zenoh 1.10.1's shapes and the link protocols of zm-1.10.2-r10: what a router runs is not observable on the bus, so a file that differs from what it was started with is invisible here (core §11.3, link.v1 §2.14)
+the loader of zm-1.10.2-r10 may not be the one this tool holds, so no zenoh loaded the file: whether the router's own loader accepts it is not checked (link.v2 §2.4)
+...
+
+```
+
+The same file on a stock zenoh 1.10.2 router, whose loader refuses it: the
+rule is named, exit 1.
+
+```console
+$ zenctl check face tests/cmd/fixtures/link/router-keep-last.json5 --face-policy tests/cmd/fixtures/link/rf-1102.face.toml --enrollment ../examples/zk2/link/radio.enrollment.toml --contracts ../examples/zk2/link/radio.v1.toml --format table
+? 1
+...
+tests/cmd/fixtures/link/router-keep-last.json5: face radio (far ground): 8 deny rule(s) across subject(s) ground; 4 downsampling rule(s) on its transports
+  ✗ keep_last_unsupported  face radio  fleet/auv/report
+...
+against the plan: 1 difference(s)
+  ✗ downsampling_extra  radio:local  configured link_protocols unixsock-stream egress put fleet/auv/report@0.05Hz+keep_last site/log@0.016666666666666666Hz
+FAIL
+keep_last_unsupported [face radio] fleet/auv/report: `keep_last` under a binding whose zenoh has no such option, on a local limit or on a rule of the router's file: only the fork from zm-1.10.2-r10 keeps the last value of an interval, and any other zenoh refuses a file that names the field. Name the release the router runs in `binding`, or take `keep_last` out (link.v2 §2.4, §2.24)
+judged against the config file tests/cmd/fixtures/link/router-keep-last.json5 read as data, in zenoh 1.10.1's shapes and the link protocols of zenoh-1.10.2: what a router runs is not observable on the bus, so a file that differs from what it was started with is invisible here (core §11.3, link.v1 §2.14)
+a rule of the file states `keep_last`, which not every zenoh takes, so no zenoh loaded the file: whether the router's own loader accepts it is not checked (link.v2 §2.4)
+...
 
 ```
 

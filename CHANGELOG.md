@@ -41,6 +41,20 @@ crate takes the release's version:
     the tag alone.
   - The history gate reads the move as a review: `annotations_changed` on each resource and
     `contract_annotations_changed`.
+- **`zenkey_model::link`'s types gain the option `keep_last`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)). `Local::limit` maps a
+  key to a `Limit`, `Rule` and `BlockRule` have a new field, `Binding` and `Code` a new
+  variant, and `zenkey_fleet::report::DownsamplingRuleDoc` a new field.
+- **A face policy that names `zm-1.10.2-r10` or a later release of the fork** plans under the
+  name `zm-1.10.2-r10` ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), where it planned under `zm-1.10.2-r3`. What is generated for it
+  is the same.
+
+**A face's own keys**
+
+- **A limit may keep the last value of its interval** (link.v2 0.49, [#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)). Zenoh passes the
+  first put of an interval and drops the rest, so the last value of a burst never crossed. A
+  `limit` entry with `keep_last = true` has the rule keep it, and send it when the interval
+  ends. It needs a router of the fork from `zm-1.10.2-r10`: under any other `binding` the
+  policy is refused, `keep_last_unsupported`.
 
 **The tools**
 

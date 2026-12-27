@@ -39,6 +39,22 @@ zk2 contract compat --history contracts/.history contracts/thruster.v1.toml
 zk2 contract bundle contracts/thruster.v1.toml --history contracts/.history
 ```
 
+## Changes since 0.32
+
+- **Breaking, source** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)):
+  - `link::Local::limit` maps a key to a `link::Limit`, its `interval_s` and
+    `keep_last`, where it mapped one to its interval.
+  - `link::Rule` and `link::BlockRule` gain `keep_last`.
+  - `link::Binding::Zm1_10_2R10` and `link::Code::KeepLastUnsupported` are new
+    variants: an exhaustive match names them. `Binding::ALL` and
+    `Binding::NAMES` are five long.
+- **A limit on a deployment's own key may keep the last value** of its
+  interval (link.v2 0.49, [#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)). `Binding::keeps_last` says which zenoh
+  has the option, and `check_keep_last` reads a router's rules against it.
+- **Changed:** a policy that names `zm-1.10.2-r10` or a later release of the
+  fork reads as `Binding::Zm1_10_2R10`, where it read as `Zm1_10_2R3`. Its
+  link protocols and defaults are the same.
+
 ## Changes since 0.31
 
 - **Breaking, source:**

@@ -427,6 +427,10 @@ const CITE_FACE_EXPOSURE: &str = "link.v1 §2.7: the pushes (put, delete, declar
 const CITE_FACE_DOWNSAMPLING: &str = "link.v1 §2.8: at most one put per crossing stream key per \
      interval toward the far side, egress, put only so a delete still crosses; one rule per \
      concrete key, since zenoh gives each rule one timer";
+/// The comment on a `downsampling` item that holds a rule with `keep_last`.
+const CITE_FACE_KEEP_LAST: &str = "link.v2 §2.24: keep_last has the rule keep the newest put it \
+     held back and send it when the interval ends. The option is the fork's, from \
+     zm-1.10.2-r10: any other zenoh refuses this file";
 const CITE_FACE_NEAR: &str = "link.v1 §2.4 (0.3, F-118): zenoh ties no credential to a link, so \
      a subject bound by a user name or a CN alone matches that principal's session over a face \
      too; each principal's subject is selected by the link protocols outside the faces whose \
@@ -2405,6 +2409,9 @@ pub fn plan_acl(
                 .map(|r| link::Rule {
                     key_expr: wire(&ns, &r.key_expr),
                     freq: r.freq,
+                    // A stream's rule never keeps its last sample (link.v2
+                    // §2.24).
+                    keep_last: false,
                 })
                 .collect(),
             ..d.clone()
@@ -2542,6 +2549,10 @@ fn face_policy(parsed: &link::Parsed) -> Result<&FacePolicy> {
                      router may state its [trunk], and then attach a router of its own graph \
                      ({CITE_TRUNK})"
                 ));
+            }
+            let code = link::Code::KeepLastUnsupported;
+            if errors.iter().any(|f| f.code == code) {
+                detail.push_str(&format!(". {code}: {}", link_says(code)));
             }
             Err(Error::unaskable("--face-policy", detail))
         }
@@ -3019,6 +3030,12 @@ pub fn link_says(code: link::Code) -> &'static str {
             "a key of the face's `local` that can be zk2's, under the namespace too: what \
              crosses of zk2 is the contracts' exposure and the face's `frames` and `events`, \
              and a local key is one of the deployment's own (link.v2 §2.24)"
+        }
+        C::KeepLastUnsupported => {
+            "`keep_last` under a binding whose zenoh has no such option, on a local limit or on \
+             a rule of the router's file: only the fork from zm-1.10.2-r10 keeps the last value \
+             of an interval, and any other zenoh refuses a file that names the field. Name the \
+             release the router runs in `binding`, or take `keep_last` out (link.v2 §2.4, §2.24)"
         }
         C::TrunkUnderDeny => {
             "a [trunk] under default_permission: deny: the trunk carries every near-side \
@@ -3534,6 +3551,9 @@ fn block_json5(plan: &AclPlan) -> String {
                 d.id,
                 d.rules.len()
             );
+            if d.rules.iter().any(|r| r.keep_last) {
+                let _ = writeln!(out, "  // {CITE_FACE_KEEP_LAST}.");
+            }
             let _ = writeln!(
                 out,
                 "  {{ id: {}, link_protocols: {}, flows: {}, messages: {},",
@@ -3546,9 +3566,10 @@ fn block_json5(plan: &AclPlan) -> String {
             for r in &d.rules {
                 let _ = writeln!(
                     out,
-                    "      {{ key_expr: {}, freq: {} }},",
+                    "      {{ key_expr: {}, freq: {}{} }},",
                     js(&r.key_expr),
-                    r.freq
+                    r.freq,
+                    if r.keep_last { ", keep_last: true" } else { "" }
                 );
             }
             let _ = writeln!(out, "    ] }},");
@@ -3978,6 +3999,22 @@ fn observed_south(gateway: Option<&serde_json::Value>) -> Option<South> {
     )
 }
 
+/// A downsampling rule in [`downsampling_shape`]: its key, its frequency,
+/// and what it says of `keep_last` ([`keep_last_shape`]).
+type RuleShape = (String, f64, &'static str);
+
+/// What a rule's `keep_last` adds to its comparable form (`link.v2` §2.15,
+/// #1332). One stated `false` reads as one left out where the router's zenoh
+/// has the option (`keeps`). Where it has none, that zenoh refuses a file
+/// that names the field, so no such rule is the plan's.
+fn keep_last_shape(stated: Option<bool>, keeps: bool) -> &'static str {
+    match stated {
+        Some(true) => "+keep_last",
+        Some(false) if !keeps => "+keep_last=false",
+        _ => "",
+    }
+}
+
 /// A `downsampling` item's comparable form: its selection, flows (absent =
 /// both), messages and rules, each as a set (no two planned rules
 /// intersect, so their order decides nothing, `link.v1` §2.8).
@@ -3986,7 +4023,7 @@ fn downsampling_shape(
     link_protocols: Option<&[String]>,
     flows: Option<&[String]>,
     messages: &[String],
-    rules: &[(String, f64)],
+    rules: &[RuleShape],
 ) -> String {
     let join = |v: BTreeSet<String>| v.into_iter().collect::<Vec<_>>().join(",");
     let select = match (interfaces, link_protocols) {
@@ -4012,7 +4049,10 @@ fn downsampling_shape(
         Some(f) => join(set(f.iter().map(String::as_str))),
         None => "egress,ingress".to_owned(),
     };
-    let rules: BTreeSet<String> = rules.iter().map(|(k, f)| format!("{k}@{f}Hz")).collect();
+    let rules: BTreeSet<String> = rules
+        .iter()
+        .map(|(k, f, kept)| format!("{k}@{f}Hz{kept}"))
+        .collect();
     format!(
         "{select} {flows} {} {}",
         join(set(messages.iter().map(String::as_str))),
@@ -4065,7 +4105,7 @@ impl RouterConfig {
             .map_err(|e| format!("no access_control block: {e}"))?;
         let acl = serde_json::from_str(&json)
             .map_err(|e| format!("access_control does not parse as zenoh 1.10's AclConfig: {e}"))?;
-        let downsampling = match config.get_json("downsampling") {
+        let mut downsampling: Vec<DownsamplingDoc> = match config.get_json("downsampling") {
             Err(_) => Vec::new(),
             Ok(d) => serde_json::from_str(&d).map_err(|e| {
                 format!(
@@ -4073,6 +4113,15 @@ impl RouterConfig {
                 )
             })?,
         };
+        // What the file states of `keep_last`, which the loader of a zenoh
+        // that has it leaves out where it is `false` (link.v2 §2.15).
+        for (i, item) in downsampling.iter_mut().enumerate() {
+            for (j, rule) in item.rules.iter_mut().enumerate() {
+                rule.keep_last = stated
+                    .pointer(&format!("/downsampling/{i}/rules/{j}/keep_last"))
+                    .and_then(serde_json::Value::as_bool);
+            }
+        }
         let gateway = config
             .get_json("gateway")
             .ok()
@@ -4144,19 +4193,22 @@ impl RouterConfig {
     }
 
     /// A JSON5 configuration's text read as a router of `binding` has it
-    /// read ([`ConfigRead::of`]): through zenoh's own loader
+    /// read ([`ConfigRead::of_file`]): through zenoh's own loader
     /// ([`RouterConfig::from_json5`]) under stock zenoh, as data
-    /// ([`RouterConfig::read_data`]) under any other binding.
+    /// ([`RouterConfig::read_data`]) under any other binding, and where a
+    /// rule names `keep_last`. Text that does not parse meets the refusal of
+    /// the reader its binding names.
     pub fn from_json5_for(
         text: &str,
         binding: link::Binding,
     ) -> std::result::Result<RouterConfig, String> {
-        match ConfigRead::of(binding) {
+        let stated = RouterConfig::stated_tree(text, ConfigDialect::Json5);
+        let read = stated
+            .as_ref()
+            .map_or(ConfigRead::of(binding), |s| ConfigRead::of_file(binding, s));
+        match read {
             ConfigRead::Zenoh => RouterConfig::from_json5(text),
-            ConfigRead::Data => RouterConfig::read_data(
-                &RouterConfig::stated_tree(text, ConfigDialect::Json5)?,
-                binding,
-            ),
+            ConfigRead::Data => RouterConfig::read_data(&stated?, binding),
         }
     }
 }
@@ -4482,7 +4534,9 @@ pub fn check_acl(plan: &AclPlan, config: &RouterConfig, against: &str) -> AclChe
         );
     }
 
-    // The faces' downsampling (link.v1 §2.8), item by item, keyed by id.
+    // The faces' downsampling (link.v1 §2.8), item by item, keyed by id. A
+    // link.v1 plan names no binding, and reads as zenoh 1.10.1's.
+    let keeps = plan.binding.unwrap_or_default().keeps_last();
     let planned_items: BTreeMap<&str, String> = plan
         .downsampling
         .iter()
@@ -4490,10 +4544,13 @@ pub fn check_acl(plan: &AclPlan, config: &RouterConfig, against: &str) -> AclChe
             let link_protocols = d.link_protocols.clone();
             let flows: Vec<String> = d.flows.iter().map(|f| (*f).to_owned()).collect();
             let messages: Vec<String> = d.messages.iter().map(|m| (*m).to_owned()).collect();
-            let rules: Vec<(String, f64)> = d
+            let rules: Vec<RuleShape> = d
                 .rules
                 .iter()
-                .map(|r| (r.key_expr.clone(), r.freq))
+                .map(|r| {
+                    let kept = keep_last_shape(r.keep_last.then_some(true), keeps);
+                    (r.key_expr.clone(), r.freq, kept)
+                })
                 .collect();
             (
                 d.id.as_str(),
@@ -4506,10 +4563,13 @@ pub fn check_acl(plan: &AclPlan, config: &RouterConfig, against: &str) -> AclChe
         let id =
             d.id.clone()
                 .unwrap_or_else(|| format!("downsampling #{}", i + 1));
-        let rules: Vec<(String, f64)> = d
+        let rules: Vec<RuleShape> = d
             .rules
             .iter()
-            .map(|r| (r.key_expr.clone(), r.freq))
+            .map(|r| {
+                let kept = keep_last_shape(r.keep_last, keeps);
+                (r.key_expr.clone(), r.freq, kept)
+            })
             .collect();
         observed_items.insert(
             id,
@@ -4720,7 +4780,9 @@ fn applies_to(d: &DownsamplingDoc, link_protocols: &[String]) -> bool {
 /// it is not kept off must match a subject naming it in the list of its
 /// kind alone, or one bound to nobody (`link::check_narrowing`, 0.5). The
 /// downsampling rules are those of every item that applies to the face's
-/// transports, in the block's order.
+/// transports, in the block's order. Under a `link.v2` policy each that
+/// states `keep_last` is read against the binding (`link::check_keep_last`,
+/// `link.v2` §2.15).
 /// `ask.windows` are
 /// the tombstone windows the deployment configures, by address (§2.11):
 /// `None` is not asked. `plan` is the plan the same policy compiled to.
@@ -4774,9 +4836,18 @@ pub fn check_face(
                 d.rules.iter().map(|r| link::BlockRule {
                     key_expr: r.key_expr.clone(),
                     freq: r.freq,
+                    keep_last: r.keep_last,
                 })
             })
             .collect();
+        // The option of a rule against the router's zenoh (link.v2 §2.15).
+        if policy.profile == link::Profile::V2 {
+            let block = link::Block {
+                downsampling: ds.clone(),
+                ..link::Block::default()
+            };
+            findings.extend(link::check_keep_last(name, policy.binding, &block));
+        }
         let deny_of = |subject: &str| -> Vec<link::BlockDeny> {
             observed
                 .policies
@@ -7398,6 +7469,191 @@ link_bps     = 2400
         }
     }
 
+    /// The radio medium's face under `binding`, its own keys slowed: one
+    /// with `option` beside its interval, one without.
+    fn slowed(binding: link::Binding, option: &str) -> String {
+        let rf = std::fs::read_to_string(examples().join("link/media/rf.face.toml")).unwrap();
+        let text = rf.replace("zenoh-1.10.1", binding.as_str())
+            + &format!(
+                "\n[face.radio.local]\nlimit = [{{ key = \"fleet/auv/report\", \
+                 interval_s = 20{option} }}, {{ key = \"site/log\", interval_s = 60 }}]\n"
+            );
+        assert!(text.contains(binding.as_str()));
+        text
+    }
+
+    /// `check face` of `text`, a router's whole file, against `policy`.
+    fn face_check(plan: &AclPlan, policy: &str, text: &str) -> FaceCheck {
+        let parsed = link::parse(policy);
+        let policy = parsed.policy.as_ref().unwrap();
+        let config = RouterConfig::from_json5_for(text, policy.binding)
+            .unwrap_or_else(|e| panic!("{e}\n{text}"));
+        check_face(plan, policy, &config, &FaceAsk::default(), "N.json5")
+    }
+
+    /// A limit that keeps the last value (link.v2 §2.24, 0.49, #1332) is
+    /// written on its rule alone, outside the namespace, in an item zenoh's
+    /// fork accepts it in: egress, `put` alone, one concrete key, a rate.
+    /// Without one the block names the option nowhere.
+    #[test]
+    fn a_kept_last_value_is_written_on_its_rule_alone() {
+        let r10 = link::Binding::Zm1_10_2R10;
+        let plan = |option| radio_plan(AclPermission::Allow, &slowed(r10, option), "fleet-a");
+        let kept = plan(", keep_last = true");
+        let block = to_json5(&kept);
+        let rule = "{ key_expr: \"fleet/auv/report\", freq: 0.05, keep_last: true },";
+        assert!(block.contains(rule), "{block}");
+        assert_eq!(block.matches("keep_last: true").count(), 1, "{block}");
+        assert_eq!(block.matches(CITE_FACE_KEEP_LAST).count(), 1, "{block}");
+        let holding: Vec<&link::Downsampling> = (kept.downsampling.iter())
+            .filter(|d| d.rules.iter().any(|r| r.keep_last))
+            .collect();
+        let [d] = holding.as_slice() else {
+            panic!("one item holds the option: {holding:?}")
+        };
+        assert_eq!(d.id, "radio:local");
+        assert_eq!(
+            (&d.flows[..], &d.messages[..]),
+            (&["egress"][..], &["put"][..])
+        );
+        for r in &d.rules {
+            assert!(!r.key_expr.contains('*') && r.freq > 0.0, "{r:?}");
+        }
+        for option in ["", ", keep_last = false"] {
+            let block = to_json5(&plan(option));
+            assert!(!block.contains("keep_last"), "{option}: {block}");
+        }
+    }
+
+    /// Whether a file names `keep_last` decides how it is read (link.v2
+    /// §2.19, #1332): as data under every binding, so that the finding does
+    /// not wait on which zenoh this crate is built on.
+    #[test]
+    fn a_file_that_states_keep_last_is_read_as_data() {
+        let file = |option: &str| {
+            format!(
+                "{{ downsampling: [{{ id: \"own\", link_protocols: [\"tcp\"], flows: \
+                 [\"egress\"], messages: [\"put\"], rules: [{{ key_expr: \"a\", freq: 1 }}, \
+                 {{ key_expr: \"b\", freq: 1{option} }}] }}] }}"
+            )
+        };
+        for b in link::Binding::ALL {
+            let read = |option| RouterConfig::from_json5_for(&file(option), b).unwrap();
+            let plain = read("");
+            assert_eq!(plain.read, ConfigRead::of(b), "{b}");
+            assert_eq!(plain.downsampling[0].rules[1].keep_last, None);
+            for (option, stated) in [(", keep_last: true", true), (", keep_last: false", false)] {
+                let c = read(option);
+                assert_eq!(c.read, ConfigRead::Data, "{b}");
+                assert_eq!(c.downsampling[0].rules[0].keep_last, None);
+                assert_eq!(c.downsampling[0].rules[1].keep_last, Some(stated), "{b}");
+            }
+            // Neither is a boolean: the fork refuses a `null` too.
+            for option in [", keep_last: null", ", keep_last: \"yes\""] {
+                let e = RouterConfig::from_json5_for(&file(option), b).unwrap_err();
+                assert!(
+                    e.contains("downsampling[0] (id \"own\"): a rule's keep_last: "),
+                    "{b}: {e}"
+                );
+            }
+        }
+    }
+
+    /// The option against the router's zenoh, and against the plan (link.v2
+    /// §2.15, 0.49, #1332).
+    #[test]
+    fn check_face_reads_a_rules_keep_last() {
+        use link::Binding as B;
+        let own = "fleet/auv/report";
+        let of = |policy: &str| radio_plan(AclPermission::Deny, policy, "");
+        let differs = |c: &FaceCheck| -> Vec<(AclFindingKind, String)> {
+            (c.comparison.findings.iter())
+                .map(|f| (f.kind, f.id.clone()))
+                .collect()
+        };
+        let item = [(
+            AclFindingKind::DownsamplingDiffers,
+            "radio:local".to_owned(),
+        )];
+        let stating = |plan: &AclPlan, option: &str| {
+            let block = to_json5(plan).replace(", keep_last: true", "");
+            let rule = format!("{{ key_expr: \"{own}\", freq: 0.05");
+            assert!(block.contains(&rule), "{block}");
+            format!("{{\n{}}}", block.replace(&rule, &format!("{rule}{option}")))
+        };
+
+        // A zenoh without the option refuses the file, whatever it says:
+        // the face's own finding, and no such rule is the plan's.
+        for b in B::ALL.into_iter().filter(|b| !b.keeps_last()) {
+            let policy = slowed(b, "");
+            let plan = of(&policy);
+            let clean = face_check(&plan, &policy, &stating(&plan, ""));
+            assert_eq!((clean.findings.len(), differs(&clean)), (0, vec![]), "{b}");
+            for option in [", keep_last: true", ", keep_last: false"] {
+                let text = stating(&plan, option);
+                let c = face_check(&plan, &policy, &text);
+                assert_eq!(
+                    c.findings,
+                    [link::Finding::new(
+                        link::Code::KeepLastUnsupported,
+                        Some("radio"),
+                        own
+                    )],
+                    "{b}{option}"
+                );
+                assert_eq!(differs(&c), item, "{b}{option}");
+                // `acl gen --check` alone, which reads no policy.
+                let config = RouterConfig::from_json5_for(&text, b).unwrap();
+                assert_eq!(
+                    check_acl(&plan, &config, "").findings.len(),
+                    1,
+                    "{b}{option}"
+                );
+            }
+        }
+
+        // The fork from r10: `false` is as left out, and either way round
+        // one that keeps the last is another item.
+        let kept_policy = slowed(B::Zm1_10_2R10, ", keep_last = true");
+        let plain_policy = slowed(B::Zm1_10_2R10, "");
+        let (kept, plain) = (of(&kept_policy), of(&plain_policy));
+        for (plan, policy, option, want) in [
+            (&kept, &kept_policy, ", keep_last: true", &[][..]),
+            (&kept, &kept_policy, ", keep_last: false", &item[..]),
+            (&kept, &kept_policy, "", &item[..]),
+            (&plain, &plain_policy, "", &[][..]),
+            (&plain, &plain_policy, ", keep_last: false", &[][..]),
+            (&plain, &plain_policy, ", keep_last: true", &item[..]),
+        ] {
+            let c = face_check(plan, policy, &stating(plan, option));
+            assert_eq!(c.findings, [], "{option}");
+            assert_eq!(differs(&c), want, "{option}");
+        }
+    }
+
+    /// A policy that asks for the option of a zenoh without it is refused
+    /// with the sentence that says what to do (link.v2 §2.4, §2.24, #1332).
+    #[test]
+    fn a_kept_last_value_no_zenoh_here_has_is_refused_with_its_reason() {
+        let (e, set, _) = radio();
+        for b in link::Binding::ALL.into_iter().filter(|b| !b.keeps_last()) {
+            let policy = slowed(b, ", keep_last = true");
+            let refused = plan_acl(
+                &e,
+                &set,
+                &face_opts(AclPermission::Deny, link::parse(&policy)),
+            )
+            .unwrap_err()
+            .to_string();
+            let code = link::Code::KeepLastUnsupported;
+            assert!(
+                refused.contains("keep_last_unsupported [face radio] fleet/auv/report"),
+                "{refused}"
+            );
+            assert!(refused.contains(link_says(code)), "{refused}");
+        }
+    }
+
     /// Two faces naming one far principal (link.v1 §2.4, 0.7, F-125): each
     /// face has its own plan, both plans' denies go into the far
     /// principal's one policy, and the plan carries the linter's warning,
@@ -8051,6 +8307,7 @@ link_bps     = 2400
             rules: vec![crate::report::DownsamplingRuleDoc {
                 key_expr: "zk2/a".into(),
                 freq: 1.0,
+                keep_last: None,
             }],
             ..DownsamplingDoc::default()
         }];
@@ -8129,6 +8386,7 @@ link_bps     = 2400
             link::Code::TrunkOnFace,
             link::Code::TrunkUnderDeny,
             link::Code::LocalInZk2,
+            link::Code::KeepLastUnsupported,
             link::Code::FarShared,
         ] {
             assert_ne!(link_says(code), linter, "{code}");

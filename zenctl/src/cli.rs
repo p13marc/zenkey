@@ -646,11 +646,11 @@ fn check_id(s: &str) -> Result<zenkey_fleet::report::CheckId, String> {
 pub(crate) struct BindingArgs {
     // Parsed by `Binding`'s `FromStr`, the model's one list of names.
     /// The zenoh the deployment's routers run, by its `link.v2` name
-    /// (§2.4): zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1 or zm-1.10.2-r3.
-    /// Its defaults are those of --lease and --wait-before-close, and its
-    /// keep-alives the stall bound's, where no flag and no --face-policy
-    /// states them (`link.v2` §2.19): zm-1.10.2-r1 waits 10 s before it
-    /// closes, stock zenoh, 1.10.1 and 1.10.2, and zm-1.10.2-r3, 5 s.
+    /// (§2.4): zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1, zm-1.10.2-r3 or
+    /// zm-1.10.2-r10. Its defaults are those of --lease and
+    /// --wait-before-close, and its keep-alives the stall bound's, where no
+    /// flag and no --face-policy states them (`link.v2` §2.19):
+    /// zm-1.10.2-r1 waits 10 s before it closes, and every other 5 s.
     /// Omitted, zenoh 1.10.1's.
     #[arg(long, value_name = "NAME", add = ArgValueCandidates::new(completion::bindings))]
     pub(crate) binding: Option<zenkey_model::link::Binding>,
@@ -1801,9 +1801,9 @@ pub(crate) enum CheckCmd {
     ///
     /// `link.v1` §2.15 (#769): for each face of the policy (`--face-policy`),
     /// the router config's block as it guards that face, read from the FILE
-    /// through zenoh's own loader; under a release of the fork, as data in
-    /// zenoh's shapes, since stock zenoh refuses the link protocol its
-    /// first releases added, each key that does not read named (#1044):
+    /// through zenoh's own loader. Under a release of the fork, and where
+    /// a rule of the FILE states keep_last, it is read as data in zenoh's
+    /// shapes, each key that does not read named (#1044, #1332):
     ///
     ///   zk_not_denied              a pair of the nine messages and both
     ///                              flows that no deny of the far principal's
@@ -1864,6 +1864,11 @@ pub(crate) enum CheckCmd {
     ///                              core §8.2; link.v2 0.13)
     ///   catalog_mismatch           with --catalog: the catalog the far side
     ///                              holds is not the policy's
+    ///   keep_last_unsupported      a downsampling rule on the face's
+    ///                              transports that states keep_last, under
+    ///                              a binding whose zenoh has no such
+    ///                              option and refuses the file (link.v2
+    ///                              0.49)
     ///
     /// and the block against the whole plan the same face policy, enrollment
     /// and contracts compile to, as `acl gen --check` compares them: rules,
@@ -3065,9 +3070,9 @@ pub(crate) struct RecordArgs {
     #[arg(long, requires = "on")]
     pub(crate) clocks_synced: bool,
     /// With --on: the zenoh the deployment's routers run, by its `link.v2`
-    /// name (§2.4), zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1 or
-    /// zm-1.10.2-r3, for an `alert-firing` rule's reader, as
-    /// `watchdog --binding`. Omitted, zenoh 1.10.1's (#1011).
+    /// name (§2.4), zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1,
+    /// zm-1.10.2-r3 or zm-1.10.2-r10, for an `alert-firing` rule's reader,
+    /// as `watchdog --binding`. Omitted, zenoh 1.10.1's (#1011).
     #[arg(long, value_name = "NAME", requires = "on",
           add = ArgValueCandidates::new(completion::bindings))]
     pub(crate) binding: Option<zenkey_model::link::Binding>,
@@ -3434,11 +3439,11 @@ pub(crate) struct WatchdogArgs {
     #[arg(long)]
     pub(crate) clocks_synced: bool,
     /// The zenoh the deployment's routers run, by its `link.v2` name
-    /// (§2.4): zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1 or zm-1.10.2-r3. An
-    /// `alert-firing` rule's reader reads its window and its own stall by
-    /// that zenoh's lease, keep-alives and wait_before_close (`link.v2`
-    /// §2.19): zm-1.10.2-r1 waits 10 s before it closes, stock zenoh, 1.10.1
-    /// and 1.10.2, and zm-1.10.2-r3, 5 s. No other rule reads them. Omitted,
+    /// (§2.4): zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1, zm-1.10.2-r3 or
+    /// zm-1.10.2-r10. An `alert-firing` rule's reader reads its window and
+    /// its own stall by that zenoh's lease, keep-alives and
+    /// wait_before_close (`link.v2` §2.19): zm-1.10.2-r1 waits 10 s before
+    /// it closes, and every other 5 s. No other rule reads them. Omitted,
     /// zenoh 1.10.1's (#1011).
     #[arg(long, value_name = "NAME", add = ArgValueCandidates::new(completion::bindings))]
     pub(crate) binding: Option<zenkey_model::link::Binding>,
@@ -4616,7 +4621,8 @@ pub(crate) struct AclGenArgs {
     pub(crate) check: bool,
     /// With --check: the router's JSON5 config file, read through zenoh's
     /// own loader so what is compared is what zenohd would run; as data
-    /// under a --face-policy whose binding is not stock zenoh (#1044).
+    /// under a --face-policy whose binding is not stock zenoh, and where a
+    /// rule of the file states keep_last (#1044, #1332).
     #[arg(long, value_name = "FILE", requires = "check")]
     pub(crate) against: Option<PathBuf>,
     /// Write the plan into the router's own config file (JSON5), and keep
@@ -4693,8 +4699,8 @@ pub(crate) enum DefaultPermission {
 pub(crate) struct CheckFaceArgs {
     /// The router's JSON5 config file, read through zenoh's own loader: its
     /// `access_control`, `downsampling` and `gateway` blocks. Under a
-    /// binding whose zenoh is not stock (`link.v2` §2.4), read as data in
-    /// zenoh's shapes: stock zenoh refuses the fork's link protocols.
+    /// binding whose zenoh is not stock (`link.v2` §2.4), and where a rule
+    /// states `keep_last`, read as data in zenoh's shapes.
     #[arg(value_name = "ROUTER-CONFIG")]
     pub(crate) router: PathBuf,
     /// The router's face policy (TOML, `link.v1` §2.1).

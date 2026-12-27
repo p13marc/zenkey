@@ -1,0 +1,37 @@
+# examples/zk2/link/media/rf.face.toml on a router of zenoh-modem's fork at
+# zm-1.10.2-r10, with two of the deployment's own keys slowed toward the far side
+# (link.v2 0.49 §2.24, #1332): the vehicle's report keeps the last value of
+# each interval.
+profile  = "link.v2"
+system   = "lab"
+services = ["radio-a"]
+binding  = "zm-1.10.2-r10"
+
+[transport]
+lease_ms             = 240000
+keep_alive           = 4
+wait_before_close_ms = 240000
+sequence             = "16bit"
+batch_bytes          = 222
+open_timeout_ms      = 10000
+accept_timeout_ms    = 10000
+interests_timeout_ms = 10000
+
+[face.radio]
+far              = "ground"
+attach           = "client"
+select           = { link_protocols = ["unixsock-stream"] }
+class            = "constrained"
+expose           = "link"
+interval_s       = 60
+max_outage_s     = 3600
+link_bps         = 2400
+loss_ppm         = 50000
+arq              = false
+reply_timeout_ms = 15000
+
+[face.radio.local]
+limit = [
+  { key = "fleet/auv/report", interval_s = 20, keep_last = true },
+  { key = "site/log", interval_s = 60 },
+]

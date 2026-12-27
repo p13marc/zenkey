@@ -70,14 +70,12 @@ pub struct Config {
     #[serde(default)]
     pub clocks_synced: bool,
     /// The zenoh the deployment's routers run, by its `link.v2` name (§2.4):
-    /// `"zenoh-1.10.1"`, `"zenoh-1.10.2"`, `"zm-1.10.2-r1"` or
-    /// `"zm-1.10.2-r3"`. The alarm
-    /// rules (`alerts`, `alert-firing`) read by its defaults (`link.v2`
+    /// `"zenoh-1.10.1"`, `"zenoh-1.10.2"`, `"zm-1.10.2-r1"`,
+    /// `"zm-1.10.2-r3"` or `"zm-1.10.2-r10"`. The alarm rules (`alerts`, `alert-firing`) read by its defaults (`link.v2`
     /// §2.19; #1011): how long a reader may stall before it counts a loss,
     /// and how long past a window its owners are watched
     /// ([`Config::routers`]). zm-1.10.2-r1 waits 10 s before it closes a
-    /// transport, stock zenoh, 1.10.1 and 1.10.2, and zm-1.10.2-r3, 5 s. Absent:
-    /// zenoh 1.10.1's. Any other name is refused at the parse. No routers'
+    /// transport, and every other 5 s. Absent: zenoh 1.10.1's. Any other name is refused at the parse. No routers'
     /// face policy is read, so the lease and the keep-alives are the
     /// binding's defaults.
     #[serde(default)]

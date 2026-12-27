@@ -1,14 +1,15 @@
 //! A router's configuration read as data (#1044): the blocks `check face`
 //! and `acl gen --check` judge, read from the file's own tree in zenoh
 //! 1.10.1's shapes, for a router whose zenoh is not stock (`link.v2` §2.4,
-//! [`ConfigRead::Data`]).
+//! [`ConfigRead::Data`]), and for any whose file names `keep_last`
+//! ([`ConfigRead::of_file`]).
 //!
-//! Stock zenoh's loader refuses the fork's link protocols
-//! (`unixsock-dgram`), so it cannot read a `zm-1.10.2-r1` router's block,
-//! and the fork's loader is not this crate's. Each block is read as zenoh
-//! 1.10.1's own types state it (`zenoh-config-1.10.1/src/lib.rs`,
+//! The loader this crate links is one release's, and it is the fork's or
+//! stock zenoh's as the workspace that builds it says. The fork's releases
+//! differ in the link protocols and the fields they take. Each block is read
+//! as zenoh 1.10.1's own types state it (`zenoh-config-1.10.1/src/lib.rs`,
 //! `gateway.rs`): no field it does not know, every field it requires, each
-//! list it holds non-empty non-empty, each value from its vocabulary, each
+//! list it holds non-empty, each value from its vocabulary, each
 //! key expression canonical, and each link protocol one of the binding's.
 //! A block or field the file omits takes zenoh's default: access control
 //! not enabled, under `deny`; no downsampling; no gateway. A stated
@@ -135,6 +136,17 @@ struct Item {
 struct ItemRule {
     key_expr: String,
     freq: f64,
+    /// The fork's, from `zm-1.10.2-r10`, and read under every binding: a
+    /// zenoh without it is the check's to name (`link.v2` §2.15, #1332).
+    #[serde(default, deserialize_with = "keep_last")]
+    keep_last: Option<bool>,
+}
+
+/// A stated `keep_last`: a boolean, and no `null`, as the fork reads it.
+fn keep_last<'de, D: Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
+    bool::deserialize(d)
+        .map(Some)
+        .map_err(|e| D::Error::custom(format_args!("a rule's keep_last: {e}")))
 }
 
 /// `GatewayConf`.
@@ -368,6 +380,7 @@ fn downsampling(
                     .map(|r| DownsamplingRuleDoc {
                         key_expr: r.key_expr,
                         freq: r.freq,
+                        keep_last: r.keep_last,
                     })
                     .collect(),
                 flows: d

@@ -9,9 +9,10 @@
 //! (core §11.3, `link.v1` §2.14): the block judged is the config **file**,
 //! read through `zenoh::Config::from_file`, so what is judged is what
 //! `zenohd` would parse. Under a binding whose zenoh is not stock
-//! (`link.v2` §2.4), stock zenoh's loader refuses the fork's link
-//! protocols, so the file is read as data instead, in zenoh's shapes, each
-//! key that does not read named (#1044). The face policy, the enrollment
+//! (`link.v2` §2.4), whose loader is not known to be this tool's, and where
+//! a rule of the file states `keep_last` (#1332), the file is read as data
+//! instead, in zenoh's shapes, each key that does not read named (#1044).
+//! The face policy, the enrollment
 //! and the contracts compile the plan `acl gen --face-policy` writes, and
 //! the block is checked against both §2.15's rules and that plan.
 //!

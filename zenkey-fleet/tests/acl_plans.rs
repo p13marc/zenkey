@@ -91,22 +91,32 @@ fn walkthrough_face(south: bool) -> String {
 
 /// The fragment pinned, and read back by zenoh's own loader.
 fn pinned(file: &str, plan: &AclPlan) {
-    assert!(plan.refusals.is_empty(), "{file}: {:#?}", plan.refusals);
     let block = acl_plan_json5(plan);
     let config = zenoh::Config::from_json5(&format!("{{\n{block}}}"))
         .unwrap_or_else(|e| panic!("{file}: zenoh refuses the block: {e}\n{block}"));
+    loaded(file, plan, &config);
+    pinned_text(file, plan, &block);
+}
+
+/// What `plan`'s block holds, in the tree zenoh's loader made of it.
+fn loaded(file: &str, plan: &AclPlan, config: &zenoh::Config) {
     let acl = config.get_json("access_control").expect("access_control");
     assert!(acl.contains("\"enabled\":true"), "{file}: {acl}");
     if plan.gateway.is_some() {
         let gw = config.get_json("gateway").expect("gateway");
         assert!(gw.contains("region_names"), "{file}: {gw}");
     }
+}
+
+/// The fragment pinned, whatever a loader says of it.
+fn pinned_text(file: &str, plan: &AclPlan, block: &str) {
+    assert!(plan.refusals.is_empty(), "{file}: {:#?}", plan.refusals);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/acl")
         .join(file);
     if std::env::var_os("ACL_BLESS").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, &block).unwrap();
+        std::fs::write(&path, block).unwrap();
         return;
     }
     let want = std::fs::read_to_string(&path).unwrap_or_else(|e| {
@@ -323,6 +333,11 @@ fn media_policy(medium: &str) -> String {
 
 /// The radio example's plan over `medium`'s face policy.
 fn media_plan(medium: &str, default_permission: AclPermission) -> AclPlan {
+    media_plan_of(&media_policy(medium), default_permission)
+}
+
+/// The radio example's plan over a face policy given as text.
+fn media_plan_of(policy: &str, default_permission: AclPermission) -> AclPlan {
     let dir = root().join("examples/zk2/link");
     let (set, problems) = ContractSet::load_path(&dir.join("radio.v1.toml"));
     assert!(problems.is_empty(), "{problems:?}");
@@ -335,7 +350,7 @@ fn media_plan(medium: &str, default_permission: AclPermission) -> AclPlan {
         &AclOptions {
             namespace: String::new(),
             default_permission,
-            face_policy: Some(link::parse(&media_policy(medium))),
+            face_policy: Some(link::parse(policy)),
             catalog: None,
         },
     )
@@ -387,6 +402,44 @@ fn link_v2_media_carry_their_transport() {
             check_block(&block, &plan, &policy, &ask),
             (Vec::new(), 0),
             "{medium}: the far end runs the router's lease and keep-alives"
+        );
+    }
+}
+
+/// A local limit that keeps the last value of its interval, beside one that
+/// does not (link.v2 §2.24, 0.49, #1332), on the satellite medium's face.
+/// The option is the fork's, from `zm-1.10.2-r10`, which this workspace
+/// builds on: its loader reads the block with the option set. On crates.io's
+/// zenoh (`just stock-test`) the loader refuses the block, naming the field.
+#[test]
+fn link_v2_a_kept_last_value() {
+    let policy = media_policy("sbd").replace("zenoh-1.10.1", "zm-1.10.2-r10")
+        + "\n[face.radio.local]\nlimit = [\n  { key = \"fleet/auv/report\", interval_s = 20, \
+           keep_last = true },\n  { key = \"site/log\", interval_s = 60 },\n]\n";
+    let plan = media_plan_of(&policy, AclPermission::Deny);
+    assert_eq!(plan.binding, Some(link::Binding::Zm1_10_2R10));
+    let block = acl_plan_json5(&plan);
+    pinned_text("link-v2.keep-last.json5", &plan, &block);
+    let config = zenoh::Config::from_json5(&format!("{{\n{block}}}"));
+    if std::env::var_os("ZENKEY_STOCK_ZENOH").is_some() {
+        let refused = config.expect_err("stock zenoh has no such field");
+        assert!(refused.to_string().contains("keep_last"), "{refused}");
+    } else {
+        let config = config.unwrap_or_else(|e| panic!("the fork refuses the block: {e}\n{block}"));
+        loaded("link-v2.keep-last.json5", &plan, &config);
+        let items: serde_json::Value =
+            serde_json::from_str(&config.get_json("downsampling").unwrap()).unwrap();
+        let rules = &items[0]["rules"];
+        assert_eq!(rules[0]["key_expr"], "fleet/auv/report");
+        assert_eq!(rules[0]["keep_last"], true, "{rules}");
+        assert_eq!(rules[1]["key_expr"], "site/log");
+        assert_ne!(rules[1]["keep_last"], true, "{rules}");
+    }
+    for posture in [AclPermission::Deny, AclPermission::Allow] {
+        assert_eq!(
+            self_check(&media_plan_of(&policy, posture), &policy),
+            (Vec::new(), 0),
+            "{posture:?}"
         );
     }
 }
@@ -654,7 +707,10 @@ fn link_v2_check_face_reads_a_null_as_zenoh_does() {
             (link::Binding::Zenoh1_10_1 | link::Binding::Zenoh1_10_2, Ok(_)) => {
                 panic!("{name}: stock zenoh refuses a `null` lease at load")
             }
-            (link::Binding::Zm1_10_2R1 | link::Binding::Zm1_10_2R3, read) => {
+            (
+                link::Binding::Zm1_10_2R1 | link::Binding::Zm1_10_2R3 | link::Binding::Zm1_10_2R10,
+                read,
+            ) => {
                 let report = read.unwrap_or_else(|e| panic!("{name}: read as data: {e}"));
                 let codes: Vec<(&str, &str)> = report
                     .findings

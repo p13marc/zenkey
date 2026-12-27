@@ -668,8 +668,11 @@ Claude Code loads this file when working in `zenkey-fleet/`; the root `CLAUDE.md
   `RouterConfig::read_data` (`model/acl/data.rs`): zenoh 1.10.1's shapes
   mirrored with `deny_unknown_fields`, required fields, non-empty lists,
   canonical key exprs and the binding's link protocols, every key that
-  does not read named at its path; `from_json5_for(text, binding)` picks
-  the path, and `AclCheck`/`FaceCheck::read` say which (`"data"` only):
+  does not read named at its path. A file with a rule that states
+  `keep_last` is read so under every binding (`ConfigRead::of_file`, #1332),
+  since whether a loader takes the field depends on the zenoh this crate is
+  built on; `link::check_keep_last` reports it where the binding has no such
+  option. `from_json5_for(text, binding)` picks the path, and `AclCheck`/`FaceCheck::read` say which (`"data"` only):
   `check_acl(plan, &config, against)`
   compares the transport key by key (`AclFindingKind::TransportDiffers`,
   an omitted key at the binding's default), and `check_face(plan,

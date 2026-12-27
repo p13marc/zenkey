@@ -11,6 +11,8 @@ aliases and no shims, except where the two spellings were always one fact
 
 - **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
   `zm-1.10.2-r8`.
+- **`binding` takes `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), read through `zenkey-model`,
+  with `zm-1.10.2-r3`'s defaults. A later release reads as it.
 
 ## 0.32.0 (2026-12-23)
 

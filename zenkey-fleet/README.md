@@ -133,6 +133,21 @@ Explorer *configuration* — named connection contexts, `~/.config`, the
 completion cache — is not here; it lives in `zenkey-explorer-config`, so a
 library consumer of this crate does not pay for `dirs` and `toml`.
 
+## Changes since 0.32
+
+- **Breaking, source:** `report::DownsamplingRuleDoc` gains `keep_last`
+  ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)). The re-exported `link::Binding`, `link::Rule` and `link::Code` gain
+  too: `zenkey-model`'s README lists them.
+- **A generated block may keep a slowed key's last value** (link.v2 0.49,
+  [#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)):
+  - `acl_plan_json5` writes `keep_last: true` on the rule of each `limit`
+    entry that states it, and a comment on the item. Any other block is
+    byte-equal.
+  - `check_acl` compares the option, and `check_face` reports a rule that
+    names it under a zenoh without it.
+  - A router's file with a rule that names `keep_last` is read as data under
+    every binding (`report::ConfigRead::of_file`).
+
 ## Changes since 0.31
 
 - **Breaking, source:**

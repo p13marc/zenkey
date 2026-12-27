@@ -139,7 +139,8 @@ Claude Code loads this file when working in `zenctl/`; the root `CLAUDE.md` is t
   an omitted one at the binding's default (`cmd::acl::load_against` reads
   the file twice: zenoh's loader, then its own tree for what it states,
   in the dialect and with the parser zenoh used, `ConfigDialect`, into
-  `zenkey_fleet::RouterConfig`; under a fork binding, as data, #1044,
+  `zenkey_fleet::RouterConfig`; under a fork binding, and where a rule
+  states `keep_last`, as data, #1044, #1332, `ConfigRead::of_file`,
   `load_against(path, binding)`, `load_peer` alike), with `--peer-config
   <FAR-CONFIG>` and `--catalog <FILE>` (both refused, exit 2, beside a
   `link.v1` policy); since link.v2 0.18 a `null`
