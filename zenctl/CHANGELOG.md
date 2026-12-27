@@ -13,6 +13,16 @@ sitting.
   one key more that a stock router refuses, with no finding:
   `transport/link/tls/use_public_pki`.
 
+### `health` across a face reads `health.v2` by default ([#1335](https://git.marcpardo.eu/marcpardo/zenkey/issues/1335))
+
+An owner serves `health.v2` unless its code asks for `health.v1`, so the
+major read when nothing names one is the second. On a near address the
+descriptor still says which. No flag is spelled differently.
+
+| Before | Now | Notes |
+|---|---|---|
+| `health <address> --across-face crosses`, no `--iface`: read `health.v1` | reads `health.v2` | a script aimed at a `health.v1` owner adds `--iface health.v1`. Without it the verdict is `unobservable`, its reason `nothing_crossed` |
+
 ### A local limit may keep the last value, and `zm-1.10.2-r10` is a binding of its own ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332))
 
 `link.v2` 0.49 §2.4, §2.24. zenoh-modem's fork can keep the newest put a
