@@ -110,7 +110,8 @@ calls v1's `zenkey_build` from its build script, and declares an
    - `Server::declare` on the builder, then `start()`, which brings it up
      in core §8.2's order. The typed writers apply the contract's QoS and
      `Encoding`, and state writers stamp every put and delete (S1).
-     `ServiceBuilder::health()` gives `health.v1`.
+     `ServiceBuilder::health()` gives `health.v2`, and
+     `health_v1()` the first major.
    - A reader binds a role (`Consumer::bind(&service, role)`) and gets
      typed `subscribe_…`, `get_…` (S4) and `last_known_…` (an archive).
    - A pure consumer is still a service, so that it appears in the graph:
@@ -258,10 +259,10 @@ A team that needs one of these stays on the v1 line until it exists. The
 
 **tcgui, the pilot** (decided 2026-10-07). Its whole v1 registry (11
 subjects, 8 procedures) is mapped: three interfaces, `tc.netif.v1`,
-`tc.netem.v1` and `tc.scenario.v1`, plus `health.v1`, on the service `tc`
+`tc.netem.v1` and `tc.scenario.v1`, plus `health.v2`, on the service `tc`
 of a system minted by `hostid.v1`. The frontend is a pure consumer that
 binds each interface to `*/tc`. It needs only `hostid.v1`,
-`freshness.v1` and `health.v1`. Its planned blob tier is out of the pilot.
+`freshness.v2` and `health.v2`. Its planned blob tier is out of the pilot.
 Its contracts already generate in `zenkey-build/fixtures/codegen-test`,
 and zengui's test scenes and demo traffic run them. The port is tcgui's own, in its repository; the
 mapping's gap 4 asks it to drop the identity fields its payloads duplicate

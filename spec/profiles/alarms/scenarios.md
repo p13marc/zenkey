@@ -42,7 +42,7 @@ T being `zenctl alarms` and, in §8, the watchdog's `alert-firing`).
   and never published, and §10's steps 1 and 3. S reads the copy's
   heartbeats with the copy.
 - **The owner example.** The reference's owner,
-  `zenkey/examples/owner.rs` run with `--alarms`, is the one a black-box
+  `zenkey/examples/owner.rs` run with `--alarms-v1`, is the one a black-box
   runner drives. `owner --help` is its agreed interface: its options,
   what it prints, the command word `alarm` and each command, the
   condition's JSON, every answer line, the record file's format, and that

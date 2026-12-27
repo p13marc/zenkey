@@ -8321,14 +8321,14 @@ def _round124_readings(root: Path) -> list[tuple[str, Any, Any]]:
     obs_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", obs)
     f2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", f2)
     out.append(("core 0.115 or later, observer 0.35 or later (0.36, round 125), alarms.v1 at 0.14 then and 0.15 "
-                "since #1213 (`unconfirmed` on §2.16's list), freshness.v2 "
+                "since #1213 (`unconfirmed` on §2.16's list), 0.16 since #1335 (editorial), freshness.v2 "
                 "0.12 or later (0.13, round 125), and alarms.v2 at text 0.1 or later, experimental, written against "
                 "core 0.115, using freshness.v2 0.12 and restating alarms.v1 0.14 then, 0.15 since alarms.v2 0.3: "
                 "each header says so, and each changelog has its entry",
                 [at is not None and _at_least(at.group(1), "0.115"),
                  v2_at is not None and _at_least(v2_at.group(1), "0.1")]
                 + ([] if obs_at is not None and _at_least(obs_at.group(1), "0.35") else ["observer below 0.35"])
-                + missing(v1t, "| **Text version** | 0.15 (")
+                + missing(v1t, "| **Text version** | 0.16 (")
                 + ([] if f2_at is not None and _at_least(f2_at.group(1), "0.12") else ["freshness.v2 below 0.12"])
                 + missing(v2t, "| **Status** | experimental |",
                           "| **Written against** | core 0.115 ([`../../core.md`](../../core.md)) |",

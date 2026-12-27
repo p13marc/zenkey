@@ -7,6 +7,35 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `alarms.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## alarms.v2 0.5 — 2026-12-27: §2.17, Appendix C, the scenarios' head: the reference's default is this major (#1335)
+
+The reference's owner implemented `alarms.v1` unless its code asked for
+this major, "until its readers are released" (§2.17). They have been
+since zenkey 0.23: the tools read either major on a bus, and since 0.32
+so does the runtime's own reader. The first entry's "No reader on a bus
+runs this text yet" is no longer so.
+
+**What changed.**
+- **§2.17** states the default: `ServiceBuilder::alarms()` implements
+  `alarms.v2`, and `alarms_v1()` the first major.
+- **Appendix C** said that no adopter used this major. zenoh-modem's
+  catalog lists it, and a device that states conditions serves it.
+- **`scenarios-v2.md`'s head** names the runner of every section: the
+  tool's §8, §10 and §11 are run too.
+
+**Deliberately not changed.** No rule, no fixture and no scenario's step.
+No byte on the wire moves. The header's core stays 0.115. The status
+stays `experimental`: the index computes it from the mappings in this
+repository, none of which names this major yet (#1334).
+
+## 0.16 — 2026-12-27: the scenarios name the owner example's `--alarms-v1` (#1335)
+
+Editorial. `scenarios.md`'s "The owner example" said that the
+reference's owner is run with `--alarms`. That flag now serves
+`alarms.v2`, and `--alarms-v1` this major. No rule, no fixture and no
+scenario's step moves, so `alarms.v2`'s header still names text 0.15 of
+this one.
+
 ## alarms.v2 0.4 — 2026-12-26: §4: the table is the contract's, written in `[annotations]` (#1248)
 
 A service has one table of rules. 0.3 had a contract write it on
