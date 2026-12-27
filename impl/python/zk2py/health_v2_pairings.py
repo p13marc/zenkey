@@ -1224,6 +1224,7 @@ def words(report: Any) -> None:
                         refused, why = True, f"{type(e).__name__}: {str(e)[-400:]}"
                     else:
                         refused, why = False, f"it started: {getattr(o, 'ready', '')!r}"
+                        o.close()
                     time.sleep(0.4)
                     report.check(sec, f"the owner does not start with {files}: its contract does not load, E054 "
                                       "for the table on a resource; nothing of it is put",

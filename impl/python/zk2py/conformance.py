@@ -4929,7 +4929,14 @@ def _key_place_readings(root: Path) -> list[tuple[str, Any, Any]]:
     core, rules = flat("core.md"), flat("RULES.md")
     once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
     at = lambda rel: (re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", flat(rel)) or [None, None])[1]  # noqa: E731
+    index = flat("profiles/README.md")
+    row = lambda name: (re.search(rf"\| \[`{re.escape(name)}`\]\([^)]*\) \| (\d+\.\d+) \|", index)  # noqa: E731
+                        or [None, None])[1]
+    texts = {"alarms.v2": "alarms/v2", "health.v2": "health/v2", "redundancy.v1": "redundancy/v1",
+             "redundancy.v2": "redundancy/v2"}
     out: list[tuple[str, Any, Any]] = []
+    out.append(("the index's row of each of the four profiles whose key moved (#1248) gives its text's own version",
+                {n: row(n) for n in texts}, {n: at(f"profiles/{f}.md") or "no version" for n, f in texts.items()}))
     out.append(("core 0.137 (#1248): \"A key has one place\", E054's row, §10's sentence and Appendix D's keys of "
                 "the contract, as they read; the profiles' texts at the versions that say so, alarms.v2 0.4, "
                 "health.v2 0.6, redundancy.v1 0.12 and redundancy.v2 0.2, or later; one lint more in the index and "
