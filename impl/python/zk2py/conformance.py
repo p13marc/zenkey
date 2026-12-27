@@ -6120,12 +6120,13 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 + missing(l2, "| **Written against** | core 0.108 ([`../../core.md`](../../core.md)) |",
                           # 0.34 (#1219) reworded these three: the row names the fork's third release,
                           # the 10 s is the first two releases', and the third refuses the protocol too.
+                          # 0.49 (#1332) lists a fifth binding in the row and names the refusals by exception.
                           "| `binding` | `\"zenoh-1.10.1\"`, `\"zenoh-1.10.2\"`, `\"zm-1.10.2-r1\"`, "
-                          "`\"zm-1.10.2-r3\"`, or another release of the fork as `\"zm-1.10.2-r<n>\"` | yes |",
+                          "`\"zm-1.10.2-r3\"`, `\"zm-1.10.2-r10\"`, or another release of the fork as `\"zm-1.10.2-r<n>\"` | yes |",
                           "- **`zenoh-1.10.2`**: the same nine, in the same order;",
                           "That was the fork's own change, not 1.10.2's default: stock 1.10.2 keeps 5 s, and "
                           "`zm-1.10.2-r3` is back to it (§2.19).",
-                          "A policy naming it under `zenoh-1.10.1`, `zenoh-1.10.2` or `zm-1.10.2-r3` is "
+                          "A policy naming it under any other binding is "
                           "`unknown_protocol`, and §2.4 never narrows a subject to it there.",
                           "| Key | `zenoh-1.10.1` | `zenoh-1.10.2` | `zm-1.10.2-r1` |",
                           "| `transport/link/tx/queue/congestion_control/block/wait_before_close` | 5,000,000 µs | "
@@ -6163,36 +6164,40 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "unknown_protocol; 76 is case 22 under zenoh-1.10.2 on unixsock-stream, no finding; 77 cases, 78 "
                 "since link.v2 0.31 (#1191), 85 since 0.33 (#1213), 88 since 0.34 (#1219), 101 since 0.35 (refuse_calls), "
                 "137 since 0.38 (routers across a face), 150 since 0.40 (far owners), "
-                "152 since 0.41 (#1259), 156 since 0.43 (#1273), 163 since 0.44 (#1275), 172 since 0.46 (#1282)",
+                "152 since 0.41 (#1259), 156 since 0.43 (#1273), 163 since 0.44 (#1275), 172 since 0.46 (#1282), "
+                "188 since 0.49 (#1332)",
                 [len(lints), [x for x in lines(lints[20]["policy"]) if x.startswith("binding")],
                  [f["code"] for f in lints[20]["expect"]], moved(lints[21]["policy"], lints[75]["policy"]),
                  lints[75]["expect"] == lints[21]["expect"], moved(lints[22]["policy"], lints[76]["policy"]),
                  lints[76]["expect"]]
                 + missing(llog, "Case 20 named `zenoh-1.10.2` as the binding v2 does not name. It now names "
                                 "`zenoh-1.10.0`, and still draws `bad_value` alone."),
-                [172, ['binding  = "zenoh-1.10.0"'], ["bad_value"], [stock, two], True,
+                [188, ['binding  = "zenoh-1.10.0"'], ["bad_value"], [stock, two], True,
                  [fork + ['select           = { link_protocols = ["unixsock-dgram"] }'],
                   two + ['select           = { link_protocols = ["unixsock-stream"] }']], []]))
     r2 = ['binding  = "zm-1.10.2-r2"']
     out.append(("link.v2 0.31 (#1191), as 0.34 restates it (#1219): §2.4 names a release of the fork as "
                 "zm-1.10.2-r<n>, and one the text does not list reads as the last it lists at or before it; "
                 "lints.json's case 77 is case 22 with its binding moved to zm-1.10.2-r2, no finding, as case 22 draws "
-                "none; zk2py reads r2 as r1, r3 as itself, r4, r10 and a number of thirty digits as r3, and r0, r01, "
-                "a bare r and zm-1.10.3-r1 as no binding",
+                "none; zk2py reads r2 as r1, r3 as itself, r4 and r9 as r3, and since 0.49 (#1332), which lists r10, r10 "
+                "as itself and r11 and a number of thirty digits as r10, and r0, r01, a bare r and "
+                "zm-1.10.3-r1 as no binding",
                 [l2_at is not None and _at_least(l2_at.group(1), "0.34"), moved(lints[22]["policy"], lints[77]["policy"]),
                  lints[77]["expect"], lints[22]["expect"],
-                 [link_v2.binding_of(n) for n in ("zm-1.10.2-r2", "zm-1.10.2-r3", "zm-1.10.2-r4", "zm-1.10.2-r10",
+                 [link_v2.binding_of(n) for n in ("zm-1.10.2-r2", "zm-1.10.2-r3", "zm-1.10.2-r4", "zm-1.10.2-r9",
+                                                  "zm-1.10.2-r10", "zm-1.10.2-r11",
                                                   "zm-1.10.2-r" + "9" * 30, "zm-1.10.2-r0", "zm-1.10.2-r01",
                                                   "zm-1.10.2-r", "zm-1.10.3-r1")]]
                 + missing(l2, "- **A release of the fork** names its binding as `zm-1.10.2-r<n>`, `n` a decimal "
                               "from 1 with no leading zero. One this text does not list reads as the last release "
-                              "at or before it that this text lists, with that release's link protocols and the "
-                              "defaults §2.19 reads: `zm-1.10.2-r2` reads as `zm-1.10.2-r1`, and `zm-1.10.2-r4` and "
-                              "each later one as `zm-1.10.2-r3`.")
+                              "at or before it that this text lists. It has that release's link protocols, the "
+                              "defaults §2.19 reads, and its `keep_last` or none.",
+                          "So `zm-1.10.2-r2` reads as `zm-1.10.2-r1`, and `zm-1.10.2-r4` to `zm-1.10.2-r9` as "
+                          "`zm-1.10.2-r3`. Each release from `zm-1.10.2-r11` reads as `zm-1.10.2-r10`.")
                 + missing(llog, "## link.v2 0.31 — 2026-12-04: §2.4: a later release of the fork"),
                 [True, [fork, r2], [], [],
-                 ["zm-1.10.2-r1", "zm-1.10.2-r3", "zm-1.10.2-r3", "zm-1.10.2-r3", "zm-1.10.2-r3", "zm-1.10.2-r0",
-                  "zm-1.10.2-r01", "zm-1.10.2-r", "zm-1.10.3-r1"]]))
+                 ["zm-1.10.2-r1", "zm-1.10.2-r3", "zm-1.10.2-r3", "zm-1.10.2-r3", "zm-1.10.2-r10", "zm-1.10.2-r10",
+                  "zm-1.10.2-r10", "zm-1.10.2-r0", "zm-1.10.2-r01", "zm-1.10.2-r", "zm-1.10.3-r1"]]))
     r3, r4 = ['binding  = "zm-1.10.2-r3"'], ['binding  = "zm-1.10.2-r4"']
     dgram, stream = (['select           = { link_protocols = ["unixsock-%s"] }' % x] for x in ("dgram", "stream"))
     out.append(("link.v2 0.34 (#1219): zm-1.10.2-r3 is a binding of its own, zenoh-1.10.2's nine link protocols and "
@@ -6214,7 +6219,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  plan[63]["expect"].get("binding"),
                  plan[63]["expect"]["narrowed"] == plan[51]["expect"]["narrowed"]]
                 + missing(l2, "- **`zm-1.10.2-r3`**, the fork without that link: the nine of `zenoh-1.10.2`, in its "
-                              "order.",
+                              "order;",
                           "| Key | `zenoh-1.10.1` | `zenoh-1.10.2` | `zm-1.10.2-r1` | `zm-1.10.2-r3` |",
                           "| `transport/link/tx/queue/congestion_control/block/wait_before_close` | 5,000,000 µs | "
                           "5,000,000 µs | 10,000,000 µs | 5,000,000 µs |",
@@ -6291,7 +6296,8 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "cases that draw it, and cases 61 and 62, case 0 with the member true and false, which draw none "
                 "where case 0 does; 70 is case 0 holding 4 s, its shortest crossing horizon, none; 71 holding 5 s, "
                 "drawn; 72 and 73 that face with clocks_agree false and true, none; and since 0.38 seven more, 74 to "
-                "79 and 81, each an earlier case that draws it; and since 0.40 case 82, case 23 with a far owner",
+                "79 and 81, each an earlier case that draws it; and since 0.40 case 82, case 23 with a far owner; and "
+                "since 0.49 (#1332) 99, 100 and 102, case 91 again",
                 [[i for i, c in enumerate(plan) if cu(c)], [cu(plan[i]) for i in (0, 61, 62)],
                  [outage(plan[i]) for i in (70, 71, 72, 73)], [cu(plan[i]) for i in (70, 71, 72, 73)],
                  [plan[i]["expect"]["faces"][0].get("clocks_agree") for i in (72, 73)]]
@@ -6306,7 +6312,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "`v2/plan.json` holds 74 cases, 4 new"),
                 [[0, 1, 5, 6, 8, 9, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 42, 43, 44, 45, 46, 47, 48, 51, 53, 54, 56,
                   57, 58, 59, 60, 63, 64, 65, 71, 74, 75, 76, 77, 78, 79, 81, 82, 85, 86, 87, 91, 92, 94, 95, 96, 97,
-                  98],
+                  98, 99, 100, 102],
                  [["radio clocks_agree"], [], []],
                  [["max_outage_s     = 4"], ["max_outage_s     = 5"],
                   ["max_outage_s     = 5", "clocks_agree     = false"],
@@ -6349,7 +6355,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "face keeps the whole `zk`.")
                 + missing(llog, "## link.v2 0.40 — 2026-12-14: §2.1, §2.3, §2.5, §2.8: a `south-region` face lists "
                                 "far owners (#1230)"),
-                [172, [[], [], ["bad_value owners radio"], ["bad_value owners radio"], ["bad_value owners radio"],
+                [188, [[], [], ["bad_value owners radio"], ["bad_value owners radio"], ["bad_value owners radio"],
                        ["bad_value owners radio"], ["bad_value owners radio"], ["bad_value owners radio"],
                        ["device_listed owners radio"],
                        ["device_listed owners radio", "device_listed devices sat"],
@@ -6501,6 +6507,54 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  {"shape": "device", "devices": ["vessel/probe-v", "vessel/probe-w"]},
                  [[]] + [["bad_value far"]] * 4 + [["bad_value owners", "bad_value region"], ["bad_value far"], [],
                                                    ["far_of_two_faces a", "device_listed far"]]]))
+    # link.v2 0.49 (#1332): a local limit that keeps the last value.
+    limits0 = lambda i: face0(i)["limits"]["rules"]  # noqa: E731
+    out.append(("link.v2 0.49 (#1332): a limit entry's keep_last, and zm-1.10.2-r10 a binding of its own: r3's nine "
+                "link protocols and its defaults, and the option, which no other binding has; lints.json's 172 to 187 "
+                "draw what §2.1 and §2.15 say, a rule's false as its true, and none of a link.v1 policy; plan.json's "
+                "99 is case 91 under r10 with one entry kept, its plan case 91's but the binding and that rule; 100 "
+                "states it false and is case 91's plan; 101 is refused under r3, with case 91's warning; 102 names "
+                "r11 and is case 99's plan; transport.json's 37 is case 36 under r10, its expectation the same",
+                [l2_at is not None and _at_least(l2_at.group(1), "0.49"),
+                 link_v2.BINDINGS["zm-1.10.2-r10"] == link_v2.BINDINGS["zm-1.10.2-r3"],
+                 link_v2.DEFAULTS["zm-1.10.2-r10"] == link_v2.DEFAULTS["zm-1.10.2-r3"],
+                 [b for b, has in link_v2.KEEPS_LAST.items() if has],
+                 sorted(link_v2.BINDINGS) == sorted(link_v2.DEFAULTS) == sorted(link_v2.KEEPS_LAST),
+                 [[f["code"] + " " + f["at"] for f in lints[i]["expect"]] for i in range(172, 188)],
+                 differs(plan[91]["expect"], plan[99]["expect"]), plan[99]["expect"]["binding"],
+                 [[r["key_expr"] for r in limits0(i) if r.get("keep_last")] for i in (91, 99, 100, 102)],
+                 plan[100]["expect"] == plan[91]["expect"], plan[101]["expect"],
+                 plan[102]["expect"] == plan[99]["expect"],
+                 moved(tr[36]["policy"], tr[37]["policy"]), tr[37]["router"] == {},
+                 tr[37]["expect"] == tr[36]["expect"]]
+                + missing(l2, "| `keep_last_unsupported` | error | A `limit` entry states `keep_last` true, under a "
+                              "binding without the option (§2.4, §2.24). `at` is the entry's key. |",
+                          "- **`zm-1.10.2-r10`**, the fork with `keep_last` (§2.24): the same nine, in the same order.",
+                          "It is checked only when `binding` is valid and `limit` reads. `false` draws no finding, "
+                          "whatever the binding.",
+                          "A generator MUST write it on the rule of each entry that states it true, and on no other "
+                          "rule.",
+                          "- **A link.v1 policy** draws no such code. The comparison alone reports the rule.",
+                          "| Key | `zenoh-1.10.1` | `zenoh-1.10.2` | `zm-1.10.2-r1` | `zm-1.10.2-r3` | "
+                          "`zm-1.10.2-r10` |")
+                + missing(llog, "## link.v2 0.49 — 2026-12-27: §2.1, §2.3, §2.4, §2.15, §2.19, §2.24: a local limit "
+                                "may keep the last value (`keep_last`), and `zm-1.10.2-r10` is a binding of its own "
+                                "(#1332)",
+                          "`v2/lints.json` holds 188 cases, 16 new (172 to 187).",
+                          "`v2/plan.json` holds 103, 4 new (99 to 102). `v2/transport.json` holds 38, 1 new (37)."),
+                [True, True, True, ["zm-1.10.2-r10"], True,
+                 [[]] * 2 + [["keep_last_unsupported site/log"]] * 4 + [[], ["bad_value local.limit"],
+                                                                        ["bad_value local.limit"],
+                                                                        ["keep_last_unsupported map/tiles",
+                                                                         "keep_last_unsupported site/log"],
+                                                                        ["bad_value binding"]]
+                 + [["keep_last_unsupported site/log"]] * 2 + [[]] * 3,
+                 ["/binding", "/faces[0]/limits/rules[1]/keep_last"], "zm-1.10.2-r10",
+                 [[], ["site/log"], [], ["site/log"]], True,
+                 {"refused": [{"at": "arq", "code": "no_arq", "face": "radio", "severity": "warning"},
+                              {"at": "site/log", "code": "keep_last_unsupported", "face": "radio",
+                               "severity": "error"}]}, True,
+                 [r3, ['binding  = "zm-1.10.2-r10"']], True, True]))
     # link.v2 0.47 and observer 0.41 (#1265): a session behind the face.
     from . import far_side
     timers = {"lease_ms": 3_600_000, "keep_alive": 2, "wait_before_close_ms": 3_600_000, "sequence": "16bit"}
@@ -6534,7 +6588,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                         seen[d["key_exprs"][0]] = seen.get(d["key_exprs"][0], 0) + 1
         return seen
     out.append(("link.v2 0.39 (#1193): every whole zk deny of a link.v2 policy's plan, a trunk's among them, is **/@zk/**, the two link.v1 "
-                "policies' keep zk2/**/@zk/**, 71 then, 75 since 0.40, 81 since 0.43, 84 since 0.44, 91 since 0.46; §2.6 says why, and §2.18 why the "
+                "policies' keep zk2/**/@zk/**, 71 then, 75 since 0.40, 81 since 0.43, 84 since 0.44, 91 since 0.46, 94 since 0.49; §2.6 says why, and §2.18 why the "
                 "far end's block holds no denies and a call deny names no wildcard system",
                 [l2_at is not None and _at_least(l2_at.group(1), "0.39"), zk_keys(plan)]
                 + missing(l2, "- **The widest spelling.** On every face but a device face, a generator MUST write "
@@ -6543,7 +6597,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "No deny names `*` in a system's place.")
                 + missing(llog, "## link.v2 0.39 — 2026-12-14: §2.6, §2.18: `zk` by its widest spelling, and two "
                                 "things a generator does not plan (#1193)"),
-                [True, {"**/@zk/**": 91, "zk2/**/@zk/**": 2}]))
+                [True, {"**/@zk/**": 94, "zk2/**/@zk/**": 2}]))
     out.append(("link.v2 0.38 (routers across a face): region may be an array on a south-region face, attach takes "
                 "north-region and, in a policy with a trunk, router, and [trunk] states a link router's link to its "
                 "central router; lints.json's cases 101 to 136 are each an earlier case with keys changed, drawing "
@@ -6621,7 +6675,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "stated, under zenoh-1.10.2, which is case 4's policy with its binding moved: case 4's emit and its "
                 "three findings, transport_differs and wait_under_lease at wait_before_close and face_timestamping; "
                 "33 is case 1's under zenoh-1.10.2, case 1's six; 34 cases, 36 since 0.26 (round 125), 37 since 0.34 "
-                "(#1219)",
+                "(#1219), 38 since 0.49 (#1332)",
                 [len(tr), tr[32]["router"] == tr[3]["router"] == {}, moved(tr[3]["policy"], tr[32]["policy"]),
                  moved(tr[4]["policy"], tr[32]["policy"]), tr[32]["expect"] == tr[4]["expect"],
                  sorted(f["code"] + " " + f["at"] for f in tr[32]["expect"]["findings"]),
@@ -6630,7 +6684,7 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 + missing(llog, "Case 32 is case 3's configuration under `zenoh-1.10.2`. Stock 1.10.2 runs 5 s, "
                                 "not the fork's 10 s, so it draws case 4's three findings.",
                           "Case 33 is case 1's under `zenoh-1.10.2`, and draws case 1's six. 34 cases."),
-                [37, True, [fork, two], [stock, two], True,
+                [38, True, [fork, two], [stock, two], True,
                  ["face_timestamping timestamping", "transport_differs transport.wait_before_close_ms",
                   "wait_under_lease transport.wait_before_close_ms"], [stock, two], True, True, 6]))
     out.append(("link.v2 0.25's plan case (zk2py agrees): 51 is case 0's router on zenoh-1.10.2, its policy case 0's "
@@ -6638,14 +6692,15 @@ def _round122_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "same nine; 52 cases, 53 since 0.26 (round 125), 54 since 0.27 (round 126), 55 since 0.28 "
                 "(round 127), 56 since 0.29 (round 128) and 60 since 0.30 (#1136), 61 since 0.32, 63 since 0.33 (#1213), "
                 "64 since 0.34 (#1219), 70 since 0.35 (refuse_calls), 74 since 0.36 (#1218), 82 since 0.38 (routers "
-                "across a face), 85 since 0.40 (far owners), 91 since 0.43, 94 since 0.44, 99 since 0.46",
+                "across a face), 85 since 0.40 (far owners), 91 since 0.43, 94 since 0.44, 99 since 0.46, 103 since 0.49 "
+                "(#1332)",
                 [len(plan), moved(plan[0]["policy"], plan[51]["policy"]),
                  differs(plan[0]["expect"], plan[51]["expect"]), plan[51]["expect"].get("binding"),
                  plan[51]["expect"]["narrowed"] == plan[0]["expect"]["narrowed"],
                  [c for c in ("contracts", "implements", "narrow") if plan[0].get(c) != plan[51].get(c)]]
                 + missing(llog, "Case 51 is case 0's router on `zenoh-1.10.2`. Its plan is case 0's but for its "
                                 "`binding`, and each principal is narrowed over the same nine. 52 cases."),
-                [99, [stock, two], ["/binding"], "zenoh-1.10.2", True, []]))
+                [103, [stock, two], ["/binding"], "zenoh-1.10.2", True, []]))
     return out
 
 
@@ -7258,7 +7313,8 @@ def _round127_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "and horizon_under_face at quiet.v1's own heartbeat, which then crosses: a third the entry's \"fail "
                 "twice\" leaves out; §2.9's item cites the file; of 70 cases since link.v2 0.35 (refuse_calls); of 74 since "
                 "0.36 (#1218), since which each plan here draws clocks_unstated too, its face stating no clocks_agree; "
-                "of 82 since 0.38 (routers across a face), of 85 since 0.40 (far owners), of 91 since 0.43, of 94 since 0.44, of 99 since 0.46",
+                "of 82 since 0.38 (routers across a face), of 85 since 0.40 (far owners), of 91 since 0.43, of 94 since 0.44, of 99 since 0.46, "
+                "of 103 since 0.49 (#1332)",
                 [len(plan), figures(plan[48]), figures(c54), figures(counted),
                  sorted((f["code"], f["at"]) for fp in got_c["faces"] for f in fp["findings"]),
                  c54["expect"]["faces"][0]["findings"] if c54["expect"].get("faces") else None]
@@ -7266,7 +7322,7 @@ def _round127_readings(root: Path) -> list[tuple[str, Any, Any]]:
                           "`host`, as `link.v1` §2.3 reads it. The plan gives it no section and weighs no horizon of "
                           "it (below, §2.16). `[F: v2/plan.json]`")
                 + missing(llog, "**Counted `link`,** it would fail twice."),
-                [99, [1211, 160, 60], [1211, 160, 60], [1267, 167, 30],
+                [103, [1211, 160, 60], [1211, 160, 60], [1267, 167, 30],
                  [("block_over_batch", "freshness.v2/stream/heartbeats/link"),
                   ("clocks_unstated", "clocks_agree"),
                   ("horizon_under_face", "freshness.v2/stream/heartbeat/quiet.v1"),
@@ -11000,7 +11056,7 @@ def _round117_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "(#1136), cases 14 and 5 at other batches; of 63 since 0.33 (#1213); of 64 since 0.34 (#1219); of 70 "
                 "since 0.35 (refuse_calls), whose six draw none; of 74 since 0.36 (#1218), whose four draw none; of "
                 "82 since 0.38 (routers across a face), whose eight draw none; of 85 since 0.40 (far owners), whose three "
-                "draw none",
+                "draw none; of 103 since 0.49 (#1332), whose four draw none",
                 [len(plan), [i for i, c in enumerate(plan) if "exposure_disagrees" in codes(c["expect"])],
                  bool([i for i, c in enumerate(plan1) if "exposure_disagrees" in codes(c["expect"])])]
                 + missing(l2, "- **A collection the revisions disagree on** is read `host`, as `link.v1` §2.3 reads "
@@ -11010,7 +11066,7 @@ def _round117_readings(root: Path) -> list[tuple[str, Any, Any]]:
                               "key's QoS (`freshness.v2` §2.4) (`block_over_batch`). `[F: v2/plan.json]`")
                 + missing(llog, "- **Now:** the plan reads it `host`, for the horizon and for the longest put. Both "
                                 "implementations do."),
-                [99, [54], True]))
+                [103, [54], True]))
 
     # -- scope/faces.json's four cases, v2/transport.json's five, carries.json's three ------
     faces = _load_json(root / "scope" / "faces.json")["cases"]
@@ -12511,7 +12567,8 @@ def _round113_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "(refuse_calls), case 0 and an inline deployment with no heartbeat, the same; 74 since 0.36's "
                 "four (#1218), case 0 at other outages, the same; 82 since 0.38's eight (routers across a face), "
                 "cases 60 and 0 with a far router or a trunk, the same; 85 since 0.40's three (far owners), case 82 "
-                "letting it cross on both faces as case 23 does",
+                "letting it cross on both faces as case 23 does; 103 since 0.49's four (#1332), case 91 again, where "
+                "none crosses",
                 [len(plan2), sorted({i for i, _ in crossing}), len([1 for i, _ in crossing if i < 46]), v1_cases,
                  sorted({(tuple(fresh_denies(f)), LINK_AT in evidence(f)) for i, f in crossing if i not in v1_cases}),
                  sorted({(tuple(fresh_denies(f)), LINK_AT in evidence(f)) for i, f in crossing if i in v1_cases}),
@@ -12519,7 +12576,7 @@ def _round113_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                                 for x in f["findings"])]]
                 + missing(llog, "**Fourteen faces let `probe.v1`'s heartbeat cross**, in cases 5, 6, 8, 9, 10, 12, 19, "
                                 "20, 22, 23, 44 and 45."),
-                [99, [5, 6, 8, 9, 10, 12, 19, 20, 22, 23, 44, 45, 46, 47, 48, 53, 54, 58, 59, 82, 94, 95, 98], 14, [10],
+                [103, [5, 6, 8, 9, 10, 12, 19, 20, 22, 23, 44, 45, 46, 47, 48, 53, 54, 58, 59, 82, 94, 95, 98], 14, [10],
                  [(("zk2/*/*/freshness.v2/stream/heartbeats/host/**",), True)],
                  [(("zk2/*/*/freshness.v2/stream/heartbeats/**",), False)], [6]]))
     c46 = plan2[46]
@@ -13183,9 +13240,9 @@ def _round112_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "0.25 (round 122), 53 since 0.26 (round 125), 54 since 0.27 (round 126), 55 since 0.28 (round 127), 56 "
                 "since 0.29 (round 128) and 60 since 0.30 (#1136), 61 since 0.32, 63 since 0.33 (#1213), 64 since 0.34 "
                 "(#1219), 70 since 0.35 (refuse_calls), 74 since 0.36 (#1218), 82 since 0.38, 85 since 0.40, 91 since 0.43, 94 since 0.44, 99 since 0.46, "
-                "v2/transport.json 27 then, "
+                "103 since 0.49 (#1332), v2/transport.json 27 then, "
                 "32 since 0.22, 34 since 0.25, "
-                "36 since 0.26 and 37 since 0.34; case 44 asks a full record every 675 s at 45 s, plans, draws frame_over_interval and no "
+                "36 since 0.26, 37 since 0.34 and 38 since 0.49; case 44 asks a full record every 675 s at 45 s, plans, draws frame_over_interval and no "
                 "keep_alive_not_suppressed; case 45 is case 5's face under a lease of 240,001 ms and draws none, "
                 "where case 5 at 240,000 ms does: §2.16's inequality pinned on both sides; transport.json's cases "
                 "24 to 26 state a null among the eight keys, the lease and twice routing/interests/timeout, drawing "
@@ -13195,7 +13252,7 @@ def _round112_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  lease_of(case(5)), draws(case(5)), with_null,
                  [[f["code"] + " " + f["at"] for f in tr[i]["expect"]["findings"]] for i in sorted(with_null)]]
                 + missing(llog, "`v2/plan.json` gains case 45", "`v2/transport.json` gains cases 24 to 26."),
-                [99, 37, True, False, False, True, 240_001, False, 240_000, True,
+                [103, 38, True, False, False, True, 240_001, False, 240_000, True,
                  {24: ["transport/link/tx/lease"], 25: ["routing/interests/timeout"],
                   26: ["routing/interests/timeout"]},
                  [["transport_differs transport.lease_ms"], ["transport_differs transport.interests_timeout_ms"], []]]))
@@ -13206,10 +13263,11 @@ def _round112_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "then SBD, in that order, of 46 then, 48 since 0.19, 49 since 0.22, 50 since 0.23, 51 since 0.24, "
                 "52 since 0.25, 53 since 0.26, 54 since 0.27, 55 since 0.28, 56 since 0.29 and 60 since 0.30 (#1136), "
                 "61 since 0.32, 63 since 0.33 (#1213), 64 since 0.34 (#1219), 70 since 0.35 (refuse_calls), 74 since "
-                "0.36 (#1218), 82 since 0.38, 85 since 0.40, 91 since 0.43, 94 since 0.44, 99 since 0.46; cases 56 and 57 are RF's at the bound of its largest frame",
+                "0.36 (#1218), 82 since 0.38, 85 since 0.40, 91 since 0.43, 94 since 0.44, 99 since 0.46, "
+                "103 since 0.49 (#1332); cases 56 and 57 are RF's at the bound of its largest frame",
                 ["A case may give `users`, the principals the deployment binds by a user name" in desc, modem,
                  [medium(plan[i]["note"]) for i in modem], len(plan)],
-                [True, [14, 15, 16, 17, 18, 56, 57], [0, 1, 2, 3, 4, 0, 0], 99]))
+                [True, [14, 15, 16, 17, 18, 56, 57], [0, 1, 2, 3, 4, 0, 0], 103]))
     zm = repo / "examples" / "zk2" / "zenoh-modem"
     zflat = lambda rel: " ".join((zm / rel).read_text(encoding="utf-8").split())  # noqa: E731
     # link.md's notes are block quotes: their lines' "> " is no word of theirs.
@@ -13349,7 +13407,8 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
     out.append(("link.v2 0.15's evidence as zk2py counts it: v2/lints.json 75 cases, 77 since 0.25 (round 122), "
                 "78 since 0.31 (#1191), 85 since 0.33 (#1213), 88 since 0.34 (#1219), 101 since 0.35 "
                 "(refuse_calls), 137 since 0.38 (routers across a face), 150 since 0.40 (far owners), "
-                "152 since 0.41 (#1259), 156 since 0.43 (#1273), 163 since 0.44 (#1275), 172 since 0.46 (#1282), of the first 101 six "
+                "152 since 0.41 (#1259), 156 since 0.43 (#1273), 163 since 0.44 (#1275), 172 since 0.46 (#1282), 188 since 0.49 (#1332), "
+                "of the first 101 six "
                 "with opens (69 to 74, from "
                 "0), three of them drawing bad_value at opens and the link.v1 one unknown_field, and since 0.33 three "
                 "more, case 70 with clocks_agree (79, 82, 83), the last two drawing bad_value at clocks_agree alone, "
@@ -13359,7 +13418,7 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "three with users (41 to 43), the first refused near_opens_user alone and the other two planned, "
                 "and 60 since 0.32, case 41 under allow, planned, of the first 74; "
                 "v2/transport.json 24 then, 27 since 0.18 (round 112), 32 since 0.22 (round 117), 34 since 0.25 "
-                "(round 122), 36 since 0.26 (round 125) and 37 since 0.34 (#1219), three with a "
+                "(round 122), 36 since 0.26 (round 125), 37 since 0.34 (#1219) and 38 since 0.49 (#1332), three with a "
                 "null at mode or timestamping/enabled (21 to 23), two warning face_timestamping; scenarios-v2.md "
                 "gains §4",
                 [len(lints), opens_l, [[f["code"] for f in lints[i]["expect"]] for i in opens_l],
@@ -13370,13 +13429,13 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 + missing(sc2, "## §4 The far end opens a face bound by a user name (§2.5, §2.18)")
                 + missing(log, "`v2/lints.json` gains six cases, 75 in all", "`v2/plan.json` gains three, 44 in all",
                           "`v2/transport.json` gains three, 24 in all"),
-                [172, [69, 70, 71, 72, 73, 74, 79, 82, 83, 89, 92, 93, 94, 95, 96, 97, 98, 99],
+                [188, [69, 70, 71, 72, 73, 74, 79, 82, 83, 89, 92, 93, 94, 95, 96, 97, 98, 99],
                  [[], [], ["bad_value"], ["bad_value"], ["bad_value", "bad_value"], ["unknown_field"], [],
                   ["bad_value"], ["bad_value"], []] + [["bad_value"]] * 8,
                  [41, 42, 43, 60], [["near_opens_user opens"], ["binding", "catalog", "faces", "transport"],
                                     ["binding", "catalog", "faces", "transport"],
                                     ["binding", "catalog", "faces", "transport"]],
-                 37, [21, 22, 23], [["face_timestamping"], ["face_timestamping"], []]]))
+                 38, [21, 22, 23], [["face_timestamping"], ["face_timestamping"], []]]))
     # zk2py's far block over §4's policy, offline (§4 Expected 1 and 4)
     from .link_v2_live import LATE_MS, s4_policy
 
@@ -13508,10 +13567,10 @@ def _round110_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 "as they do; 63 since 0.33 (#1213), whose two draw none; 64 since 0.34 (#1219), whose one draws none; "
                 "70 since 0.35 (refuse_calls), whose six draw none; 74 since 0.36 (#1218), whose four draw none; "
                 "82 since 0.38 (routers across a face), whose eight draw none; 85 since 0.40 (far owners), case 82 "
-                "drawing it as case 23 does",
+                "drawing it as case 23 does; 103 since 0.49 (#1332), whose four draw none",
                 [len(plan), [i for i, c in enumerate(plan) if draws(c)]]
                 + missing(log, "Cases 5, 8, 9, 12, 14, 16, 17, 18, 20, 22 and 23 draw it now, each at its interval"),
-                [99, [5, 6, 8, 9, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 56, 57, 58, 59, 82, 94, 95, 98]]))
+                [103, [5, 6, 8, 9, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 56, 57, 58, 59, 82, 94, 95, 98]]))
     # review-bot's note 5 on #1121: stamps() reads a shape the text does not
     # name as stamping. No spec case hits it; zk2py's own cases pin it.
     shapes_ok = lambda r: (r.get("mode") in (None, "router", "peer", "client")  # noqa: E731

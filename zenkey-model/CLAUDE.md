@@ -991,6 +991,16 @@ reads, every refusal; every accepted read writes back).
   zenoh's own `intersects`, and `**` counts as `zk2`. `v2/lints.json`
   156–162, `v2/plan.json` 91–93, and
   `zenkey-fleet/tests/link_face.rs::v2_s9_the_deployments_own_keys`.
+- **A limit that keeps the last value** (#1332; `link.v2` 0.49 §2.24).
+  `link::Limit::keep_last` rides to `Rule::keep_last` on the item `limits`
+  alone. Only the fork has it, from `zm-1.10.2-r10`, a binding of its own
+  (`Binding::keeps_last`, exhaustive: a new binding answers it). The reader
+  refuses it elsewhere (`KeepLastUnsupported`), and `plan` does for a policy
+  built by hand. `check_keep_last` reads a router's rules for link.v2
+  policies: a stated `false` is refused too, since a zenoh without the
+  option refuses the field, not its value. `v2/lints.json` 172–187,
+  `v2/plan.json` 99–102, `v2/transport.json` 37, and
+  `link_face.rs::v2_s11_a_local_limit_keeps_the_last_value`.
 - **A late delivery across a face** (#1213; `link.v2` 0.33 §2.22,
   `freshness.v1` 0.7 §2.5, `freshness.v2` 0.15 §2.5). `link::Face`,
   `FarSide` and `FacePlan` carry `clocks_agree` (a link.v2 face's

@@ -33,8 +33,9 @@
 //!   observed side is the config *file*, read through
 //!   `zenoh::Config::from_file`, zenoh's own loader: what is compared is
 //!   what `zenohd` would parse. Under a face policy whose binding is not
-//!   stock zenoh, as data (#1044, [`load_against`]). Every failure before the comparison lands on
-//!   the reserved 2 through [`ASKING`]; the verdict exits through
+//!   stock zenoh, and where a rule of the file states `keep_last`, as data
+//!   (#1044, #1332, [`load_against`]). Every failure before the comparison
+//!   lands on the reserved 2 through [`ASKING`]; the verdict exits through
 //!   [`crate::exit::verdict`].
 //! * **`--into <router.json5>`** (#1276) writes the plan into that file and
 //!   keeps the rest of it ([`zenkey_fleet::acl_into_json5`]). The text is
@@ -147,20 +148,32 @@ fn load_config(path: &Path) -> Result<(zenoh::Config, serde_json::Value)> {
     Ok((config, stated_tree(path, ConfigRead::Zenoh)?))
 }
 
+/// A config file as one of a router of `binding` is read
+/// (`ConfigRead::of_file`): its own tree, and what zenoh's loader made of it
+/// where that is how. A file of stock zenoh's that does not parse meets
+/// zenoh's own refusal.
+fn load_as(path: &Path, binding: Binding) -> Result<(Option<zenoh::Config>, serde_json::Value)> {
+    let stated = stated_tree(path, ConfigRead::Data);
+    let read = stated
+        .as_ref()
+        .map_or(ConfigRead::of(binding), |s| ConfigRead::of_file(binding, s));
+    match read {
+        ConfigRead::Zenoh => load_config(path).map(|(config, stated)| (Some(config), stated)),
+        ConfigRead::Data => Ok((None, stated?)),
+    }
+}
+
 /// The router config's `access_control`, `downsampling` and `gateway`
 /// blocks, and the transport keys it states (`link.v2` §2.19), read as a
-/// router of `binding` has them read (#1044, `ConfigRead::of`): through
+/// router of `binding` has them read (#1044, `ConfigRead::of_file`): through
 /// zenoh's own loader under stock zenoh, so what is judged is what `zenohd`
-/// would parse; as data under any other binding, whose link protocols
-/// stock zenoh's loader refuses (`link.v2` §2.4). A key that does not read
-/// as data is named, every one.
+/// would parse; as data under any other binding, whose loader is not known
+/// to be this tool's (`link.v2` §2.4), and where a rule states `keep_last`
+/// (#1332). A key that does not read as data is named, every one.
 pub(crate) fn load_against(path: &Path, binding: Binding) -> Result<RouterConfig> {
-    let observed = match ConfigRead::of(binding) {
-        ConfigRead::Zenoh => {
-            let (config, stated) = load_config(path)?;
-            RouterConfig::read(&config, &stated)
-        }
-        ConfigRead::Data => RouterConfig::read_data(&stated_tree(path, ConfigRead::Data)?, binding),
+    let observed = match load_as(path, binding)? {
+        (Some(config), stated) => RouterConfig::read(&config, &stated),
+        (None, stated) => RouterConfig::read_data(&stated, binding),
     };
     observed.map_err(|e| unaskable!("{}: {e}", path.display()))
 }
@@ -184,7 +197,7 @@ fn into_file(path: &Path, plan: &zenkey_fleet::report::AclPlan, check: bool) -> 
     let binding = plan.binding.unwrap_or_default();
     let judged = |text: &str| {
         RouterConfig::from_json5_for(text, binding)
-            .map(|c| (zenkey_fleet::check_acl(plan, &c, "").findings, c.gateway))
+            .map(|c| (zenkey_fleet::check_acl(plan, &c, "").findings, c))
     };
     let (left, _) =
         judged(&new).map_err(|e| unaskable!("--into {at}: {e}. The file is left as it was"))?;
@@ -203,28 +216,29 @@ fn into_file(path: &Path, plan: &zenkey_fleet::report::AclPlan, check: bool) -> 
         return Ok(false);
     }
     // What the file held and the plan does not: gone, so it is said.
-    let (was, gateway) = judged(&text).unwrap_or_default();
+    let (was, config) = judged(&text).unwrap_or_default();
     let gone: Vec<String> = was
         .iter()
         .filter(|f| match f.kind {
             Kind::RuleExtra | Kind::SubjectExtra | Kind::PolicyExtra | Kind::DownsamplingExtra => {
                 true
             }
-            Kind::GatewayDiffers => gateway.is_some(),
+            Kind::GatewayDiffers => config.gateway.is_some(),
             _ => false,
         })
         .map(|f| match (&f.kind, &f.observed) {
             (Kind::GatewayDiffers, Some(o)) => format!("{} ({o})", f.id),
             _ => format!("{} {}", f.kind.as_str().trim_end_matches("_extra"), f.id),
         })
+        .chain(unkept(&config, plan))
         .collect();
     if !gone.is_empty() {
         eprintln!(
             "{}",
             Note::caveat(format!(
                 "the file held what the plan does not, and the new block is without it: {}. A \
-                 face's denies and rates on the deployment's own keys are the face policy's \
-                 `local` (link.v2 §2.24)",
+                 face's denies and rates on the deployment's own keys, and a rate's `keep_last`, \
+                 are the face policy's `local` (link.v2 §2.24)",
                 gone.join(", ")
             ))
             .to_line()
@@ -240,6 +254,28 @@ fn into_file(path: &Path, plan: &zenkey_fleet::report::AclPlan, check: bool) -> 
         eprintln!("{at}: written. A running router reads its file when it starts");
     }
     Ok(true)
+}
+
+/// Each rule of the file that keeps its last value, in an item the plan has,
+/// where the plan's rule on that key does not (#1332).
+fn unkept(config: &RouterConfig, plan: &zenkey_fleet::report::AclPlan) -> Vec<String> {
+    let mut out = Vec::new();
+    for item in &config.downsampling {
+        let Some(planned) = plan
+            .downsampling
+            .iter()
+            .find(|p| Some(&p.id) == item.id.as_ref())
+        else {
+            continue;
+        };
+        for rule in item.rules.iter().filter(|r| r.keep_last == Some(true)) {
+            let kept = |p: &zenkey_model::link::Rule| p.keep_last && p.key_expr == rule.key_expr;
+            if !planned.rules.iter().any(kept) {
+                out.push(format!("keep_last on {}", rule.key_expr));
+            }
+        }
+    }
+    out
 }
 
 /// `text` in place of the file's: written beside it and renamed over it, so
@@ -300,10 +336,7 @@ pub(crate) fn load_peer(
     path: &Path,
     binding: Binding,
 ) -> Result<zenkey_model::link::StatedTransport> {
-    let stated = match ConfigRead::of(binding) {
-        ConfigRead::Zenoh => load_config(path)?.1,
-        ConfigRead::Data => stated_tree(path, ConfigRead::Data)?,
-    };
+    let (_, stated) = load_as(path, binding)?;
     Ok(zenkey_model::link::StatedTransport::read(&stated))
 }
 

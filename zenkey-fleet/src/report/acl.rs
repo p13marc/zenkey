@@ -672,11 +672,12 @@ pub struct AclRefusal {
 // ── The observed block ────────────────────────────────────────────────────
 
 /// How a router's configuration file was read (#1044). Under stock zenoh's
-/// binding, through zenoh 1.10.1's own loader, so what is judged is what
-/// `zenohd` would parse. Under another binding (`link.v2` §2.4), as data,
-/// by the keys the check reads: stock zenoh's loader refuses the link
-/// protocol the fork's first releases added, and the fork's loader is not
-/// this crate's, whichever release it is.
+/// binding, through zenoh's own loader, so what is judged is what `zenohd`
+/// would parse. Under another binding (`link.v2` §2.4), as data, by the
+/// keys the check reads: the loader this crate links is one release's, and
+/// the fork's releases differ in what they take. A file with a rule that
+/// states `keep_last` is read as data under every binding
+/// ([`ConfigRead::of_file`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConfigRead {
@@ -696,7 +697,31 @@ impl ConfigRead {
     pub fn of(binding: Binding) -> ConfigRead {
         match binding {
             Binding::Zenoh1_10_1 | Binding::Zenoh1_10_2 => ConfigRead::Zenoh,
-            Binding::Zm1_10_2R1 | Binding::Zm1_10_2R3 => ConfigRead::Data,
+            Binding::Zm1_10_2R1 | Binding::Zm1_10_2R3 | Binding::Zm1_10_2R10 => ConfigRead::Data,
+        }
+    }
+
+    /// How this one file of a router of `binding` is read, `stated` its own
+    /// tree ([`crate::RouterConfig::stated_tree`]): as [`ConfigRead::of`]
+    /// says, but as data where a `downsampling` rule names `keep_last`
+    /// (`link.v2` §2.19, #1332). Whether a loader takes that field depends
+    /// on the zenoh this crate is built on, and the finding may not.
+    #[must_use]
+    pub fn of_file(binding: Binding, stated: &serde_json::Value) -> ConfigRead {
+        let list = |v: &serde_json::Value, key| {
+            v.get(key)
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+        };
+        let named = list(stated, "downsampling")
+            .iter()
+            .flat_map(|item| list(item, "rules"))
+            .any(|rule| rule.get("keep_last").is_some());
+        if named {
+            ConfigRead::Data
+        } else {
+            ConfigRead::of(binding)
         }
     }
 
@@ -815,6 +840,12 @@ pub struct DownsamplingDoc {
 pub struct DownsamplingRuleDoc {
     pub key_expr: String,
     pub freq: f64,
+    /// Whether the rule sends the newest put it held back when its interval
+    /// ends, an option of the fork's from `zm-1.10.2-r10` (`link.v2` §2.24,
+    /// #1332). `None` where the file does not name it: any other zenoh
+    /// refuses a file that does, whatever it says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_last: Option<bool>,
 }
 
 // ── --check ───────────────────────────────────────────────────────────────
@@ -1369,6 +1400,7 @@ history   = true
             rules: vec![zenkey_model::link::Rule {
                 key_expr: "fleet-a/zk2/lab/radio-a/radio.v1/stream/air/dropped_total".into(),
                 freq: 1.0 / 60.0,
+                keep_last: false,
             }],
         }];
         plan.gateway = Some(AclGateway {
@@ -1836,7 +1868,7 @@ history   = true
     fn a_stock_bindings_file_is_read_through_zenohs_loader() {
         for b in Binding::ALL {
             let read = ConfigRead::of(b);
-            let fork = matches!(b, Binding::Zm1_10_2R1 | Binding::Zm1_10_2R3);
+            let fork = !matches!(b, Binding::Zenoh1_10_1 | Binding::Zenoh1_10_2);
             assert_eq!(read.is_zenoh(), !fork, "{b}");
         }
         assert_eq!(ConfigRead::of(Binding::Zenoh1_10_2), ConfigRead::Zenoh);

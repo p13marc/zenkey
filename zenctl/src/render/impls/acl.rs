@@ -269,8 +269,8 @@ impl Render for AclPlan {
 }
 
 /// How a check read the config file (#1044), in its coverage note: through
-/// zenoh's own loader, what `zenohd` would parse; or, under a binding whose
-/// zenoh is not stock, as data.
+/// zenoh's own loader, what `zenohd` would parse; or as data, under a
+/// binding whose zenoh is not stock, and where a rule states `keep_last`.
 fn read_as(
     read: ConfigRead,
     binding: Option<zenkey_fleet::report::Binding>,
@@ -291,11 +291,22 @@ fn unloaded(
     binding: Option<zenkey_fleet::report::Binding>,
     name: Option<&str>,
 ) -> Option<Note> {
+    const OPTION: &str = "a rule of the file states `keep_last`, which not every zenoh takes";
     (read == ConfigRead::Data).then(|| {
+        let of_another = || {
+            format!(
+                "the loader of {} may not be the one this tool holds",
+                binding_words(binding, name)
+            )
+        };
+        let why = match binding {
+            Some(b) if ConfigRead::of(b).is_zenoh() => OPTION.to_owned(),
+            Some(_) => of_another(),
+            None => format!("{}, or {OPTION}", of_another()),
+        };
         Note::coverage(format!(
-            "stock zenoh's loader refuses the link protocols of {}, so no zenoh loaded the \
-             file: whether the router's own loader accepts it is not checked (link.v2 §2.4)",
-            binding_words(binding, name)
+            "{why}, so no zenoh loaded the file: whether the router's own loader accepts it is \
+             not checked (link.v2 §2.4)"
         ))
     })
 }
@@ -668,7 +679,18 @@ fn face_table(t: &mut Table, f: &FacePlan) {
         let each: Vec<String> = limits
             .rules
             .iter()
-            .map(|r| format!("{} once in {} s", r.key_expr, (1.0 / r.freq).round()))
+            .map(|r| {
+                format!(
+                    "{} once in {} s{}",
+                    r.key_expr,
+                    (1.0 / r.freq).round(),
+                    if r.keep_last {
+                        " (its last value kept)"
+                    } else {
+                        ""
+                    }
+                )
+            })
             .collect();
         t.line(format!(
             "  local keys slowed toward the far side (link.v2 §2.24): {}",

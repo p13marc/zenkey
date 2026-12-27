@@ -1,0 +1,35 @@
+# keep-last.face.toml on the fork's zm-1.10.2-r9, which has no `keep_last`
+# (link.v2 0.49 §2.4, #1332): acl-gen.trycmd reads the refusal.
+profile  = "link.v2"
+system   = "lab"
+services = ["radio-a"]
+binding  = "zm-1.10.2-r9"
+
+[transport]
+lease_ms             = 240000
+keep_alive           = 4
+wait_before_close_ms = 240000
+sequence             = "16bit"
+batch_bytes          = 222
+open_timeout_ms      = 10000
+accept_timeout_ms    = 10000
+interests_timeout_ms = 10000
+
+[face.radio]
+far              = "ground"
+attach           = "client"
+select           = { link_protocols = ["unixsock-stream"] }
+class            = "constrained"
+expose           = "link"
+interval_s       = 60
+max_outage_s     = 3600
+link_bps         = 2400
+loss_ppm         = 50000
+arq              = false
+reply_timeout_ms = 15000
+
+[face.radio.local]
+limit = [
+  { key = "fleet/auv/report", interval_s = 20, keep_last = true },
+  { key = "site/log", interval_s = 60 },
+]

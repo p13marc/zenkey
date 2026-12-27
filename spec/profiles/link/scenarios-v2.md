@@ -405,3 +405,33 @@ principal, `ground`.
    from any session over that face.
 5. The generator refuses the policy, and names the device and the
    principal.
+
+## §11 A local limit keeps the last value (§2.4, §2.15, §2.24)
+
+**Setup.** As §9's, with two changes. N is the zenoh fork at
+`zm-1.10.2-r10`, and the policy's `binding` names it. The policy states
+`local = { limit = [{ key = "site/log", interval_s = 2, keep_last = true
+}] }`. The control is the same policy without `keep_last`.
+
+**Steps.**
+1. The generator compiles both policies.
+2. A tool checks step 1's block against the policy with `keep_last`, and
+   then against the control.
+3. N runs the block. L puts `site/log` 10 times within a second, each put
+   its own payload, and then nothing for 4 s.
+4. N runs the control's block, and step 3 repeats.
+5. A router of stock zenoh 1.10.2 is given step 1's block.
+6. The generator compiles the policy with `keep_last` under
+   `binding = "zm-1.10.2-r9"`.
+
+**Expected.**
+1. The item `<face>:local` holds one rule, `site/log` at 0.5 Hz, with
+   `keep_last: true`. The control's rule has no `keep_last`, and its
+   block is otherwise the same.
+2. The first check has no finding. The second reports the item as one
+   that differs from the plan.
+3. F receives the first put at once, and the tenth about 2 s after it. It
+   receives no other.
+4. F receives the first put alone.
+5. It refuses the file, for a field it does not know.
+6. It refuses the policy: `keep_last_unsupported`, at `site/log`.

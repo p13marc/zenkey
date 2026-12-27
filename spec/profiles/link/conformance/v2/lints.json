@@ -2494,7 +2494,459 @@
       ],
       "note": "an array `far` whose entry `a` lists one of `services` as its owner, beside a second face whose `far` is `a`: `device_listed` at `far`, the key that lists it, and `far_of_two_faces`, which reads each entry's `principal` (§2.1)",
       "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = [{ principal = \"a\", region = \"a\", owners = [\"lab/radio-a\"] }, { principal = \"b\", region = \"b\" }]\nattach           = \"south-region\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"near\"\n\n[face.sat]\nfar              = \"a\"\nattach           = \"client\"\nselect           = { link_protocols = [\"serial\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "note": "a `limit` entry that keeps its last value under `zm-1.10.2-r10`, which has the option: no finding (§2.1, §2.4). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r10\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }] }\n",
+      "expect": []
+    },
+    {
+      "note": "the same under `zm-1.10.2-r11`, a release this text does not list, which reads as `zm-1.10.2-r10`: no finding (§2.4). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r11\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }] }\n",
+      "expect": []
+    },
+    {
+      "note": "the same under `zenoh-1.10.1`, a zenoh without the option: `keep_last_unsupported` at the key (§2.1, §2.4). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }] }\n",
+      "expect": [
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "site/log"
+        }
+      ]
+    },
+    {
+      "note": "the same under `zenoh-1.10.2`: `keep_last_unsupported` (§2.4). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.2\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }] }\n",
+      "expect": [
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "site/log"
+        }
+      ]
+    },
+    {
+      "note": "the same under `zm-1.10.2-r1`, the fork before the option: `keep_last_unsupported` (§2.4). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }] }\n",
+      "expect": [
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "site/log"
+        }
+      ]
+    },
+    {
+      "note": "the same under `zm-1.10.2-r9`, which reads as `zm-1.10.2-r3`: `keep_last_unsupported` (§2.4). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r9\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }] }\n",
+      "expect": [
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "site/log"
+        }
+      ]
+    },
+    {
+      "note": "`keep_last = false` under `zenoh-1.10.1`: it asks for nothing, no finding (§2.1). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = false }] }\n",
+      "expect": []
+    },
+    {
+      "note": "a `keep_last` of 1, no boolean, under a binding with the option: `bad_value` at `local.limit` (§2.1). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r10\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = 1 }] }\n",
+      "expect": [
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.limit"
+        }
+      ]
+    },
+    {
+      "note": "a `limit` that does not read, an entry's `keep_last` a string, under a binding without the option: `bad_value` alone, for the entry that keeps its last value is not asked of the binding (§2.1). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }, { key = \"site/map\", interval_s = 60, keep_last = \"yes\" }] }\n",
+      "expect": [
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": "radio",
+          "at": "local.limit"
+        }
+      ]
+    },
+    {
+      "note": "three entries, two that keep their last value, under `zenoh-1.10.1`: a finding for each of the two (§2.1). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }, { key = \"site/map\", interval_s = 60 }, { key = \"map/tiles\", interval_s = 600, keep_last = true }] }\n",
+      "expect": [
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "map/tiles"
+        },
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "site/log"
+        }
+      ]
+    },
+    {
+      "note": "the entry of case 172 under a `binding` that is none: `bad_value` at `binding` alone, since there is no binding to ask (§2.1). Case 156, its `limit` and its binding changed. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.0\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"ground\"\nattach           = \"client\"\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\nopens            = \"far\"\nlocal            = { deny = [\"camera/**\"], limit = [{ key = \"site/log\", interval_s = 60, keep_last = true }] }\n",
+      "expect": [
+        {
+          "code": "bad_value",
+          "severity": "error",
+          "face": null,
+          "at": "binding"
+        }
+      ]
+    },
+    {
+      "block": {
+        "deny": [
+          {
+            "flows": [
+              "egress",
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/alive/**",
+              "zk2/*/*/@zk/member/**",
+              "zk2/@zk/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_subscriber",
+              "query",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "egress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "declare_subscriber",
+              "query",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          }
+        ],
+        "downsampling": [
+          {
+            "key_expr": "site/log",
+            "freq": 0.016666666666666666,
+            "keep_last": true
+          }
+        ],
+        "face": "radio",
+        "namespace": ""
+      },
+      "expect": [
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "site/log"
+        }
+      ],
+      "note": "a router's rule that states `keep_last` true under `zenoh-1.10.1`, whose zenoh refuses the file: `keep_last_unsupported` at the rule's key (§2.15). Case 51, a rule added. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"probe-a\"\nattach           = \"device\"\ndevices          = [\"lab/probe-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "block": {
+        "deny": [
+          {
+            "flows": [
+              "egress",
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/alive/**",
+              "zk2/*/*/@zk/member/**",
+              "zk2/@zk/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_subscriber",
+              "query",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "egress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "declare_subscriber",
+              "query",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          }
+        ],
+        "downsampling": [
+          {
+            "key_expr": "site/log",
+            "freq": 0.016666666666666666,
+            "keep_last": false
+          }
+        ],
+        "face": "radio",
+        "namespace": ""
+      },
+      "expect": [
+        {
+          "code": "keep_last_unsupported",
+          "severity": "error",
+          "face": "radio",
+          "at": "site/log"
+        }
+      ],
+      "note": "the rule states it false, which names the field all the same: `keep_last_unsupported` (§2.15). Case 51, a rule added. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"probe-a\"\nattach           = \"device\"\ndevices          = [\"lab/probe-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "block": {
+        "deny": [
+          {
+            "flows": [
+              "egress",
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/alive/**",
+              "zk2/*/*/@zk/member/**",
+              "zk2/@zk/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_subscriber",
+              "query",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "egress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "declare_subscriber",
+              "query",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          }
+        ],
+        "downsampling": [
+          {
+            "key_expr": "site/log",
+            "freq": 0.016666666666666666,
+            "keep_last": true
+          }
+        ],
+        "face": "radio",
+        "namespace": ""
+      },
+      "expect": [],
+      "note": "the rule of case 183 under `zm-1.10.2-r10`: no finding (§2.15). Case 51, a rule added. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zm-1.10.2-r10\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"probe-a\"\nattach           = \"device\"\ndevices          = [\"lab/probe-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "block": {
+        "deny": [
+          {
+            "flows": [
+              "egress",
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/alive/**",
+              "zk2/*/*/@zk/member/**",
+              "zk2/@zk/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_subscriber",
+              "query",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "egress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          },
+          {
+            "flows": [
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/*/*/@zk/instance/**"
+            ],
+            "messages": [
+              "declare_subscriber",
+              "query",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          }
+        ],
+        "downsampling": [
+          {
+            "key_expr": "site/log",
+            "freq": 0.016666666666666666
+          }
+        ],
+        "face": "radio",
+        "namespace": ""
+      },
+      "expect": [],
+      "note": "the control: the rule states no `keep_last`, no finding (§2.15). Case 51, a rule added. Written by reading link.v2 0.49",
+      "policy": "profile  = \"link.v2\"\nsystem   = \"lab\"\nservices = [\"radio-a\"]\nbinding  = \"zenoh-1.10.1\"\n\n[transport]\nlease_ms             = 240000\nkeep_alive           = 4\nwait_before_close_ms = 240000\nsequence             = \"16bit\"\nbatch_bytes          = 222\nopen_timeout_ms      = 10000\naccept_timeout_ms    = 10000\ninterests_timeout_ms = 10000\n\n[face.radio]\nfar              = \"probe-a\"\nattach           = \"device\"\ndevices          = [\"lab/probe-a\"]\nselect           = { link_protocols = [\"unixsock-stream\"] }\nclass            = \"constrained\"\nexpose           = \"link\"\ninterval_s       = 60\nmax_outage_s     = 3600\nlink_bps         = 2400\nloss_ppm         = 50000\narq              = true\nreply_timeout_ms = 15000\n"
+    },
+    {
+      "block": {
+        "deny": [
+          {
+            "flows": [
+              "egress",
+              "ingress"
+            ],
+            "key_exprs": [
+              "zk2/**/@zk/**"
+            ],
+            "messages": [
+              "put",
+              "delete",
+              "declare_subscriber",
+              "query",
+              "declare_queryable",
+              "reply",
+              "liveliness_token",
+              "declare_liveliness_subscriber",
+              "liveliness_query"
+            ]
+          }
+        ],
+        "downsampling": [
+          {
+            "key_expr": "site/log",
+            "freq": 0.016666666666666666,
+            "keep_last": true
+          }
+        ],
+        "face": "radio",
+        "namespace": ""
+      },
+      "expect": [],
+      "note": "a link.v1 policy, whose block's rule states `keep_last`: no finding of this text's, and the comparison with the plan alone reports the rule (§2.15). Case 2, with case 52's block and a rule. Written by reading link.v2 0.49",
+      "policy": "system   = \"lab\"\nservices = [\"radio-a\"]\n\n[face.radio]\nfar          = \"ground\"\nattach       = \"client\"\nselect       = { link_protocols = [\"unixsock-stream\"] }\nclass        = \"constrained\"\nexpose       = \"link\"\ninterval_s   = 1\nmax_outage_s = 6\nbatch_bytes  = 1000\nlink_bps     = 1000000\n"
     }
   ],
-  "description": "link.v2's linter (v2.md §2.1, §2.4, §2.10, §2.11, §2.16), a face's `frames`, `events` and `horizon_s` among it. Each case is a face policy, `policy`, and `expect`, every finding of it, sorted by face (none first), `at`, then `code`, as link.v1's lints.json writes them. A policy with no `profile` is link.v1's, read finding for finding as link.v1 §2.1 says. A device face (§2.5) is `attach = \"device\"` with `devices`. A case may carry link.v1's `block`, read as link.v1's lints.json reads it, `zk_not_denied` on a device face read as §2.15 says. The device cases, from case 40, and the `events` cases, from case 63, were written by reading the text, not derived by the reference. A case may give a deployment and its windows as link.v1's lints.json does (`implements`, `contracts` or `interfaces`, `windows`): the plan is derived, and `window_under_outage` reads §2.11's floor. `clocks_agree` (§2.22): the cases from 78 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. A boolean draws no finding, on any face; any other value is `bad_value` at `clocks_agree`; a link.v1 policy knows no such key, `unknown_field`. `refuse_calls` (§2.1, §2.9): the cases from 88 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.35, not derived by the reference. `\"all\"` and a non-empty array of entries `<iface>/<path>` draw no finding of the policy's, on any face; any other value is `bad_value` at `refuse_calls`, reported once; a link.v1 policy knows no such key, `unknown_field`. Routers across a face (§2.1, §2.5, §2.23): the cases from 101 on are each an earlier case, named in its note, with keys changed, written by reading link.v2 0.38, not derived by the reference. `region` may be an array on a `south-region` face; `attach` takes `\"north-region\"`, and `\"router\"` in a policy with a `[trunk]`; a `[trunk]` is read key by key as a face's `select`, and draws `trunk_on_face` and `trunk_faces`; a link.v1 policy knows none of it."
+  "description": "link.v2's linter (v2.md §2.1, §2.4, §2.10, §2.11, §2.16), a face's `frames`, `events` and `horizon_s` among it. Each case is a face policy, `policy`, and `expect`, every finding of it, sorted by face (none first), `at`, then `code`, as link.v1's lints.json writes them. A policy with no `profile` is link.v1's, read finding for finding as link.v1 §2.1 says. A device face (§2.5) is `attach = \"device\"` with `devices`. A case may carry link.v1's `block`, read as link.v1's lints.json reads it, `zk_not_denied` on a device face read as §2.15 says. The device cases, from case 40, and the `events` cases, from case 63, were written by reading the text, not derived by the reference. A case may give a deployment and its windows as link.v1's lints.json does (`implements`, `contracts` or `interfaces`, `windows`): the plan is derived, and `window_under_outage` reads §2.11's floor. `clocks_agree` (§2.22): the cases from 78 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.33 and checked by a second reading, not derived by the reference. A boolean draws no finding, on any face; any other value is `bad_value` at `clocks_agree`; a link.v1 policy knows no such key, `unknown_field`. `refuse_calls` (§2.1, §2.9): the cases from 88 on are each an earlier case, named in its note, with one key added to a face, written by reading link.v2 0.35, not derived by the reference. `\"all\"` and a non-empty array of entries `<iface>/<path>` draw no finding of the policy's, on any face; any other value is `bad_value` at `refuse_calls`, reported once; a link.v1 policy knows no such key, `unknown_field`. Routers across a face (§2.1, §2.5, §2.23): the cases from 101 on are each an earlier case, named in its note, with keys changed, written by reading link.v2 0.38, not derived by the reference. `region` may be an array on a `south-region` face; `attach` takes `\"north-region\"`, and `\"router\"` in a policy with a `[trunk]`; a `[trunk]` is read key by key as a face's `select`, and draws `trunk_on_face` and `trunk_faces`; a link.v1 policy knows none of it. A `limit` entry's `keep_last` (§2.1, §2.24): the cases from 172 on are each an earlier case, named in its note, with keys changed, written by reading link.v2 0.49, not derived by the reference. A block's downsampling rule may state `keep_last`, which §2.15 reads."
 }

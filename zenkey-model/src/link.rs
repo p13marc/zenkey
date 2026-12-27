@@ -142,7 +142,7 @@ pub const DEFAULT_WINDOW_S: u64 = 60;
 /// values `select.link_protocols` takes (§2.1): 1.10.1's nine, and 1.10.2's,
 /// the same (`zenoh-config`'s `lib.rs`, line 317 in 1.10.1 and 320 in
 /// 1.10.2); `zm-1.10.2-r1` adds `unixsock-dgram` after `unixsock-stream`,
-/// and `zm-1.10.2-r3` is back to these nine (v2 §2.4).
+/// and `zm-1.10.2-r3` is back to these nine, as `zm-1.10.2-r10` is (v2 §2.4).
 const STOCK_PROTOCOLS: &[&str] = &[
     "tcp",
     "udp",
@@ -261,7 +261,11 @@ const FORK_RELEASE: &str = "zm-1.10.2-r";
 /// The releases of the fork on zenoh 1.10.2 that v2 §2.4 lists, each with
 /// the binding it reads as, in order. A release between two reads as the
 /// one before it, and one past the last as the last.
-const FORK_RELEASES: [(u32, Binding); 2] = [(1, Binding::Zm1_10_2R1), (3, Binding::Zm1_10_2R3)];
+const FORK_RELEASES: [(u32, Binding); 3] = [
+    (1, Binding::Zm1_10_2R1),
+    (3, Binding::Zm1_10_2R3),
+    (10, Binding::Zm1_10_2R10),
+];
 
 /// The zenoh a near router runs (v2 §2.4): it names the router's link
 /// protocols, and the defaults a configuration that omits a transport key
@@ -278,18 +282,23 @@ pub enum Binding {
     Zm1_10_2R1,
     /// `zm-1.10.2-r3` (#1219), which dropped the fork's `unixsock-dgram`
     /// link and its own `wait_before_close` default: stock 1.10.2's link
-    /// protocols and defaults. Each later release of the fork on zenoh
-    /// 1.10.2 reads as it until v2 §2.4 lists one that differs.
+    /// protocols and defaults. `zm-1.10.2-r4` to `zm-1.10.2-r9` read as it.
     Zm1_10_2R3,
+    /// `zm-1.10.2-r10` (#1332): `r3`'s link protocols and defaults, and a
+    /// downsampling rule that keeps the last value ([`Binding::keeps_last`]).
+    /// Each later release of the fork on zenoh 1.10.2 reads as it until v2
+    /// §2.4 lists one that differs.
+    Zm1_10_2R10,
 }
 
 impl Binding {
     /// Every binding, in the order v2 §2.4 lists them.
-    pub const ALL: [Binding; 4] = [
+    pub const ALL: [Binding; 5] = [
         Binding::Zenoh1_10_1,
         Binding::Zenoh1_10_2,
         Binding::Zm1_10_2R1,
         Binding::Zm1_10_2R3,
+        Binding::Zm1_10_2R10,
     ];
 
     /// Every binding's name, in [`Binding::ALL`]'s order: the one list a
@@ -312,14 +321,15 @@ impl Binding {
             Self::Zenoh1_10_2 => "zenoh-1.10.2",
             Self::Zm1_10_2R1 => "zm-1.10.2-r1",
             Self::Zm1_10_2R3 => "zm-1.10.2-r3",
+            Self::Zm1_10_2R10 => "zm-1.10.2-r10",
         }
     }
 
     /// The binding a policy's `binding` names, if any: a binding's name, or
     /// `zm-1.10.2-r<n>`, `n` a decimal from 1 with no leading zero, a
     /// release of the fork, which names the binding of the last release at
-    /// or before it that v2 §2.4 lists: `r2` reads as `r1`, `r4` and later
-    /// as `r3`.
+    /// or before it that v2 §2.4 lists: `r2` reads as `r1`, `r4` to `r9` as
+    /// `r3`, `r11` and later as `r10`.
     #[must_use]
     pub fn parse(s: &str) -> Option<Binding> {
         Self::ALL.into_iter().find(|b| b.as_str() == s).or_else(|| {
@@ -342,7 +352,9 @@ impl Binding {
     #[must_use]
     pub fn protocols(self) -> &'static [&'static str] {
         match self {
-            Self::Zenoh1_10_1 | Self::Zenoh1_10_2 | Self::Zm1_10_2R3 => STOCK_PROTOCOLS,
+            Self::Zenoh1_10_1 | Self::Zenoh1_10_2 | Self::Zm1_10_2R3 | Self::Zm1_10_2R10 => {
+                STOCK_PROTOCOLS
+            }
             Self::Zm1_10_2R1 => ZM_1_10_2_R1_PROTOCOLS,
         }
     }
@@ -351,14 +363,16 @@ impl Binding {
     /// configuration omits (v2 §2.19; `zenoh-config`'s `defaults.rs`, the
     /// same in 1.10.1 and 1.10.2): the fork's `wait_before_close` was its
     /// lease, 10 s, its own change, in `r1` and `r2`, where stock zenoh's
-    /// is 5 s, and `r3`'s again.
+    /// is 5 s, and `r3`'s again, and `r10`'s.
     #[must_use]
     pub fn defaults(self) -> Transport {
         Transport {
             lease_ms: 10_000,
             keep_alive: 4,
             wait_before_close_ms: match self {
-                Self::Zenoh1_10_1 | Self::Zenoh1_10_2 | Self::Zm1_10_2R3 => 5_000,
+                Self::Zenoh1_10_1 | Self::Zenoh1_10_2 | Self::Zm1_10_2R3 | Self::Zm1_10_2R10 => {
+                    5_000
+                }
                 Self::Zm1_10_2R1 => 10_000,
             },
             sequence: Sequence::Bit32,
@@ -366,6 +380,19 @@ impl Binding {
             open_timeout_ms: DEFAULT_TIMEOUT_MS,
             accept_timeout_ms: DEFAULT_TIMEOUT_MS,
             interests_timeout_ms: DEFAULT_TIMEOUT_MS,
+        }
+    }
+
+    /// Whether a downsampling rule of a router of this binding may state
+    /// `keep_last` (v2 §2.4, §2.24): it then sends the newest put it held
+    /// back when its interval ends. Any other zenoh refuses a configuration
+    /// that names the field. A `match` of every binding, so that a release
+    /// listed later has to say.
+    #[must_use]
+    pub const fn keeps_last(self) -> bool {
+        match self {
+            Self::Zenoh1_10_1 | Self::Zenoh1_10_2 | Self::Zm1_10_2R1 | Self::Zm1_10_2R3 => false,
+            Self::Zm1_10_2R10 => true,
         }
     }
 }
@@ -1374,6 +1401,11 @@ pub enum Code {
     /// face can present: the near router cannot tell it from the others (v2
     /// §2.5, 0.46). `at` is its name.
     FarShared,
+    /// A `limit` entry of a face's `local` states `keep_last` true, or a
+    /// rule of the router's block states it at all, under a binding whose
+    /// zenoh has no such option (v2 §2.4, §2.15, §2.24, 0.49). `at` is the
+    /// key.
+    KeepLastUnsupported,
 }
 
 impl Code {
@@ -1447,6 +1479,7 @@ impl Code {
             Self::TrunkUnderDeny => "trunk_under_deny",
             Self::LocalInZk2 => "local_in_zk2",
             Self::FarShared => "far_shared",
+            Self::KeepLastUnsupported => "keep_last_unsupported",
         }
     }
 
@@ -1701,7 +1734,18 @@ pub struct Local {
     pub deny: BTreeSet<String>,
     /// Each concrete key whose puts cross at most once in so many seconds,
     /// toward the far side.
-    pub limit: BTreeMap<String, u64>,
+    pub limit: BTreeMap<String, Limit>,
+}
+
+/// How a face slows one local key: an entry of its `local.limit` (v2 §2.1,
+/// §2.24).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Limit {
+    /// The interval at most one put crosses in, in seconds.
+    pub interval_s: u64,
+    /// Whether the newest put held back in an interval crosses when it ends
+    /// (0.49). `false` where the entry states none.
+    pub keep_last: bool,
 }
 
 /// Whether a key that `key` matches can begin with `zk2`, under the
@@ -2474,7 +2518,7 @@ pub fn parse(text: &str) -> Parsed {
     };
     let ctx = FaceCtx {
         profile,
-        protocols: known,
+        binding: binding.as_ref().map(|(b, _)| *b),
         transport: transport.as_ref(),
         trunk: profile == Profile::V2 && table.contains_key("trunk"),
     };
@@ -2501,7 +2545,7 @@ pub fn parse(text: &str) -> Parsed {
         }
         Some(_) => out.push(Finding::new(Code::BadValue, None, "face")),
     }
-    if let Some(protocols) = ctx.protocols {
+    if let Some(protocols) = known {
         shared_protocols(&table, protocols, &mut out);
     }
     if ctx.trunk {
@@ -3069,9 +3113,16 @@ fn parse_refuse_calls(v: &toml::Value) -> Option<RefuseCalls> {
 
 /// A face's `local` (v2 §2.1, §2.24): a table of `deny`, a non-empty array
 /// of key expressions, and `limit`, a non-empty array of `{key,
-/// interval_s}`, each key concrete; one of the two at least, and no key
-/// twice in either. A key that can be zk2's is `local_in_zk2`, the plan's.
-fn parse_local(v: &toml::Value, bad: &mut dyn FnMut(Code, String)) -> Option<Local> {
+/// interval_s, keep_last}`, each key concrete and `keep_last` an optional
+/// boolean; one of the two at least, and no key twice in either. A key that
+/// can be zk2's is `local_in_zk2`, the plan's, and one that keeps its last
+/// value under a `binding` without the option `keep_last_unsupported`
+/// (0.49; not asked where the policy's binding is not one).
+fn parse_local(
+    v: &toml::Value,
+    binding: Option<Binding>,
+    bad: &mut dyn FnMut(Code, String),
+) -> Option<Local> {
     let Some(t) = v.as_table() else {
         bad(Code::BadValue, "local".to_owned());
         return None;
@@ -3104,18 +3155,26 @@ fn parse_local(v: &toml::Value, bad: &mut dyn FnMut(Code, String)) -> Option<Loc
         }
     }
     if let Some(v) = t.get("limit") {
-        let entry = |e: &toml::Value| -> Option<(String, u64)> {
+        let entry = |e: &toml::Value| -> Option<(String, Limit)> {
             let e = e.as_table()?;
             let key = e.get("key")?.as_str()?;
-            let every = u64::try_from(e.get("interval_s")?.as_integer()?).ok()?;
-            (e.len() == 2
+            let interval_s = u64::try_from(e.get("interval_s")?.as_integer()?).ok()?;
+            let stated = e.get("keep_last");
+            let keep_last = stated.map_or(Some(false), toml::Value::as_bool)?;
+            (e.len() == 2 + usize::from(stated.is_some())
                 && keyexpr::new(key).is_ok()
                 && !key.contains('*')
-                && (1..=MAX_U32).contains(&every))
-            .then(|| (key.to_owned(), every))
+                && (1..=MAX_U32).contains(&interval_s))
+            .then(|| {
+                let limit = Limit {
+                    interval_s,
+                    keep_last,
+                };
+                (key.to_owned(), limit)
+            })
         };
         let read = v.as_array().filter(|a| !a.is_empty()).and_then(|a| {
-            let keys: Option<BTreeMap<String, u64>> = a.iter().map(entry).collect();
+            let keys: Option<BTreeMap<String, Limit>> = a.iter().map(entry).collect();
             keys.filter(|k| k.len() == a.len())
         });
         match read {
@@ -3136,7 +3195,23 @@ fn parse_local(v: &toml::Value, bad: &mut dyn FnMut(Code, String)) -> Option<Loc
         bad(Code::LocalInZk2, k.clone());
         ok = false;
     }
+    if let Some(binding) = binding {
+        for key in unkept(&local, binding) {
+            bad(Code::KeepLastUnsupported, key.to_owned());
+            ok = false;
+        }
+    }
     ok.then_some(local)
+}
+
+/// The keys of `local.limit` that keep their last value where `binding`'s
+/// zenoh has no such option (v2 §2.4, §2.24).
+fn unkept(local: &Local, binding: Binding) -> impl Iterator<Item = &str> {
+    local
+        .limit
+        .iter()
+        .filter(move |(_, l)| l.keep_last && !binding.keeps_last())
+        .map(|(key, _)| key.as_str())
 }
 
 /// A face's `events` (v2 §2.1, §2.7): an array of entries
@@ -3164,12 +3239,12 @@ fn parse_events(face: &str, v: &toml::Value, out: &mut Vec<Finding>) -> Option<B
     events
 }
 
-/// What a face is read against: its profile, its binding's link protocols
-/// (`None` when the binding is not one: the check is skipped), and a
-/// link.v2 policy's `[transport]`.
+/// What a face is read against: its profile, its binding (`None` when the
+/// policy's is not one: what reads it is skipped), and a link.v2 policy's
+/// `[transport]`.
 struct FaceCtx<'a> {
     profile: Profile,
-    protocols: Option<&'static [&'static str]>,
+    binding: Option<Binding>,
     transport: Option<&'a TransportDraft>,
     /// Whether the policy is a link.v2 one with a `trunk` key (v2 §2.5):
     /// `attach = "router"` is read only there.
@@ -3386,7 +3461,7 @@ fn parse_face(
     let local = match t.get("local") {
         Some(v) if v2 => {
             let mut findings = Vec::new();
-            let read = parse_local(v, &mut |code, at| findings.push((code, at)));
+            let read = parse_local(v, ctx.binding, &mut |code, at| findings.push((code, at)));
             for (code, at) in findings {
                 bad(out, code, &at);
             }
@@ -3420,8 +3495,8 @@ fn parse_face(
                     // Against the binding's list, when the binding is one
                     // (v2 §2.4): each key is checked alone.
                     Some(l)
-                        if ctx.protocols.is_some_and(|known| {
-                            l.iter().any(|p| !known.contains(&p.as_str()))
+                        if ctx.binding.is_some_and(|b| {
+                            l.iter().any(|p| !b.protocols().contains(&p.as_str()))
                         }) =>
                     {
                         bad(out, Code::UnknownProtocol, "select.link_protocols");
@@ -4344,6 +4419,11 @@ pub struct Deny {
 pub struct Rule {
     pub key_expr: String,
     pub freq: f64,
+    /// Whether the rule sends the newest put it held back when its interval
+    /// ends (v2 §2.24, 0.49): a rule of a face's [`FacePlan::limits`] whose
+    /// entry states it. Never a stream's. A plan states it only when true.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keep_last: bool,
 }
 
 /// A face's downsampling block (§2.8).
@@ -4642,6 +4722,14 @@ pub fn plan(policy: &FacePolicy, deployment: &Deployment) -> Result<Vec<FacePlan
                     errors.push(Finding::new(Code::LocalInZk2, Some(name), k.clone()));
                 }
             }
+        }
+    }
+    // No rule keeps its last value on a zenoh without the option (v2
+    // §2.24). A policy that was read has been told so already: this holds
+    // for one built by hand.
+    for (name, face) in &policy.faces {
+        for key in unkept(&face.local, policy.binding) {
+            errors.push(Finding::new(Code::KeepLastUnsupported, Some(name), key));
         }
     }
     // A face the near router opens binds no user name (v2 §2.5): refused
@@ -5136,6 +5224,9 @@ fn plan_face(
                                 r.template.as_str()
                             ),
                             freq,
+                            // A stream's rule never keeps its last sample:
+                            // each stands alone (v2 §2.24, core §2.1).
+                            keep_last: false,
                         });
                     }
                 }
@@ -5371,9 +5462,10 @@ fn plan_face(
             .local
             .limit
             .iter()
-            .map(|(key, every)| Rule {
+            .map(|(key, limit)| Rule {
                 key_expr: key.clone(),
-                freq: frequency(*every),
+                freq: frequency(limit.interval_s),
+                keep_last: limit.keep_last,
             })
             .collect(),
     });
@@ -5923,6 +6015,10 @@ pub struct BlockDeny {
 pub struct BlockRule {
     pub key_expr: String,
     pub freq: f64,
+    /// The rule's `keep_last`, `None` where the file does not name it (v2
+    /// §2.15, 0.49): a zenoh without the option refuses a file that does,
+    /// whatever it says.
+    pub keep_last: Option<bool>,
 }
 
 /// zenoh's `default_permission`, as a router's block runs it (core §11.2).
@@ -6137,6 +6233,24 @@ pub fn check_block(face: &str, device: bool, block: &Block) -> Vec<Finding> {
             ));
         }
     }
+    sort_findings(&mut out);
+    out
+}
+
+/// Checks a router's block for the face `face` under the policy's
+/// `binding` (v2 §2.15, 0.49): `keep_last_unsupported`, at each rule that
+/// states `keep_last`, `true` or `false`, where that zenoh has no such
+/// option. It refuses a file that names the field, whatever the value.
+/// Of a `link.v2` policy's router alone: under a `link.v1` policy only the
+/// comparison with the plan reports the rule.
+#[must_use]
+pub fn check_keep_last(face: &str, binding: Binding, block: &Block) -> Vec<Finding> {
+    let mut out: Vec<Finding> = block
+        .downsampling
+        .iter()
+        .filter(|r| r.keep_last.is_some() && !binding.keeps_last())
+        .map(|r| Finding::new(Code::KeepLastUnsupported, Some(face), r.key_expr.clone()))
+        .collect();
     sort_findings(&mut out);
     out
 }
@@ -6406,6 +6520,9 @@ pub fn lint(input: &LintInput<'_>) -> Vec<Finding> {
     if let Some((face, block)) = input.block {
         let device = policy.faces.get(face).is_some_and(|f| f.attach.is_device());
         out.extend(check_block(face, device, block));
+        if policy.profile == Profile::V2 {
+            out.extend(check_keep_last(face, policy.binding, block));
+        }
         if let Some(s) = &block.subjects {
             if let Some(f) = policy.faces.get(face) {
                 out.extend(check_subjects(face, f, s));
@@ -6442,7 +6559,8 @@ mod tests {
                 && e.contains("`zenoh-1.10.1`")
                 && e.contains("`zenoh-1.10.2`")
                 && e.contains("`zm-1.10.2-r1`")
-                && e.contains("`zm-1.10.2-r3`"),
+                && e.contains("`zm-1.10.2-r3`")
+                && e.contains("`zm-1.10.2-r10`"),
             "{e}"
         );
         assert!(serde_json::from_value::<Binding>(Value::from(1)).is_err());
@@ -6462,8 +6580,8 @@ mod tests {
         assert_eq!(e, UnknownBinding("zenoh-1.10.0".to_owned()));
         assert_eq!(
             e.to_string(),
-            "not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1, zm-1.10.2-r3, or \
-             zm-1.10.2-r<n> for another release of the fork"
+            "not a binding; one of: zenoh-1.10.1, zenoh-1.10.2, zm-1.10.2-r1, zm-1.10.2-r3, \
+             zm-1.10.2-r10, or zm-1.10.2-r<n> for another release of the fork"
         );
         assert!("".parse::<Binding>().is_err());
         assert!(
@@ -6476,7 +6594,8 @@ mod tests {
     /// names the binding of the last one listed at or before it (#1191,
     /// #1219): `zm-1.10.2-r2` parses, from a policy and from a flag, as
     /// `zm-1.10.2-r1`, with its protocols and defaults, and a policy naming
-    /// it plans as one naming `r1` does; `r4` and later parse as `r3`.
+    /// it plans as one naming `r1` does; `r4` to `r9` parse as `r3`, and
+    /// `r11` and later as `r10` (#1332).
     /// `r0`, a leading zero, no number, or anything after it is no binding.
     #[test]
     fn a_release_of_the_fork_names_the_last_binding_listed_before_it() {
@@ -6485,9 +6604,11 @@ mod tests {
             ("zm-1.10.2-r2", Binding::Zm1_10_2R1),
             ("zm-1.10.2-r3", Binding::Zm1_10_2R3),
             ("zm-1.10.2-r4", Binding::Zm1_10_2R3),
-            ("zm-1.10.2-r10", Binding::Zm1_10_2R3),
-            ("zm-1.10.2-r123", Binding::Zm1_10_2R3),
-            ("zm-1.10.2-r99999999999999999999", Binding::Zm1_10_2R3),
+            ("zm-1.10.2-r9", Binding::Zm1_10_2R3),
+            ("zm-1.10.2-r10", Binding::Zm1_10_2R10),
+            ("zm-1.10.2-r11", Binding::Zm1_10_2R10),
+            ("zm-1.10.2-r123", Binding::Zm1_10_2R10),
+            ("zm-1.10.2-r99999999999999999999", Binding::Zm1_10_2R10),
         ] {
             assert_eq!(Binding::parse(name), Some(binding), "{name}");
             assert_eq!(name.parse::<Binding>(), Ok(binding), "{name}");
@@ -6540,7 +6661,11 @@ mod tests {
 
         // r3 dropped the fork's datagram link (#1219): a policy naming it,
         // or a later release, may not select it.
-        for name in ["zm-1.10.2-r3", "zm-1.10.2-r4"] {
+        for (name, binding) in [
+            ("zm-1.10.2-r3", Binding::Zm1_10_2R3),
+            ("zm-1.10.2-r4", Binding::Zm1_10_2R3),
+            ("zm-1.10.2-r10", Binding::Zm1_10_2R10),
+        ] {
             let read = parse(&policy(name));
             assert_eq!(
                 read.findings.iter().map(|f| f.code).collect::<Vec<_>>(),
@@ -6551,7 +6676,7 @@ mod tests {
             let stream = parse(&policy(name).replace("unixsock-dgram", "unixsock-stream"));
             assert!(stream.findings.is_empty(), "{name}: {:?}", stream.findings);
             let stream = stream.policy.expect("reads");
-            assert_eq!(stream.binding, Binding::Zm1_10_2R3, "{name}");
+            assert_eq!(stream.binding, binding, "{name}");
             assert_eq!(stream.binding_name, name);
         }
     }
@@ -6574,6 +6699,146 @@ mod tests {
         assert_eq!(r3.as_str(), "zm-1.10.2-r3");
     }
 
+    /// `zm-1.10.2-r10` reads as `r3` but for `keep_last` (v2 §2.4, §2.24;
+    /// #1332), which no other binding's zenoh has.
+    #[test]
+    fn the_forks_tenth_release_is_its_third_with_keep_last() {
+        let (r3, r10) = (Binding::Zm1_10_2R3, Binding::Zm1_10_2R10);
+        assert_eq!(r10.as_str(), "zm-1.10.2-r10");
+        assert_eq!(r10.protocols(), r3.protocols());
+        assert_eq!(r10.defaults(), r3.defaults());
+        for b in Binding::ALL {
+            assert_eq!(b.keeps_last(), b == r10, "{b}");
+        }
+    }
+
+    /// A link.v2 policy whose one face `rf` states `local`, under
+    /// `binding`.
+    fn with_local(binding: &str, local: &str) -> String {
+        format!(
+            "profile = \"link.v2\"\nsystem = \"lab\"\nservices = []\n\
+             binding = \"{binding}\"\n[transport]\nlease_ms = 10000\nkeep_alive = 4\n\
+             wait_before_close_ms = 10000\nsequence = \"16bit\"\nbatch_bytes = 222\n\
+             [face.rf]\nfar = \"ground\"\nattach = \"client\"\n\
+             select = {{ link_protocols = [\"unixsock-stream\"] }}\n\
+             class = \"constrained\"\nexpose = \"none\"\nmax_outage_s = 3600\n\
+             link_bps = 2400\nloss_ppm = 0\narq = true\nreply_timeout_ms = 15000\n\
+             local = {local}\n"
+        )
+    }
+
+    /// A `limit` entry's `keep_last` (v2 §2.1, §2.24; #1332) is a boolean,
+    /// `false` when left out. True under a binding without the option is
+    /// `keep_last_unsupported` at the key, false no finding; and neither is
+    /// asked where the policy's binding is not one.
+    #[test]
+    fn a_limit_entry_may_keep_the_last_value() {
+        let limit = |keep_last: &str| {
+            format!("{{ limit = [{{ key = \"site/log\", interval_s = 60{keep_last} }}] }}")
+        };
+        let read = |binding: &str, keep_last: &str| {
+            let p = parse(&with_local(binding, &limit(keep_last)));
+            let limits = p.policy.map(|p| p.faces["rf"].local.limit.clone());
+            (p.findings, limits)
+        };
+        let entry = |keep_last| {
+            Some(BTreeMap::from([(
+                "site/log".to_owned(),
+                Limit {
+                    interval_s: 60,
+                    keep_last,
+                },
+            )]))
+        };
+        let at = |code, at: &str| vec![Finding::new(code, Some("rf"), at)];
+        for b in Binding::ALL {
+            for stated in ["", ", keep_last = false"] {
+                assert_eq!(read(b.as_str(), stated), (vec![], entry(false)), "{b}");
+            }
+            let kept = read(b.as_str(), ", keep_last = true");
+            if b.keeps_last() {
+                assert_eq!(kept, (vec![], entry(true)), "{b}");
+            } else {
+                let refused = at(Code::KeepLastUnsupported, "site/log");
+                assert_eq!(kept, (refused, None), "{b}");
+            }
+            for other in [
+                ", keep_last = \"yes\"",
+                ", keep_last = 1",
+                ", keep_last = true, freq = 1",
+                ", freq = 1",
+            ] {
+                let refused = at(Code::BadValue, "local.limit");
+                assert_eq!(read(b.as_str(), other), (refused, None), "{b}{other}");
+            }
+        }
+        assert_eq!(
+            read("zenoh-1.10.0", ", keep_last = true"),
+            (vec![Finding::new(Code::BadValue, None, "binding")], None)
+        );
+    }
+
+    /// The generator's half (v2 §2.24; #1332): the option is on the rule of
+    /// the entry that states it and on no other, a plan with none
+    /// serializes no `keep_last`, and a policy built by hand cannot have a
+    /// plan write the option for a zenoh without it.
+    #[test]
+    fn a_kept_last_value_is_planned_on_its_rule_alone() {
+        let local = "{ limit = [{ key = \"site/log\", interval_s = 20, keep_last = true }, \
+                     { key = \"site/map\", interval_s = 60 }] }";
+        let mut policy = parse(&with_local("zm-1.10.2-r10", local))
+            .policy
+            .expect("reads");
+        let plans = plan(&policy, &Deployment::default()).expect("plans");
+        let limits = plans[0].limits.as_ref().expect("a limit each");
+        assert_eq!(
+            serde_json::to_value(&limits.rules).unwrap(),
+            serde_json::json!([
+                { "key_expr": "site/log", "freq": 0.05, "keep_last": true },
+                { "key_expr": "site/map", "freq": 1.0 / 60.0 },
+            ])
+        );
+        for b in Binding::ALL {
+            policy.binding = b;
+            let refused = plan(&policy, &Deployment::default()).err();
+            let want = (!b.keeps_last()).then(|| {
+                vec![Finding::new(
+                    Code::KeepLastUnsupported,
+                    Some("rf"),
+                    "site/log",
+                )]
+            });
+            assert_eq!(refused, want, "{b}");
+        }
+    }
+
+    /// A router's rule that states `keep_last`, `true` or `false`, under a
+    /// binding without the option (v2 §2.15; #1332): that zenoh refuses the
+    /// file for the field.
+    #[test]
+    fn a_blocks_keep_last_is_the_bindings() {
+        let block = |keep_last| Block {
+            downsampling: vec![BlockRule {
+                key_expr: "site/log".to_owned(),
+                freq: 0.05,
+                keep_last,
+            }],
+            ..Block::default()
+        };
+        for b in Binding::ALL {
+            assert_eq!(check_keep_last("rf", b, &block(None)), [], "{b}");
+            for stated in [true, false] {
+                let found = check_keep_last("rf", b, &block(Some(stated)));
+                if b.keeps_last() {
+                    assert_eq!(found, [], "{b}, {stated}");
+                } else {
+                    let want = Finding::new(Code::KeepLastUnsupported, Some("rf"), "site/log");
+                    assert_eq!(found, [want], "{b}, {stated}");
+                }
+            }
+        }
+    }
+
     /// Stock 1.10.2 reads as 1.10.1 (v2 §2.4, §2.19; #1165): one list of
     /// link protocols, `unixsock-dgram` not among them, and one column of
     /// defaults, whose 5 s `wait_before_close` is not the fork's 10 s. A
@@ -6587,7 +6852,7 @@ mod tests {
         );
         assert_eq!(
             Binding::ALL,
-            [stock, next, fork, Binding::Zm1_10_2R3],
+            [stock, next, fork, Binding::Zm1_10_2R3, Binding::Zm1_10_2R10],
             "v2 §2.4's order"
         );
         assert_eq!(next.protocols(), stock.protocols());

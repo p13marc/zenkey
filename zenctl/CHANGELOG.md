@@ -10,8 +10,26 @@ sitting.
 
 - **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
   `zm-1.10.2-r8`. A router's file read under a stock `binding` may hold
-  two keys more that a stock router refuses, with no finding: `keep_last` on
-  a `downsampling` rule, and `transport/link/tls/use_public_pki`.
+  one key more that a stock router refuses, with no finding:
+  `transport/link/tls/use_public_pki`.
+
+### A local limit may keep the last value, and `zm-1.10.2-r10` is a binding of its own ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332))
+
+`link.v2` 0.49 §2.4, §2.24. zenoh-modem's fork can keep the newest put a
+downsampling rule held back, and send it when the interval ends
+(`keep_last`, from `zm-1.10.2-r10`). A face policy states it on a `limit`
+entry, and `acl gen` writes it on that key's rule. No flag is spelled
+differently, and no exit code means something else. A block from a policy
+without the key is byte-equal.
+
+| Before | Now | Notes |
+|---|---|---|
+| `limit = [{ key = "…", interval_s = 20, keep_last = true }]`: `bad_value` at `local.limit` | read. Under `binding = "zm-1.10.2-r10"` or later, `keep_last: true` on that rule of `<face>:local`, and a comment on the item | a value that is no boolean stays `bad_value` |
+| the same under any other binding | refused, `keep_last_unsupported` at the key | stock zenoh and the fork before `r10` refuse a file that names the field |
+| `binding = "zm-1.10.2-r10"` or later: planned and shown as `zm-1.10.2-r3` | `zm-1.10.2-r10`. A later one says `(read as zm-1.10.2-r10)` | its link protocols and defaults are `r3`'s |
+| `check face` and `acl gen --check --against`, a router's rule with `keep_last`: exit 2, an unknown field | read: `downsampling_differs` where the plan's rule is another. `check face` also reports `keep_last_unsupported`, under a binding without the option | a file that states the field is read as data under every binding |
+| a coverage note of a file read as data: `stock zenoh's loader refuses the link protocols of <zenoh>` | `the loader of <zenoh> may not be the one this tool holds`, or `a rule of the file states keep_last, …` | the tool is built on the fork |
+| a refused binding name's message lists four names | lists `zm-1.10.2-r10` too | `--binding` of `timing`, `watchdog` and `record --on` takes it, with `r3`'s 5 s |
 
 ## 0.32.0 (2026-12-23)
 

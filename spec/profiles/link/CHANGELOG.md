@@ -7,6 +7,66 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `link.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## link.v2 0.49 — 2026-12-27: §2.1, §2.3, §2.4, §2.15, §2.19, §2.24: a local limit may keep the last value (`keep_last`), and `zm-1.10.2-r10` is a binding of its own (#1332)
+
+Zenoh's downsampling passes the first put of an interval and drops the
+rest. The last value of a burst never crosses: a vehicle that stops can
+leave the ground with an old position. zenoh-modem's fork adds an option
+to a rule, `keep_last`, from `zm-1.10.2-r10` (zenoh-modem#500). A `limit`
+entry took `key` and `interval_s` alone. Written into a router's file by
+hand, the option was lost when the block was generated again, and the
+check refused the file for a field it did not know.
+
+**What changed.**
+- **§2.1, §2.24: `keep_last` in a `limit` entry,** a boolean, `false`
+  when left out. A generator writes `keep_last: true` on that key's rule
+  of `<face>:local`, and on no other rule.
+- **§2.4 lists `zm-1.10.2-r10`:** `zm-1.10.2-r3`'s link protocols and
+  defaults, and the option. `zm-1.10.2-r4` to `zm-1.10.2-r9` read as
+  `zm-1.10.2-r3`, as before. `zm-1.10.2-r11` and each later one reads as
+  `zm-1.10.2-r10`.
+- **`keep_last_unsupported`,** an error: `keep_last = true` under any
+  other binding, at the key. Stock zenoh refuses a file with a field it
+  does not know, and so does the fork before that release.
+- **§2.3:** a rule of `limits` carries `keep_last` where its entry states
+  it true.
+- **§2.15:** the comparison reads the option. A router's rule that states
+  it under a binding without it draws the same code, `false` too, and is
+  not the plan's. A link.v1 policy's check has the comparison alone.
+- **§2.19:** the table gains `zm-1.10.2-r10`'s column, which is
+  `zm-1.10.2-r3`'s. The reference reads a file that states `keep_last` as
+  data under every binding.
+- **§2.24, said and not new:** a key that `deny` includes never crosses,
+  whatever its limit.
+
+**What did not.**
+- **A policy that states no `keep_last`** plans byte-equal, unless it
+  names `zm-1.10.2-r10` or later (below).
+- **A stream's own rule (§2.8)** never has the option. A stream's samples
+  each stand alone (core §2.1). A value whose newest counts is a state,
+  and a state crosses whole.
+- **`keep_last = false`** draws no finding in a policy, and writes
+  nothing.
+- **A wildcard in `limit`** stays refused. The fork refuses the option on
+  one too.
+- **The check does not repeat the fork's own refusals** (§2.24). A
+  generator writes no rule the fork refuses, and the comparison reports
+  such an item as not the plan's.
+
+**What it breaks.** A policy naming `zm-1.10.2-r10` or later was read as
+`zm-1.10.2-r3`. Its plan now names `zm-1.10.2-r10` as its binding, and
+nothing else of it moves. A `limit` entry whose third key is `keep_last`
+was `bad_value`, and is now read.
+
+**Why a refusal, and not the option left out.** A generator that dropped
+it under an older binding would write a file that loads, and loses the
+last value with no word. The policy's author asked for it by name.
+
+**Evidence.** `v2/lints.json` holds 188 cases, 16 new (172 to 187).
+`v2/plan.json` holds 103, 4 new (99 to 102). `v2/transport.json` holds
+38, 1 new (37). `scenarios-v2.md` §11 runs the option on a router of the
+fork, and has stock zenoh refuse the same file.
+
 ## link.v2 0.48 — 2026-12-23: Appendix B's price table holds northward on the fork (#1299)
 
 Editorial, no rule changed. 0.42 left a `north-region` face out of the

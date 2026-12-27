@@ -2120,7 +2120,8 @@ fn link_exposure() {
 
 /// A plan as a router's block, which [`link::check_block`] must pass: every
 /// plan has the whole `@zk` deny and concrete rules that do not intersect
-/// (link.v1 §2.6, §2.8), and a generator writes it enabled (§2.15, 0.7).
+/// (link.v1 §2.6, §2.8; link.v2 §2.24), and a generator writes it enabled
+/// (§2.15, 0.7).
 fn plan_as_block(p: &link::FacePlan) -> link::Block {
     link::Block {
         namespace: String::new(),
@@ -2137,10 +2138,13 @@ fn plan_as_block(p: &link::FacePlan) -> link::Block {
         downsampling: p
             .downsampling
             .iter()
+            .chain(&p.limits)
             .flat_map(|d| &d.rules)
             .map(|r| link::BlockRule {
                 key_expr: r.key_expr.clone(),
                 freq: r.freq,
+                // Written only where true (link.v2 §2.24).
+                keep_last: r.keep_last.then_some(true),
             })
             .collect(),
         subjects: None,
@@ -2220,6 +2224,7 @@ fn link_block(b: &Value) -> (String, link::Block) {
             .map(|r| link::BlockRule {
                 key_expr: r["key_expr"].as_str().expect("key_expr").to_owned(),
                 freq: r["freq"].as_f64().expect("freq"),
+                keep_last: r.get("keep_last").map(|k| k.as_bool().expect("keep_last")),
             })
             .collect(),
         // `default_permission`, `subjects` and `policies`, all three or none
@@ -2398,7 +2403,10 @@ fn link_v2_plan() {
                 Ok(plans) => {
                     for p in &plans {
                         let device = matches!(p.attach, link::AttachPlan::Device { .. });
-                        let found = link::check_block(&p.name, device, &plan_as_block(p));
+                        let block = plan_as_block(p);
+                        let found = link::check_block(&p.name, device, &block);
+                        assert!(found.is_empty(), "{what}: {found:?}");
+                        let found = link::check_keep_last(&p.name, policy.binding, &block);
                         assert!(found.is_empty(), "{what}: {found:?}");
                     }
                     let mut got = json!({

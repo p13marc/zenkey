@@ -2257,15 +2257,24 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
         link_protocols: vec!["serial".into()],
         flows: vec!["egress"],
         messages: vec!["put"],
-        rules: vec![zenkey_model::link::Rule {
-            key_expr: "site/log".into(),
-            freq: 1.0 / 60.0,
-        }],
+        rules: vec![
+            zenkey_model::link::Rule {
+                key_expr: "fleet/auv/report".into(),
+                freq: 0.05,
+                keep_last: true,
+            },
+            zenkey_model::link::Rule {
+                key_expr: "site/log".into(),
+                freq: 1.0 / 60.0,
+                keep_last: false,
+            },
+        ],
     });
     let t = table(&refusing);
     for line in [
         "  local keys denied both ways (link.v2 §2.24): camera/**, site/debug/**\n",
-        "  local keys slowed toward the far side (link.v2 §2.24): site/log once in 60 s\n",
+        "  local keys slowed toward the far side (link.v2 §2.24): fleet/auv/report once in 20 s \
+         (its last value kept), site/log once in 60 s\n",
     ] {
         assert!(t.contains(line), "{t}");
     }
@@ -2288,6 +2297,30 @@ write the fragment: `zenctl acl gen --enrollment … --contracts … --json5 > r
              rule(s) with their flows reversed, so no key of what the face denies crosses it\n"
         )),
         "{t}"
+    );
+}
+
+/// A file that states `keep_last` is read as data under stock zenoh too
+/// (`link.v2` §2.19, #1332), and the note says that, not that the router's
+/// zenoh is another.
+#[test]
+fn a_stock_routers_file_read_as_data_says_why() {
+    let mut check = fx::face_check();
+    check.binding = Some(zenkey_model::link::Binding::Zenoh1_10_2);
+    check.binding_name = Some("zenoh-1.10.2".into());
+    check.read = zenkey_fleet::report::ConfigRead::Data;
+    let n = notes(&check);
+    let why = "a rule of the file states `keep_last`, which not every zenoh takes, so no zenoh \
+               loaded the file";
+    assert!(n.contains(why), "{n}");
+    assert!(!n.contains("may not be the one this tool holds"), "{n}");
+    // `acl gen --check` names no binding: either may be why.
+    let mut plain = fx::acl_check();
+    plain.read = zenkey_fleet::report::ConfigRead::Data;
+    let n = notes(&plain);
+    assert!(
+        n.contains(&format!("may not be the one this tool holds, or {why}")),
+        "{n}"
     );
 }
 
@@ -2331,7 +2364,7 @@ fn an_r2_policy_is_named_as_it_spells_it_and_read_as_r1() {
         n.contains(
             "in zenoh 1.10.1's shapes and the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1)"
         ) && n.contains(
-            "stock zenoh's loader refuses the link protocols of zm-1.10.2-r2 (read as zm-1.10.2-r1)"
+            "the loader of zm-1.10.2-r2 (read as zm-1.10.2-r1) may not be the one this tool holds"
         ),
         "{n}"
     );
@@ -2339,7 +2372,7 @@ fn an_r2_policy_is_named_as_it_spells_it_and_read_as_r1() {
     check.binding_name = Some("zm-1.10.2-r1".into());
     let n = notes(&check);
     assert!(
-        n.contains("the link protocols of zm-1.10.2-r1, so") && !n.contains("read as zm"),
+        n.contains("the loader of zm-1.10.2-r1 may not be") && !n.contains("read as zm"),
         "{n}"
     );
 }

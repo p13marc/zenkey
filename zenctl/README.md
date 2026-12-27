@@ -100,10 +100,11 @@ Other zenohd versions are zenoh's own wire-compatibility question, and nothing
 here tests them.
 
 A router's file is read by that zenoh when its policy names a stock `binding`.
-The fork takes three keys that a stock router refuses: `keep_last` on a
-`downsampling` rule, `transport/link/tls/use_public_pki`, and
-`transport/link/unixsock_stream`. So `check face` and `acl gen --check` say
-nothing of such a key in a stock router's file, and that router does not start.
+The fork takes three keys that a stock router refuses. `check face` reports
+one of them, `keep_last` on a `downsampling` rule (`keep_last_unsupported`).
+It and `acl gen --check` say nothing of the other two in a stock router's
+file, `transport/link/tls/use_public_pki` and `transport/link/unixsock_stream`,
+and that router does not start.
 
 ## Production quickstart
 
@@ -999,8 +1000,7 @@ throughout: `--for 905` listens that long, then the longer of `--lease` and
 `--wait-before-close`, and the timeout, more while the owners are watched
 (observer §5.2). Both default to the routers' `--face-policy`'s
 `[transport]`, else to the defaults of the zenoh `--binding` names
-(`zm-1.10.2-r1` waits 10 s, `zenoh-1.10.1`, `zenoh-1.10.2` and
-`zm-1.10.2-r3` 5 s), else to
+(`zm-1.10.2-r1` waits 10 s, every other 5 s), else to
 zenoh 1.10.1's 10 s and 5 s; `check
 conform`, `telemetry`, `timing` and `arbitration` resolve them alike. The **owners in scope** are those
 presence finds, and those an archive's keys name — absent, so not asked, and

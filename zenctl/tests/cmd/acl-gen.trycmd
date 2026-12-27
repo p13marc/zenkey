@@ -979,6 +979,36 @@ $ zenctl acl gen --enrollment ../examples/zk2/link/radio.enrollment.toml --contr
 
 ```
 
+The deployment's own keys that a face policy slows (`local.limit`, link.v2
+§2.24) are one downsampling item. An entry with `keep_last = true` has its
+rule keep the last value of each interval, and a comment says which zenoh
+takes the option (#1332).
+
+```console
+$ zenctl acl gen --enrollment ../examples/zk2/link/radio.enrollment.toml --contracts ../examples/zk2/link/radio.v1.toml --face-policy tests/cmd/fixtures/link/keep-last.face.toml --json5
+...
+  // face radio:local: 2 rule(s)
+  // link.v2 §2.24: keep_last has the rule keep the newest put it held back and send it when the interval ends. The option is the fork's, from zm-1.10.2-r10: any other zenoh refuses this file.
+  { id: "radio:local", link_protocols: ["unixsock-stream"], flows: ["egress"], messages: ["put"],
+    rules: [
+      { key_expr: "fleet/auv/report", freq: 0.05, keep_last: true },
+      { key_expr: "site/log", freq: 0.016666666666666666 },
+    ] },
+],
+...
+
+```
+
+A release of the fork before the option refuses a file that names it, so the
+policy is refused, exit 2.
+
+```console
+$ zenctl acl gen --enrollment ../examples/zk2/link/radio.enrollment.toml --contracts ../examples/zk2/link/radio.v1.toml --face-policy tests/cmd/fixtures/link/keep-last-r9.face.toml --json5
+? 2
+Error: --face-policy: the face policy is refused (link.v2 §2.1): error keep_last_unsupported [face radio] fleet/auv/report. keep_last_unsupported: `keep_last` under a binding whose zenoh has no such option, on a local limit or on a rule of the router's file: only the fork from zm-1.10.2-r10 keeps the last value of an interval, and any other zenoh refuses a file that names the field. Name the release the router runs in `binding`, or take `keep_last` out (link.v2 §2.4, §2.24)
+
+```
+
 `--into` writes the plan into the router's own file and keeps the rest of it
 (`tests/acl_into.rs`). It writes JSON5, and refuses another dialect by name:
 exit 2, the file as it was.
