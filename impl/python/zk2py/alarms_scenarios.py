@@ -6,7 +6,7 @@ Each owner section runs against one owner implementation, through an
 adapter:
 - **zk2py's owner** (the default): :class:`zk2py.alarms.AlarmsOwner`;
 - **the Rust owner example** (``--owner <exe>``, or ``ZK2PY_OWNER``), a
-  black box driven by its ``--alarms`` stdin commands (:class:`RustAlarms`).
+  black box driven by its ``--alarms-v1`` stdin commands (:class:`RustAlarms`).
 
 Either way:
 - **The bus** is the text's: R1, a router with timestamping on; the owner,
@@ -161,8 +161,8 @@ class PyAlarms:
 
 
 class RustAlarms:
-    """The owner example's ``--alarms``, a black box: a child process driven
-    by its stdin commands. Its ``--help`` gives the flags (``--alarms``,
+    """The owner example's ``--alarms-v1``, a black box: a child process driven
+    by its stdin commands. Its ``--help`` gives the flags (``--alarms-v1``,
     ``--alarms-record <file>``, ``--alarms-archive``, ``--alarms-rules``,
     ``--cardinality``, ``--tokenless``) and nothing of stdin; the command
     ``alarm`` answers its own usage (``alarm raise <json> | resolve
@@ -193,7 +193,7 @@ class RustAlarms:
                                                                    f'"freshness.ttl_s" = {ttl}')
             (d / "alarms.v1.toml").write_text(text, encoding="utf-8")
             self.contracts.append(d / "alarms.v1.toml")
-        self.flags = ["--alarms", "--alarms-record", str(self.record_path)]
+        self.flags = ["--alarms-v1", "--alarms-record", str(self.record_path)]
         if cardinality is not None:
             self.flags += ["--cardinality", f"{al.PROFILE}:{al.TOKEN}/{al.TEMPLATE}={cardinality}"]
         if tokenless:
@@ -1212,7 +1212,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m zk2py.alarms_scenarios", description=__doc__.split("\n")[0])
     ap.add_argument("--only", action="append", choices=sorted(SECTIONS, key=int), help="run only these sections")
     ap.add_argument("--owner", type=Path, default=os.environ.get("ZK2PY_OWNER") or None,
-                    help="run against the Rust owner example at this path (--alarms)")
+                    help="run against the Rust owner example at this path (--alarms-v1)")
     ap.add_argument("--ttl", type=int, default=4,
                     help="the short-ttl copy's horizon for §2, §4, §6 and §10, below 900 s (the default path)")
     ap.add_argument("--full", action="store_true",

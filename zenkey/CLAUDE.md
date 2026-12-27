@@ -319,7 +319,7 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `zenkey_model::freshness`; `Subscription::freshness`/`clock_trust` and
   `Current::freshness` make its observations.
   `health` (#721, PE) is `health.v1`'s owner on the embedded standard
-  bundle: `ServiceBuilder::health()` → a `Health` (also
+  bundle: `ServiceBuilder::health_v1()` → a `Health` (also
   `Service::health()`) whose status is the declared level raised to the
   worst check, with §2.2's put order, put before step 3 (`UNSPECIFIED`,
   `"starting"` by default) and never deleted; checks on change, faults on
@@ -328,10 +328,10 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   `health.v2` (#986's Q2, text 0.1) is the same handle on the other
   embedded bundle (`health::v2::{BUNDLE, FINGERPRINT, iface(),
   implementation()}`, `bundles/health.v2/`, revision 2.0 `b447f613…`,
-  and the model's records and words re-exported): opt-in through
-  `ServiceBuilder::health_v2()`, `health()` still `health.v1`'s, the
-  default (flipping it is Q3). **One major per instance** (v2 §2.3):
-  `health()` beside `health_v2()`, either order, and `implement` of the
+  and the model's records and words re-exported), and the default since
+  0.33 (#1335): `ServiceBuilder::health()`, with `health_v2()` another
+  name for it. **One major per instance** (v2 §2.3):
+  `health_v1()` beside `health()`, either order, and `implement` of the
   other major's contract are refused, `Error::Contract` naming §2.3
   (`service.rs`'s `other_health_major`). `Health::major()` says which;
   `Inner` holds the major, the checks' `PackedType`, the deployment
@@ -350,7 +350,7 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   the word (`Published::word`, `CheckState::word`, `Effective::word`),
   never the text. **The tables** are
   `ServiceBuilder::health_tables()` (`v2::Tables::of_instance` over every
-  implemented contract's `Tables::of`), read at `health_v2()` and again
+  implemented contract's `Tables::of`), read at `health()` and again
   at each `implement` (`Health::retable`); `bring_up` puts again a check
   or a status whose word they now write otherwise, the status's `since`
   kept. A contract that carries a table and does not list `health.v2`
@@ -380,9 +380,9 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   32-bit run's put being 14), `tests/common`'s `Beat` gained `len`,
   `tests/contracts/health/` holds §9's `tc.v1` and the earlier revision
   T2 holds, and `health.rs`'s unit tests hold the bundle to the model's
-  tags. The owner example: `--health-v2` (or the standard `health.v2`
-  contract among the files), `--health-status`/`--health-check` then
-  taking words, `fault <code> <LEVEL> [<argument>]`, every answer
+  tags. The owner example: `--health` or `--health-v2` (or the standard
+  `health.v2` contract among the files), `--health-status` and
+  `--health-check` then taking words, `--health-v1` the first major, `fault <code> <LEVEL> [<argument>]`, every answer
   ending ` word=<n>`, `clock-guard` → `clock-guard held|released`, and
   `zenkey::health=info` in its default log filter
   (`owner_example.rs`'s `the_owner_example_implements_health_v2`).
@@ -456,27 +456,27 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   §15 on `sx1262_config.v1` (#985 G4): the reach round trip across an
   ACL face, under a fixed run and counter, with the binding's bytes.
   `alarms` (#800, AB) is `alarms.v1`'s owner on the embedded standard
-  bundle: `ServiceBuilder::alarms(Startup)` → `Alarms` (also
-  `Service::alarms()`). `raise(Condition)` makes §2.5's act from what is
+  bundle: `ServiceBuilder::alarms_v1(Startup)` → `Alarms` (also
+  `Service::alarms_v1()`). `raise(Condition)` makes §2.5's act from what is
   held — raised, escalated, refreshed, or unchanged with nothing put —
   keyed by `zenkey_model::alarms::derive`; `resolve` puts the resolved
   document, then deletes at once; each firing alarm's `StateWriter`
   confirms it every 427.5 s from the contract's ttl until
   `set_confirming(key, false)`; a raise past the bound is the budget's
-  `Error::Budget`, nothing evicted. A restart adopts inside `alarms()`,
+  `Error::Budget`, nothing evicted. A restart adopts inside `alarms_v1()`,
   before anything is alive: from the application's `Record` (`FileRecord`,
   a JSON file), else an explicit archive read, never an S4 GET of its own
   keys, retiring, resolving and re-putting in §2.9's order. `new_epoch`
-  re-puts every alarm first, a clean close touches none, `alarms_with`
+  re-puts every alarm first, a clean close touches none, `alarms_v1_with`
   takes another revision (a test's short-ttl copy), and the owner
-  example's `--alarms` drives it from stdin (`alarm raise|resolve|confirm|
+  example's `--alarms-v1` drives it from stdin (`alarm raise|resolve|confirm|
   list|adoption`).
   `alarms::v2` (#984's S2, text 0.1, `src/alarms/v2.rs`) is `alarms.v2`'s
   owner on its embedded bundle (`bundles/alarms.v2/`, revision 2.0
-  `2292477c…`): opt-in through `ServiceBuilder::alarms_v2(v2::Startup)`
-  (`alarms_v2_with` for a short-ttl copy) → `v2::Alarms` (also
-  `Service::alarms_v2()`); `alarms()` is still `alarms.v1`, the default
-  (flipping it is S5). **One major per instance** (v2 §2.1): either
+  `2292477c…`), and the default since 0.33 (#1335):
+  `ServiceBuilder::alarms(v2::Startup)` (`alarms_with` for a short-ttl
+  copy) → `v2::Alarms` (also `Service::alarms()`), with `alarms_v2()`,
+  `alarms_v2_with()` and `Service::alarms_v2()` other names for them. **One major per instance** (v2 §2.1): either
   major's call beside the other, either order, and `implement` of the
   other's contract are `Error::Contract` naming §2.1 (`service.rs`'s
   `other_alarms_major`, beside health's). The slots are the model's
@@ -489,7 +489,7 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   table (`ServiceBuilder::alarms_table()`, read again at each
   `implement`, `Alarms::retable`), fixed for an identity when it takes
   its slot (§2.5's "what stays"): a table implemented after
-  `alarms_v2()` names only identities that take a slot after it, so the
+  `alarms()` names only identities that take a slot after it, so the
   example and the tests implement the table's contract first.
   `raise(v2::Condition)` (v1's with a `reading`, a decimal, from JSON a
   string or a number) → `Act::{Raised, Escalated, Refreshed, Deferred,
@@ -509,7 +509,7 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   alert_key, reading?}}}`, record and words as JSON so an entry that
   does not read survives), saved whole after every act; `load` gives
   `Found::V2(Vec<Kept>)` or, from an `alarms.v1` `FileRecord`'s file,
-  `Found::V1`. Adoption (inside `alarms_v2()`, before anything is
+  `Found::V1`. Adoption (inside `alarms()`, before anything is
   alive) is `Slots::restart`'s steps on the record's slots, each alarm
   written again by name (`write_alarm` over this instance's table, its
   severity kept, `at` kept or new for a resolve), or from v1 each firing
@@ -523,7 +523,7 @@ v1's `zenkey` (0.11.x on crates.io) is the `v1` branch's, and that branch's
   re-mint; every owner on a `FileRunStore` (16-bit run);
   `tests/contracts/alarms/` holds `tc.v1` (T1), the later revision
   (`disk_full` at 6) and the earlier one §9's T2 holds. §8, §10 and §11
-  are S3's. The owner example's `--alarms-v2` drives it with the same
+  are S3's. The owner example's `--alarms` (or `--alarms-v2`) drives it with the same
   `alarm` verbs, answers `alarm <act> <key> <slot> {"record", "words"}`
   (`owner_example.rs`'s `the_owner_example_implements_alarms_v2`).
   `telemetry` (#819, TB) holds an owner to `telemetry.v1`: every

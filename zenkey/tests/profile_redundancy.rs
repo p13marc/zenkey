@@ -2449,7 +2449,9 @@ async fn a_profiles_owner_is_refused_on_a_governed_interface() {
     assert_ne!(governed, text);
     let l = zenkey::model::contract::load_str(&governed, path.parent().unwrap(), None);
     let imp = Implementation::new(l.contract.unwrap_or_else(|| panic!("{}", l.report)));
-    let refused = b.alarms_with(imp, zenkey::alarms::Startup::default()).await;
+    let refused = b
+        .alarms_v1_with(imp, zenkey::alarms::Startup::default())
+        .await;
     assert!(
         matches!(&refused, Err(Error::Contract(why)) if why.contains("redundancy.v1 governs")),
         "{:?}",

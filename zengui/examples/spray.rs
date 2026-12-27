@@ -463,7 +463,7 @@ async fn sysmon(
 ) -> anyhow::Result<(zenkey::Service, zenkey::health::Health)> {
     let addr: Addr = SYSMON.parse()?;
     let mut b = ServiceBuilder::new(session, ServiceConfig::new(addr));
-    let health = b.health().await?;
+    let health = b.health_v1().await?;
     // Before the tokens (health.v1 §2.3), so a GET made the moment they
     // appear finds a level.
     health.set_status(Level::Ok, "nominal").await?;

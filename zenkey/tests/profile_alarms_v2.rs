@@ -4,7 +4,7 @@
 //!
 //! Common setup, the text's: R1 is a router with timestamping on, a
 //! router's default. The owner `lab/svc` implements `alarms.v2` through
-//! [`ServiceBuilder::alarms_v2`], as a client of R1, beside its own
+//! [`ServiceBuilder::alarms`], as a client of R1, beside its own
 //! contract `tc.v1` (`tests/contracts/alarms/tc.v1.toml`), which lists
 //! `alarms.v2` in `uses` and declares the table T1 of
 //! `conformance/v2/tables.json`. No owner is given a catalog: the
@@ -28,7 +28,7 @@
 //! slow tier, `#[ignore]`d. Their fast variants run the same owner code on
 //! a test's copy of the standard contract whose `freshness.ttl_s` is 4,
 //! never published, as the scenarios' conventions allow:
-//! [`ServiceBuilder::alarms_v2_with`] takes the confirmation period and
+//! [`ServiceBuilder::alarms_with`] takes the confirmation period and
 //! §2.5's refresh window from it, its heartbeat every 1.9 s and its window
 //! 2 s, and S reads that heartbeat with the copy.
 //!
@@ -762,7 +762,9 @@ async fn a_contract_with_no_resource_gives_its_service_a_table() {
 
 /// §2.1: an owner that implements one major of alarms is refused the
 /// other, through either major's call and through `implement`, in either
-/// order; nothing of the second is declared, and the first stands.
+/// order; nothing of the second is declared, and the first stands. Which
+/// call is which major (#1335): `alarms()` is `alarms.v2`, `alarms_v2()`
+/// another name for it, and `alarms_v1()` the first.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s1_an_owner_implements_one_major() {
     let (_r1, ep) = router(None).await;
@@ -775,9 +777,9 @@ async fn s1_an_owner_implements_one_major() {
     };
 
     let mut b = ServiceBuilder::new(&os, config("lab/two"));
-    let a = b.alarms_v2(Startup::default()).await.unwrap();
+    let a = b.alarms(Startup::default()).await.unwrap();
     both(
-        b.alarms(av1::Startup::default())
+        b.alarms_v1(av1::Startup::default())
             .await
             .err()
             .expect("alarms.v1 beside alarms.v2"),
@@ -791,11 +793,21 @@ async fn s1_an_owner_implements_one_major() {
         b.alarms_v2(Startup::default()).await,
         Err(zenkey::Error::Duplicate(i)) if i == av2::iface()
     ));
+    assert!(matches!(
+        b.alarms(Startup::default()).await,
+        Err(zenkey::Error::Duplicate(i)) if i == av2::iface()
+    ));
     assert!(b.implements(&av2::iface()) && !b.implements(&av1::iface()));
     assert_eq!(a.iface(), &av2::iface());
 
     let mut b = ServiceBuilder::new(&os, config("lab/one"));
-    b.alarms(av1::Startup::default()).await.unwrap();
+    b.alarms_v1(av1::Startup::default()).await.unwrap();
+    both(
+        b.alarms(Startup::default())
+            .await
+            .err()
+            .expect("alarms.v2 beside alarms.v1"),
+    );
     both(
         b.alarms_v2(Startup::default())
             .await
@@ -923,7 +935,7 @@ async fn s1_raise_and_both_majors() {
     // 5. lab/old implements alarms.v1 and holds A firing. T reads both.
     let old_s = client(&ep).await;
     let mut ob = ServiceBuilder::new(&old_s, config("lab/old"));
-    let old = ob.alarms(av1::Startup::default()).await.unwrap();
+    let old = ob.alarms_v1(av1::Startup::default()).await.unwrap();
     let old_svc = ob.start().await.unwrap();
     let old_a = av1::Condition::new("link_down", Severity::Warning, "Link to r2 on eth0 is down")
         .label("peer", "r2")
@@ -2168,7 +2180,7 @@ async fn s12_a_service_moves_from_alarms_v1() {
     ob.implement(tc()).unwrap();
     ob.expose(&tc_iface, "state/qdisc").unwrap();
     let old = ob
-        .alarms(av1::Startup::default().with_record(Arc::new(av1::FileRecord::new(&path))))
+        .alarms_v1(av1::Startup::default().with_record(Arc::new(av1::FileRecord::new(&path))))
         .await
         .unwrap();
     assert_eq!(old.adoption().adopted, [A_KEY.to_owned()]);

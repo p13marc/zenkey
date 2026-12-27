@@ -1,6 +1,6 @@
 //! `alerts <SEL>` and `alert-firing` against live owners (#800, AD): an
 //! in-process router, an owner of `alarms.v1` brought up with the
-//! runtime's own `ServiceBuilder::alarms` in a deployment namespace, and
+//! runtime's own `ServiceBuilder::alarms_v1` in a deployment namespace, and
 //! the daemon on its two sessions, its sinks the dry-run seam (capturing).
 //!
 //! v1's suite (`tests/alerts.rs` before FL2) ported to zk2: a raise is one
@@ -58,7 +58,7 @@ fn alarm_a(severity: Severity, summary: &str) -> Condition {
 /// An owner of `alarms.v1` at [`OWNER`] through the runtime, started.
 async fn owner(session: &zenoh::Session) -> (Service, Alarms) {
     let mut b = ServiceBuilder::new(session, zk2::config(OWNER));
-    let a = b.alarms(Startup::default()).await.expect("alarms.v1");
+    let a = b.alarms_v1(Startup::default()).await.expect("alarms.v1");
     (b.start().await.expect("start"), a)
 }
 

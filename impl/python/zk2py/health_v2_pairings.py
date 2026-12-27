@@ -69,7 +69,7 @@ class RustProc:
       and ``--tokenless`` its own; ``--owner-heartbeat`` passes through;
     - ``--many n --nav f`` starts ``<system>/dev0`` … ``dev<n-1>``, each a
       process of its own with ``--health-status OK:serving``;
-    - ``--v1`` is ``--health`` in place of ``--health-v2``: ``lab/old`` of
+    - ``--v1`` is ``--health-v1`` in place of ``--health-v2``: ``lab/old`` of
       §1 step 5;
     - ``--liar`` has no word in its usage, and is refused (:class:`CannotPlay`).
 
@@ -137,7 +137,7 @@ class RustProc:
             else:
                 raise CannotPlay(f"{a}: no word for it in the owner example's usage")
         status = [] if level is None else ["--health-status", level.upper() + (f":{reason}" if reason else "")]
-        self.flags = (["--health"] if v1 else ["--health-v2"]) + status + out
+        self.flags = (["--health-v1"] if v1 else ["--health-v2"]) + status + out
         self.procs: list[Any] = []
         system = address.split("/")[0]
         if many:

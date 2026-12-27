@@ -584,7 +584,7 @@ def section4(report: Report) -> None:
 
 def section4r(report: Report) -> None:
     """§4 steps 1 to 3 against the owner example, a black box (round 98, core
-    0.88): ``--health --clock-reference <key> --clock-offset-ms 2000``, its
+    0.88): ``--health-v1 --clock-reference <key> --clock-offset-ms 2000``, its
     ``status`` and ``clock-offset`` commands, S zk2py's subscriber following
     its heartbeats. The detection is the first ``clock_ahead`` fault S
     hears (its report, core §4.3)."""
@@ -605,7 +605,7 @@ def section4r(report: Report) -> None:
     try:
         s = bus.subscriber("lab/ahead")
         p = Exe(exe, "lab/ahead", [], connect=bus.endpoint,
-                flags=["--health", "--health-status", "OK:serving", "--clock-reference", beat,
+                flags=["--health-v1", "--health-status", "OK:serving", "--clock-reference", beat,
                        "--clock-offset-ms", "2000"])
         if p.wait_for("ready ", 120) is None:
             report.check(sec, "the section ran", False, f"the owner example did not start: {p.stderr[-3:]}")

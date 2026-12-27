@@ -896,7 +896,7 @@ async fn a_first_hop_owner_reads_with_the_catalog_alone() {
     let cfg = ServiceConfig::new("lab/hop".parse().expect("an address")).first_hop();
     let mut b = ServiceBuilder::new(&bus.owners, cfg);
     b.catalog(catalog).expect("the catalog first");
-    let health = b.health().await.expect("health.v1");
+    let health = b.health_v1().await.expect("health.v1");
     b.implement(Implementation::new(meter.clone()))
         .expect("meter.v1");
     for r in &meter.resources {
@@ -7007,7 +7007,7 @@ async fn health_owner_on(
     imp: Implementation,
 ) -> (Service, zenkey::health::Health) {
     let mut b = ServiceBuilder::new(s, ServiceConfig::new(address.parse().expect("an address")));
-    let h = b.health_with(imp).await.expect("health.v1");
+    let h = b.health_v1_with(imp).await.expect("health.v1");
     h.set_status(level, reason).await.expect("a status");
     (b.start().await.expect("start"), h)
 }
@@ -7336,7 +7336,7 @@ async fn health_s7_an_inconsistent_status_is_a_finding_in_both_readings() {
             &bus.owners,
             ServiceConfig::new("lab/frank".parse().expect("an address")),
         );
-        let h = b.health().await.expect("health.v1");
+        let h = b.health_v1().await.expect("health.v1");
         h.set_status(Level::Failed, "down").await.expect("a status");
         h.set_check("disk", Level::Ok, "").await.expect("a check");
         (b.start().await.expect("start"), h)
@@ -7544,6 +7544,8 @@ async fn health_s8(on: impl Fn(&Path) -> HealthOn) {
             NAV,
             "--across-face",
             face,
+            "--iface",
+            "health.v1",
             "--for",
             window,
             "--timeout",
@@ -10814,7 +10816,7 @@ async fn alarms_owner(
     }
     let mut b = ServiceBuilder::new(session, cfg);
     let a = b
-        .alarms(zenkey::alarms::Startup::default())
+        .alarms_v1(zenkey::alarms::Startup::default())
         .await
         .expect("alarms.v1");
     (b.start().await.expect("start"), a)

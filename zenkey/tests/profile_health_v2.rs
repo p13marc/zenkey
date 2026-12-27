@@ -5,7 +5,7 @@
 //! Common setup, the text's: R1 is a router with timestamping on, a
 //! router's default, and without `timestamping.drop_future_timestamp`
 //! except where a step measures it. Owners implement `health.v2` through
-//! [`ServiceBuilder::health_v2`], on the standard contract, as clients of
+//! [`ServiceBuilder::health`], on the standard contract, as clients of
 //! R1, with no catalog: the deployment epoch is 0. S records every delivery
 //! under the owner's `health.v2/**` as it arrived (arrival on this host's
 //! monotonic clock, key, kind, the put's whole payload, the Zenoh stamp),
@@ -573,7 +573,9 @@ fn all_beats(beats: &Beats) -> Vec<common::Beat> {
 /// §2.3, "One major per instance": an owner that implements one major of
 /// health is refused the other, through the profile's own calls and
 /// through `implement`, in either order; nothing of the second is
-/// declared, and the first stands.
+/// declared, and the first stands. Which call is which major (#1335):
+/// `health()` is `health.v2`, `health_v2()` another name for it, and
+/// `health_v1()` the first.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s1_an_owner_implements_one_major() {
     let (_r1, ep) = router(None).await;
@@ -586,8 +588,14 @@ async fn s1_an_owner_implements_one_major() {
     };
 
     let mut b = ServiceBuilder::new(&os, config("lab/two"));
-    let h = b.health_v2().await.unwrap();
-    both(b.health().await.err().expect("health.v1 beside health.v2"));
+    let h = b.health().await.unwrap();
+    assert_eq!(h.major(), Major::V2);
+    both(
+        b.health_v1()
+            .await
+            .err()
+            .expect("health.v1 beside health.v2"),
+    );
     both(
         b.implement(health::implementation())
             .err()
@@ -597,12 +605,17 @@ async fn s1_an_owner_implements_one_major() {
         b.health_v2().await,
         Err(zenkey::Error::Duplicate(i)) if i == v2::iface()
     ));
+    assert!(matches!(
+        b.health().await,
+        Err(zenkey::Error::Duplicate(i)) if i == v2::iface()
+    ));
     assert!(b.implements(&v2::iface()) && !b.implements(&health::iface()));
     assert_eq!(h.iface(), &v2::iface());
 
     let mut b = ServiceBuilder::new(&os, config("lab/one"));
-    let h = b.health().await.unwrap();
+    let h = b.health_v1().await.unwrap();
     assert_eq!(h.major(), Major::V1);
+    both(b.health().await.err().expect("health.v2 beside health.v1"));
     both(
         b.health_v2()
             .await
@@ -806,7 +819,7 @@ async fn bring_up_and_both_majors(on: On) {
     // 5's owner, started now so that step 4's wait covers it: lab/old
     // implements health.v1, its standard contract's revision 1.1.
     let mut ob = ServiceBuilder::new(&old, config("lab/old"));
-    let oh = ob.health().await.unwrap();
+    let oh = ob.health_v1().await.unwrap();
     oh.set_status(Level::Ok, "serving").await.unwrap();
     let old_svc = ob.start().await.unwrap();
 

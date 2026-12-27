@@ -23,17 +23,18 @@
 //!     Service ─ set_capabilities / new_epoch / new_run / declare_member / cycle_member
 //! ```
 //!
-//! A service implementing `health.v1` through [`ServiceBuilder::health`]
-//! has its status put before step 3, as `health.v1` §2.3 makes a MUST
+//! A service implementing either major of health
+//! ([`ServiceBuilder::health`], [`ServiceBuilder::health_v1`]) has its
+//! status put before step 3, as both texts' §2.3 makes a MUST
 //! ([`crate::health`]); one implementing `config.v1` through
 //! [`ServiceBuilder::config_v1`] has its view and status put when it
 //! declares them, as `config.v1` §2.3 makes a MUST ([`crate::config_v1`]),
 //! and one implementing a config contract through
 //! [`ServiceBuilder::config_v2`] its record ([`crate::config_v2`]);
-//! one implementing `alarms.v1` through [`ServiceBuilder::alarms`] adopts
+//! one implementing `alarms.v1` through [`ServiceBuilder::alarms_v1`] adopts
 //! its previous instance's alarms there, putting each again before
 //! anything is alive (`alarms.v1` §2.9, [`crate::alarms`]), and one
-//! implementing `alarms.v2` through [`ServiceBuilder::alarms_v2`] its
+//! implementing `alarms.v2` through [`ServiceBuilder::alarms`] its
 //! records by slot (`alarms.v2` §2.9, [`crate::alarms::v2`]); an author of
 //! `desired.v1` documents through [`ServiceBuilder::desired_author`] puts
 //! again there what its record keeps (`desired.v1` §2.11), and a target
@@ -199,16 +200,16 @@ pub struct ServiceBuilder {
     /// Set when the service closes, and dropped with it: its state
     /// writers' refreshers stop on either (`freshness.v1` §2.4).
     closed: tokio::sync::watch::Sender<bool>,
-    /// `health.v1`, once [`ServiceBuilder::health`] implemented it, or
-    /// `health.v2`, once [`ServiceBuilder::health_v2`] did.
+    /// `health.v2`, once [`ServiceBuilder::health`] implemented it, or
+    /// `health.v1`, once [`ServiceBuilder::health_v1`] did.
     pub(crate) health: Option<crate::health::Health>,
     /// `config.v1`, once [`ServiceBuilder::config_v1`] implemented it.
     pub(crate) config_v1: Option<crate::config_v1::Configuration>,
     /// `config.v2`, once [`ServiceBuilder::config_v2`] implemented it.
     pub(crate) config_v2: Option<crate::config_v2::Configuration>,
-    /// `alarms.v1`, once [`ServiceBuilder::alarms`] implemented it.
-    pub(crate) alarms: Option<crate::alarms::Alarms>,
-    /// `alarms.v2`, once [`ServiceBuilder::alarms_v2`] implemented it.
+    /// `alarms.v1`, once [`ServiceBuilder::alarms_v1`] implemented it.
+    pub(crate) alarms_v1: Option<crate::alarms::Alarms>,
+    /// `alarms.v2`, once [`ServiceBuilder::alarms`] implemented it.
     pub(crate) alarms_v2: Option<crate::alarms::v2::Alarms>,
     /// `desired.v1`'s desired resources this service authors.
     pub(crate) desired_authors: Vec<crate::desired::Author>,
@@ -484,7 +485,7 @@ impl ServiceBuilder {
             health: None,
             config_v1: None,
             config_v2: None,
-            alarms: None,
+            alarms_v1: None,
             alarms_v2: None,
             desired_authors: Vec::new(),
             desired_targets: Vec::new(),
@@ -680,59 +681,70 @@ impl ServiceBuilder {
         Ok(())
     }
 
-    /// Implements `health.v1`, its standard contract embedded
+    /// Implements `health.v2`, its standard contract embedded
     /// ([`crate::health`]): the status's writer is declared, the checks'
     /// template exposed and the faults' writer declared, and the handle
-    /// returned puts them as the profile says. [`ServiceBuilder::start`]
-    /// puts the status before step 3, `UNSPECIFIED` with reason
-    /// `"starting"` unless [`crate::health::Health::set_status`] put one
-    /// first (§2.3), and with a clock reference configured, reports a clock
-    /// ahead as `clock_ahead` faults (§2.5). Refused when the service
-    /// implements `health.v1` already, and when it implements `health.v2`:
-    /// an instance has one status (`health.v2` §2.3).
+    /// returned puts them as packed records, on change only. Their words
+    /// are written by the profile's tables and by the tables the service's
+    /// own contracts declare (`health.reasons`, `health.details`,
+    /// `health.codes`; §2.10), whichever side of this call they are
+    /// implemented on. [`ServiceBuilder::start`] puts the status before
+    /// step 3, `unknown` with the reason `starting` unless
+    /// [`crate::health::Health::set_status`] put one first (§2.3), and with
+    /// a clock reference configured publishes one `clock_ahead` fault per
+    /// hold of the clock guard (§2.5); the heartbeat covering `health.v2`
+    /// carries the ahead time meanwhile (`freshness.v2` §2.10).
+    ///
+    /// Give the deployment catalog first ([`ServiceBuilder::catalog`]): the
+    /// records' times count from its epoch, and from 1970 with none.
+    /// Refused when the service implements `health.v2` already, and when it
+    /// implements `health.v1` ([`ServiceBuilder::health_v1`]): an owner MUST
+    /// NOT implement both majors in one instance (§2.3).
     pub async fn health(&mut self) -> Result<crate::health::Health> {
-        self.health_with(crate::health::implementation()).await
+        self.health_with(crate::health::v2::implementation()).await
     }
 
     /// [`ServiceBuilder::health`] on `imp`, another revision of
-    /// `health.v1` (R4): its resources the standard's, and its
-    /// `freshness.ttl_s` the horizon the heartbeat confirms the status
-    /// within, so the heartbeat's period and the `clock_ahead` fault's
-    /// (`freshness.v2` §2.4). A later minor, or a test's copy with a short
-    /// horizon (the scenarios' conventions). Refused as
-    /// [`ServiceBuilder::health`] is, and when `imp` is not `health.v1`.
+    /// `health.v2` (R4): its resources the standard's, and its
+    /// `freshness.ttl_s` the horizon the heartbeat covering it confirms the
+    /// status within (`freshness.v2` §2.4). A later minor, or a test's copy
+    /// with a short horizon (the scenarios' conventions). Refused as
+    /// [`ServiceBuilder::health`] is, and when `imp` is not `health.v2`.
     pub async fn health_with(&mut self, imp: Implementation) -> Result<crate::health::Health> {
+        self.health_of(crate::health::Major::V2, imp).await
+    }
+
+    /// Implements `health.v1`, the first major, its standard contract
+    /// embedded, in place of `health.v2`: the same handle, its status,
+    /// checks and faults put as JSON. For an owner whose readers know that
+    /// major alone. [`ServiceBuilder::start`] puts the status before step 3,
+    /// `UNSPECIFIED` with reason `"starting"` unless
+    /// [`crate::health::Health::set_status`] put one first (§2.3), and with
+    /// a clock reference configured, reports a clock ahead as `clock_ahead`
+    /// faults (§2.5). Refused when the service implements `health.v1`
+    /// already, and when it implements `health.v2`: an instance has one
+    /// status (`health.v2` §2.3).
+    pub async fn health_v1(&mut self) -> Result<crate::health::Health> {
+        self.health_v1_with(crate::health::implementation()).await
+    }
+
+    /// [`ServiceBuilder::health_v1`] on `imp`, another revision of
+    /// `health.v1`, as [`ServiceBuilder::health_with`] is of `health.v2`:
+    /// its `freshness.ttl_s` is the heartbeat's horizon, and the period of
+    /// the `clock_ahead` fault with it. Refused as
+    /// [`ServiceBuilder::health_v1`] is, and when `imp` is not `health.v1`.
+    pub async fn health_v1_with(&mut self, imp: Implementation) -> Result<crate::health::Health> {
         self.health_of(crate::health::Major::V1, imp).await
     }
 
-    /// Implements `health.v2`, its standard contract embedded
-    /// ([`crate::health::v2`], #986's Q2), in place of `health.v1`: the
-    /// same handle, its status, checks and faults put as packed records, on
-    /// change only, and their words written by the profile's tables and by
-    /// the tables the service's own contracts declare (`health.reasons`,
-    /// `health.details`, `health.codes`; §2.10), whichever side of this
-    /// call they are implemented on. [`ServiceBuilder::start`] puts the
-    /// status before step 3, `unknown` with the reason `starting` unless
-    /// one was set, and with a clock reference configured publishes one
-    /// `clock_ahead` fault per hold of the clock guard (§2.5); the
-    /// heartbeat covering `health.v2` carries the ahead time meanwhile
-    /// (`freshness.v2` §2.10). Give the deployment catalog first
-    /// ([`ServiceBuilder::catalog`]): the records' times count from its
-    /// epoch. Refused when the service implements `health.v2` already, and
-    /// when it implements `health.v1`: an owner MUST NOT implement both
-    /// majors in one instance (§2.3).
+    /// [`ServiceBuilder::health`], by its major's name.
     pub async fn health_v2(&mut self) -> Result<crate::health::Health> {
-        self.health_v2_with(crate::health::v2::implementation())
-            .await
+        self.health().await
     }
 
-    /// [`ServiceBuilder::health_v2`] on `imp`, another revision of
-    /// `health.v2`, as [`ServiceBuilder::health_with`] is of `health.v1`:
-    /// its `freshness.ttl_s` the horizon the heartbeat covering it
-    /// confirms the status within. Refused as [`ServiceBuilder::health_v2`]
-    /// is, and when `imp` is not `health.v2`.
+    /// [`ServiceBuilder::health_with`], by its major's name.
     pub async fn health_v2_with(&mut self, imp: Implementation) -> Result<crate::health::Health> {
-        self.health_of(crate::health::Major::V2, imp).await
+        self.health_with(imp).await
     }
 
     async fn health_of(
@@ -844,80 +856,40 @@ impl ServiceBuilder {
         crate::config_v2::Configuration::declare(self, startup, device).await
     }
 
-    /// Implements `alarms.v1`, its standard contract embedded
-    /// ([`crate::alarms`]): the template `state/alarms/{alert_key}` is
-    /// exposed and its GETs served, `startup`'s bound applied, and the
-    /// previous instance's alarms adopted from `startup`'s record, else its
-    /// archive, each put again before this returns, so before any GET is
-    /// answered and before the instance token (§2.9). The handle returned
-    /// raises, refreshes and resolves the alarms; each firing one is
-    /// confirmed every 427.5 s (§2.7). Refused when the service implements
-    /// `alarms.v1` already.
-    pub async fn alarms(
-        &mut self,
-        startup: crate::alarms::Startup,
-    ) -> Result<crate::alarms::Alarms> {
-        self.alarms_with(crate::alarms::implementation(), startup)
-            .await
-    }
-
-    /// [`ServiceBuilder::alarms`] on `imp`, another revision of `alarms.v1`
-    /// (R4): its `state/alarms/{alert_key}` must be a JSON state, and its
-    /// `freshness.ttl_s` sets the confirmation period, half of it with the
-    /// refresher's lead (`freshness.v1` §2.4). A later minor, or a test's
-    /// copy with a short horizon. Refused when the service implements
-    /// `alarms.v2`: an instance implements one major (`alarms.v2` §2.1).
-    pub async fn alarms_with(
-        &mut self,
-        imp: Implementation,
-        startup: crate::alarms::Startup,
-    ) -> Result<crate::alarms::Alarms> {
-        let iface = crate::alarms::iface();
-        other_alarms_major(&self.impls, &iface)?;
-        if self.alarms.is_some() || self.implements(&iface) {
-            return Err(Error::Duplicate(iface));
-        }
-        if zenkey_model::redundancy::is_governed(imp.contract()) {
-            return Err(Error::Contract(not_elected(
-                "alarms.v1's owner",
-                &iface,
-                governing(imp.contract()),
-            )));
-        }
-        crate::alarms::Alarms::declare(self, imp, startup).await
-    }
-
     /// Implements `alarms.v2`, its standard contract embedded
-    /// ([`crate::alarms::v2`], #984's S2), in place of `alarms.v1`: the
-    /// templates `state/alarms/{slot}` and `state/words/{slot}` are exposed
-    /// and their GETs served, `startup`'s bound applied, and the previous
-    /// instance's alarms adopted from `startup`'s record by slot, each put
-    /// again before this returns, so before any GET is answered and before
-    /// the instance token (§2.9). The handle returned raises, refreshes and
-    /// resolves the alarms, each one packed record on its slot, written by
-    /// the table the service's own contracts declare (`alarms.rules`, §4)
-    /// or by words; each firing one is confirmed every 427.5 s by the
-    /// heartbeat covering `alarms.v2` (§2.7). Implement the contract that
-    /// holds the table first, and give the deployment catalog first
-    /// ([`ServiceBuilder::catalog`]): adoption writes by the table in force
-    /// here, and the records' times count from the catalog's epoch.
-    /// Refused when the service implements `alarms.v2` already, and when it
-    /// implements `alarms.v1`: an owner MUST NOT implement both majors in
-    /// one instance (§2.1).
-    pub async fn alarms_v2(
+    /// ([`crate::alarms::v2`]): the templates `state/alarms/{slot}` and
+    /// `state/words/{slot}` are exposed and their GETs served, `startup`'s
+    /// bound applied, and the previous instance's alarms adopted from
+    /// `startup`'s record by slot, each put again before this returns, so
+    /// before any GET is answered and before the instance token (§2.9). The
+    /// handle returned raises, refreshes and resolves the alarms, each one
+    /// packed record on its slot, written by the table the service's own
+    /// contracts declare (`alarms.rules`, §4) or by words; each firing one
+    /// is confirmed every 427.5 s by the heartbeat covering `alarms.v2`
+    /// (§2.7).
+    ///
+    /// Implement the contract that holds the table first, and give the
+    /// deployment catalog first ([`ServiceBuilder::catalog`]): adoption
+    /// writes by the table in force here, and the records' times count from
+    /// the catalog's epoch, and from 1970 with none. Refused when the
+    /// service implements `alarms.v2` already, and when it implements
+    /// `alarms.v1` ([`ServiceBuilder::alarms_v1`]): an owner MUST NOT
+    /// implement both majors in one instance (§2.1).
+    pub async fn alarms(
         &mut self,
         startup: crate::alarms::v2::Startup,
     ) -> Result<crate::alarms::v2::Alarms> {
-        self.alarms_v2_with(crate::alarms::v2::implementation(), startup)
+        self.alarms_with(crate::alarms::v2::implementation(), startup)
             .await
     }
 
-    /// [`ServiceBuilder::alarms_v2`] on `imp`, another revision of
-    /// `alarms.v2`: its `state/alarms/{slot}` must be a packed state with a
+    /// [`ServiceBuilder::alarms`] on `imp`, another revision of `alarms.v2`
+    /// (R4): its `state/alarms/{slot}` must be a packed state with a
     /// horizon, and its `state/words/{slot}` a JSON state. Its
     /// `freshness.ttl_s` sets the confirmation period and §2.5's refresh
-    /// window, half of it: a test's copy with a short horizon.
-    pub async fn alarms_v2_with(
+    /// window, half of it. A later minor, or a test's copy with a short
+    /// horizon.
+    pub async fn alarms_with(
         &mut self,
         imp: Implementation,
         startup: crate::alarms::v2::Startup,
@@ -935,6 +907,67 @@ impl ServiceBuilder {
             )));
         }
         crate::alarms::v2::Alarms::declare(self, imp, startup).await
+    }
+
+    /// Implements `alarms.v1`, the first major, its standard contract
+    /// embedded ([`crate::alarms`]), in place of `alarms.v2`: the template
+    /// `state/alarms/{alert_key}` is exposed and its GETs served, `startup`'s
+    /// bound applied, and the previous instance's alarms adopted from
+    /// `startup`'s record, else its archive, each put again before this
+    /// returns, so before any GET is answered and before the instance token
+    /// (§2.9). The handle returned raises, refreshes and resolves the
+    /// alarms; each firing one is confirmed every 427.5 s (§2.7). For an
+    /// owner whose readers know that major alone. Refused when the service
+    /// implements `alarms.v1` already, and when it implements `alarms.v2`.
+    pub async fn alarms_v1(
+        &mut self,
+        startup: crate::alarms::Startup,
+    ) -> Result<crate::alarms::Alarms> {
+        self.alarms_v1_with(crate::alarms::implementation(), startup)
+            .await
+    }
+
+    /// [`ServiceBuilder::alarms_v1`] on `imp`, another revision of
+    /// `alarms.v1`: its `state/alarms/{alert_key}` must be a JSON state, and
+    /// its `freshness.ttl_s` sets the confirmation period, half of it with
+    /// the refresher's lead (`freshness.v1` §2.4). A later minor, or a
+    /// test's copy with a short horizon. Refused when the service implements
+    /// `alarms.v2`: an instance implements one major (`alarms.v2` §2.1).
+    pub async fn alarms_v1_with(
+        &mut self,
+        imp: Implementation,
+        startup: crate::alarms::Startup,
+    ) -> Result<crate::alarms::Alarms> {
+        let iface = crate::alarms::iface();
+        other_alarms_major(&self.impls, &iface)?;
+        if self.alarms_v1.is_some() || self.implements(&iface) {
+            return Err(Error::Duplicate(iface));
+        }
+        if zenkey_model::redundancy::is_governed(imp.contract()) {
+            return Err(Error::Contract(not_elected(
+                "alarms.v1's owner",
+                &iface,
+                governing(imp.contract()),
+            )));
+        }
+        crate::alarms::Alarms::declare(self, imp, startup).await
+    }
+
+    /// [`ServiceBuilder::alarms`], by its major's name.
+    pub async fn alarms_v2(
+        &mut self,
+        startup: crate::alarms::v2::Startup,
+    ) -> Result<crate::alarms::v2::Alarms> {
+        self.alarms(startup).await
+    }
+
+    /// [`ServiceBuilder::alarms_with`], by its major's name.
+    pub async fn alarms_v2_with(
+        &mut self,
+        imp: Implementation,
+        startup: crate::alarms::v2::Startup,
+    ) -> Result<crate::alarms::v2::Alarms> {
+        self.alarms_with(imp, startup).await
     }
 
     /// `alarms.v2` §4: the instance's table of rules, the one
@@ -1837,7 +1870,7 @@ impl ServiceBuilder {
             health: self.health,
             config_v1: self.config_v1,
             config_v2: self.config_v2,
-            alarms: self.alarms,
+            alarms_v1: self.alarms_v1,
             alarms_v2: self.alarms_v2,
             desired_authors: self.desired_authors,
             desired_targets: self.desired_targets,
@@ -2147,7 +2180,7 @@ pub struct Service {
     /// `config.v2`, when the builder implemented it.
     config_v2: Option<crate::config_v2::Configuration>,
     /// `alarms.v1`, when the builder implemented it.
-    alarms: Option<crate::alarms::Alarms>,
+    alarms_v1: Option<crate::alarms::Alarms>,
     /// `alarms.v2`, when the builder implemented it.
     alarms_v2: Option<crate::alarms::v2::Alarms>,
     /// `desired.v1`'s authored resources and target roles.
@@ -2359,8 +2392,9 @@ impl Service {
         self.minter.unknown_times_written()
     }
 
-    /// Its `health.v1`, when [`ServiceBuilder::health`] implemented it: the
-    /// handle the builder returned.
+    /// Its health, when [`ServiceBuilder::health`] or
+    /// [`ServiceBuilder::health_v1`] implemented it: the handle the builder
+    /// returned, one type for both majors.
     #[must_use]
     pub fn health(&self) -> Option<&crate::health::Health> {
         self.health.as_ref()
@@ -2380,18 +2414,24 @@ impl Service {
         self.config_v2.as_ref()
     }
 
-    /// Its `alarms.v1`, when [`ServiceBuilder::alarms`] implemented it: the
+    /// Its `alarms.v2`, when [`ServiceBuilder::alarms`] implemented it: the
     /// handle the builder returned.
     #[must_use]
-    pub fn alarms(&self) -> Option<&crate::alarms::Alarms> {
-        self.alarms.as_ref()
+    pub fn alarms(&self) -> Option<&crate::alarms::v2::Alarms> {
+        self.alarms_v2.as_ref()
     }
 
-    /// Its `alarms.v2`, when [`ServiceBuilder::alarms_v2`] implemented it:
+    /// Its `alarms.v1`, when [`ServiceBuilder::alarms_v1`] implemented it:
     /// the handle the builder returned.
     #[must_use]
+    pub fn alarms_v1(&self) -> Option<&crate::alarms::Alarms> {
+        self.alarms_v1.as_ref()
+    }
+
+    /// [`Service::alarms`], by its major's name.
+    #[must_use]
     pub fn alarms_v2(&self) -> Option<&crate::alarms::v2::Alarms> {
-        self.alarms_v2.as_ref()
+        self.alarms()
     }
 
     /// Its authorship of `iface`'s desired resource `resource`, when
@@ -2693,12 +2733,13 @@ impl Service {
     /// refusals: its record's instance number is the new instance's run,
     /// and its record is put under it, before its tokens (`config.v2` §2.3).
     ///
-    /// A service implementing `alarms.v1` through [`ServiceBuilder::alarms`]
-    /// puts every alarm it holds again from the new instance, after its
-    /// descriptor and before its tokens (`alarms.v1` §2.9); one implementing
-    /// `alarms.v2` ([`ServiceBuilder::alarms_v2`]) puts each firing record
-    /// again on its slot there, `at` kept, and holds no resolved one from
-    /// then on (`alarms.v2` §2.9); and an author of
+    /// A service implementing `alarms.v1` through
+    /// [`ServiceBuilder::alarms_v1`] puts every alarm it holds again from
+    /// the new instance, after its descriptor and before its tokens
+    /// (`alarms.v1` §2.9); one implementing `alarms.v2`
+    /// ([`ServiceBuilder::alarms`]) puts each firing record again on its slot
+    /// there, `at` kept, and holds no resolved one from then on (`alarms.v2`
+    /// §2.9); and an author of
     /// `desired.v1` documents every document it keeps, and every delete
     /// within its window (`desired.v1` §2.11). An author's new epoch is
     /// refused while the clock guard holds ([`Error::ClockAhead`]), nothing
@@ -2711,7 +2752,7 @@ impl Service {
         // guard refuses (core §4.3, "Ahead"): refused here instead, before
         // the new instance's run, descriptor or electors move. An alarm's
         // carry none, unless the session stamps every put (§8.2).
-        let timed_alarms = (self.alarms.is_some() || self.alarms_v2.is_some())
+        let timed_alarms = (self.alarms_v1.is_some() || self.alarms_v2.is_some())
             && self.minter.session_timestamping();
         // A `desired.v2` author's carry none either (`desired.v2` §2.4).
         let timed_documents = self
@@ -2766,7 +2807,7 @@ impl Service {
         // window. A target keeps its acts and its report: the process that
         // applied them runs on.
         let reput = async {
-            if let Some(a) = &self.alarms {
+            if let Some(a) = &self.alarms_v1 {
                 a.reput_all().await?;
             }
             // alarms.v2 §2.9: each firing record on its slot, `at` kept;

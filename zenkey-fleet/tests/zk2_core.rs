@@ -1228,7 +1228,7 @@ async fn an_owner_on_revision_1_0_answers_its_alarm_per_key() {
         .expect("alarms.v1 1.0");
     let mut b = ServiceBuilder::new(&owners, config("lab/al"));
     let a = b
-        .alarms_with(earlier.clone(), zenkey::alarms::Startup::default())
+        .alarms_v1_with(earlier.clone(), zenkey::alarms::Startup::default())
         .await
         .expect("an alarms owner on 1.0");
     let svc = b.start().await.expect("started");

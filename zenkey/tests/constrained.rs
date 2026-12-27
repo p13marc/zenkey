@@ -1383,7 +1383,7 @@ async fn device_under(
     ] {
         b.expose(&iface, res)?;
     }
-    b.health()
+    b.health_v1()
         .await?
         .set_status(zenkey::health::Level::Ok, "serving")
         .await?;

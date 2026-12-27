@@ -643,7 +643,7 @@ impl SelfService {
         if let Err(zenkey::Error::HostId(e)) = b.address() {
             return Err(StartError::Unminted(e));
         }
-        let health = b.health().await?;
+        let health = b.health_v1().await?;
         let iface = zenwatch_v1::iface();
         b.implement(zenwatch_v1::implementation())?;
         if !plan.doctor {

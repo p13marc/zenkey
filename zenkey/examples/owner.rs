@@ -4,13 +4,14 @@
 //!
 //! ```text
 //! cargo run -p zenkey --example owner -- [--connect <endpoint>] [--hostid-root <dir>] [--hostid-ephemeral]
-//!     [--health] [--health-v2] [--health-status <LEVEL>[:<reason>]] [--health-check <name>=<LEVEL>[:<detail>]]...
+//!     [--health] [--health-v1] [--health-v2] [--health-status <LEVEL>[:<reason>]] [--health-check <name>=<LEVEL>[:<detail>]]...
 //!     [--tokenless <iface>]... [--first-hop] [--clock-reference <key>] [--clock-offset-ms <ms>]
 //!     [--cardinality <iface>:<resource>=<n>]...
 //!     [--config] [--config-v2] [--config-floor <s>] [--config-apply-after-ms <ms>]
 //!     [--config-no-persist]
-//!     [--alarms] [--alarms-v2] [--alarms-record <file>] [--alarms-archive <system>/<service>]
-//!     [--alarms-rules <rule>[,<rule>...]] [--telemetry] [--telemetry-v2]
+//!     [--alarms] [--alarms-v1] [--alarms-v2] [--alarms-record <file>]
+//!     [--alarms-archive <system>/<service>] [--alarms-rules <rule>[,<rule>...]]
+//!     [--telemetry] [--telemetry-v2]
 //!     [--desired-author] [--desired-record <file>] [--desired-window <s>]
 //!     [--desired-target <system>/<service>] [--desired-unbound] [--desired-archive <system>/<service>]
 //!     [--desired-watch] [--desired-reread-ms <ms>] [--desired-hold]
@@ -83,7 +84,7 @@
 //! resources are exposed too.
 //!
 //! **`health.v1`** (`spec/profiles/health/v1.md`, #721) is implemented by
-//! the runtime ([`zenkey::health`]) with `--health`, or when a contract
+//! the runtime ([`zenkey::health`]) with `--health-v1`, or when a contract
 //! file given is the standard one (its fingerprint is `60a43745…`, as
 //! `spec/profiles/health/health.v1.toml` is): the status is put before the
 //! tokens, `UNSPECIFIED` with reason `starting` unless
@@ -95,9 +96,12 @@
 //! covering `health.v1` vouches for it every 28.5 s (`freshness.v2` §2.4).
 //!
 //! **`health.v2`** (`spec/profiles/health/v2.md`, #986's Q2) is implemented
-//! in its place with `--health-v2`, or when a contract file given is its
-//! standard one (`spec/profiles/health/health.v2.toml`, `b447f613…`):
-//! never both majors (§2.3). `--health-status` and `--health-check` then
+//! in its place with `--health`, implied by `--health-status` and
+//! `--health-check`, or `--health-v2`, another name for it (#1335), or when
+//! a contract file given is its standard one
+//! (`spec/profiles/health/health.v2.toml`, `b447f613…`): never both majors
+//! (§2.3), and a flag that names one beside a file of the other is refused.
+//! `--health-status` and `--health-check` then
 //! put packed records, and the text after the level is a **word** (§2.10):
 //! a name of the profile's tables (`serving`, `fallback`, `timeout`, …) or
 //! of the tables a contract file given declares (`health.reasons`,
@@ -161,7 +165,7 @@
 //! A `health.v1` command is answered `health status=<LEVEL> declared=<LEVEL>
 //! raised_by=<name>` (`UNSPECIFIED` for no level, `-` for none): the status
 //! as published, the level declared, and the check that raised it (§2.2).
-//! Under `--health-v2` the answer ends ` word=<n>`: the number the
+//! Under `health.v2` the answer ends ` word=<n>`: the number the
 //! status's reason was written as, 63 for `out_of_range` (§2.10).
 //! `clock-offset` is answered `clock-offset <ms>`, and `seq <n>` with
 //! `seq <n> run <run>`, the run as the descriptor states it (state.md §7
@@ -279,10 +283,10 @@
 //! `config record <json>`, the record's JSON reading (v2.md §3).
 //!
 //! **`alarms.v1`** (`spec/profiles/alarms/v1.md`, #800) is implemented by
-//! the runtime ([`zenkey::alarms`]) with `--alarms`, implied by any
-//! `--alarms-*` option, or when a contract file given is the standard one
-//! (its fingerprint is `e2b48d58…`, as `spec/profiles/alarms/alarms.v1.toml`
-//! is). With `--alarms`, an `alarms.v1` contract file of another revision is
+//! the runtime ([`zenkey::alarms`]) with `--alarms-v1`, or when a contract
+//! file given is the standard one (its fingerprint is `e2b48d58…`, as
+//! `spec/profiles/alarms/alarms.v1.toml` is). With `--alarms-v1` or
+//! `--alarms`, an `alarms.v1` contract file of another revision is
 //! implemented by the runtime on that revision instead, its
 //! `freshness.ttl_s` setting the confirmation period: a runner's copy of
 //! the standard contract with a short horizon is its fast tier. The
@@ -341,10 +345,12 @@
 //!
 //! **`alarms.v2`** (`spec/profiles/alarms/v2.md`, #984's S2) is implemented
 //! by the runtime ([`zenkey::alarms::v2`]) in place of `alarms.v1` with
-//! `--alarms-v2`, or when a contract file given is the standard one (its
-//! fingerprint is `2292477c…`, as `spec/profiles/alarms/alarms.v2.toml`
-//! is). With `--alarms-v2`, an `alarms.v2` contract file of another
-//! revision is implemented on that revision instead, its `freshness.ttl_s`
+//! `--alarms`, implied by any `--alarms-*` option, or `--alarms-v2`,
+//! another name for it (#1335), or when a contract file given is the
+//! standard one (its fingerprint is `2292477c…`, as
+//! `spec/profiles/alarms/alarms.v2.toml` is). A contract file's major is
+//! the one served, and a flag that names the other is refused. With
+//! `--alarms`, an `alarms.v2` contract file of another revision is implemented on that revision instead, its `freshness.ttl_s`
 //! setting the confirmation period and the refresh window, half of it. The
 //! table of rules is the one `alarms.rules` among the other contract files
 //! (§4), implemented before the alarms; with none, every alarm goes by
@@ -356,7 +362,8 @@
 //! documents, adopted onto slots, and rewritten as this one at the first
 //! save (§2.9, "From `alarms.v1`"). `--alarms-rules` and `--cardinality
 //! alarms.v2:state/alarms/{slot}=<n>` are as for `alarms.v1`;
-//! `--alarms-archive` is refused, since no archive is read under it. The
+//! `--alarms-archive` is refused, since no archive is read under it: it is
+//! `--alarms-v1`'s. The
 //! same `alarm` commands drive it, with these answers:
 //!
 //! ```text
@@ -723,6 +730,7 @@ use zenkey::config_v2;
 use zenkey::desired::{self, AuthorStartup, ReportAt, TargetStartup, Written};
 use zenkey::health::{self, Effective, Health, Level};
 use zenkey::hostid::{HostIdMinter, HostIdSource};
+use zenkey::model::alarms as alarms_model;
 use zenkey::model::authoring::{Encoding as WireEncoding, Kind};
 use zenkey::model::contract::{Body, Contract, Resource, load_path};
 use zenkey::model::grammar::IfaceId;
@@ -762,11 +770,11 @@ pub struct Options {
     /// `--hostid-ephemeral`: `hostid.ephemeral` (hostid.v1 §2.6).
     pub hostid_ephemeral: bool,
     /// `--health`, or implied by `--health-status`, `--health-check` or
-    /// the standard contract among the files: `health.v1` by the runtime.
+    /// a standard contract among the files: health by the runtime.
     pub health: bool,
-    /// `--health-v2`, or the standard `health.v2` contract among the
-    /// files: `health.v2` by the runtime, in place of `health.v1`.
-    pub health_v2: bool,
+    /// The major of it that `--health-v1`, `--health-v2` or a standard
+    /// contract among the files names; `None`: the default, `health.v2`.
+    pub health_major: Option<health::Major>,
     /// `--health-status <LEVEL>[:<reason>]`: the status put before start.
     pub health_status: Option<(Level, String)>,
     /// `--health-check <name>=<LEVEL>[:<detail>]`: checks put before start
@@ -796,15 +804,16 @@ pub struct Options {
     pub config_apply_after_ms: u64,
     /// Without `--config-no-persist`: a persisted layer (§2.13).
     pub config_persist: bool,
-    /// `--alarms`, or implied by an `--alarms-*` option or the standard
-    /// contract among the files: `alarms.v1` by the runtime.
+    /// `--alarms`, or implied by an `--alarms-*` option or a standard
+    /// contract among the files: alarms by the runtime.
     pub alarms: bool,
-    /// `--alarms-v2`, or the standard `alarms.v2` contract among the files:
-    /// `alarms.v2` in `alarms.v1`'s place (#984's S2).
-    pub alarms_v2: bool,
+    /// The major of them that `--alarms-v1`, `--alarms-v2` or a contract
+    /// among the files names; `None`: the default, `alarms.v2`.
+    pub alarms_major: Option<alarms_model::Major>,
     /// `--alarms-record <file>`: the owner's persistent record (§2.9).
     pub alarms_record: Option<PathBuf>,
-    /// `--alarms-archive <system>/<service>`: an archive on its own side.
+    /// `--alarms-archive <system>/<service>`: an archive on its own side,
+    /// `alarms.v1`'s.
     pub alarms_archive: Option<String>,
     /// `--alarms-rules <rule>,…`: the rules it evaluates; `None`: every one.
     pub alarms_rules: Option<Vec<String>>,
@@ -973,14 +982,15 @@ owner: a zk2 owner to interoperate with (#609, #610). It brings up one service
 implementing the given contracts, and runs until its standard input closes.
 
 usage: owner [--connect <endpoint>] [--hostid-root <dir>] [--hostid-ephemeral]
-    [--health] [--health-v2] [--health-status <LEVEL>[:<reason>]]
+    [--health] [--health-v1] [--health-v2] [--health-status <LEVEL>[:<reason>]]
     [--health-check <name>=<LEVEL>[:<detail>]]...
     [--tokenless <iface>]... [--first-hop] [--clock-reference <key>] [--clock-offset-ms <ms>]
     [--cardinality <iface>:<resource>=<n>]...
     [--config] [--config-v2] [--config-floor <s>] [--config-apply-after-ms <ms>]
     [--config-no-persist]
-    [--alarms] [--alarms-v2] [--alarms-record <file>] [--alarms-archive <system>/<service>]
-    [--alarms-rules <rule>[,<rule>...]] [--telemetry] [--telemetry-v2]
+    [--alarms] [--alarms-v1] [--alarms-v2] [--alarms-record <file>]
+    [--alarms-archive <system>/<service>] [--alarms-rules <rule>[,<rule>...]]
+    [--telemetry] [--telemetry-v2]
     [--desired-author] [--desired-record <file>] [--desired-window <s>]
     [--desired-target <system>/<service>] [--desired-unbound]
     [--desired-archive <system>/<service>] [--desired-watch] [--desired-reread-ms <ms>]
@@ -1025,8 +1035,8 @@ here, is answered `refused <line>: <why>`; an unknown command word is answered
 that word's usage.
 
 Command words:
-  status, check, retire, fault, confirm   health.v1 (--health) or health.v2
-                                          (--health-v2), below
+  status, check, retire, fault, confirm   health.v2 (--health) or health.v1
+                                          (--health-v1), below
   clock-offset <ms>                       the clock's simulated offset
   clock-guard                             whether the clock guard holds (core
                                           §4.3): `clock-guard held|released`
@@ -1038,8 +1048,8 @@ Command words:
                                           heartbeat (freshness.v2 §2.4)
   config ...                              config.v1 (--config) or config.v2
                                           (--config-v2), below
-  alarm ...                               alarms.v1 (--alarms) or alarms.v2
-                                          (--alarms-v2), below
+  alarm ...                               alarms.v2 (--alarms) or alarms.v1
+                                          (--alarms-v1), below
   telemetry ...                           telemetry.v1's writers and telemetry.v2's
                                           frames (--telemetry-v2), below
   desired ...                             desired.v1 (--desired-*), below
@@ -1050,13 +1060,20 @@ Command words:
   commander ...                           arbitration.v1's commander (--commander), below
 
 health.v2 (spec/profiles/health/v2.md)
-  Implemented by the runtime with --health-v2, or when a contract file given
-  is its standard contract (spec/profiles/health/health.v2.toml), in place of
-  health.v1: an instance implements one major, never both (§2.3). Its status,
+  Implemented by the runtime with --health, implied by --health-status and
+  --health-check, or when a contract file given is its standard contract
+  (spec/profiles/health/health.v2.toml). An instance implements one major,
+  never both (§2.3): --health-v1, or health.v1's standard contract among the
+  files, implements that one in its place, and a flag that names one major
+  beside a file of the other is refused. Its status,
   checks and faults are packed records of 6, 6 and 8 bytes, put on change only;
   the heartbeat covering health.v2 confirms the status every 28.5 s.
 
-  --health-v2                     implement health.v2; needs nothing more
+  --health                        implement health.v2; needs nothing more
+  --health-v2                     the same
+  --health-v1                     implement health.v1 in its place: the same
+                                  options and commands, a reason and a detail
+                                  free text, no word in the answers
   --health-status <LEVEL>[:<reason>]
                                   the status put before the tokens; unknown with
                                   the reason `starting` without it
@@ -1070,7 +1087,7 @@ health.v2 (spec/profiles/health/v2.md)
   No text is no word. Any other text is written out_of_range, and logged on
   standard error.
 
-  status <LEVEL> [<reason>]       needs --health-v2; LEVEL is OK, DEGRADED or FAILED
+  status <LEVEL> [<reason>]       needs --health; LEVEL is OK, DEGRADED or FAILED
   check <name> <LEVEL> [<detail>] sets a check (UNSPECIFIED: one it cannot run,
                                   with the detail cannot_run or its own)
   retire <name>                   deletes a check
@@ -1141,16 +1158,16 @@ config.v2 (spec/profiles/config/v2.md)
     config restarted zk2/<system>/<service>/@zk/instance/<id>
 
 alarms.v1 (spec/profiles/alarms/v1.md)
-  Implemented by the runtime with --alarms, implied by any --alarms-* option,
-  or when a contract file given is the standard alarms.v1 (fingerprint
-  e2b48d58...). With --alarms, an alarms.v1 contract file of another revision
+  Implemented by the runtime in alarms.v2's place with --alarms-v1, or when a
+  contract file given is the standard alarms.v1 (fingerprint e2b48d58...).
+  With --alarms-v1 or --alarms, an alarms.v1 contract file of another revision
   is implemented on that revision instead, its freshness.ttl_s setting the
   confirmation period: a runner's copy of the standard contract with a short
   horizon is accepted (the heartbeat vouching for each firing alarm every
   427.5 s at the standard 900 s, every 1.9 s at 4 s; a revision that uses
   freshness.v1 re-puts it instead).
 
-  --alarms                        implement alarms.v1
+  --alarms-v1                     implement alarms.v1
   --alarms-record <file>          the owner's persistent record, read at start and
                                   rewritten whole after every put and every delete:
                                   {\"profile\": \"alarms.v1\", \"alarms\": {\"<alert key>\": <document>, ...}},
@@ -1191,9 +1208,11 @@ alarms.v1 (spec/profiles/alarms/v1.md)
   the same --alarms-record.
 
 alarms.v2 (spec/profiles/alarms/v2.md)
-  Implemented by the runtime in alarms.v1's place with --alarms-v2, or when a
-  contract file given is the standard alarms.v2 (fingerprint 2292477c...).
-  With --alarms-v2, an alarms.v2 contract file of another revision is
+  Implemented by the runtime with --alarms, implied by any --alarms-* option,
+  or when a contract file given is the standard alarms.v2 (fingerprint
+  2292477c...). A contract file's major is the one served, and a flag that
+  names the other is refused.
+  With --alarms, an alarms.v2 contract file of another revision is
   implemented on that revision instead, its freshness.ttl_s setting the
   confirmation period and the refresh window (half of it: 450 s at the
   standard 900 s, 2 s at 4 s). Each alarm is one packed record on its slot,
@@ -1202,7 +1221,8 @@ alarms.v2 (spec/profiles/alarms/v2.md)
   alarms), else by words, whose document goes first on .../state/words/<slot>.
   A resolve is one put, and no delete.
 
-  --alarms-v2                     implement alarms.v2; needs nothing more
+  --alarms                        implement alarms.v2; needs nothing more
+  --alarms-v2                     the same
   --alarms-record <file>          its record, by slot, read at start and rewritten
                                   whole after every act:
                                   {\"profile\": \"alarms.v2\", \"slots\": {\"<slot>\":
@@ -1214,7 +1234,7 @@ alarms.v2 (spec/profiles/alarms/v2.md)
                                   another rule found at start is put resolved
   --cardinality alarms.v2:state/alarms/{slot}=<n>
                                   the slots, lowered before the adoption
-  (--alarms-archive is refused under --alarms-v2)
+  (--alarms-archive is refused: it is --alarms-v1's)
 
   alarm raise <json>              the condition holds: {\"rule\": <string>,
                                   \"severity\": \"info\"|\"warning\"|\"critical\",
@@ -1709,19 +1729,47 @@ fn level_name(l: Option<Level>) -> String {
     l.map_or_else(|| "UNSPECIFIED".to_owned(), |l| l.to_string())
 }
 
+/// Sets `held`, the major of a profile an instance serves, to the one
+/// `by` names, a flag or a contract file: it implements one, never both
+/// (`health.v2` §2.3, `alarms.v2` §2.1), so a second that names another is
+/// refused.
+fn one_major<M: Copy + PartialEq + std::fmt::Debug>(
+    held: &mut Option<M>,
+    major: M,
+    by: &dyn std::fmt::Display,
+) -> Result<(), String> {
+    match *held {
+        Some(other) if other != major => Err(format!(
+            "{by}: it names {major:?} of the profile, and another argument {other:?}: an \
+             instance implements one major, never both"
+        )),
+        _ => {
+            *held = Some(major);
+            Ok(())
+        }
+    }
+}
+
 impl Options {
+    /// Whether it serves `alarms.v2`: with `--alarms`, unless a flag or a
+    /// contract file names the first major.
+    fn serves_alarms_v2(&self) -> bool {
+        self.alarms && self.alarms_major != Some(alarms_model::Major::V1)
+    }
+
     /// Reads the options of the module doc's usage, in any order before
     /// the address.
     pub fn parse(args: &[String]) -> Result<Self, String> {
         let usage = || {
             "usage: owner [--connect <endpoint>] [--hostid-root <dir>] [--hostid-ephemeral] \
-             [--health] [--health-v2] [--health-status <LEVEL>[:<reason>]] \
+             [--health] [--health-v1] [--health-v2] [--health-status <LEVEL>[:<reason>]] \
              [--health-check <name>=<LEVEL>[:<detail>]]... [--tokenless <iface>]... [--first-hop] \
              [--clock-reference <key>] [--clock-offset-ms <ms>] \
              [--cardinality <iface>:<resource>=<n>]... \
              [--config] [--config-v2] [--config-floor <s>] [--config-apply-after-ms <ms>] \
              [--config-no-persist] \
-             [--alarms] [--alarms-record <file>] [--alarms-archive <system>/<service>] \
+             [--alarms] [--alarms-v1] [--alarms-v2] [--alarms-record <file>] \
+             [--alarms-archive <system>/<service>] \
              [--alarms-rules <rule>[,<rule>...]] [--telemetry] \
              [--desired-author] [--desired-record <file>] [--desired-window <s>] \
              [--desired-target <system>/<service>] [--desired-unbound] \
@@ -1747,7 +1795,7 @@ impl Options {
             hostid_root: None,
             hostid_ephemeral: false,
             health: false,
-            health_v2: false,
+            health_major: None,
             health_status: None,
             health_checks: Vec::new(),
             tokenless: Vec::new(),
@@ -1761,7 +1809,7 @@ impl Options {
             config_apply_after_ms: 1000,
             config_persist: true,
             alarms: false,
-            alarms_v2: false,
+            alarms_major: None,
             alarms_record: None,
             alarms_archive: None,
             alarms_rules: None,
@@ -1833,9 +1881,14 @@ impl Options {
                     o.health = true;
                     rest = tail;
                 }
-                [flag, tail @ ..] if flag == "--health-v2" => {
+                [flag, tail @ ..] if flag == "--health-v1" || flag == "--health-v2" => {
+                    let major = if flag == "--health-v1" {
+                        health::Major::V1
+                    } else {
+                        health::Major::V2
+                    };
                     o.health = true;
-                    o.health_v2 = true;
+                    one_major(&mut o.health_major, major, flag)?;
                     rest = tail;
                 }
                 [flag, value, tail @ ..] if flag == "--health-status" => {
@@ -1933,9 +1986,14 @@ impl Options {
                     o.alarms = true;
                     rest = tail;
                 }
-                [flag, tail @ ..] if flag == "--alarms-v2" => {
+                [flag, tail @ ..] if flag == "--alarms-v1" || flag == "--alarms-v2" => {
+                    let major = if flag == "--alarms-v1" {
+                        alarms_model::Major::V1
+                    } else {
+                        alarms_model::Major::V2
+                    };
                     o.alarms = true;
-                    o.alarms_v2 = true;
+                    one_major(&mut o.alarms_major, major, flag)?;
                     rest = tail;
                 }
                 [flag, value, tail @ ..] if flag == "--alarms-record" => {
@@ -2392,6 +2450,7 @@ pub async fn run_with(
             && imp.fingerprint().hex().to_string() == health::FINGERPRINT
         {
             opts.health = true;
+            one_major(&mut opts.health_major, health::Major::V1, &f.display())?;
             continue;
         }
         // And the standard health.v2, in its place (#986's Q2).
@@ -2399,7 +2458,7 @@ pub async fn run_with(
             && imp.fingerprint().hex().to_string() == health::v2::FINGERPRINT
         {
             opts.health = true;
-            opts.health_v2 = true;
+            one_major(&mut opts.health_major, health::Major::V2, &f.display())?;
             continue;
         }
         // So is the standard config.v1 (#768).
@@ -2415,28 +2474,23 @@ pub async fn run_with(
             rfcfg = Some(imp);
             continue;
         }
-        // And alarms.v2 (#984's S2): the standard one, or with
-        // --alarms-v2 another revision of it.
-        if imp.iface() == &alarms::v2::iface() {
-            if imp.fingerprint().hex().to_string() == alarms::v2::FINGERPRINT {
+        // And alarms.v1 (#800) and alarms.v2 (#984's S2): the standard
+        // one, or with --alarms another revision, its major the one served.
+        let alarms_major = if imp.iface() == &alarms::v2::iface() {
+            Some((alarms_model::Major::V2, alarms::v2::FINGERPRINT))
+        } else if imp.iface() == &alarms::iface() {
+            Some((alarms_model::Major::V1, alarms::FINGERPRINT))
+        } else {
+            None
+        };
+        if let Some((major, standard)) = alarms_major {
+            let is_standard = imp.fingerprint().hex().to_string() == standard;
+            if is_standard || opts.alarms {
                 opts.alarms = true;
-                opts.alarms_v2 = true;
-                continue;
-            }
-            if opts.alarms_v2 {
-                alarms_revision = Some(imp);
-                continue;
-            }
-        }
-        // And alarms.v1 (#800): the standard one, or with --alarms another
-        // revision of it.
-        if imp.iface() == &alarms::iface() && !opts.alarms_v2 {
-            if imp.fingerprint().hex().to_string() == alarms::FINGERPRINT {
-                opts.alarms = true;
-                continue;
-            }
-            if opts.alarms {
-                alarms_revision = Some(imp);
+                one_major(&mut opts.alarms_major, major, &f.display())?;
+                if !is_standard {
+                    alarms_revision = Some(imp);
+                }
                 continue;
             }
         }
@@ -2829,8 +2883,8 @@ struct Ctx<'a> {
     configured: Option<(Startup, Arc<config::SimDevice>)>,
     /// config.v2's startup, device and config contract, with `--config-v2`.
     configured_v2: Option<(config_v2::Startup, Arc<config::SimDevice>, Implementation)>,
-    /// The revision of alarms.v1 among the files, with `--alarms`, or of
-    /// alarms.v2, with `--alarms-v2`; `None`: the standard one.
+    /// The revision of the major of alarms served that is among the files;
+    /// `None`: the standard one.
     alarms_revision: Option<Implementation>,
     /// desired.v1's contracts and the target's watch session, with a
     /// `--desired-*` option.
@@ -2876,7 +2930,7 @@ struct Up {
     config: Option<Configuration>,
     config_v2: Option<config_v2::Configuration>,
     alarms: Option<Alarms>,
-    /// alarms.v2's owner, with `--alarms-v2`, in alarms.v1's place.
+    /// alarms.v2's owner, in alarms.v1's place.
     alarms_v2: Option<alarms::v2::Alarms>,
     /// desired.v1's author, its target and the target's drive.
     author: Option<desired::Author>,
@@ -3180,7 +3234,7 @@ impl Ctx<'_> {
         // Core §3.3: a template's bound lowered in the descriptor, which the
         // runtime then keeps (§2.7). alarms.v1's goes in its startup, set
         // before the adoption.
-        let alarms_iface = if opts.alarms_v2 {
+        let alarms_iface = if opts.serves_alarms_v2() {
             alarms::v2::iface()
         } else {
             alarms::iface()
@@ -3192,14 +3246,13 @@ impl Ctx<'_> {
             }
             b.cardinality(&iface.parse()?, resource, *n)?;
         }
-        // health.v1 §2.3: its status and checks before the tokens; the status
-        // is UNSPECIFIED, "starting", when none is given.
+        // health.v1 and health.v2 §2.3: its status and checks before the
+        // tokens; the status is unknown, "starting", when none is given.
         let health = if opts.health {
             // health.v2 §2.3: one major per instance.
-            let h = if opts.health_v2 {
-                b.health_v2().await?
-            } else {
-                b.health().await?
+            let h = match opts.health_major {
+                Some(health::Major::V1) => b.health_v1().await?,
+                Some(health::Major::V2) | None => b.health().await?,
             };
             if let Some((level, reason)) = &opts.health_status {
                 h.set_status(*level, reason.as_str()).await?;
@@ -3243,11 +3296,11 @@ impl Ctx<'_> {
         // alarms.v1 §2.9: the previous instance's alarms taken over here,
         // before the tokens.
         // alarms.v2 §2.9: likewise, by slot, in alarms.v1's place.
-        let alarms_v2 = if opts.alarms_v2 {
+        let alarms_v2 = if opts.serves_alarms_v2() {
             if opts.alarms_archive.is_some() {
                 return Err(
                     "--alarms-archive: no archive is read under alarms.v2 (#984's S2); \
-                            give --alarms-record"
+                            give --alarms-record, or --alarms-v1 for the major that reads one"
                         .into(),
                 );
             }
@@ -3274,11 +3327,11 @@ impl Ctx<'_> {
                 .alarms_revision
                 .clone()
                 .unwrap_or_else(alarms::v2::implementation);
-            Some(b.alarms_v2_with(imp, startup).await?)
+            Some(b.alarms_with(imp, startup).await?)
         } else {
             None
         };
-        let alarms = if opts.alarms && !opts.alarms_v2 {
+        let alarms = if opts.alarms && !opts.serves_alarms_v2() {
             let mut startup = alarms::Startup::default();
             if let Some(path) = &opts.alarms_record {
                 startup = startup.with_record(Arc::new(FileRecord::new(path)));
@@ -3305,7 +3358,7 @@ impl Ctx<'_> {
                 .alarms_revision
                 .clone()
                 .unwrap_or_else(alarms::implementation);
-            Some(b.alarms_with(imp, startup).await?)
+            Some(b.alarms_v1_with(imp, startup).await?)
         } else {
             None
         };
@@ -3981,7 +4034,7 @@ fn record_line(record: &alarms::v2::Record, words: Option<&alarms::v2::Words>) -
     .to_string()
 }
 
-/// Answers an `alarm` command under `--alarms-v2` (the module doc's).
+/// Answers an `alarm` command under `alarms.v2` (the module doc's).
 async fn alarm_v2_command(
     words: &[&str],
     rest: &str,
@@ -4660,7 +4713,9 @@ async fn command(line: &str, up: &mut Up, device: Option<&config::SimDevice>) ->
             };
         }
         let Some(a) = &up.alarms else {
-            return refuse("alarms.v1 is not implemented here (--alarms, --alarms-v2)");
+            return refuse(
+                "alarms.v1 is not implemented here, nor alarms.v2 (--alarms, --alarms-v1)",
+            );
         };
         return match alarm_command(&words, after_words(line, 2), a).await {
             Ok(answer) => answer,
@@ -4810,7 +4865,7 @@ async fn command(line: &str, up: &mut Up, device: Option<&config::SimDevice>) ->
         return refuse("unknown command");
     }
     let Some(h) = health else {
-        return refuse("health is not implemented here (--health, or --health-v2)");
+        return refuse("health is not implemented here (--health, or --health-v1)");
     };
     let done = match words.as_slice() {
         ["status", level, ..] => match parse_level(level) {

@@ -42,9 +42,9 @@ fn catalog() -> Catalog {
 async fn owner(owners: &zenoh::Session) -> (Service, String) {
     let mut b = ServiceBuilder::new(owners, config(ADDRESS));
     b.catalog(catalog()).expect("a catalog");
-    let h = b.health().await.expect("health.v1");
+    let h = b.health_v1().await.expect("health.v1");
     let a = b
-        .alarms(zenkey::alarms::Startup::default())
+        .alarms_v1(zenkey::alarms::Startup::default())
         .await
         .expect("alarms.v1");
     h.set_status(zenkey::health::Level::Ok, "serving")

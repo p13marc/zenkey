@@ -3,7 +3,7 @@
 //!
 //! Common setup, the text's: R1 is a router with timestamping on, a
 //! router's default. The owner `lab/svc` implements `alarms.v1` through
-//! [`ServiceBuilder::alarms`], as a client of R1. S records every delivery
+//! [`ServiceBuilder::alarms_v1`], as a client of R1. S records every delivery
 //! under `zk2/lab/svc/alarms.v1/**` (arrival on this host's monotonic
 //! clock, key, kind, payload, stamp), with a consumer's subscription on the
 //! alarms for their freshness; G GETs `zk2/lab/svc/alarms.v1/state/alarms/*`
@@ -15,7 +15,7 @@
 //! **The horizon.** §2 waits 905 s and §6 about 910 s at the contract's
 //! 900 s: they run in the slow tier, `#[ignore]`d. Their fast variants run
 //! the same owner code on a test's copy of the standard contract whose
-//! `freshness.ttl_s` is 4, never published: [`ServiceBuilder::alarms_with`]
+//! `freshness.ttl_s` is 4, never published: [`ServiceBuilder::alarms_v1_with`]
 //! takes the confirmation period from it, its heartbeat every 1.9 s, and S
 //! reads that heartbeat with the copy. The fast variants check what the
 //! owner sends, and the slow ones the verdicts at 900 s.
@@ -280,7 +280,7 @@ async fn owner(
     startup: Startup,
 ) -> (ServiceBuilder, Alarms) {
     let mut b = ServiceBuilder::new(s, cfg);
-    let a = b.alarms_with(imp, startup).await.unwrap();
+    let a = b.alarms_v1_with(imp, startup).await.unwrap();
     (b, a)
 }
 
@@ -1308,7 +1308,7 @@ async fn a_re_mint_puts_every_alarm_again() {
         reads(&of(&snapshot(&s.log), A_KEY)),
         [Transition::Raised, Transition::Confirmed]
     );
-    assert!(svc.alarms().is_some());
+    assert!(svc.alarms_v1().is_some());
     svc.close().await.unwrap();
 }
 
