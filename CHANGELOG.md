@@ -42,6 +42,12 @@ crate takes the release's version:
   - The history gate reads the move as a review: `annotations_changed` on each resource and
     `contract_annotations_changed`.
 
+**The tools**
+
+- **`zengui` no longer asks the desktop for its colour scheme over D-Bus.** It never used the
+  answer: its theme is its own preference. zbus 5 goes with it, which RUSTSEC-2026-0724
+  affects.
+
 ---
 
 ## 0.32.0 — TLS links that hold, readers for alarms and health, and faces with several far principals (2026-12-23)

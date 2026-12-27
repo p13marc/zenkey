@@ -118,7 +118,16 @@ anstream = "1"
 # than bridging them is the honesty requirement, not a flourish. It buys no
 # animation — nothing here declares a `frames()` subscription; the charts redraw
 # on the same 250 ms bus tick as everything else.
-iced = { version = "0.14", features = ["tokio", "canvas", "image"] }
+#
+# iced's defaults are written out, all but `linux-theme-detection`. That one
+# reads the desktop's colour scheme over D-Bus through mundy and zbus 5, which
+# RUSTSEC-2026-0724 affects and mundy 0.2 keeps below the fixed zbus 6.9. zengui
+# has no use for it: its theme is its own preference (`prefs::ThemeChoice`).
+# Compare the list with iced's defaults on every iced bump (2026-12-27).
+iced = { version = "0.14", default-features = false, features = [
+    "wgpu", "tiny-skia", "crisp", "web-colors", "thread-pool", "x11", "wayland", # iced's defaults
+    "tokio", "canvas", "image",
+] }
 iced_test = "0.14"
 # Reads the bundled fonts' own tables in zengui's tests (#533): family names,
 # weight classes, glyph coverage. Already in the tree through cosmic-text.
