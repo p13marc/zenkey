@@ -2618,7 +2618,8 @@ async fn config_owner(
 
 /// §12 A `config.v1` or `config.v2` owner's re-mint is a restart (§2.7,
 /// §2.16): as v1's, the author's contract listing `desired.v2`, here a
-/// `config.v1` owner. Its report is its own, in its view and its status.
+/// `config.v1` owner, and a `config.v2` one below. Its report is its own, in
+/// its view and its status.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn s12_a_config_owners_re_mint_is_a_restart() {
     use zenkey::config_v1;
@@ -2735,6 +2736,182 @@ async fn s12_a_config_owners_re_mint_is_a_restart() {
         })
     })
     .await;
+    svc.close().await.unwrap();
+    asvc.close().await.unwrap();
+}
+
+/// `lab/rf0` on `session`: `config.v2`'s owner over `rfcfg.v1`, as
+/// [`config_owner`] is `config.v1`'s.
+async fn config_v2_owner(
+    session: &zenoh::Session,
+    startup: zenkey::config_v2::Startup,
+    device: Arc<dyn zenkey::config_v2::Device>,
+) -> (Service, zenkey::config_v2::Configuration, desired::Target) {
+    let configs = configs_v2();
+    let ci = configs.iface().clone();
+    let mut b = ServiceBuilder::new(session, rf0_config());
+    b.require("configs", ci, true);
+    b.implement(Implementation::new(sim::rfcfg().unwrap()))
+        .unwrap();
+    let c = b.config_v2(startup, device).await.unwrap();
+    let target = b
+        .desired_config("configs", &configs, CONFIGS, None, TargetStartup::default())
+        .await
+        .unwrap();
+    assert_eq!(target.major(), Major::V2);
+    let svc = b.start().await.unwrap();
+    eventually("the target's first seed", || async {
+        target.last_seed().is_some()
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    (svc, c, target)
+}
+
+/// §12 with a `config.v2` owner (#1335): the same two steps, its report in
+/// its record. The re-mint is refused, and nothing moves. The restarted
+/// process's first record, put before its tokens, holds the startup value
+/// and no desired fields; it then acts on revision 1 again, one `set`
+/// applied under its own instance number.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn s12_a_config_v2_owners_re_mint_is_a_restart() {
+    use zenkey::config_v2::{self, Interface, State};
+    use zenkey::model::config::v2::{ChangeEvent, ParamState};
+    use zenkey::model::config::{DesiredOutcome, Outcome as Ending, Value as CValue};
+
+    const REC: &str = "zk2/lab/rf0/rfcfg.v1/state/config";
+    const EV: &str = "zk2/lab/rf0/rfcfg.v1/events/change/";
+    const TOKENS: &str = "zk2/lab/rf0/@zk/instance/";
+    let iface = Interface::of(&sim::rfcfg().unwrap()).expect("rfcfg.v1 declares its groups");
+    let converged = |s: &State| {
+        s.desired.as_ref().is_some_and(|d| {
+            d.observed_revision == 1 && d.outcome == Some(DesiredOutcome::Converged)
+        })
+    };
+    let duty = |s: &State| match &s.groups["duty"].params["fraction_ppm"] {
+        ParamState::Plain { value, .. } => value.clone(),
+        ParamState::Sensitive { .. } => None,
+    };
+    let int = |v| Some(CValue::Integer(v));
+    let bus = one_router().await;
+    let s = record(&bus.ep1).await;
+    // Every record S received since `mark`, read as v2.md §3 lays it out.
+    let records = |mark: usize| -> Vec<State> {
+        s.on(REC, mark)
+            .iter()
+            .filter(|r| !r.delete)
+            .map(|r| {
+                let tag = r.tag.expect("a record's tag").get();
+                iface.read_record(tag, &r.payload, 0).expect("a record")
+            })
+            .collect()
+    };
+    let startup = sim::rfcfg_startup(10, Duration::from_secs(1), true);
+    let device = Arc::new(sim::SimDevice::new_v2(&startup));
+    let (_author_session, asvc, author) = configs_author(&bus.ep1).await;
+    let owner = client(&bus.ep1).await;
+    let (mut svc, cfg, target) = config_v2_owner(
+        &owner,
+        startup.clone(),
+        Arc::clone(&device) as Arc<dyn config_v2::Device>,
+    )
+    .await;
+
+    // Setup: converged on revision 1.
+    let s1 = version(
+        author
+            .put(
+                RF0,
+                bytes(&json!({"revision": 1, "values": {"duty": {"fraction_ppm": 20000}}})),
+            )
+            .await
+            .unwrap(),
+    );
+    eventually("revision 1 converged", || async {
+        converged(&cfg.state().await)
+    })
+    .await;
+    assert_eq!(device.holds("duty", "fraction_ppm"), int(20000));
+    eventually("the role's own report", || async {
+        target
+            .report_v2()
+            .await
+            .is_some_and(|r| converged_on(&r, s1, 1))
+    })
+    .await;
+
+    // 1. A re-mint while it runs: refused, and nothing moves.
+    let old = svc.instance().to_string();
+    let number = cfg.instance();
+    let mark = s.mark();
+    let err = svc.new_epoch().await.expect_err("the re-mint refused");
+    assert!(err.to_string().contains("config.v1 §2.12"), "{err}");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(svc.instance().to_string(), old);
+    assert!(
+        !s.all()
+            .iter()
+            .skip(mark)
+            .any(|r| r.token && r.key.starts_with(TOKENS)),
+        "no instance token of lab/rf0 withdrawn or declared"
+    );
+    assert!(converged(&cfg.state().await), "the record still converged");
+    assert_eq!(device.holds("duty", "fraction_ppm"), int(20000));
+
+    // 2. The process stops, and starts again.
+    let mark = s.mark();
+    svc.close().await.unwrap();
+    device.restart_v2(&startup);
+    let (svc, cfg, target) = config_v2_owner(
+        &owner,
+        startup,
+        Arc::clone(&device) as Arc<dyn config_v2::Device>,
+    )
+    .await;
+    let new = svc.instance().to_string();
+    assert_ne!(new, old);
+    assert_ne!(cfg.instance(), number, "another instance number");
+    eventually("revision 1 converged again", || async {
+        converged(&cfg.state().await)
+    })
+    .await;
+    assert_eq!(device.holds("duty", "fraction_ppm"), int(20000));
+    assert_eq!(
+        target.acts(),
+        1,
+        "the new process acted on revision 1 again"
+    );
+    eventually("S's latest record converged", || async {
+        records(mark)
+            .last()
+            .is_some_and(|r| converged(r) && duty(r) == int(20000))
+    })
+    .await;
+    let put = records(mark);
+    assert!(put.iter().all(|r| r.instance == cfg.instance()), "{put:?}");
+    assert_eq!(
+        (duty(&put[0]), put[0].desired.as_ref()),
+        (int(10000), None),
+        "the first record: the startup value, and no desired fields"
+    );
+    let since = s.all().into_iter().skip(mark).collect::<Vec<_>>();
+    let at = |delete: bool, id: &str| {
+        since
+            .iter()
+            .position(|r| r.token && r.delete == delete && r.key == format!("{TOKENS}{id}"))
+    };
+    assert!(at(true, &old).is_some(), "the old instance token withdrawn");
+    assert!(at(false, &new).is_some(), "the new instance token declared");
+    let applied: Vec<ChangeEvent> = since
+        .iter()
+        .filter(|r| !r.token && !r.delete && r.key.starts_with(EV))
+        .map(|r| serde_json::from_slice(&r.payload).expect("a change event"))
+        .collect();
+    assert_eq!(applied.len(), 1, "the new process's one act: {applied:?}");
+    assert_eq!(
+        (applied[0].instance, applied[0].outcome),
+        (cfg.instance(), Ending::Applied)
+    );
     svc.close().await.unwrap();
     asvc.close().await.unwrap();
 }
