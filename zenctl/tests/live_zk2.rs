@@ -8262,7 +8262,8 @@ async fn health_v2_s8_across_a_constrained_face_at_60_s() {
     health_v2_s8(|_| HealthOn::standard(2)).await;
 }
 
-/// health.v2's §8 on the revision `on` gives for a bus's home.
+/// health.v2's §8 on the revision `on` gives for a bus's home. No
+/// `--iface`: across a face, `health` reads this major (#1335).
 async fn health_v2_s8(on: impl Fn(&Path) -> HealthOn) {
     const NAV: &str = "vehicle-01/nav";
     const FAULTS: &str = "zk2/vehicle-01/nav/health.v2/stream/faults";
@@ -8275,8 +8276,6 @@ async fn health_v2_s8(on: impl Fn(&Path) -> HealthOn) {
             NAV,
             "--across-face",
             face,
-            "--iface",
-            "health.v2",
             "--for",
             window,
             "--timeout",

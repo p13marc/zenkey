@@ -69,8 +69,8 @@ pub async fn run(cli: HealthArgs) -> Result<()> {
         face: across_face.map(|f| AcrossFace {
             status_crosses: f == FaceStatus::Crosses,
             major: match iface {
-                Some(HealthIface::V2) => zenkey_model::health::Major::V2,
-                Some(HealthIface::V1) | None => zenkey_model::health::Major::V1,
+                Some(HealthIface::V1) => zenkey_model::health::Major::V1,
+                Some(HealthIface::V2) | None => zenkey_model::health::Major::V2,
             },
         }),
         catalogs,
