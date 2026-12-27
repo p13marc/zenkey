@@ -23,7 +23,7 @@ path = "src/main.rs"
 zenkey-fleet = { path = "../zenkey-fleet" }
 zenkey-model = { path = "../zenkey-model" }
 # The write side, on zk2 (#614, FL3): the daemon is a zk2 service, with its
-# own `zenwatch.v1` contract (`contracts/`) and `health.v1`, brought up
+# own `zenwatch.v1` contract (`contracts/`) and `health.v2`, brought up
 # through the runtime's `ServiceBuilder`. The build script generates the
 # typed server the contract describes.
 zenkey = { path = "../zenkey" }

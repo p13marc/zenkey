@@ -1193,7 +1193,7 @@ async fn health_owner(
     addr: &zenkey_model::grammar::Addr,
 ) -> zenkey::Service {
     let mut b = zenkey::ServiceBuilder::new(session, zenkey::ServiceConfig::new(addr.clone()));
-    let health = b.health().await.expect("health.v1");
+    let health = b.health_v1().await.expect("health.v1");
     health
         .set_status(zenkey::health::Level::Ok, "nominal")
         .await

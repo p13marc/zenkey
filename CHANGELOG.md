@@ -41,6 +41,27 @@ crate takes the release's version:
     the tag alone.
   - The history gate reads the move as a review: `annotations_changed` on each resource and
     `contract_annotations_changed`.
+- **An owner serves the second majors unless its code asks for the first** ([#1335](https://git.marcpardo.eu/marcpardo/zenkey/issues/1335)).
+  - `ServiceBuilder::alarms()` and `alarms_with()` take and return `alarms.v2`'s types, and
+    `Service::alarms()` returns its handle. Code that called them does not build until it
+    chooses. `alarms_v1()`, `alarms_v1_with()` and `Service::alarms_v1()` are the first
+    major.
+  - `ServiceBuilder::health()` and `health_with()` implement `health.v2`. **They build
+    unchanged, and put other bytes:** keys under `health.v2`, and packed records of 6, 6 and
+    8 bytes for a status, a check and a fault. A reason or a detail that no table names is
+    written `out_of_range`, its text in the owner's log. Before the owner declares a level,
+    the status is `unknown` with the reason `starting`. `health_v1()` and `health_v1_with()`
+    are the first major.
+  - `health_with()` given a revision of `health.v1` still builds, and is refused when it is
+    called, with a contract error. `health_v1_with()` takes it.
+  - `health_v2()`, `alarms_v2()`, their `_with` forms and `Service::alarms_v2()` stay, as
+    other names for the same.
+  - Give the deployment's catalog before either (`ServiceBuilder::catalog`). An owner with no
+    catalog writes its records' times as counts from 1970. A reader that holds no catalog
+    for that owner reads them so.
+  - A reader older than 0.23 does not see such an owner. It answers `not_listed`, and its
+    "is anything firing?" can read no while the owner fires. Move the readers first.
+  - A service's own words are written in its contract's `[annotations]` (#1248, above).
 - **`zenkey_model::link`'s types gain the option `keep_last`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)). `Local::limit` maps a
   key to a `Limit`, `Rule` and `BlockRule` have a new field, `Binding` and `Code` a new
   variant, and `zenkey_fleet::report::DownsamplingRuleDoc` a new field.
@@ -58,6 +79,10 @@ crate takes the release's version:
 
 **The tools**
 
+- **`zenwatch` publishes `health.v2`**, and `zenwatch.v1` is at minor 3
+  ([#1335](https://git.marcpardo.eu/marcpardo/zenkey/issues/1335)). A check's detail is a word, and its sentence is in zenwatch's log.
+- **`zenctl health <address> --across-face`** reads `health.v2` where no `--iface` says
+  otherwise ([#1335](https://git.marcpardo.eu/marcpardo/zenkey/issues/1335)).
 - **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
   `zm-1.10.2-r8`. It mends three faults: a failed link that waits for a peer that is gone, an
   admin query that hangs the router asked, and a failed TLS handshake that holds up the next

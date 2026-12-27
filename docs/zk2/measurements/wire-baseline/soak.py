@@ -5,7 +5,7 @@ the link reopened every --every-s (the 0.23.0 release candidate, #975 and #989).
 The path is W2 zk2c's (`measure-w2.sh rf-zk2c`, wire.sh with no FACE_POLICY): link.v2's
 transport as rf0's policy states it, the routers as peers, router A opening the lane, the
 medium's 5 % from the end of the setup. On router A, as clients:
-- the device, the owner example at rf0's address: `owner --health --alarms-v2 --config-v2
+- the device, the owner example at rf0's address: `owner --health-v1 --alarms-v2 --config-v2
   --desired-target fleet/desired --desired-v2 --desired-watch --desired-reread-ms 300000
   --desired-timeout-ms 15000 --run-file … h-3fa9c2d41b7e/rf0 w2rules.v1.toml`, W2's v2 device
   (README, "W2 with desired.v2 and alarms.v2"), its status OK and three alarms raised;
@@ -238,7 +238,7 @@ def main():
             author.wait("ready", 60)
             author.send(f"desired put {DEV} {json.dumps(DOCUMENT)}")
             author.wait("desired put", 30)
-            device = Owner("device", [owner, "--connect", a_conn, "--health", "--alarms-v2",
+            device = Owner("device", [owner, "--connect", a_conn, "--health-v1", "--alarms-v2",
                                       "--config-v2", "--desired-target", AUTHOR, "--desired-v2",
                                       "--desired-watch", "--desired-reread-ms", "300000",
                                       "--desired-timeout-ms", "15000", "--run-file",

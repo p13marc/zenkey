@@ -489,7 +489,7 @@ async fn a_consumer_holding_its_own_contract_binds_a_first_hop_device() {
     }
     let mut b = ServiceBuilder::new(&device, ServiceConfig::new(addr(HOP)).first_hop());
     b.catalog(catalog.clone()).expect("the catalog first");
-    let health = b.health().await.expect("health.v1");
+    let health = b.health_v1().await.expect("health.v1");
     b.implement(Implementation::new(ping.clone()))
         .expect("ping.v1");
     for r in &ping.resources {

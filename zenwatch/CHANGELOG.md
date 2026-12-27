@@ -11,6 +11,17 @@ aliases and no shims, except where the two spellings were always one fact
 
 - **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
   `zm-1.10.2-r8`.
+- **Its health is `health.v2`** ([#1335](https://git.marcpardo.eu/marcpardo/zenkey/issues/1335)), where it was
+  `health.v1`. Its descriptor lists `health.v2`, and `zenwatch.v1` at
+  minor 3. Its keys are `zk2/<system>/zenwatch/health.v2/…`: a face or an
+  ACL written for `health.v1` is generated again, and a reader of
+  `health.v1`'s keys finds none.
+  - A check's detail is a word: the profile's `ok`, `unreachable` and
+    `timeout`, or one that `zenwatch.v1` names, such as
+    `zenwatch_sink_failed`. The sentence that was the detail, with its
+    names and counts, is in zenwatch's log, at `info` when the level or
+    the word changes and at `debug` when the sentence alone does.
+  - The status's reason is the profile's `serving`.
 - **`binding` takes `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), read through `zenkey-model`,
   with `zm-1.10.2-r3`'s defaults. A later release reads as it.
 

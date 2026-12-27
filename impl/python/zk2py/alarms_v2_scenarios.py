@@ -93,7 +93,7 @@ class Report:
 class OwnerProc:
     """One owner process: the reference's owner example (``rust``) or zk2py's
     (``zk2py``), driven by the example's words. ``v1`` starts the example
-    with ``--alarms`` in place of ``--alarms-v2``."""
+    with ``--alarms-v1`` in place of ``--alarms-v2``."""
 
     def __init__(self, impl: str, endpoint: str, address: str, *, contracts: list[Path] = (),
                  record: str | None = None, rules: str | None = None, bound: int | None = None,
@@ -113,7 +113,7 @@ class OwnerProc:
         if run_file:
             flags += ["--run-file", run_file]
         if impl == "rust":
-            cmd = [str(OWNER), "--connect", endpoint, "--alarms" if v1_owner else "--alarms-v2", *flags, address,
+            cmd = [str(OWNER), "--connect", endpoint, "--alarms-v1" if v1_owner else "--alarms-v2", *flags, address,
                    *map(str, contracts)]
             env = None
         else:

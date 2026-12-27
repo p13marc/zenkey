@@ -9,13 +9,17 @@ This crate brings the service up on a Zenoh session in the spec's order
 tokens), writes every sample with its contract's QoS,
 reads data through a role's bindings, serves and calls operations, and
 runs the owner's half of each profile that has one (`hostid.v1`,
-`health.v1`, `freshness.v2`, `alarms.v1`, `config.v1`, `telemetry.v1`,
-`desired.v1` and `desired.v2`, …). `health.v2`, the same health in packed
-records with its words as indices into tables, is opt-in
-(`ServiceBuilder::health_v2`): a service implements one of the two majors,
-and `health.v1` stays the default. So is `alarms.v2`, each alarm one packed
-record on a slot, named by the service's own table of rules or by words
-(`ServiceBuilder::alarms_v2`), beside the default `alarms.v1`.
+`health.v2`, `freshness.v2`, `alarms.v2`, `config.v1`, `telemetry.v1`,
+`desired.v1` and `desired.v2`, …). `ServiceBuilder::health` serves
+`health.v2`: packed records, their words as indices into tables.
+`ServiceBuilder::alarms` serves `alarms.v2`: each alarm is one packed record
+on a slot, named by the service's own table of rules or by words. The first
+majors, in JSON, are `health_v1` and `alarms_v1`. A service implements one
+major of each profile.
+
+Give the builder the deployment's catalog before either
+(`ServiceBuilder::catalog`). A packed record's times count from the
+catalog's epoch, and from 1970 when the owner has none.
 
 A program that reads what others own needs this crate alone:
 `alarms::v2::Reader` says which alarms of the services it names fire,
@@ -411,9 +415,6 @@ finished. These are still moving under 0.32, and a 0.33 may break them:
   core 0.121's repair subscription
   ([#1185](https://git.marcpardo.eu/marcpardo/zenkey/issues/1185)) are the
   reference's reading alone, and a round may amend them.
-- **Owners' defaults that wait for these readers.** #986's Q3 and #984's
-  S5 flip an owner's default once 0.23's readers are deployed: readers
-  move first.
 - **#980's rest:** the near side's descriptor size, and the minor.
 - **The authoring format** and the canonical form a fingerprint is taken
   over. A contract that builds under 0.32 may need editing under 0.33,

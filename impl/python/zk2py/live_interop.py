@@ -141,7 +141,7 @@ class Owner:
         minted system (hostid.v1 §2.3), with ``hostid_root`` its
         ``--hostid-root <dir>`` and ``hostid_ephemeral`` its
         ``--hostid-ephemeral`` (its usage, read by running it). ``flags``
-        are passed before the address: its health.v1 options (``--health``,
+        are passed before the address: its health.v1 options (``--health-v1``,
         ``--health-status``, ``--health-check``, ``--tokenless``,
         ``--clock-reference``, ``--clock-offset-ms``)."""
         if not exe.is_file():
@@ -2474,7 +2474,7 @@ def run_python_health(report: Report, exe: Path, consume: Path) -> None:
     """health.v1 (text 0.2) across the two implementations, through a router
     R1 of the runner's, the owner example a black box driven by its flags
     and its stdin commands:
-    - ``lab/svc`` (``--health``): zk2py's tool T reads it through §2.11, its
+    - ``lab/svc`` (``--health-v1``): zk2py's tool T reads it through §2.11, its
       clock on the deployment's word (freshness.v1 §2.6, ground 1), after
       each command; zk2py's subscriber S, declared before it starts, sees
       the order of its puts (§2.2), its faults, and its re-puts. A
@@ -2535,11 +2535,11 @@ def run_python_health(report: Report, exe: Path, consume: Path) -> None:
             history=True)
         subs.append(lv)
         time.sleep(0.3)
-        rust = Owner(exe, "lab/svc", [], connect=ep, flags=["--health", "--health-status", "OK:serving",
+        rust = Owner(exe, "lab/svc", [], connect=ep, flags=["--health-v1", "--health-status", "OK:serving",
                                                            "--health-check", "disk=OK"])
         rusts.append(rust)
         ready = rust.wait_for("ready ", 120)
-        if not report.check(run, "it starts behind R1 with --health", ready is not None,
+        if not report.check(run, "it starts behind R1 with --health-v1", ready is not None,
                             f"ready {ready!r}; stderr {rust.stderr[-2:]}"):
             return
         time.sleep(1.0)
@@ -2658,7 +2658,7 @@ def run_python_health(report: Report, exe: Path, consume: Path) -> None:
         subs.append(sa)
         time.sleep(0.3)
         ahead = Owner(exe, "lab/ahead", [], connect=ep,
-                      flags=["--health", "--health-status", "OK:serving", "--clock-reference", beat,
+                      flags=["--health-v1", "--health-status", "OK:serving", "--clock-reference", beat,
                              "--clock-offset-ms", "2000"])
         rusts.append(ahead)
         ready_a = ahead.wait_for("ready ", 120)
@@ -2783,7 +2783,7 @@ def run_python_health(report: Report, exe: Path, consume: Path) -> None:
             s2 = fr.Subscriber(s2_sess, "zk2/lab/ahead/health.v1/**")
             time.sleep(0.3)
             dropped = Owner(exe, "lab/ahead", [], connect=ep2,
-                            flags=["--health", "--health-status", "OK:serving", "--clock-reference", beat,
+                            flags=["--health-v1", "--health-status", "OK:serving", "--clock-reference", beat,
                                    "--clock-offset-ms", "2000"])
             rusts.append(dropped)
             ready_d = dropped.wait_for("ready ", 120)
@@ -2913,7 +2913,7 @@ def run_python_budget(report: Report, exe: Path) -> None:
     try:
         # -- the owner example's checks ---------------------------------------
         run = "core 0.24 §2.7: the owner example's health checks, a templated state of cardinality 64"
-        flags = ["--health", "--health-status", "OK:serving"]
+        flags = ["--health-v1", "--health-status", "OK:serving"]
         for i in range(10):
             flags += ["--health-check", f"c{i}=OK"]
         rust = Owner(exe, "lab/svc", [], connect=ep, flags=flags)

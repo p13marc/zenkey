@@ -8211,7 +8211,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     out.append(("health.v2 at text 0.2 or later, still written against core 0.113 and freshness.v2 0.12, its entry "
                 "editorial: no rule, no fixture; the index's row says 0.2, experimental, used by none; 0.3 since "
                 "round 125, its row 0.3; 0.4 since #1272, its row 0.4; 0.5 since #1316, its row 0.5; 0.6 since "
-                "#1248, its row 0.6",
+                "#1248, its row 0.6; 0.7 since #1335, its row 0.7, draft, used by tcgui's mapping and zenwatch",
                 [v2_at is not None and _at_least(v2_at.group(1), "0.2")]
                 + missing(v2t, "| **Written against** | core 0.113 ([`../../core.md`](../../core.md)) |",
                           "[`freshness.v2`](../freshness/v2.md), text 0.12")
@@ -8219,7 +8219,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "found wrong, and who runs the scenarios, no rule changed (#986)",
                           "- **No rule** of `v2.md`, and no fixture of `conformance/v2/`.",
                           "- **The header** is still written against core 0.113 and `freshness.v2` 0.12.")
-                + missing(idx, "| [`health.v2`](health/v2.md) | 0.6 | experimental | none | 0.113 |"),
+                + missing(idx, "| [`health.v2`](health/v2.md) | 0.7 | draft | tcgui; zenwatch | 0.113 |"),
                 [True]))
     # The fixtures and the contract: the bytes round 120 read at 08f3600a.
     held = {"conformance/v2/clock.json": "01c3a3c5", "conformance/v2/judgements.json": "43d81c8b",
@@ -8321,14 +8321,14 @@ def _round124_readings(root: Path) -> list[tuple[str, Any, Any]]:
     obs_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", obs)
     f2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", f2)
     out.append(("core 0.115 or later, observer 0.35 or later (0.36, round 125), alarms.v1 at 0.14 then and 0.15 "
-                "since #1213 (`unconfirmed` on §2.16's list), freshness.v2 "
+                "since #1213 (`unconfirmed` on §2.16's list), 0.16 since #1335 (editorial), freshness.v2 "
                 "0.12 or later (0.13, round 125), and alarms.v2 at text 0.1 or later, experimental, written against "
                 "core 0.115, using freshness.v2 0.12 and restating alarms.v1 0.14 then, 0.15 since alarms.v2 0.3: "
                 "each header says so, and each changelog has its entry",
                 [at is not None and _at_least(at.group(1), "0.115"),
                  v2_at is not None and _at_least(v2_at.group(1), "0.1")]
                 + ([] if obs_at is not None and _at_least(obs_at.group(1), "0.35") else ["observer below 0.35"])
-                + missing(v1t, "| **Text version** | 0.15 (")
+                + missing(v1t, "| **Text version** | 0.16 (")
                 + ([] if f2_at is not None and _at_least(f2_at.group(1), "0.12") else ["freshness.v2 below 0.12"])
                 + missing(v2t, "| **Status** | experimental |",
                           "| **Written against** | core 0.115 ([`../../core.md`](../../core.md)) |",

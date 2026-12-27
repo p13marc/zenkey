@@ -639,7 +639,7 @@ Claude Code loads this file when working in `zenctl/`; the root `CLAUDE.md` is t
   `health` reads health.v2 beside health.v1 (#986's Q2, text 0.2), each
   service by the major its descriptor lists, health.v2 where it lists both;
   across a face by `--iface health.v1|health.v2` (requires
-  `--across-face`, default health.v1). Its words are read by the tables of
+  `--across-face`, default health.v2, #1335). Its words are read by the tables of
   the revisions an owner's descriptor names: `--contracts` first (an
   authoring file, a directory, a `.history` root), else retrieved by
   fingerprint; across a face, `--contracts` alone, whose one revision of

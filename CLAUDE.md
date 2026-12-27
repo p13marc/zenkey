@@ -52,7 +52,7 @@ The **keyspace-v2 convention** for Zenoh keyspaces; on `main`, zk2:
   exit contract in `zenctl/src/exit.rs`. Detail: `zenctl/CLAUDE.md`.
 - `zenwatch/` — the **notifier** (Apache-2.0, **not published**; Forgejo
   release binaries): one process, one JSON5 config, N rules, M sinks, over
-  the fleet, and itself a zk2 service (`zenwatch.v1`, `health.v1`). Detail:
+  the fleet, and itself a zk2 service (`zenwatch.v1`, `health.v2`). Detail:
   `zenwatch/CLAUDE.md`.
 - `spec/` — what every implementation must agree on: the normative
   `core.md` and `observer.md` and the profiles under `spec/profiles/`, each

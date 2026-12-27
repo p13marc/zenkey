@@ -5,7 +5,7 @@
 //! Common setup, the text's: R1 is a router with timestamping on, a
 //! router's default, and without `timestamping.drop_future_timestamp`
 //! except where a step measures it. Owners implement `health.v1` through
-//! [`ServiceBuilder::health`], on the standard contract, as clients of R1.
+//! [`ServiceBuilder::health_v1`], on the standard contract, as clients of R1.
 //! S records every delivery under the owner's `health.v1/**` (arrival on
 //! this host's monotonic clock, key, kind, payload, stamp), with a
 //! consumer's subscription on the status for its freshness, which hears
@@ -248,14 +248,14 @@ async fn matched(w: &zenkey::writer::Writer) {
 /// An owner at `cfg`'s address implementing `health.v1`, not started.
 async fn owner(s: &zenoh::Session, cfg: ServiceConfig) -> (ServiceBuilder, Health) {
     let mut b = ServiceBuilder::new(s, cfg);
-    let h = b.health().await.unwrap();
+    let h = b.health_v1().await.unwrap();
     (b, h)
 }
 
 /// [`owner`] on `on`'s revision.
 async fn owner_on(s: &zenoh::Session, cfg: ServiceConfig, on: &On) -> (ServiceBuilder, Health) {
     let mut b = ServiceBuilder::new(s, cfg);
-    let h = b.health_with(on.imp.clone()).await.unwrap();
+    let h = b.health_v1_with(on.imp.clone()).await.unwrap();
     (b, h)
 }
 
@@ -1365,7 +1365,7 @@ async fn s5_a_tokenless_set_of_100() {
             .tokenless(health::iface())
             .tokenless(zenkey::heartbeat::iface());
         let (mut b, held) = nav_builder(&host, cfg).await;
-        let h = b.health().await.unwrap();
+        let h = b.health_v1().await.unwrap();
         h.set_status(Level::Ok, "serving").await.unwrap();
         services.push((b.start().await.unwrap(), held));
     }

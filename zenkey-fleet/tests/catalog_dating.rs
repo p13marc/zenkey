@@ -80,9 +80,9 @@ fn about_now_text(rfc3339: &str) -> bool {
 async fn modem_owner(owners: &zenoh::Session) -> (Service, String) {
     let mut b = ServiceBuilder::new(owners, config(ADDRESS));
     b.catalog(modem_catalog()).expect("a catalog");
-    let h = b.health().await.expect("health.v1");
+    let h = b.health_v1().await.expect("health.v1");
     let a = b
-        .alarms(zenkey::alarms::Startup::default())
+        .alarms_v1(zenkey::alarms::Startup::default())
         .await
         .expect("alarms.v1");
     h.set_status(zenkey::health::Level::Ok, "serving")

@@ -1,7 +1,7 @@
 //! Self-publication against a real bus (#389; zk2 since #614, FL3): the
 //! daemon is a zk2 service, and any explorer reads it through the fleet
-//! without SSH — its descriptor lists `zenwatch.v1` and `health.v1`, its
-//! health is judged by `health.v1`'s reader, a firing rule is one
+//! without SSH — its descriptor lists `zenwatch.v1` and `health.v2`, its
+//! health is judged by `health.v2`'s reader, a firing rule is one
 //! `firing/{rule_id}` document and its resolve the delete, a failing sink
 //! raises its status to `DEGRADED`, and after a stop its tokens are gone.
 //! It passes its own conformance; the 257th firing rule is refused and
@@ -98,7 +98,7 @@ fn addr(s: &str) -> Addr {
     s.parse().expect("an address")
 }
 
-/// The service's health, as `health.v1`'s reader judges it
+/// The service's health, as `health.v2`'s reader judges it
 /// (`zenkey_model::health::judge`, through the fleet's reading). The
 /// tool's clock is the owner's here (one process), which is the
 /// operator's word `clocks_synced` gives.
@@ -186,7 +186,7 @@ async fn the_daemon_is_a_zk2_service_the_fleet_reads() {
     // 1. Through the fleet: present, and its descriptor lists both
     // interfaces at the revisions it serves; the doctor, not configured,
     // is unavailable for that cause; freshness.v2 is a profile it follows,
-    // through zenwatch.v1 1.2 and health.v1 1.1 (#978's F4), whose standard
+    // through zenwatch.v1 and health.v2 (#978's F4), whose standard
     // contract the runtime implements beside them.
     // `start` returns once the tokens are declared, not once the router
     // has carried them to the tool's session: wait for that first (it
@@ -220,10 +220,14 @@ async fn the_daemon_is_a_zk2_service_the_fleet_reads() {
         zw.cardinality.is_empty(),
         "the contract's bound, not lowered"
     );
-    let health = iface("health.v1").expect("health.v1 listed");
+    let health = iface("health.v2").expect("health.v2 listed");
     assert_eq!(
         health.contract,
-        format!("sha256:{}", zenkey::health::FINGERPRINT)
+        format!("sha256:{}", zenkey::health::v2::FINGERPRINT)
+    );
+    assert!(
+        iface("health.v1").is_none(),
+        "one major per instance (§2.3)"
     );
     assert!(
         d.profiles.iter().any(|p| p == "freshness.v2"),
@@ -250,6 +254,10 @@ async fn the_daemon_is_a_zk2_service_the_fleet_reads() {
     assert_eq!(row.level, Some(HealthLevel::Ok));
     let check_names: Vec<&str> = row.checks.iter().map(|c| c.check.as_str()).collect();
     assert_eq!(check_names, ["firing", "sinks", "tokens"], "{row:?}");
+    // The words, by the table of the zenwatch.v1 revision its descriptor
+    // names, which the reader retrieved from the bus (health.v2 §2.10).
+    let details: Vec<&str> = row.checks.iter().map(|c| c.detail.as_str()).collect();
+    assert_eq!(details, ["ok", "zenwatch_no_delivery", "ok"], "{row:?}");
 
     // …and its counters, through the generated consumer (S4).
     // …and its counters, put before its tokens (core §8.2, "State
@@ -296,7 +304,7 @@ async fn the_daemon_is_a_zk2_service_the_fleet_reads() {
     engine::until(&ops, "the working sink's notification", |s| s.len() == 1).await;
 
     // 4. The pager failed: the `sinks` check is DEGRADED, and the runtime
-    // raised the status to it (health.v1 §2.2) — unhealthy, never
+    // raised the status to it (health.v2 §2.2) — unhealthy, never
     // inconsistent.
     let deadline = tokio::time::Instant::now() + util::SETTLE;
     let row = loop {
@@ -313,10 +321,7 @@ async fn the_daemon_is_a_zk2_service_the_fleet_reads() {
     assert_eq!(row.level, Some(HealthLevel::Degraded), "{row:?}");
     assert_eq!(row.reason, "degraded", "{row:?}");
     let sinks = row.checks.iter().find(|c| c.check == "sinks").unwrap();
-    assert!(
-        sinks.detail.contains("1 of 2 sink(s)") && sinks.detail.contains("pager"),
-        "{sinks:?}"
-    );
+    assert_eq!(sinks.detail, "zenwatch_sink_failed", "{sinks:?}");
     let deadline = tokio::time::Instant::now() + util::SETTLE;
     loop {
         let c: Vec<ZenwatchCounters> = values(zw.get_counters(zk2::T).await.unwrap());
@@ -379,7 +384,7 @@ async fn zenwatch_passes_its_own_conformance() {
     tokio::time::sleep(Duration::from_millis(800)).await;
 
     let bus = zk2::daemon_bus(&ep, NS).await;
-    for iface in ["zenwatch.v1", "health.v1"] {
+    for iface in ["zenwatch.v1", "health.v2"] {
         let report = zenkey_fleet::run_conform(
             &bus.bus,
             &zenkey_fleet::ContractSet::new(),
@@ -417,9 +422,9 @@ async fn zenwatch_passes_its_own_conformance() {
         // says why: a state's stamp proved against routers whose admin
         // answers it was not told to trust (S1, §4.2), QoS on a window that
         // heard no put (state is put on change, and never re-put: its
-        // owner's heartbeat confirms it, freshness.v2 §2.4), and health.v1's
+        // owner's heartbeat confirms it, freshness.v2 §2.4), and health.v2's
         // faults stream, silent
-        // as it should be when nothing happened (health.v1 §2.3).
+        // as it should be when nothing happened (health.v2 §2.3).
         for (case, subject) in &unobservable {
             let explained = matches!(case, CaseId::StateStamp | CaseId::Qos)
                 || (subject == "stream/faults"
@@ -530,6 +535,7 @@ async fn the_257th_firing_rule_is_refused_and_counted() {
     });
     let firing = checks.iter().find(|c| c.name == "firing").unwrap();
     assert_eq!(firing.level, Some(zenkey::health::Level::Degraded));
+    assert_eq!(firing.word, zenwatch::publish::word::BOUND);
     assert!(firing.detail.contains("1 rule(s)"), "{}", firing.detail);
 
     // A rule goes quiet: its member frees, and the refused one is put.

@@ -2,7 +2,7 @@
 """Drive W2 (constrained-overhead-review.md §2.2) through the owner example (#989).
 
 Two owners, each a zenoh client, fed on standard input:
-- the device, on router A: `owner --health --alarms --config --desired-target
+- the device, on router A: `owner --health-v1 --alarms-v1 --config --desired-target
   fleet/desired --desired-watch --desired-reread-ms 300000 h-3fa9c2d41b7e/rf0
   gendev.v1.toml`;
 - the desired author, on router B: `owner --desired-author fleet/desired`.
@@ -232,16 +232,16 @@ def main():
     if a.owner_heartbeat:
         runs += [*catalog, "--owner-heartbeat"]
     if a.v2:
-        device = Owner("device", [a.owner, "--connect", a.device_connect, "--health", "--alarms-v2",
+        device = Owner("device", [a.owner, "--connect", a.device_connect, "--health-v1", "--alarms-v2",
                                   "--config-v2", "--desired-target", AUTHOR, *v2, "--desired-watch",
                                   "--desired-reread-ms", "300000", "--desired-timeout-ms",
                                   str(a.desired_timeout_ms), *runs, DEVICE, a.rules], a.logs)
     elif a.zk2c:
-        device = Owner("device", [a.owner, "--connect", a.device_connect, "--health", "--alarms",
+        device = Owner("device", [a.owner, "--connect", a.device_connect, "--health-v1", "--alarms-v1",
                                   "--config-v2", "--desired-target", AUTHOR, "--desired-watch",
                                   "--desired-reread-ms", "300000", *runs, DEVICE], a.logs)
     else:
-        device = Owner("device", [a.owner, "--connect", a.device_connect, "--health", "--alarms",
+        device = Owner("device", [a.owner, "--connect", a.device_connect, "--health-v1", "--alarms-v1",
                                   "--config", "--desired-target", AUTHOR, "--desired-watch",
                                   "--desired-reread-ms", "300000", DEVICE, a.contract], a.logs)
     device.wait("ready", 120)

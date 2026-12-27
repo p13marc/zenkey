@@ -540,7 +540,7 @@ async fn the_owner_example_reports_a_clock_ahead() {
     let o = spawn_owner(&[
         "--connect",
         &ep,
-        "--health",
+        "--health-v1",
         "--clock-reference",
         "clock/heartbeat",
         "--clock-offset-ms",
@@ -572,7 +572,7 @@ async fn the_owner_example_reports_a_clock_ahead() {
     o.stop().await;
 }
 
-/// `health.v2` in the owner example (#986's Q2): `--health-v2` implements
+/// `health.v2` in the owner example (#986's Q2, #1335): `--health` implements
 /// it in place of `health.v1`, a status and a check given on the command
 /// line are put as packed records before the tokens, their words written
 /// by the profile's tables and by the tables a contract file given
@@ -605,7 +605,7 @@ async fn the_owner_example_implements_health_v2() {
     let o = spawn_owner(&[
         "--connect",
         &ep,
-        "--health-v2",
+        "--health",
         "--health-status",
         "DEGRADED:tc_netns_gone",
         "--health-check",
@@ -737,9 +737,10 @@ async fn the_owner_example_implements_health_v2() {
     assert_ne!(stamp, owner_zid, "no Zenoh timestamp of the owner's");
     assert_eq!(o.ask("clock-offset 0").await, "clock-offset 0");
     for piece in [
-        "[--health] [--health-v2]",
+        "[--health] [--health-v1] [--health-v2]",
         "health.v2 (spec/profiles/health/v2.md)",
-        "--health-v2                     implement health.v2; needs nothing more",
+        "--health                        implement health.v2; needs nothing more",
+        "--health-v1                     implement health.v1 in its place",
         "fault <code> <LEVEL> [<argument>]",
         "clock-guard held",
         "health status=<LEVEL> declared=<LEVEL> raised_by=<name> word=<n>",
@@ -1253,7 +1254,7 @@ async fn the_owner_example_implements_alarms() {
     o.stop().await;
 }
 
-/// `alarms.v2` in the owner example (#984's S2): `--alarms-v2` implements
+/// `alarms.v2` in the owner example (#984's S2, #1335): `--alarms` implements
 /// it beside a contract that holds the table; the commands raise by the
 /// table and by words, refuse at the lowered bound, retake a resolved
 /// slot, refresh and defer, and a restart on the same `--alarms-record`
@@ -1273,7 +1274,7 @@ async fn the_owner_example_implements_alarms_v2() {
     let o = spawn_owner(&[
         "--connect",
         &ep,
-        "--alarms-v2",
+        "--alarms",
         "--run-file",
         &runs,
         "--alarms-record",
@@ -1436,7 +1437,7 @@ async fn the_owner_example_implements_alarms_v2() {
     assert_eq!(held["1"]["reading"], "86.5", "the latest reading kept");
     o.stop().await;
 
-    // --alarms-archive is refused under --alarms-v2, before anything is
+    // --alarms-archive is refused under alarms.v2, before anything is
     // alive.
     let o = spawn_owner(&[
         "--connect",
@@ -1459,7 +1460,8 @@ async fn the_owner_example_implements_alarms_v2() {
 #[test]
 fn the_help_documents_the_alarms_v2_surface() {
     for piece in [
-        "--alarms-v2",
+        "--alarms                        implement alarms.v2; needs nothing more",
+        "--alarms-v2                     the same",
         "alarms.v2 (spec/profiles/alarms/v2.md)",
         "{\"profile\": \"alarms.v2\", \"slots\": {\"<slot>\":",
         "\"reading\"?: <decimal>",
@@ -1467,7 +1469,7 @@ fn the_help_documents_the_alarms_v2_surface() {
         "alarm resolved <alert_key> <slot> <json>, or alarm none <alert_key>",
         "alarm adoption source=<record|record_v1|nothing> adopted=<slots> resolved=<slots>",
         "--cardinality alarms.v2:state/alarms/{slot}=<n>",
-        "(--alarms-archive is refused under --alarms-v2)",
+        "(--alarms-archive is refused: it is --alarms-v1's)",
     ] {
         assert!(owner::HELP.contains(piece), "--help names {piece:?}");
     }
@@ -1480,6 +1482,7 @@ fn the_help_documents_the_alarms_v2_surface() {
 #[test]
 fn the_help_documents_the_alarms_surface() {
     for piece in [
+        "--alarms-v1                     implement alarms.v1",
         "alarm raise <json>",
         "alarm resolve <alert_key>",
         "alarm confirm <alert_key>|all on|off",
@@ -2695,6 +2698,50 @@ async fn the_owner_example_refuses_an_invalid_declaration_before_writing() {
             !why.contains("stands by"),
             "never a standby's refused write: {why}"
         );
+    }
+}
+
+/// One major of `health` and one of `alarms` an instance (#1335): two
+/// flags that name different majors are refused before a session opens,
+/// and so is a flag beside the other major's standard contract file. The
+/// plain flag beside either is not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_owner_example_implements_one_major_of_a_profile() {
+    let parse = |args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+        owner::Options::parse(&args).map(|_| ())
+    };
+    let interop = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/contracts/interop.v1.toml")
+        .display()
+        .to_string();
+    for profile in ["health", "alarms"] {
+        let (plain, v1, v2) = (
+            format!("--{profile}"),
+            format!("--{profile}-v1"),
+            format!("--{profile}-v2"),
+        );
+        for (a, b) in [(&v1, &v2), (&v2, &v1)] {
+            let why = parse(&[a, b, "lab/svc", &interop]).unwrap_err();
+            assert!(why.starts_with(&format!("{b}: ")), "{why}");
+            assert!(why.contains("an instance implements one major"), "{why}");
+            assert_eq!(parse(&[&plain, a, "lab/svc", &interop]), Ok(()));
+        }
+    }
+
+    let (_r1, ep) = router(None).await;
+    let spec = Path::new(env!("CARGO_MANIFEST_DIR")).join("../spec/profiles");
+    for (flag, file) in [
+        ("--health-v1", "health/health.v2.toml"),
+        ("--health-v2", "health/health.v1.toml"),
+        ("--alarms-v1", "alarms/alarms.v2.toml"),
+        ("--alarms-v2", "alarms/alarms.v1.toml"),
+    ] {
+        let file = spec.join(file).display().to_string();
+        let o = spawn_owner(&["--connect", &ep, flag, "lab/svc", &file]);
+        let why = o.task.await.unwrap().unwrap_err();
+        assert!(why.starts_with(&format!("{file}: ")), "{why}");
+        assert!(why.contains("an instance implements one major"), "{why}");
     }
 }
 

@@ -1,6 +1,6 @@
 //! `alerts <SEL>` and `alert-firing` against live owners (#800, AD): an
 //! in-process router, an owner of `alarms.v1` brought up with the
-//! runtime's own `ServiceBuilder::alarms` in a deployment namespace, and
+//! runtime's own `ServiceBuilder::alarms_v1` in a deployment namespace, and
 //! the daemon on its two sessions, its sinks the dry-run seam (capturing).
 //!
 //! v1's suite (`tests/alerts.rs` before FL2) ported to zk2: a raise is one
@@ -58,18 +58,15 @@ fn alarm_a(severity: Severity, summary: &str) -> Condition {
 /// An owner of `alarms.v1` at [`OWNER`] through the runtime, started.
 async fn owner(session: &zenoh::Session) -> (Service, Alarms) {
     let mut b = ServiceBuilder::new(session, zk2::config(OWNER));
-    let a = b.alarms(Startup::default()).await.expect("alarms.v1");
+    let a = b.alarms_v1(Startup::default()).await.expect("alarms.v1");
     (b.start().await.expect("start"), a)
 }
 
-/// The owner's session sees the daemon's subscription to A's key, so its
+/// The owner's session sees the daemon's subscription to `key`, A's, so its
 /// first put of A, on a publisher declared at the raise, is not filtered
 /// out before it (zenoh's write-side filtering).
-async fn seen_by(owners: &zenoh::Session) {
-    let p = owners
-        .declare_publisher(a_key())
-        .await
-        .expect("a publisher");
+async fn seen_by(owners: &zenoh::Session, key: String) {
+    let p = owners.declare_publisher(key).await.expect("a publisher");
     zk2::eventually("the daemon's subscription reaches the owner", || async {
         p.matching_status().await.is_ok_and(|m| m.matching())
     })
@@ -126,7 +123,7 @@ async fn a_raise_fires_once_per_sink_a_refresh_is_nothing_an_escalation_is_news_
         },
     )
     .await;
-    seen_by(&owners).await;
+    seen_by(&owners, a_key()).await;
     tokio::time::sleep(Duration::from_millis(800)).await;
     assert!(
         of_a(&ops.lock().unwrap(), "fleet-alerts").is_empty(),
@@ -465,7 +462,7 @@ async fn alert_firing_runs_as_the_watchdog_runs_it() {
 }
 
 /// Until the daemon at `address` says its alarms' reader reads whole: its
-/// `health.v1` `alarms` check, read through `tool` (#1028). A first look
+/// `health.v2` `alarms` check, read through `tool` (#1028). A first look
 /// whose GET ran to its timeout leaves it unobservable until a tick's read
 /// heals it, and `engine::start` returns either way.
 async fn reads_whole(tool: &zenoh::Session, address: &str) {
@@ -492,7 +489,7 @@ async fn reads_whole(tool: &zenoh::Session, address: &str) {
             .and_then(|row| row.checks.iter().find(|c| c.check == "alarms"))
             .is_some_and(|c| {
                 c.level == zenkey_fleet::report::LevelRead::Token("ok")
-                    && c.detail.contains("a complete read")
+                    && c.detail == zenwatch::publish::word::OK
             })
     })
     .await;
@@ -658,7 +655,7 @@ async fn a_lost_reading_is_said_once_by_the_observer_and_the_get_after_it_heals_
 
 /// A daemon with an `alerts` rule is the zk2 service it always is: its
 /// `firing/{rule_id}` names the alarm that fires, under its identity and
-/// its document's severity, and its `health.v1` carries an `alarms` check,
+/// its document's severity, and its `health.v2` carries an `alarms` check,
 /// OK while its reader reads whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_daemon_with_alerts_publishes_the_alarm_and_its_alarms_check() {
@@ -744,8 +741,9 @@ async fn a_daemon_with_alerts_publishes_the_alarm_and_its_alarms_check() {
         zenkey_fleet::report::LevelRead::Token("ok"),
         "{alarms_check:?}"
     );
-    assert!(
-        alarms_check.detail.contains("a complete read"),
+    assert_eq!(
+        alarms_check.detail,
+        zenwatch::publish::word::OK,
         "{alarms_check:?}"
     );
     running.stop().await;
@@ -780,6 +778,72 @@ fn alarm_a_v2(severity: Severity) -> zenkey::alarms::v2::Condition {
     zenkey::alarms::v2::Condition::new("link_down", severity, "Link to r2 on eth0 is down")
         .label("peer", "r2")
         .label("port", "eth0")
+}
+
+/// The first notice of an `alerts` rule from an `alarms.v2` raise (#1335):
+/// nothing fires at the first look; A is raised on slot 0 by its owner's
+/// table while the daemon watches, and each sink is told once that it
+/// fires, at the record's severity, named by its reference and in the
+/// table's words, its change saying `alarms.v2` and the slot. The rule is
+/// written over `alarms.v1`'s keys: a selector names owners, not a major
+/// (alarms.v2 §2.17).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_first_notice_of_an_alarms_v2_raise_is_its_firing() {
+    const SLOT_0: &str = "zk2/lab/svc/alarms.v2/state/alarms/0";
+    let (_router, ep) = zk2::router().await;
+    let owners = zk2::client_ns(&ep, Some(NS)).await;
+    let tool = zk2::client_ns(&ep, Some(NS)).await;
+    let (_svc, alarms) = owner_v2(&owners).await;
+    zk2::tokens(&tool, &format!("zk2/{OWNER}/@zk/instance/*"), 1).await;
+
+    let (ops, mail) = (Capture::default(), Capture::default());
+    let running = engine::start(
+        zk2::daemon_bus(&ep, NS).await,
+        vec![alerts_rule("fleet-alerts", &["ops", "mail"])],
+        ops.clone(),
+        Options {
+            extra_sinks: vec![Sink::capturing("mail", mail.clone())],
+            ..Options::default()
+        },
+    )
+    .await;
+    seen_by(&owners, SLOT_0.to_owned()).await;
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert!(
+        of_a(&ops.lock().unwrap(), "fleet-alerts").is_empty(),
+        "nothing fires at the first look"
+    );
+
+    alarms
+        .raise(alarm_a_v2(Severity::Warning))
+        .await
+        .expect("A raised");
+    for sink in [&ops, &mail] {
+        let got = about_a(sink, "fleet-alerts", 1).await;
+        let n = &got[0];
+        assert_eq!(
+            (n.kind, n.rule_kind.as_str()),
+            (NoticeKind::Alert, "alerts")
+        );
+        assert_eq!((n.state, n.prior), (CondState::Firing, None));
+        assert_eq!(n.severity, "warning", "the record's severity");
+        assert_eq!(n.title, "warning fleet-alerts firing");
+        assert_eq!(n.labels.get("team").map(String::as_str), Some("infra"));
+        assert_eq!(n.labels.get("peer").map(String::as_str), Some("r2"));
+        assert_eq!(n.labels.get("port").map(String::as_str), Some("eth0"));
+        let t = n.alert.as_ref().expect("the alarm's change");
+        assert_eq!(t.change, AlarmChange::Raised);
+        assert_eq!(t.firing.answer, AlarmAnswerToken::Yes);
+        assert_eq!((t.profile, t.slot), (Some("alarms.v2"), Some(0)));
+        let a = t.alarm.as_ref().expect("a named alarm's reference");
+        assert_eq!(a.alert_key, A_KEY);
+        assert_eq!((a.system.as_str(), a.service.as_str()), ("lab", "svc"));
+    }
+    // Told once: the record's confirmations and the ticks add nothing.
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(of_a(&ops.lock().unwrap(), "fleet-alerts").len(), 1);
+    assert_eq!(of_a(&mail.lock().unwrap(), "fleet-alerts").len(), 1);
+    running.stop().await;
 }
 
 /// A notice's identity is the alarm's reference (alarms.v2 §2.16): stable

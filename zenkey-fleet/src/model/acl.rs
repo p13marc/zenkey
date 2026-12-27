@@ -6104,20 +6104,28 @@ type = { raw = "text/plain" }
             rule_of(&plan, "fan-in:vehicle-01/thruster-l").key_exprs,
             ["zk2/vehicle-01/*/thruster.v1/state/status"]
         );
-        // The vehicle's notifier reads health.v1 on `*/*` (#614, FL3): the
-        // two providers of health.v1 get that selector, the heartbeat
-        // covering it (core 0.86, #978's F4: health.v1 uses freshness.v2)
-        // and the owner heartbeat key of its collections' class, `host`
-        // (`freshness.v2` 0.9, #1110), and nothing of the tracker's
-        // detections, whose providers they are not.
-        for provider in ["vehicle-01/navigation", "vehicle-01/zenwatch"] {
+        // The vehicle's notifier reads both majors of health on `*/*` (#614,
+        // FL3; #1335): a provider of one gets that major's selector, the
+        // heartbeat covering it (core 0.86, #978's F4: health uses
+        // freshness.v2) and the owner heartbeat key of its collections'
+        // class, `host` (`freshness.v2` 0.9, #1110), and nothing of the
+        // other major, nor of the tracker's detections, whose provider it
+        // is not. Which binding brought a key orders them, so they are
+        // compared as a set.
+        for (provider, health) in [
+            ("vehicle-01/navigation", "health.v1"),
+            ("vehicle-01/zenwatch", "health.v2"),
+        ] {
+            let rule = rule_of(&plan, &format!("fan-in:{provider}"));
+            let mut keys: Vec<&str> = rule.key_exprs.iter().map(String::as_str).collect();
+            keys.sort_unstable();
             assert_eq!(
-                rule_of(&plan, &format!("fan-in:{provider}")).key_exprs,
+                keys,
                 [
-                    "zk2/*/*/health.v1/state/**",
-                    "zk2/*/*/health.v1/stream/**",
-                    "zk2/*/*/freshness.v2/stream/heartbeat/health.v1",
-                    "zk2/*/*/freshness.v2/stream/heartbeats/host"
+                    format!("zk2/*/*/freshness.v2/stream/heartbeat/{health}"),
+                    "zk2/*/*/freshness.v2/stream/heartbeats/host".to_owned(),
+                    format!("zk2/*/*/{health}/state/**"),
+                    format!("zk2/*/*/{health}/stream/**"),
                 ],
                 "{provider}"
             );

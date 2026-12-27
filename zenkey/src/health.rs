@@ -5,16 +5,16 @@
 //! judgement are `zenkey-model`'s ([`zenkey_model::health`]); this module
 //! puts what the text asks of an owner, on the standard contract, embedded.
 //! One handle, [`Health`], serves either major: [`ServiceBuilder::health`]
-//! implements `health.v1`, the default, and [`ServiceBuilder::health_v2`]
-//! `health.v2`, never both in one instance (`health.v2` §2.3). The table
+//! implements `health.v2`, the default, and [`ServiceBuilder::health_v1`]
+//! `health.v1`, never both in one instance (`health.v2` §2.3). The table
 //! below is `health.v1`'s; what `health.v2` changes follows it.
 //!
 //! ```text
-//! ServiceBuilder::health() ─▶ Health: implements health.v1, declares the status writer,
-//!        │                    exposes checks/{check}, declares the faults writer
+//! ServiceBuilder::health() ─▶ Health: implements health.v2 (health_v1(): health.v1), declares
+//!        │                    the status writer, exposes checks/{check}, declares the faults writer
 //!        │  set_status / set_check / set_check_unknown / retire_check / fault
 //!        ▼ start()
-//!   the status put before step 3 when the caller has not (UNSPECIFIED, "starting")
+//!   the status put before step 3 when the caller has not (unknown, "starting")
 //!   the clock-ahead watcher, when a clock reference is configured
 //!        ▼
 //!   Service::health() ─ the same handle
@@ -34,7 +34,7 @@
 //! | §2.6 `UNSPECIFIED` | the status only at start; a check only through [`Health::set_check_unknown`] |
 //! | §2.10 fault codes | an application's code in the form, or refused; the profile's codes are the runtime's |
 //!
-//! **`health.v2`** ([`ServiceBuilder::health_v2`], [`v2`]) keeps every row
+//! **`health.v2`** ([`ServiceBuilder::health`], [`v2`]) keeps every row
 //! above but these:
 //!
 //! | Rule (`v2.md`) | Here |
@@ -106,7 +106,7 @@ use crate::state::{HLC_DELTA, Minter, StateWriter, Store};
 use crate::writer::{PackedType, Writer};
 
 /// `health.v2`'s standard contract and its records
-/// (`spec/profiles/health/v2.md` §3): what [`ServiceBuilder::health_v2`]
+/// (`spec/profiles/health/v2.md` §3): what [`ServiceBuilder::health`]
 /// implements, and what a reader of `health.v2` is compiled against. The
 /// records, the words and the tables are `zenkey-model`'s
 /// ([`zenkey_model::health::v2`]), re-exported here.
@@ -310,7 +310,7 @@ pub fn iface() -> IfaceId {
 }
 
 /// The standard contract, implemented from the embedded bundle: what
-/// [`ServiceBuilder::health`] implements, and what a reader of
+/// [`ServiceBuilder::health_v1`] implements, and what a reader of
 /// `health.v1` is compiled against (R4).
 #[must_use]
 pub fn implementation() -> Implementation {
@@ -351,8 +351,8 @@ impl Effective {
 }
 
 /// A service's `health.v1` or `health.v2`: the status, its checks and its
-/// faults (§2.2, §2.3, §2.5), from [`ServiceBuilder::health`] or
-/// [`ServiceBuilder::health_v2`], and again from [`crate::Service::health`]
+/// faults (§2.2, §2.3, §2.5), from [`ServiceBuilder::health_v1`] or
+/// [`ServiceBuilder::health`], and again from [`crate::Service::health`]
 /// once it runs. [`Health::major`] says which.
 ///
 /// A clone is the same handle. Calls are serialized: each one finishes its
@@ -705,9 +705,9 @@ impl Health {
         *self.inner.tables.lock().expect("not poisoned") = tables;
     }
 
-    /// The major this handle serves: `health.v1` from
-    /// [`ServiceBuilder::health`], `health.v2` from
-    /// [`ServiceBuilder::health_v2`].
+    /// The major this handle serves: `health.v2` from
+    /// [`ServiceBuilder::health`], `health.v1` from
+    /// [`ServiceBuilder::health_v1`].
     #[must_use]
     pub fn major(&self) -> Major {
         self.inner.major

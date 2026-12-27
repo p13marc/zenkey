@@ -192,7 +192,7 @@ class Holder:
             for iface in sorted(tokenless or ()):
                 extra += ["--tokenless", iface]
             if tokenless and "health.v1" in tokenless:
-                extra.append("--health")
+                extra.append("--health-v1")
                 paths = [p for p in paths if p != HEALTH]
             self.proc = RustOwner(P.owner_bin, address, paths, connect=endpoint, flags=extra)
             ready = self.proc.wait_for("ready ", 60)
@@ -730,7 +730,7 @@ def _section2_step8(report: Report, sec: str, ep: str, tool: Any) -> None:
     - **zk2py's owner** holds :data:`ECHO`'s revision as the bundle zk2py
       builds from its file (:func:`zk2py.bundle.held`): the bytes it then
       serves on the contract key.
-    - **The owner example** takes contract files. With ``--health`` and
+    - **The owner example** takes contract files. With ``--health-v1`` and
       no file it implements ``health.v1``, and ``freshness.v2``'s standard
       interface beside it, at the fingerprints of the spec's files: it is
       given no authoring file of either, so it is taken here as step 8's
@@ -749,8 +749,8 @@ def _section2_step8(report: Report, sec: str, ep: str, tool: Any) -> None:
     spec = REPO / "spec"
     if P.owner == "rust":
         files = [load_contract(HEALTH, spec_dir=spec), load_contract(FRESHNESS_V2, spec_dir=spec)]
-        h = Holder(ep, "lab/bundled", contracts=[], flags=["--health"])
-        what = "the owner example's --health, no contract file given"
+        h = Holder(ep, "lab/bundled", contracts=[], flags=["--health-v1"])
+        what = "the owner example's --health-v1, no contract file given"
     else:
         files = [load_contract(ECHO, spec_dir=spec)]
         h = Holder(ep, "lab/bundled", held=[bundle.held(bundle.build(files[0]), files[0].fingerprint)])
@@ -874,7 +874,7 @@ def _section2_step8_zenctl(report: Report, sec: str, ep: str) -> None:
 
     spec = REPO / "spec"
     if P.owner == "rust":
-        h = Holder(ep, "lab/shown", contracts=[ECHO], flags=["--health"])
+        h = Holder(ep, "lab/shown", contracts=[ECHO], flags=["--health-v1"])
         stated, unstated = {"zk2py_echo.v1": 0}, ["freshness.v2", "health.v1"]
     else:
         c, c1 = load_contract(ECHO, spec_dir=spec), load_contract(BRINGUP_1, spec_dir=spec)

@@ -3927,15 +3927,15 @@ pub(crate) struct HealthArgs {
     pub(crate) grace: f64,
     /// The service sits across a constrained face (spec §8.5), where
     /// presence and descriptors do not cross: the deployment's word that it
-    /// implements health.v1, or with --iface health.v2 that major (R7).
+    /// implements health.v2, or with --iface health.v1 that major (R7).
     /// `crosses` when the face lets its state/status cross, `denied` when
     /// it does not — health is then unobservable, never unhealthy or down
-    /// (health.v1 §2.8).
+    /// (health.v2 §2.8).
     #[arg(long, value_enum, value_name = "STATUS", requires = "address")]
     pub(crate) across_face: Option<FaceStatus>,
     /// Across a face, the major the deployment's word says the service
     /// implements, since no descriptor crosses (health.v2 §2.10):
-    /// health.v1 (the default) or health.v2.
+    /// health.v2 (the default) or health.v1.
     #[arg(long, value_enum, value_name = "IFACE", requires = "across_face")]
     pub(crate) iface: Option<HealthIface>,
     /// Contracts known offline, repeatable: an authoring file, a directory

@@ -37,7 +37,7 @@
 //! `for`, dedup, grouping and repeat — is dispatched. The tick also
 //! persists the ledger and brings what this daemon publishes about itself
 //! up to date ([`crate::publish`], a zk2 service since FL3): its
-//! `firing/*` documents, its counters, and its `health.v1` checks.
+//! `firing/*` documents, its counters, and its `health.v2` checks.
 //!
 //! **Its own stop is not news** (#614, FL3). The service comes up after
 //! every observer is watching and seeded, and goes last: on a stop, the
@@ -738,7 +738,7 @@ pub async fn run_on(e: Engine<'_>, stop: impl Future<Output = ()>) -> Result<Run
     // The daemon as a zk2 service (#614, FL3), on the namespaced session:
     // after the watches, before `ready`, so a test that sees its instance
     // token can already read it; its status, checks and counters put
-    // before its tokens (health.v1 §2.3, core §8.2).
+    // before its tokens (health.v2 §2.3, core §8.2).
     macro_rules! counters_now {
         ($firing_refused:expr) => {{
             let announced = |s: CondState| discipline.announced().filter(|x| x.state == s).count();
@@ -888,7 +888,7 @@ pub async fn run_on(e: Engine<'_>, stop: impl Future<Output = ()>) -> Result<Run
                     firing_refused: p.firing_refused_now(),
                 });
                 if let Err(err) = p.set_checks(&checks).await {
-                    tracing::warn!("health.v1 checks not put: {err}");
+                    tracing::warn!("health.v2 checks not put: {err}");
                 }
             }
         }};
@@ -1158,7 +1158,7 @@ pub async fn run(args: crate::cli::RunArgs) -> Result<()> {
         },
         match loaded.publish.as_ref().and_then(|p| p.resolve().ok()) {
             Some(r) => format!(
-                "; published as {} (health.v1, zenwatch.v1){}",
+                "; published as {} (health.v2, zenwatch.v1){}",
                 r.address,
                 if r.minted.as_ref().is_some_and(zenkey::Minted::is_ephemeral) {
                     ", its system EPHEMERAL (hostid.v1 §2.6)"

@@ -20,12 +20,14 @@ Claude Code loads this file when working in `zenwatch/`; the root `CLAUDE.md` is
   subscriber and reads presence; contracts by `contracts` and `--contracts` (zenctl's loading),
   never a named context. **The write side since FL3**: the daemon is a zk2
   service on the namespaced session (`publish.rs`, `SelfService` over
-  `ServiceBuilder`), `health.v1` through `zenkey::health` and its own
+  `ServiceBuilder`), `health.v2` through `zenkey::health` (#1335) and its own
   **`zenwatch.v1`** (`contracts/`, its own `.history`; Rust-first: its
   types are `publish.rs`'s structs bound by `json_type`, the committed
   schema held to them by `check_schema`; `build.rs` is zk2's
-  `zenkey-build`; minor 2, #978 F4, uses `freshness.v2`: its states, and
-  health.v1 1.1's status, are confirmed by the runtime's heartbeats, never
+  `zenkey-build`; minor 3 names its checks' words in `health.details`
+  (`publish::word`, a test holds the two together; append, never move);
+  since minor 2, #978 F4, it uses `freshness.v2`: its states, and
+  health.v2's status, are confirmed by the runtime's heartbeats, never
   re-put, and `tests/publish.rs` checks the descriptor lists `freshness.v2`). zenwatch links no v1 crate. A rule is one spelling of the **closed**
   vocabulary — `zenctl watchdog`'s zk2 eight on the fleet's watchdog
   (`rate-above`, `rate-below`, `silent-for`, `invalid-payload`,
@@ -132,9 +134,10 @@ Claude Code loads this file when working in `zenwatch/`; the root `CLAUDE.md` is
   are seeded: zenwatch.v1's `firing/{rule_id}` (cardinality 256, the
   runtime's `Error::Budget` past it counted in `firing_refused`), `doctor`
   (optional, gated `config:doctor`, after every scheduled run) and
-  `counters` (what the bounds cost); health.v1's status declared `OK` and
+  `counters` (what the bounds cost); health.v2's status declared `ok`, `serving`, and
   raised to its worst check (`sinks`, `presence`, `tokens`, `doctor`,
-  `state-file`, `firing`, `alarms`). It stops last — the final tick, the observers,
+  `state-file`, `firing`, `alarms`), each check's detail a word and its
+  sentence in the log. It stops last — the final tick, the observers,
   the sinks drained, then its tokens — so it never pages about its own
   clean stop; and it caches no discovery: it is not the noun
   `docs/redesign-2026-07.md` §6.1 rejected. **The scheduled

@@ -1,7 +1,9 @@
 //! `alarms.v1` in the runtime: a service says which of its alarms fire
 //! (`spec/profiles/alarms/v1.md`, #800). `alarms.v2`, its slots and packed
-//! records, is [`v2`] (#984's S2): [`ServiceBuilder::alarms_v2`] implements
-//! it in place of this major, never beside it (`alarms.v2` §2.1).
+//! records, is [`v2`] (#984's S2) and the default:
+//! [`ServiceBuilder::alarms`] implements it, and
+//! [`ServiceBuilder::alarms_v1`] this major in its place, never beside it
+//! (`alarms.v2` §2.1).
 //!
 //! The owner's half of the profile. The key recipe, the document, the
 //! reading of transitions and every judgement are `zenkey-model`'s
@@ -9,19 +11,20 @@
 //! owner, on the standard contract, embedded.
 //!
 //! ```text
-//! ServiceBuilder::alarms(startup) ─▶ Alarms: implements alarms.v1, exposes alarms/{alert_key},
-//!        │                           answers its GETs; adopts the previous instance's alarms
-//!        │                           from the record, else an archive on its own side (§2.9)
+//! ServiceBuilder::alarms_v1(startup) ─▶ Alarms: implements alarms.v1, exposes
+//!        │                           alarms/{alert_key}, answers its GETs; adopts the previous
+//!        │                           instance's alarms from the record, else an archive on its
+//!        │                           own side (§2.9)
 //!        │  raise(condition) ─▶ raised │ escalated │ refreshed │ unchanged   (§2.5)
 //!        │  resolve(alert_key) ─▶ the resolved put, then the delete           (§2.5)
 //!        │  set_confirming(alert_key, on), set_confirming_all(on)            (§2.7)
 //!        ▼ start()
-//!   Service::alarms() ─ the same handle; Service::new_epoch re-puts every alarm first (§2.9)
+//!   Service::alarms_v1() ─ the same handle; Service::new_epoch re-puts every alarm first (§2.9)
 //! ```
 //!
 //! | Rule | Here |
 //! |---|---|
-//! | §2.1 implemented with nothing firing | [`ServiceBuilder::alarms`] exposes the template and serves its GETs; the descriptor lists `alarms.v1` with no member put |
+//! | §2.1 implemented with nothing firing | [`ServiceBuilder::alarms_v1`] exposes the template and serves its GETs; the descriptor lists `alarms.v1` with no member put |
 //! | §2.2, §2.3 each alarm keyed by the recipe, sanitized when unframed | every act keyed by [`zenkey_model::alarms::derive`] over the document it puts ([`Condition::alert_key`]) |
 //! | §2.3 SHOULD put framed input | an unframed document is put, and logged as a warning with the document's other problems |
 //! | §2.4 the owner's document | the runtime writes every document: the 1.0 schema's members, both times on the minter's clock (core §4.3) to the millisecond, below 2^53, `observed_at_ms` at or after `timestamp` and only on a refresh |
@@ -29,23 +32,23 @@
 //! | §2.5 a new `timestamp` later than the one before it on that key | the minter's clock, or the previous plus 1, from the alarm held, or the last transition of a key no longer held, of which the last 1024 are kept |
 //! | §2.5 a resolve: the resolved put, then the delete, at once | [`Alarms::resolve`]; a delete that fails leaves the alarm held resolved, not confirmed, and the next resolve of it deletes it |
 //! | §2.5 no delete of a firing alarm without its resolved put | no call deletes one; adoption's retirements are §2.9's exception |
-//! | §2.7 each firing alarm it evaluates confirmed within 450 s, never re-put | the contract uses `freshness.v2`: the heartbeat covering `alarms.v1` ([`crate::heartbeat`]) vouches for each firing alarm by its bit every 427.5 s, from the contract's `freshness.ttl_s = 900` (`freshness.v2` §2.4); a revision that uses `freshness.v1` ([`ServiceBuilder::alarms_with`]) has each alarm's [`StateWriter`] re-put it instead |
+//! | §2.7 each firing alarm it evaluates confirmed within 450 s, never re-put | the contract uses `freshness.v2`: the heartbeat covering `alarms.v1` ([`crate::heartbeat`]) vouches for each firing alarm by its bit every 427.5 s, from the contract's `freshness.ttl_s = 900` (`freshness.v2` §2.4); a revision that uses `freshness.v1` ([`ServiceBuilder::alarms_v1_with`]) has each alarm's [`StateWriter`] re-put it instead |
 //! | §2.7 no confirmation of an alarm it no longer evaluates | [`Alarms::set_confirming`], [`Alarms::set_confirming_all`]: its bit cleared, it goes stale; any act on it is an evaluation, and sets its bit again |
 //! | §2.7 a resolved alarm never confirmed | its bit is cleared before its resolved put, so no heartbeat vouches for the resolved document |
 //! | §2.8 at most 256, or the descriptor's bound; a raise past it refused, its writer told | the resource's budget (core §2.7): [`Startup::cardinality`] or [`ServiceBuilder::cardinality`]; the raise returns [`Error::Budget`], nothing put |
 //! | §2.8 no firing alarm resolved or deleted to make room | nothing is evicted |
 //! | §2.8 SHOULD report the refusal (`health.v1`) | the application's: the refusal names the resource, the bound and whose it is |
-//! | §2.9 adoption, before the first put, from the record, else an archive on its own side, never an S4 GET | [`ServiceBuilder::alarms`], from [`Startup::record`], else [`Startup::archive`] read explicitly ([`crate::archive::last_known_all`]) |
+//! | §2.9 adoption, before the first put, from the record, else an archive on its own side, never an S4 GET | [`ServiceBuilder::alarms_v1`], from [`Startup::record`], else [`Startup::archive`] read explicitly ([`crate::archive::last_known_all`]) |
 //! | §2.9 its order: resolved, then undecodable or not re-deriving, deleted; a rule no longer evaluated, resolved; else adopted; deletes and resolves before adoptions, and past the bound none of the rest resolved or deleted (0.2) | [`Adoption`]: retirements, then resolves, then adoptions in key order; the rest past the bound in [`Adoption::over_bound`], a step that fails in [`Adoption::failed`], both kept in the record |
 //! | §2.9 SHOULD keep in the record the resolved document until its delete (0.2) | [`Record::save`] after every put and every delete, the resolved document's before its delete |
-//! | §2.9 each alarm kept put again from the new instance before a GET is answered with it, and before the instance token | adoption puts each one, unchanged, in [`ServiceBuilder::alarms`], before `start()` declares anything alive; [`crate::Service::new_epoch`] re-puts every alarm before its new descriptor and tokens |
+//! | §2.9 each alarm kept put again from the new instance before a GET is answered with it, and before the instance token | adoption puts each one, unchanged, in [`ServiceBuilder::alarms_v1`], before `start()` declares anything alive; [`crate::Service::new_epoch`] re-puts every alarm before its new descriptor and tokens |
 //! | §2.9 no source: nothing adopted | [`Source::Nothing`]; the instance is new, as every service's is (core §1.5) |
 //! | §2.9 SHOULD NOT resolve or delete at a clean close | [`crate::Service::close`] touches no alarm |
-//! | §2.10 each device service puts its own | one [`ServiceBuilder::alarms`] per service, a device service's included |
+//! | §2.10 each device service puts its own | one [`ServiceBuilder::alarms_v1`] per service, a device service's included |
 //! | §2.13 SHOULD be tokenless near the presence budget | the deployment's tokenless set (`ServiceConfig::tokenless`) |
 //!
 //! **The record is the application's** ([`Record`]): the runtime loads it
-//! once, in [`ServiceBuilder::alarms`], and saves the alarms it holds after
+//! once, in [`ServiceBuilder::alarms_v1`], and saves the alarms it holds after
 //! every put and every delete: a resolve's resolved document is saved
 //! before its delete, so that a process that ends between the two leaves a
 //! record that reads resolved (§2.9, step 1), never firing. A record that
@@ -61,7 +64,7 @@
 //! start.
 //!
 //! **A step that fails** on the bus, a delete or a put of the adoption,
-//! fails for its document only: [`ServiceBuilder::alarms`] still returns,
+//! fails for its document only: [`ServiceBuilder::alarms_v1`] still returns,
 //! the document is named in [`Adoption::failed`] and kept in the record as
 //! far as its step went (its resolved document once that is put), it is
 //! not held, and every other document takes its step. The record is saved
@@ -72,7 +75,7 @@
 //! ([`FINGERPRINT`]), the one that uses `freshness.v2` (text 0.11, #978's
 //! F4), embedded byte for byte from
 //! `spec/profiles/.history/alarms.v1/` and served as it is, as `health.v1`'s
-//! is ([`crate::health`]). [`ServiceBuilder::alarms_with`] implements
+//! is ([`crate::health`]). [`ServiceBuilder::alarms_v1_with`] implements
 //! another revision of the major (R4), the confirmation period following
 //! its `freshness.ttl_s`: a deployment's later minor, or a test's copy with
 //! a short horizon.
@@ -143,7 +146,7 @@ pub fn iface() -> IfaceId {
 }
 
 /// The standard contract, implemented from the embedded bundle: what
-/// [`ServiceBuilder::alarms`] implements, and what a reader of `alarms.v1`
+/// [`ServiceBuilder::alarms_v1`] implements, and what a reader of `alarms.v1`
 /// is compiled against (R4).
 #[must_use]
 pub fn implementation() -> Implementation {
@@ -516,8 +519,8 @@ pub struct Adoption {
     pub failed: Vec<(String, String)>,
 }
 
-/// A service's `alarms.v1` (§2.5–§2.9), from [`ServiceBuilder::alarms`],
-/// and again from [`crate::Service::alarms`] once it runs.
+/// A service's `alarms.v1` (§2.5–§2.9), from [`ServiceBuilder::alarms_v1`],
+/// and again from [`crate::Service::alarms_v1`] once it runs.
 ///
 /// A clone is the same handle. Calls are serialized: each finishes its puts
 /// before the next begins. The clock guard holds none of its puts: an
@@ -618,7 +621,7 @@ impl Alarms {
         let addr = b.address()?.clone();
         if imp.iface() != &iface() {
             return Err(Error::Contract(format!(
-                "{} is not alarms.v1: ServiceBuilder::alarms_with implements a revision of \
+                "{} is not alarms.v1: ServiceBuilder::alarms_v1_with implements a revision of \
                  alarms.v1",
                 imp.iface()
             )));
@@ -672,7 +675,7 @@ impl Alarms {
             }),
         };
         a.adopt(&startup).await?;
-        b.alarms = Some(a.clone());
+        b.alarms_v1 = Some(a.clone());
         Ok(a)
     }
 
@@ -1368,7 +1371,7 @@ mod tests {
     ) -> (crate::ServiceBuilder, super::Alarms) {
         let mut b =
             crate::ServiceBuilder::new(s, crate::ServiceConfig::new("lab/svc".parse().unwrap()));
-        let a = b.alarms(startup).await.unwrap();
+        let a = b.alarms_v1(startup).await.unwrap();
         (b, a)
     }
 

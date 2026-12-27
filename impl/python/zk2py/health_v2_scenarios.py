@@ -315,7 +315,7 @@ def section1(report: Report) -> None:
         report.check(sec, "step 4: the heartbeat's payload is 16 bytes under a 16-bit run, CH 0xc1",
                      bool(raw) and all(len(w) == 16 and w[0] == 0xC1 for w in raw), f"{[w.hex() for w in raw[:2]]}")
         # Step 5: lab/old, health.v1's revision 1.1: zk2py's in this process,
-        # or the owner example with --health
+        # or the owner example with --health-v1
         if OWNER == "rust":
             bus.owner("lab/old", "--v1", "--level", "ok", "--reason", "serving")
         else:

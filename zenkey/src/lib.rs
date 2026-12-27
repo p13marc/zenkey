@@ -25,8 +25,8 @@
 //! | [`shm`]: the memlock limit SHM falls back under | §7.4 |
 //! | [`state`]: stamped mutations, tombstones, clocks, the owner-only GET | §4.1–§4.3, S1–S4, S6–S7 |
 //! | [`heartbeat`]: `freshness.v2`'s owner, its standard contract embedded: a heartbeat per covered interface, after the tokens, each member's bit; no re-puts | `freshness.v2` §2.4, §2.10; §4.3, §7.5, §8.2 |
-//! | [`health`]: `health.v1`'s owner, its standard contract embedded: the status, checks and faults; `clock_ahead`. `health.v2`'s too, opt-in: packed records, words by table, one `clock_ahead` per hold, and [`health::v2::Reader`] | `health.v1` §2.2–§2.6, §2.10; `health.v2` §2.2–§2.6, §2.10, §2.11; §4.3, §8.2 |
-//! | [`alarms`]: `alarms.v1`'s owner, its standard contract embedded: the acts keyed by the recipe, confirmations every 450 s, the bound, adoption at a restart from the owner's record or an archive. `alarms.v2`'s too, and [`alarms::v2::Reader`] | `alarms.v1` §2.1–§2.9; `alarms.v2` §2.1–§2.15; §2.7, §4.3, §4.4 |
+//! | [`health`]: `health.v2`'s owner, its standard contract embedded: the status, checks and faults, packed records, words by table, one `clock_ahead` per hold, and [`health::v2::Reader`]. `health.v1`'s too, for an owner that asks for it | `health.v1` §2.2–§2.6, §2.10; `health.v2` §2.2–§2.6, §2.10, §2.11; §4.3, §8.2 |
+//! | [`alarms`]: the owner of either major, its standard contract embedded: the acts, confirmations every 450 s, the bound, adoption at a restart. `alarms.v2`'s, the default, in [`alarms::v2`]: a packed record on a slot, adopted from the owner's record, and [`alarms::v2::Reader`]; `alarms.v1`'s, keyed by the recipe, adopted from the record or an archive | `alarms.v1` §2.1–§2.9; `alarms.v2` §2.1–§2.15; §2.7, §4.3, §4.4 |
 //! | [`config_v1`]: `config.v1`'s owner, its standard contract embedded: the five operations over a device, the view and the status, the change events, the deadline timer, the persisted layer, desired state | `config.v1` §2.1–§2.19; §2.6–§2.7, §5, §8.2 |
 //! | [`config_v2`]: `config.v2`'s owner over the service's config contract: the record put as the model stamps it, the operations in the value and error forms, tokens from the minter's runs; and [`config_v2::Client`], which calls the operations and reads the record | `config.v2` §2.1–§2.18; §4.3, §5.1, §5.2, §8.2 |
 //! | [`reader`]: what the profiles' readers share: a collection read kept page by page | §4.2, S4; §8.1, §8.4, §8.5 |
@@ -68,11 +68,11 @@
 //! it, sends one heartbeat per covered interface from its tokens on, and
 //! re-puts nothing, each [`state::StateWriter::set_vouched`] its member's
 //! bit;
-//! `health.v1` is [`health`], through [`ServiceBuilder::health`] (#721): the
+//! `health.v2` is [`health`], through [`ServiceBuilder::health`] (#986): the
 //! status never better than its worst check, put before the tokens and
-//! confirmed every 30 s, checks on change, faults, and `clock_ahead` while
-//! the clock guard holds, and `health.v2` through
-//! [`ServiceBuilder::health_v2`] (#986), one major per instance;
+//! confirmed every 30 s, checks on change, faults, and `clock_ahead` once a
+//! hold of the clock guard, and `health.v1` through
+//! [`ServiceBuilder::health_v1`] (#721), one major per instance;
 //! `config.v1` is [`config_v1`], through
 //! [`ServiceBuilder::config_v1`] (#768): `zenkey_model::config`'s owner
 //! wrapped over the application's device, its acts, timer, persisted layer
@@ -80,14 +80,15 @@
 //! [`config`] is the deployment's configuration; `config.v2` is
 //! [`config_v2`], through [`ServiceBuilder::config_v2`] (#985 G2), over the
 //! service's own config contract; `alarms.v1` is [`alarms`],
-//! through [`ServiceBuilder::alarms`] (#800): each act keyed by
+//! through [`ServiceBuilder::alarms_v1`] (#800): each act keyed by
 //! `zenkey_model::alarms`'s recipe and put whole, each firing alarm
 //! confirmed every 450 s until the owner stops evaluating it, a raise past
 //! the bound refused, and a restart's adoption from the application's
 //! record, else an archive on its own side, before anything is alive, and
-//! `alarms.v2` [`alarms::v2`], through [`ServiceBuilder::alarms_v2`]
-//! (#984), one major per instance: each alarm one packed record on a slot,
-//! by the service's table of rules or by words, adopted by slot;
+//! `alarms.v2`, the default, [`alarms::v2`], through
+//! [`ServiceBuilder::alarms`] (#984), one major per instance: each alarm one
+//! packed record on a slot, by the service's table of rules or by words,
+//! adopted by slot;
 //! `telemetry.v1` is [`telemetry`] (#819): every writer of a metric resource
 //! checks each sample against its declaration, refuses a counter or
 //! histogram that goes down within its epoch, and writes the epoch a reader

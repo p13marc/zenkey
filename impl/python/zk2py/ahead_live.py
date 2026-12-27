@@ -7,7 +7,7 @@ The black boxes are ``owner`` and ``zenctl`` of ``bin/current``, run and
 never read; their words are their ``--help``'s. Every router is
 zenoh-python's.
 
-- ``rust-owner``: the reference's owner example, ``--health
+- ``rust-owner``: the reference's owner example, ``--health-v1
   --clock-reference <key> --clock-offset-ms 2000``, its clock guard holding;
   zk2py reads its heartbeats covering ``health.v1``. Each one heard while the
   guard holds is read as ahead, by zk2py's reader and byte by byte, and
@@ -84,7 +84,7 @@ def _rust_owner(report: Report, owner_heartbeat: bool) -> None:
     try:
         hc = load_contract(HEALTH_V1)
         lo = heartbeat.layout_of(hc.canonical, hc.fingerprint)
-        flags = ["--health", "--health-status", "OK:serving", "--clock-reference", REF, "--clock-offset-ms", "2000"]
+        flags = ["--health-v1", "--health-status", "OK:serving", "--clock-reference", REF, "--clock-offset-ms", "2000"]
         key = heartbeat.heartbeat_key("lab", "ahead", "health.v1")
         contracts: list[Path] = []
         expected: list[int] = []

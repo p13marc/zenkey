@@ -714,7 +714,7 @@ async fn s5_a_tokenless_set() {
             .tokenless(health.clone())
             .tokenless(zenkey::heartbeat::iface());
         let (mut b, held) = nav_builder_with(&host, cfg).await;
-        b.health()
+        b.health_v1()
             .await
             .unwrap()
             .set_status(zenkey::health::Level::Ok, "serving")

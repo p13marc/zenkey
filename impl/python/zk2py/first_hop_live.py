@@ -147,7 +147,7 @@ class Device:
         if kind == "rust":
             from .live_interop import Owner
 
-            flags = ["--health", "--health-status", "OK:serving", "--frames"] + (["--first-hop"] if first_hop else [])
+            flags = ["--health-v1", "--health-status", "OK:serving", "--frames"] + (["--first-hop"] if first_hop else [])
             self.p = Owner(BLACKBOX / "owner", "lab/probe-a", [PROBE, *(extra or [])], connect=endpoint, flags=flags)
             self.ready = self.p.wait_for("ready ", 30)
             if self.ready is None:

@@ -7,20 +7,20 @@
 //! an owner, on the standard contract, embedded.
 //!
 //! ```text
-//! ServiceBuilder::alarms_v2(startup) ─▶ Alarms: implements alarms.v2, exposes alarms/{slot} and
+//! ServiceBuilder::alarms(startup) ─▶ Alarms: implements alarms.v2, exposes alarms/{slot} and
 //!        │                              words/{slot}, answers their GETs; adopts the previous
 //!        │                              instance's alarms from its record, by slot (§2.9)
 //!        │  raise(condition) ─▶ raised │ escalated │ refreshed │ deferred │ unchanged   (§2.5)
 //!        │  resolve(alert_key) ─▶ the resolved record on its slot, and no delete       (§2.5)
 //!        │  set_confirming(alert_key, on), set_confirming_all(on)                     (§2.7)
 //!        ▼ start()
-//!   Service::alarms_v2() ─ the same handle; Service::new_epoch re-puts every firing record
+//!   Service::alarms() ─ the same handle; Service::new_epoch re-puts every firing record
 //!   first, and the new instance holds no resolved one (§2.9)
 //! ```
 //!
 //! | Rule (`v2.md`) | Here |
 //! |---|---|
-//! | §2.1 one major per instance | [`crate::ServiceBuilder::alarms_v2`] is refused beside `alarms.v1`, and `alarms.v1` beside it, through either major's call or [`crate::ServiceBuilder::implement`] |
+//! | §2.1 one major per instance | [`crate::ServiceBuilder::alarms`] is refused beside `alarms.v1`, and `alarms.v1` beside it, through either major's call or [`crate::ServiceBuilder::implement`] |
 //! | §2.2 which slot, one identity one slot, never a firing one | [`model::Slots`]: an identity's own slot, firing or resolved, else the lowest that does not fire |
 //! | §2.4 the record, by the table or by words | [`model::write_alarm`] over the instance's table ([`Alarms::table`]): the rule's index, its labels' codes and its argument, or `not_available` and the alert key, the words on `words/<slot>` first |
 //! | §2.5 the acts, `at` | [`Alarms::raise`] decides the act from what the slot holds; `at` new at each transition by [`model::Dating`], kept at a refresh, absent while the clock has no code |
@@ -31,7 +31,7 @@
 //! | §2.7 no confirmation of an alarm no longer evaluated | [`Alarms::set_confirming`]; any act on the alarm is an evaluation, and sets its bit again |
 //! | §2.8 the bound, a refusal, nothing for room | 256 slots, or [`Startup::cardinality`]; a raise with every slot firing is [`Error::Budget`], nothing put, nothing resolved |
 //! | §2.8 SHOULD report the refusal | the application's: the refusal names the resource, the bound and whose it is |
-//! | §2.9 adoption by slot, by name, before anything is alive | [`crate::ServiceBuilder::alarms_v2`], from [`Startup::record`]: [`model::Slots::restart`]'s steps, each alarm written again by this instance's table where it names its words, else by words; an `alarms.v1` record's firing documents onto the slots §2.2 gives them, `at` the `timestamp`'s second |
+//! | §2.9 adoption by slot, by name, before anything is alive | [`crate::ServiceBuilder::alarms`], from [`Startup::record`]: [`model::Slots::restart`]'s steps, each alarm written again by this instance's table where it names its words, else by words; an `alarms.v1` record's firing documents onto the slots §2.2 gives them, `at` the `timestamp`'s second |
 //! | §2.9 SHOULD keep, by slot, each record, its words and its alert key | [`OwnerRecord::save`] after every act, a resolved record included; [`FileRecord`] is one, a JSON file |
 //! | §2.9 a clean close leaves them | [`crate::Service::close`] touches no alarm |
 //!
@@ -39,19 +39,19 @@
 //! contracts the service implements ([`model::instance_table`]), read again
 //! at each [`crate::ServiceBuilder::implement`]. An alarm takes the table
 //! in force when its identity takes a slot, so implement the contract that
-//! holds the table before [`crate::ServiceBuilder::alarms_v2`]: adoption
+//! holds the table before [`crate::ServiceBuilder::alarms`]: adoption
 //! writes by the table implemented at that call. A service with no table
 //! writes every alarm by words, and asks a newcomer for nothing more.
 //!
 //! **The record is the application's** ([`OwnerRecord`]): loaded once, in
-//! [`crate::ServiceBuilder::alarms_v2`], and saved whole after every act.
+//! [`crate::ServiceBuilder::alarms`], and saved whole after every act.
 //! A record that cannot be saved is logged as a warning; the act on the
 //! bus stands. No archive is read: v2.md §2.9's second source is not built
 //! here.
 //!
 //! **The contract is the published bundle**, revision 2.0 ([`FINGERPRINT`]),
 //! embedded byte for byte from `spec/profiles/.history/alarms.v2/` through
-//! `bundles/`. [`crate::ServiceBuilder::alarms_v2_with`] implements another
+//! `bundles/`. [`crate::ServiceBuilder::alarms_with`] implements another
 //! revision of the major, its confirmation period and its refresh window
 //! following its `freshness.ttl_s`: a test's copy with a short horizon.
 //!
@@ -120,7 +120,7 @@ pub fn iface() -> IfaceId {
 }
 
 /// The standard contract, implemented from the embedded bundle: what
-/// [`crate::ServiceBuilder::alarms_v2`] implements, and what a reader of
+/// [`crate::ServiceBuilder::alarms`] implements, and what a reader of
 /// `alarms.v2` is compiled against.
 #[must_use]
 pub fn implementation() -> Implementation {
@@ -615,8 +615,8 @@ impl Adoption {
 }
 
 /// A service's `alarms.v2` (§2.2–§2.9), from
-/// [`crate::ServiceBuilder::alarms_v2`], and again from
-/// [`crate::Service::alarms_v2`] once it runs.
+/// [`crate::ServiceBuilder::alarms`], and again from
+/// [`crate::Service::alarms`] once it runs.
 ///
 /// A clone is the same handle. Calls are serialized: each finishes its puts
 /// before the next begins. A record carries no Zenoh timestamp of the
@@ -826,7 +826,7 @@ impl Alarms {
         let addr = b.address()?.clone();
         if imp.iface() != &iface() {
             return Err(Error::Contract(format!(
-                "{} is not alarms.v2: ServiceBuilder::alarms_v2_with implements a revision of \
+                "{} is not alarms.v2: ServiceBuilder::alarms_with implements a revision of \
                  alarms.v2",
                 imp.iface()
             )));

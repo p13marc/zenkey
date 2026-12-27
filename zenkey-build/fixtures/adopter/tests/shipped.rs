@@ -139,3 +139,36 @@ fn modem_v4s_server_declares_on_a_default_worker() {
         .expect("declaring modem.v4 on a 2 MiB worker");
     });
 }
+
+/// zenoh-modem serves the second majors by their names, and its calls are
+/// these (`modem-mgmt/src/node.rs`): they build as they are and serve what
+/// they served, now that `health()` and `alarms()` are the second majors
+/// too (#1335).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn zenoh_modems_calls_serve_the_second_majors() {
+    use zenkey::model::health::v2::{Kind, Tables};
+
+    let dir = std::env::temp_dir().join(format!("zenkey-adopter-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let contract = zk2::modem_v4::contract();
+    let tables = Tables::of(&contract);
+    assert_eq!(tables.get(Kind::Reason).map(<[_]>::len), Some(13));
+
+    let session = alone().await;
+    let mut b = ServiceBuilder::new(&session, ServiceConfig::new("site-a/rf0".parse().unwrap()));
+    let health = b.health_v2().await.unwrap();
+    let mut startup = zenkey::alarms::v2::Startup::default();
+    startup = startup.with_record(Arc::new(zenkey::alarms::v2::FileRecord::new(
+        dir.join(format!("{}.alarms.json", "rf0")),
+    )));
+    let alarms: zenkey::alarms::v2::Alarms = b.alarms_v2(startup).await.unwrap();
+    assert_eq!(health.iface(), &zenkey::health::v2::iface());
+    assert_eq!(alarms.iface(), &zenkey::alarms::v2::iface());
+    assert!(!b.implements(&zenkey::health::iface()));
+    assert!(!b.implements(&zenkey::alarms::iface()));
+
+    drop(b);
+    session.close().await.unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
