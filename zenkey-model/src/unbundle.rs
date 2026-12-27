@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 
 use crate::authoring::{Kind, ParamType};
 use crate::bundle::{Bundle, BundleError};
-use crate::canonical::FORMAT;
+use crate::canonical::{ANNOTATIONS, check_format};
 use crate::contract::{
     Body, Contract, Data, HistoryParams, Operation, Rate, Requirement, Resource, token_of,
 };
@@ -226,10 +226,18 @@ impl Contract {
     /// not the canonical form's.
     pub fn from_bundle(b: &Bundle) -> Result<Self, BundleError> {
         let c = object(&b.contract, "contract")?;
-        let format = text(c, "format", "contract")?;
-        if format != FORMAT {
-            return Err(BundleError::Format(format.to_owned()));
-        }
+        text(c, "format", "contract")?;
+        check_format(&b.contract)?;
+        // Core §9.5: the contract's own annotations, where it holds any.
+        // `check_format` has read the member as an object that goes with
+        // the tag.
+        let annotations = match c.get(ANNOTATIONS) {
+            Some(own) => object(own, "contract.annotations")?
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+            None => BTreeMap::new(),
+        };
         let iface = IfaceId::from_str(text(c, "interface", "contract")?)
             .map_err(|e| shape("contract", e))?;
         let uses = de::<Vec<String>>(c, "uses", "contract")?
@@ -259,6 +267,7 @@ impl Contract {
             minor: None,
             summary: None,
             uses,
+            annotations,
             resources,
             requires,
             artifacts,
@@ -340,8 +349,27 @@ mod tests {
             .unwrap()
             .remove("priority");
         assert_eq!(Contract::from_bundle(&wrong).unwrap_err().tag(), "shape");
-        let mut wrong = b;
+        let mut wrong = b.clone();
         wrong.contract["format"] = "zk2-contract/draft-0".into();
         assert_eq!(Contract::from_bundle(&wrong).unwrap_err().tag(), "format");
+        // Core §9.6 step 5: the tag and the contract's own annotations go
+        // together, to this reader as to `Bundle::verify`.
+        let mut wrong = b.clone();
+        wrong.contract["annotations"] = serde_json::json!({"alarms.rules": []});
+        assert_eq!(Contract::from_bundle(&wrong).unwrap_err().tag(), "format");
+        let mut wrong = b.clone();
+        wrong.contract["format"] = crate::canonical::FORMAT_ANNOTATED.into();
+        assert_eq!(Contract::from_bundle(&wrong).unwrap_err().tag(), "format");
+        let mut wrong = b.clone();
+        wrong.contract["format"] = crate::canonical::FORMAT_ANNOTATED.into();
+        wrong.contract["annotations"] = serde_json::json!({});
+        assert_eq!(Contract::from_bundle(&wrong).unwrap_err().tag(), "format");
+        // The two that go together are read, and built back byte for byte.
+        let mut own = b;
+        own.contract["format"] = crate::canonical::FORMAT_ANNOTATED.into();
+        own.contract["annotations"] = serde_json::json!({"alarms.rules": []});
+        let back = Contract::from_bundle(&own).unwrap();
+        assert_eq!(back.annotations.len(), 1);
+        assert_eq!(Bundle::build(&back).to_bytes(), own.to_bytes());
     }
 }

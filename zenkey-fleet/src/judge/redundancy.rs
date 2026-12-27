@@ -535,15 +535,13 @@ mod tests {
                     "not_governed" | "unread" => (String::new(), String::new()),
                     other => panic!("{other}"),
                 };
-                let defaults = if election.is_empty() {
+                let own = if election.is_empty() {
                     String::new()
                 } else {
-                    format!(
-                        "[defaults]\nannotations = {{ \"redundancy.election\" = \"{election}\" }}\n"
-                    )
+                    format!("[annotations]\n\"redundancy.election\" = \"{election}\"\n")
                 };
                 let text = format!(
-                    "[interface]\nname = \"ledger\"\nmajor = 1\nminor = {n}\n{uses}{defaults}\
+                    "[interface]\nname = \"ledger\"\nmajor = 1\nminor = {n}\n{uses}{own}\
                      [resources.r{n}]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n"
                 );
                 let l = zenkey_model::contract::load_str(&text, std::path::Path::new("."), None);
@@ -654,10 +652,7 @@ mod tests {
         )
         .unwrap()
         .replace("uses  = [\"redundancy.v1\"]\n", "")
-        .replace(
-            "[defaults]\nannotations = { \"redundancy.election\" = \"claim\" }\n",
-            "",
-        );
+        .replace("[annotations]\n\"redundancy.election\" = \"claim\"\n", "");
         let plain_rev = load("ledger.v1", Some(&plain));
         let fp = |r: &Arc<Revision>| r.fingerprint().clone();
         let with = |entries: &[(&str, &Arc<Revision>)]| -> Observed {

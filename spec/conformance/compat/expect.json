@@ -12,6 +12,14 @@
    "class": "review",
    "warnings": []
   },
+  "contract/contract-annotations-added": {
+   "class": "review",
+   "warnings": []
+  },
+  "contract/contract-annotations-changed": {
+   "class": "review",
+   "warnings": []
+  },
   "contract/cross-file-ref-retyped": {
    "class": "breaking",
    "warnings": []

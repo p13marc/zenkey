@@ -29,8 +29,8 @@ a test of zenctl and of the doctor (`zenctl/tests/live_zk2.rs`,
   minor = 0
   uses  = ["redundancy.v1"]
 
-  [defaults]
-  annotations = { "redundancy.election" = "claim" }
+  [annotations]
+  "redundancy.election" = "claim"
 
   [resources.balance]
   kind = "state"
@@ -54,8 +54,8 @@ a test of zenctl and of the doctor (`zenctl/tests/live_zk2.rs`,
   minor = 0
   uses  = ["redundancy.v1"]
 
-  [defaults]
-  annotations = { "redundancy.election" = "external" }
+  [annotations]
+  "redundancy.election" = "external"
 
   [resources.position]
   kind = "state"
@@ -367,7 +367,7 @@ within 3 s.
 
 **Steps.**
 1. A starts with `ledger.v1` in its tokenless set.
-2. A starts with a copy of `ledger.v1` whose `[defaults]` says
+2. A starts with a copy of `ledger.v1` whose `[annotations]` says
    `redundancy.election = "vote"`.
 
 **Expected.**

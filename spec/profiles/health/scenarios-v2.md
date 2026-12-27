@@ -321,11 +321,11 @@ them crossing. So each run names what it denies of them.
 ## §9 Words, by table (§2.10)
 
 **Setup.** The owner `lab/tc` implements `health.v2` and a contract of
-its own, `tc.v1`, which lists `health.v2` in `uses` and declares on
-`[defaults]`:
+its own, `tc.v1`, which lists `health.v2` in `uses` and declares in
+`[annotations]`:
 
 ```toml
-[defaults.annotations]
+[annotations]
 "health.reasons" = ["tc_netns_gone", "tc_qdisc_missing"]
 "health.codes"   = ["tc_netns_restarted"]
 ```

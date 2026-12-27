@@ -4,6 +4,12 @@
   "description": "One contract file: one interface major.",
   "type": "object",
   "properties": {
+    "annotations": {
+      "description": "`[annotations]` (core §9.1, draft 7): the contract's own\nannotations, keys `<profile>.<key>`. No default resolves one onto\na resource (core §9.3), and an empty table is the same as none.",
+      "type": "object",
+      "additionalProperties": true,
+      "default": {}
+    },
     "defaults": {
       "anyOf": [
         {

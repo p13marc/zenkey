@@ -60,16 +60,17 @@ fn an_invalid_table_fails_the_build() {
         };
         assert!(file.ends_with("tc.v1.toml"), "{file}");
         assert!(
-            report.contains("error[health.v2 value] state/qdisc: health.codes: "),
+            report.contains("error[health.v2 value] annotations: health.codes: "),
             "{name}: {report}"
         );
         assert!(!d.join("out/zk2.rs").exists(), "nothing is generated");
         std::fs::remove_dir_all(d).unwrap();
     }
 
-    // `disagrees`: a resource that writes the key again, with another
-    // list. The key is written once, on [defaults].
-    let d = scratch("disagrees", |text| {
+    // A resource that writes the key again, with another list: the
+    // profile's `misplaced`, which is core E054 in a file. The key is
+    // written once, in [annotations].
+    let d = scratch("misplaced", |text| {
         format!(
             "{text}\n[resources.shaper]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\
              annotations = {{ \"health.reasons\" = [\"tc_other\"] }}\n"
@@ -80,12 +81,31 @@ fn an_invalid_table_fails_the_build() {
         panic!("{e}")
     };
     assert!(
-        report.contains("error[health.v2 disagrees] state/") && report.contains("health.reasons"),
+        report.contains("error[E054] resources.\"shaper\": annotation \"health.reasons\""),
         "{report}"
     );
     assert!(
         !report.contains("health.codes"),
-        "the codes' table is one list on every resource: {report}"
+        "the codes' table is in its place: {report}"
     );
+    assert!(!d.join("out/zk2.rs").exists(), "nothing is generated");
+    std::fs::remove_dir_all(d).unwrap();
+
+    // Both tables on [defaults], where the earlier form wrote them: E054
+    // once per key, and the message names the table they go in.
+    let d = scratch("on-defaults", |text| {
+        text.replace("[annotations]", "[defaults.annotations]")
+    });
+    let e = generate(&d).unwrap_err();
+    let Error::Lint { report, .. } = &e else {
+        panic!("{e}")
+    };
+    for key in ["health.reasons", "health.codes"] {
+        assert!(
+            report.contains(&format!("error[E054] defaults: annotation {key:?}")),
+            "{key}: {report}"
+        );
+    }
+    assert!(report.contains("in `[annotations]`"), "{report}");
     std::fs::remove_dir_all(d).unwrap();
 }

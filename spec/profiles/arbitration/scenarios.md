@@ -369,7 +369,7 @@ A sample `redundancy.v1` §2.10 does not accept is no
 arrival, so a standby's writes cannot keep its address eligible.
 
 **Setup.** R1 up. The commanders' contract is `steer.v1` minor 1, which
-lists `redundancy.v1` in `uses`, its election `claim` on `[defaults]`,
+lists `redundancy.v1` in `uses`, its election `claim` in `[annotations]`,
 `cmd` as minor 0 declares it (the reference keeps it as
 `zenkey/tests/contracts/steer-governed.v1.toml`). `C_t` serves
 `lab/teleop`. `C_s1` and `C_s2` are two instances of `lab/safety`, each a

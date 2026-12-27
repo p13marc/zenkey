@@ -1,5 +1,9 @@
 {
   "cases": {
+    "annotations.bundle.json": {
+      "fingerprint": "sha256:fcc32392493ccd4cbc4b059bdb8a49f4f0d83bd79896f159f5238c32b9865d23",
+      "ok": true
+    },
     "base64-unpadded.bundle.json": {
       "error": "shape",
       "ok": false
@@ -29,6 +33,18 @@
       "expect_fingerprint": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
       "ok": false
     },
+    "format-annotations-under-draft-1.bundle.json": {
+      "error": "format",
+      "ok": false
+    },
+    "format-draft-2-empty-annotations.bundle.json": {
+      "error": "format",
+      "ok": false
+    },
+    "format-draft-2-no-annotations.bundle.json": {
+      "error": "format",
+      "ok": false
+    },
     "format.bundle.json": {
       "error": "format",
       "ok": false
@@ -56,6 +72,10 @@
     "ref-names-no-artifact.bundle.json": {
       "fingerprint": "sha256:7765aa53db06c50e99223f132d01c55d7883222a2efd8c19ca507daa9c2a8a03",
       "ok": true
+    },
+    "restrictions-annotations.bundle.json": {
+      "error": "restrictions",
+      "ok": false
     },
     "restrictions.bundle.json": {
       "error": "restrictions",
@@ -102,5 +122,5 @@
       "ok": true
     }
   },
-  "description": "Bundle verification (core.md §9.6). Each file verifies, with the fingerprint given (`ok`), or is refused with the tag given, from §9.6's table of steps. Built from `seed.toml`: `valid.bundle.json` is its bundle, and every other file a variation of it."
+  "description": "Bundle verification (core.md §9.6). Each file verifies, with the fingerprint given (`ok`), or is refused with the tag given, from §9.6's table of steps. Built from `seed.toml`: `valid.bundle.json` is its bundle, and every other file a variation of it, but three: `packed.bundle.json` is the bundle of `contracts/ok-packed`, `annotations.bundle.json` that of `contracts/ok-annotations-no-resource`, a contract that holds annotations of its own under the format tag `zk2-contract/draft-2` (§9.5), and `ref-names-no-artifact.bundle.json` verifies with a fingerprint of its own. `schema-hash-packed` varies the first, and `format-annotations-under-draft-1`, `format-draft-2-empty-annotations` and `restrictions-annotations` the second."
 }

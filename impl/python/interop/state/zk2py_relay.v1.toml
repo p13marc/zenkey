@@ -10,8 +10,8 @@ minor   = 0
 summary = "a governed stream for state.md §13's takeover"
 uses    = ["redundancy.v1"]
 
-[defaults]
-annotations = { "redundancy.election" = "external" }
+[annotations]
+"redundancy.election" = "external"
 
 [resources.entries]
 kind = "stream"

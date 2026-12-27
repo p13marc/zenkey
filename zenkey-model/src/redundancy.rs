@@ -39,7 +39,7 @@
 //! | §2.15, §5 what a tool concludes | [`one_incumbent`], [`vacancy`], [`standbys`], [`twin`] |
 //!
 //! ```text
-//! declaration(uses, annotations, tokenless) ─▶ governed {claim│external} │ invalid [reasons] │ not governed   §2.2
+//! declaration(uses, own, resources, tokenless) ─▶ governed {claim│external} │ invalid [reasons] │ not governed §2.2
 //! read_mark(entry json, governance)        ─▶ standby │ serving │ malformed, with findings                  §2.4, §2.14
 //! elect(own, read)                         ─▶ take over │ stand by {incumbent, incomplete, own claim missing,
 //!                                               descriptor unread, lower candidate}                      §2.5
@@ -89,6 +89,11 @@ pub const ELECTION: &str = "redundancy.election";
 /// reads in place of core Appendix D's interim row (core 0.39), the same
 /// key.
 pub const VOCABULARY: &[&str] = &["election"];
+
+/// The keys of this profile that are the contract's own (core Appendix D,
+/// §9.3): written in `[annotations]`, under either major, and core E054
+/// on a defaults table or a resource.
+pub const CONTRACT_KEYS: &[&str] = &[ELECTION];
 
 /// A major of the profile (v2 §2.17). The election is one text, which both
 /// share; each candidate stamps, answers a GET and is followed as its own
@@ -211,13 +216,15 @@ pub enum Invalid {
     /// §2.2; core E002 to a linter). The interface is read as governed for
     /// the checks after it.
     Majors,
-    /// `redundancy.election` carried, and `uses` names no major of the
-    /// profile (core E020's).
+    /// `redundancy.election` carried, by the contract or by a resource,
+    /// and `uses` names no major of the profile (core E020's).
     NotUsed,
-    /// A value that is not the string `claim` or `external`.
+    /// The contract's value is not the string `claim` or `external`.
     Value,
-    /// Two resources resolve to two elections.
-    Disagrees,
+    /// A resource carries `redundancy.election`. A contract that loads
+    /// cannot (core E054); a bundle of the earlier form can, and its
+    /// election is not read from a resource.
+    Misplaced,
     /// The interface is governed, and the deployment's tokenless set names
     /// it (§2.14).
     Tokenless,
@@ -235,7 +242,7 @@ impl Invalid {
             Self::Majors => "majors",
             Self::NotUsed => "not_used",
             Self::Value => "value",
-            Self::Disagrees => "disagrees",
+            Self::Misplaced => "misplaced",
             Self::Tokenless => "tokenless",
             Self::ExplicitStream => "explicit_stream",
         }
@@ -248,7 +255,10 @@ impl Invalid {
             Self::Majors => "uses lists redundancy.v2 and another major of redundancy",
             Self::NotUsed => "redundancy.election is written, and uses does not list redundancy.v1",
             Self::Value => "redundancy.election is the string claim or external",
-            Self::Disagrees => "every resource of a governed interface resolves to one election",
+            Self::Misplaced => {
+                "a resource carries redundancy.election, and the election is the contract's: \
+                 write it once, in [annotations]"
+            }
             Self::Tokenless => {
                 "a governed interface is never tokenless: its incumbent is the holder of its token"
             }
@@ -300,17 +310,23 @@ impl Declaration {
 
 /// Reads an interface's declaration as `redundancy.v1` alone reads it
 /// (§2.2; v1's `declarations.json`) from its contract's `uses`, the
-/// resolved annotations of each of its resources (core §9.3, in any
-/// order), and whether the deployment's tokenless set names it. Each check
-/// runs alone; a resource whose value is found wrong takes no part in
-/// `disagrees`, and one carrying none reads as `claim`. A contract listing
-/// `redundancy.v1` beside another major is v1's here; a reader of both
-/// majors reads it `majors` ([`either_declaration_of`]).
+/// election its own annotations carry (core §9.5), the annotations of
+/// each of its resources (in any order), and whether the deployment's
+/// tokenless set names it. Each check runs alone. The election is the
+/// contract's value, `claim` where it writes none; a resource's is never
+/// read, and a resource that carries the key is `misplaced`. A contract
+/// listing `redundancy.v1` beside another major is v1's here; a reader of
+/// both majors reads it `majors` ([`either_declaration_of`]).
 #[must_use]
-pub fn declaration<'a, U, A>(uses: U, annotations: A, tokenless: bool) -> Declaration
+pub fn declaration<'a, U, R>(
+    uses: U,
+    own: Option<&Value>,
+    resources: R,
+    tokenless: bool,
+) -> Declaration
 where
     U: IntoIterator<Item = &'a IfaceId>,
-    A: IntoIterator<Item = &'a std::collections::BTreeMap<String, Value>>,
+    R: IntoIterator<Item = &'a std::collections::BTreeMap<String, Value>>,
 {
     let mut governed = false;
     let mut another_major = false;
@@ -327,16 +343,15 @@ where
         // Another major's text: its key is its own.
         return Declaration::NotGoverned;
     }
-    let values: Vec<Option<&Value>> = annotations.into_iter().map(|a| a.get(ELECTION)).collect();
-    let carried = values.iter().any(Option::is_some);
-    if !governed && !carried {
+    let on_a_resource = resources.into_iter().any(|a| a.contains_key(ELECTION));
+    if !governed && own.is_none() && !on_a_resource {
         return Declaration::NotGoverned;
     }
     let mut why = Vec::new();
     if !governed {
         why.push(Invalid::NotUsed);
     }
-    let election = elections(&values, &mut why);
+    let election = election(own, on_a_resource, &mut why);
     if governed && tokenless {
         why.push(Invalid::Tokenless);
     }
@@ -347,33 +362,28 @@ where
     }
 }
 
-/// §2.2's `value` and `disagrees`, which both majors check alike, pushed
-/// onto `why` in that order: a resource carrying none reads as `claim`, and
-/// one found `value` takes no part in `disagrees`. Returns the one election
-/// the valid resources resolve to, `claim` with none.
-pub(crate) fn elections(values: &[Option<&Value>], why: &mut Vec<Invalid>) -> Election {
-    let mut elections = BTreeSet::new();
-    let mut wrong = false;
-    for v in values {
-        match v {
-            None => {
-                elections.insert(Election::Claim);
-            }
-            Some(v) => match Election::parse(v) {
-                Some(e) => {
-                    elections.insert(e);
-                }
-                None => wrong = true,
-            },
+/// §2.2's `value` and `misplaced`, which both majors check alike, pushed
+/// onto `why` in that order: `value` of the contract's own value alone,
+/// `misplaced` where a resource carries the key, whatever its value.
+/// Returns the election the contract writes, `claim` where it writes none
+/// or one outside the vocabulary.
+pub(crate) fn election(
+    own: Option<&Value>,
+    on_a_resource: bool,
+    why: &mut Vec<Invalid>,
+) -> Election {
+    let election = match own.map(Election::parse) {
+        None => Election::Claim,
+        Some(Some(e)) => e,
+        Some(None) => {
+            why.push(Invalid::Value);
+            Election::Claim
         }
+    };
+    if on_a_resource {
+        why.push(Invalid::Misplaced);
     }
-    if wrong {
-        why.push(Invalid::Value);
-    }
-    if elections.len() > 1 {
-        why.push(Invalid::Disagrees);
-    }
-    elections.into_iter().next().unwrap_or(Election::Claim)
+    election
 }
 
 /// [`declaration`] of a contract, `tokenless` saying whether the
@@ -383,6 +393,7 @@ pub(crate) fn elections(values: &[Option<&Value>], why: &mut Vec<Invalid>) -> El
 pub fn declaration_of(c: &Contract, tokenless: bool) -> Declaration {
     declaration(
         &c.uses,
+        c.annotations.get(ELECTION),
         c.resources.iter().map(|r| &r.annotations),
         tokenless,
     )
@@ -410,7 +421,7 @@ pub fn is_governed(c: &Contract) -> bool {
 }
 
 /// One finding a contract linter warns of (v1 §2.2, v2 §2.2): `value`,
-/// `disagrees`, and under `redundancy.v2` `explicit_stream`. Each is an
+/// `misplaced`, and under `redundancy.v2` `explicit_stream`. Each is an
 /// invalid declaration, which a runtime refuses to start; the core has no
 /// code for any, so a linter warns. `majors` and `not_used` are core E002
 /// and E020, which refuse the contract's load, and `tokenless` is the
@@ -420,7 +431,8 @@ pub struct Warning {
     /// The major whose text the reason is under.
     pub major: Major,
     /// The resource it is of, as [`crate::words::Lint::place`] names one,
-    /// or the interface id for `disagrees`.
+    /// or [`crate::words::Lint::CONTRACT`] for `value`, which is of the
+    /// contract's own annotations.
     pub at: String,
     pub reason: Invalid,
 }
@@ -440,10 +452,12 @@ impl fmt::Display for Warning {
 }
 
 /// A contract's declaration findings a linter warns of (v1 §2.2, v2 §2.2),
-/// read by the major [`Major::of`] its `uses` names: each resource whose
-/// `redundancy.election` is `value`, the interface once for `disagrees`,
-/// and each explicit stream of a `redundancy.v2` one. None for a contract
-/// governed by neither major.
+/// read by the major [`Major::of`] its `uses` names: `value` once, at the
+/// contract's own annotations; `misplaced` at each resource that carries
+/// `redundancy.election`, which only a contract read from a bundle of the
+/// earlier form can (a file draws core E054 and does not load); and each
+/// explicit stream of a `redundancy.v2` one. None for a contract governed
+/// by neither major.
 #[must_use]
 pub fn lint_contract(c: &Contract) -> Vec<Warning> {
     let Some(major) = Major::of(&c.uses) else {
@@ -456,17 +470,13 @@ pub fn lint_contract(c: &Contract) -> Vec<Warning> {
     let mut out = Vec::new();
     for reason in why {
         match reason {
-            Invalid::Value => out.extend(
+            Invalid::Value => out.push(warn(crate::words::Lint::CONTRACT.to_owned(), reason)),
+            Invalid::Misplaced => out.extend(
                 c.resources
                     .iter()
-                    .filter(|r| {
-                        r.annotations
-                            .get(ELECTION)
-                            .is_some_and(|v| Election::parse(v).is_none())
-                    })
+                    .filter(|r| r.annotations.contains_key(ELECTION))
                     .map(|r| warn(crate::words::Lint::place(r), reason)),
             ),
-            Invalid::Disagrees => out.push(warn(c.iface.to_string(), reason)),
             Invalid::ExplicitStream => out.extend(
                 c.resources
                     .iter()

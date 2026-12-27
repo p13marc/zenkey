@@ -197,7 +197,9 @@ pub struct Lint {
     /// The profile whose rule the finding is under, as `uses` lists it.
     pub profile: &'static str,
     /// The resource whose declaration drew it ([`Lint::place`]; under
-    /// `link.v2`, the resource's name, which starts with its interface).
+    /// `link.v2`, the resource's name, which starts with its interface),
+    /// or [`Lint::CONTRACT`] for a finding of a value the contract writes
+    /// in its own annotations (core §9.1).
     pub at: String,
     /// The annotation key the finding is of, where it is of one key.
     pub key: Option<&'static str>,
@@ -208,6 +210,11 @@ pub struct Lint {
 }
 
 impl Lint {
+    /// Where a finding of the contract's own value is: the contract's
+    /// `[annotations]` table, the member `annotations` of its canonical
+    /// form (core §9.1, §9.5).
+    pub const CONTRACT: &'static str = "annotations";
+
     /// How a finding names a resource: its kind token and its template.
     #[must_use]
     pub fn place(r: &Resource) -> String {

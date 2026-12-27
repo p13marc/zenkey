@@ -37,8 +37,8 @@ reference tool runs it as a test of `zenctl` and of the doctor
   minor = 1
   uses  = ["redundancy.v2"]
 
-  [defaults]
-  annotations = { "redundancy.election" = "claim" }
+  [annotations]
+  "redundancy.election" = "claim"
 
   [resources.balance]
   kind = "state"

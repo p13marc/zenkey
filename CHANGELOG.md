@@ -19,6 +19,37 @@ crate takes the release's version:
 
 ---
 
+## Unreleased (0.33.0)
+
+**What breaks for an adopter**
+
+- **A service's tables are written on the contract** (core 0.137, [#1248](https://git.marcpardo.eu/marcpardo/zenkey/issues/1248)). `alarms.rules`,
+  `health.reasons`, `health.details`, `health.codes` and `redundancy.election` move from
+  `[defaults]` to a table of their own, `[annotations]`. One of them left on `[defaults]` or
+  on a resource is E054, and the build fails.
+  - The contract's fingerprint changes, and so does every catalog and descriptor that names
+    it. A contract that writes none of the five keeps its fingerprint.
+  - A contract that holds a table states the format `zk2-contract/draft-2`. zenkey 0.32
+    refuses it by that tag, and 0.33 reads no table from a 0.32 bundle: it reports the key
+    as `misplaced`. Move the owners and the readers of such a contract together.
+  - A contract may now declare a table and no resource. The placeholder resource goes.
+  - `zenkey_model::contract::Contract` and `authoring::ContractFile` gain the field
+    `annotations`. The `declaration` functions of `alarms::v2`, `health::v2`, `redundancy`
+    and `redundancy::v2` take the contract's value, and `Invalid::Disagrees` is
+    `Invalid::Misplaced`. `declaration_of`, `table_of` and `Tables::of` keep their
+    signatures. `BundleError::Format` holds the tag and why it is refused, where it held
+    the tag alone.
+  - The history gate reads the move as a review: `annotations_changed` on each resource and
+    `contract_annotations_changed`.
+
+**The tools**
+
+- **`zengui` no longer asks the desktop for its colour scheme over D-Bus.** It never used the
+  answer: its theme is its own preference. zbus 5 goes with it, which RUSTSEC-2026-0724
+  affects.
+
+---
+
 ## 0.32.0 — TLS links that hold, readers for alarms and health, and faces with several far principals (2026-12-23)
 
 **Release commit** on 2026-12-23, with the `0.32.0` tag:

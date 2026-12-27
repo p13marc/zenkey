@@ -2321,14 +2321,14 @@ def _desired_v2(directory: Path) -> list[Result]:
 
 
 def _redundancy_declarations(path: Path) -> list[Result]:
-    """redundancy.v1 §2.2: a contract's uses, each resource's resolved
-    annotations, and the tokenless set -> its declaration."""
+    """redundancy.v1 §2.2: a contract's uses, its own annotations, each
+    resource's, and the tokenless set -> its declaration."""
     from . import redundancy as rd
 
     out = []
     for i, c in enumerate(_load_json(path)["cases"]):
-        got = rd.declaration(c["contract"]["uses"], [r["annotations"] for r in c["contract"]["resources"]],
-                             c["tokenless"]).as_json()
+        got = rd.declaration(c["contract"]["uses"], c["contract"].get("annotations"),
+                             [r["annotations"] for r in c["contract"]["resources"]], c["tokenless"]).as_json()
         out.append(_check(f"declarations #{i}: {c['note']}", got, c["expect"]))
     return out
 
@@ -2423,7 +2423,8 @@ def _redundancy_v2_declarations(path: Path) -> list[Result]:
     doc = _load_json(path)
     out = []
     for i, c in enumerate(doc["cases"]):
-        got = r2.declaration(c["contract"]["uses"], c["contract"]["resources"], c["tokenless"]).as_json()
+        got = r2.declaration(c["contract"]["uses"], c["contract"].get("annotations"),
+                             c["contract"]["resources"], c["tokenless"]).as_json()
         out.append(_check(f"v2 declarations #{i}: {c['note']}", got, c["expect"]))
     for i, c in enumerate(doc["addresses"]):
         got = {"governance": r2.governance(c["revisions"])}
@@ -4789,8 +4790,253 @@ def family_readings(root: Path) -> list[Result]:
         + _round126_readings(root) + _round127_readings(root) + _round127b_readings(root) \
         + _round127c_readings(root) \
         + _round128_readings(root) + _round128b_readings(root) + _text_field_readings(root) \
-        + _defaults_reach_readings(root) + _untrusted_clock_readings(root)
+        + _defaults_reach_readings(root) + _untrusted_clock_readings(root) \
+        + _contract_annotations_readings(root) + _key_place_readings(root)
     return out + [_check(note, got, want) for note, got, want in computed]
+
+
+def _contract_annotations_readings(root: Path) -> list[tuple[str, Any, Any]]:
+    """Core 0.137 (#1248): a contract's own annotations, `[annotations]`,
+    a member of its canonical form under a second format tag. The
+    sentences zk2py's loader, canonical form, bundle check and
+    compatibility rule quote, read where they are stated, and what no
+    fixture holds: the table beside 40 resources is in the canonical
+    bytes once, and no resource carries it. No session is opened."""
+    import re
+    import tempfile
+
+    from . import bundle, compat
+    from .contract import FORMAT, FORMAT_ANNOTATED, format_refusal, load_contract
+
+    spec = root.parent
+    flat = lambda rel: " ".join((spec / rel).read_text(encoding="utf-8").split())  # noqa: E731
+
+    def missing(text: str, *sentences: str) -> list[str]:
+        return [x for x in sentences if " ".join(x.split()) not in text]
+
+    core, rules = flat("core.md"), flat("RULES.md")
+    at = re.search(r"\*\*Version (\d+\.\d+)\*\*", core)
+    log = (spec / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+    once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
+    out: list[tuple[str, Any, Any]] = []
+    out.append(("core 0.137 or later, with its entry (#1248): `[annotations]`, the contract's own annotations, no "
+                "default; the member `annotations` and the second format tag, which go together; step 5 and the "
+                "compatibility rule as they read; no rule added, the index's rules as before, 327",
+                [at is not None and _at_least(at.group(1), "0.137"),
+                 any(line.startswith("## 0.137 ") and "#1248" in line for line in log),
+                 int(once.group(1)) if once else None]
+                + missing(core, "| `[annotations]` | the contract's own annotations: keys `<profile>.<key>`, as a "
+                                "resource's. No default resolves one onto a resource (§9.3). |",
+                          "**`[annotations]` is no default.** What a contract writes there is the contract's own. "
+                          "It is merged onto no resource, and no defaults table adds to it. An empty table is the "
+                          "same as none.",
+                          "The canonical form of a valid contract is this JSON object. Every member but "
+                          "`annotations` is always present.",
+                          "| `format` | `\"zk2-contract/draft-1\"`, or `\"zk2-contract/draft-2\"` for a contract "
+                          "that holds `annotations` |",
+                          "| `annotations` | the contract's own annotations (§9.1), as written. Present only when "
+                          "the contract writes at least one. |",
+                          "**A contract's own annotations.** A contract that writes at least one holds the member "
+                          "`annotations`, and its `format` is `zk2-contract/draft-2`. A contract that writes none "
+                          "holds no such member and keeps `zk2-contract/draft-1`, with its bytes and its "
+                          "fingerprint. The two go together. A `draft-1` contract that holds the member is not "
+                          "canonical. Neither is a `draft-2` contract without it, or with an empty one (§9.6, "
+                          "step 5).",
+                          "| 5 | `contract.format` is `zk2-contract/draft-1` and `contract` holds no "
+                          "`annotations`, or it is `zk2-contract/draft-2` and `contract.annotations` is an object "
+                          "with at least one member (a `contract` that is not an object fails here) | `format` |",
+                          "- **The contract's own annotations carry no extras.** Step 11 reads `views.document` "
+                          "on the contract's resources alone.",
+                          "| The contract's own `annotations` changed, appeared or went | review | "
+                          "`contract_annotations_changed` |"),
+                [True, True, 327]))
+
+    # §9.6 step 5, the pairs a fixture holds and those it does not.
+    refused = [format_refusal(c) is not None for c in (
+        {"format": FORMAT}, {"format": FORMAT_ANNOTATED, "annotations": {"a.b": 1}},
+        {"format": FORMAT, "annotations": {"a.b": 1}}, {"format": FORMAT, "annotations": {}},
+        {"format": FORMAT_ANNOTATED}, {"format": FORMAT_ANNOTATED, "annotations": {}},
+        {"format": FORMAT_ANNOTATED, "annotations": [1]}, {"format": "zk2-contract/draft-3", "annotations": {"a.b": 1}},
+        {}, [])]
+    out.append(("§9.6 step 5: the first tag with no `annotations` and the second with an object of at least one "
+                "member pass; the first tag with the member (an empty one too), the second without it, with an "
+                "empty one or with a list, another tag, no tag and a contract that is no object are refused",
+                refused, [False, False] + [True] * 8))
+
+    fixture = root / "contracts" / "ok-annotations-no-resource.toml"
+    bare = load_contract(fixture, spec_dir=spec)
+    text = fixture.read_text(encoding="utf-8")
+    forty = "".join(f'\n[resources.r{i}]\nkind = "stream"\ntype = {{ raw = "text/plain" }}\n' for i in range(40))
+    with tempfile.TemporaryDirectory() as tmp:
+        held = Path(tmp) / "unit.v1.toml"
+        held.write_text(text + forty, encoding="utf-8")
+        with_forty = load_contract(held, spec_dir=spec)
+        none = Path(tmp) / "none" / "unit.v1.toml"
+        none.parent.mkdir()
+        none.write_text(text.split("[[annotations.")[0] + forty, encoding="utf-8")
+        without = load_contract(none, spec_dir=spec)
+    canon = with_forty.canonical or {}
+    data = (with_forty.canonical_bytes or b"").decode("utf-8")
+    out.append(("contracts/ok-annotations-no-resource: a table and no resource lint clean, under the second tag; "
+                "the same file with 40 resources holds `alarms.rules` once in its canonical bytes, and none of "
+                "the 40 carries a key; without its `[annotations]` it states the first tag and holds no member",
+                [bare.codes, (bare.canonical or {}).get("format"), (bare.canonical or {}).get("resources"),
+                 with_forty.codes, len(canon.get("resources", [])), data.count("alarms.rules"),
+                 data.count("overheat"), sorted({k for r in canon.get("resources", []) for k in r["annotations"]}),
+                 canon.get("format"), without.codes, (without.canonical or {}).get("format"),
+                 "annotations" in (without.canonical or {"annotations": 0})],
+                [[], FORMAT_ANNOTATED, [], [], 40, 1, 1, [], FORMAT_ANNOTATED, [], FORMAT, False]))
+
+    # §9.8: the member changed, appeared or went is a review, both ways.
+    def verdict(old: Any, new: Any) -> list[str]:
+        v = compat.contract_compare(compat.Revision(old.canonical, {}), compat.Revision(new.canonical, {}))
+        return sorted({r.split(":")[0] for r in v.reasons})
+
+    out.append(("§9.8: the contract's own annotations appeared, and went: a review, `contract_annotations_changed`, "
+                "and nothing else of a contract whose resources did not move",
+                [verdict(without, with_forty), verdict(with_forty, without), verdict(with_forty, with_forty)],
+                [["review contract_annotations_changed"], ["review contract_annotations_changed"], []]))
+
+    # The bundle of the fixture is the fixture's file, and step 5 takes it.
+    built = bundle.build(bare)
+    on_disk = (root / "bundles" / "annotations.bundle.json").read_bytes()
+    out.append(("bundles/annotations.bundle.json is the bundle zk2py builds of contracts/ok-annotations-no-resource, "
+                "byte for byte, and it verifies with the fixture's fingerprint",
+                [built == on_disk, bundle.verify(on_disk).fingerprint == bare.fingerprint], [True, True]))
+    return out
+
+
+def _key_place_readings(root: Path) -> list[tuple[str, Any, Any]]:
+    """Core 0.137 (#1248): a key has one place, and E054 says so. The
+    sentences zk2py's lint quotes, read where they are stated; the three
+    fixtures; and what no fixture holds: each of the five keys of the
+    contract on a resource, under either major of its profile; a
+    requirement's annotation, which E054 does not read; and a key of a
+    profile with no vocabulary, which draws nothing in either table. No
+    session is opened."""
+    import re
+    import tempfile
+
+    from . import alarms_v2 as a2, health_v2 as h2, redundancy as rd
+    from .contract import CONTRACT_KEYS, load_contract
+
+    spec = root.parent
+    flat = lambda rel: " ".join((spec / rel).read_text(encoding="utf-8").split())  # noqa: E731
+
+    def missing(text: str, *sentences: str) -> list[str]:
+        return [x for x in sentences if " ".join(x.split()) not in text]
+
+    core, rules = flat("core.md"), flat("RULES.md")
+    once = re.search(r"\| Every rule, once \| (\d+) \|", rules)
+    at = lambda rel: (re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", flat(rel)) or [None, None])[1]  # noqa: E731
+    index = flat("profiles/README.md")
+    row = lambda name: (re.search(rf"\| \[`{re.escape(name)}`\]\([^)]*\) \| (\d+\.\d+) \|", index)  # noqa: E731
+                        or [None, None])[1]
+    texts = {"alarms.v2": "alarms/v2", "health.v2": "health/v2", "redundancy.v1": "redundancy/v1",
+             "redundancy.v2": "redundancy/v2"}
+    out: list[tuple[str, Any, Any]] = []
+    out.append(("the index's row of each of the four profiles whose key moved (#1248) gives its text's own version",
+                {n: row(n) for n in texts}, {n: at(f"profiles/{f}.md") or "no version" for n, f in texts.items()}))
+    out.append(("core 0.137 (#1248): \"A key has one place\", E054's row, §10's sentence and Appendix D's keys of "
+                "the contract, as they read; the profiles' texts at the versions that say so, alarms.v2 0.4, "
+                "health.v2 0.6, redundancy.v1 0.12 and redundancy.v2 0.2, or later; one lint more in the index and "
+                "no rule, 327",
+                [_at_least(at("profiles/alarms/v2.md"), "0.4"), _at_least(at("profiles/health/v2.md"), "0.6"),
+                 _at_least(at("profiles/redundancy/v1.md"), "0.12"), _at_least(at("profiles/redundancy/v2.md"), "0.2"),
+                 "| [E054](core.md#92-the-lints) |" in rules, int(once.group(1)) if once else None,
+                 sorted(CONTRACT_KEYS)]
+                + missing(core, "**A key has one place.** A profile says which of its keys are the contract's "
+                                "(Appendix D). One of those on `[defaults]`, on `[defaults.<kind>]` or on a "
+                                "resource is **E054**. So is any other key of a published or interim vocabulary in "
+                                "`[annotations]`. The message names the table the key goes in. E053 does not fall "
+                                "on a key that draws E054.",
+                          "| E054 | an annotation key in the wrong table: a key Appendix D gives the contract, on "
+                          "`[defaults]`, `[defaults.<kind>]` or a resource; or another key of a vocabulary, in "
+                          "`[annotations]` (§9.3) | per key, in each table that writes it |",
+                          "A profile says where each key is written: on a resource, on a requirement, or on the "
+                          "contract (§9.1). Appendix D lists the contract's.",
+                          "**Keys of the contract** (E054 on a defaults table or on a resource): `alarms.rules`; "
+                          "`health.reasons`, "
+                          "`health.details` and `health.codes`; `redundancy.election`. They are the contract's "
+                          "whichever major of the profile `uses` lists. Every other key of the table is a "
+                          "resource's, and `arbitration.policy` a requirement's.")
+                + missing(flat("profiles/alarms/v2.md"),
+                          "| `alarms.rules` | a list of at most 255 rules (below) | the contract: `[annotations]` "
+                          "(core §9.1) |",
+                          "A contract holds the table its own `annotations` carry (core §9.5), or none.",
+                          "- `misplaced`: a resource carries the key. A contract that loads cannot (core E054). A "
+                          "bundle of the earlier form can, and it holds no table: its owner is rebuilt;",
+                          "A value on a resource is not read.")
+                + missing(flat("profiles/health/v2.md"),
+                          "- **Where.** A contract writes each key once, in its own `[annotations]` (core §9.1). No "
+                          "default carries it onto a resource (core §9.3). The canonical form holds it once, at "
+                          "the contract's level (core §9.5), which is where a reader of a bundle finds it.",
+                          "For each key, a contract holds the table its own `annotations` carry (core §9.5), or "
+                          "none.",
+                          "- `misplaced`: a resource carries the key. A contract that loads cannot (core E054). A "
+                          "bundle of the earlier form can, and it holds no table: its owner is rebuilt;")
+                + missing(flat("profiles/redundancy/v1.md"),
+                          "A contract writes it once, in its own `[annotations]` (core §9.1), and the canonical "
+                          "form holds it once, at the contract's level (core §9.5), which is where a reader of a "
+                          "bundle finds it (core §7.2).",
+                          "- The interface's election is that value, or `claim` where the contract writes none. It "
+                          "needs no resource to carry it."),
+                [True, True, True, True, True, 327,
+                 ["alarms.rules", "health.codes", "health.details", "health.reasons", "redundancy.election"]]))
+
+    def codes_of(name: str) -> list[Any]:
+        c = load_contract(root / "contracts" / f"{name}.toml", spec_dir=spec)
+        return [c.codes, c.fingerprint]
+
+    out.append(("contracts/e054-defaults, e054-resource and e054-annotations: the contract's key on `[defaults]` "
+                "and on `[defaults.state]`, E054 twice; `health.reasons` on a resource, once; a resource's key, "
+                "`freshness.ttl_s`, in `[annotations]`, once; none leaves a fingerprint",
+                [codes_of("e054-defaults"), codes_of("e054-resource"), codes_of("e054-annotations")],
+                [[["E054", "E054"], None], [["E054"], None], [["E054"], None]]))
+
+    values = {"alarms.rules": '[{ name = "hot", summary = "Hot" }]', "health.reasons": '["tc_a"]',
+              "health.details": '["tc_b"]', "health.codes": '["tc_c"]', "redundancy.election": '"claim"'}
+    head = '[interface]\nname = "unit"\nmajor = 1\nminor = 0\nuses = [{uses}]\n'
+    res = '\n[resources.a]\nkind = "state"\ntype = {{ raw = "text/plain" }}\n{ann}'
+    got: dict[str, Any] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        def load(text: str) -> Any:
+            path = Path(tmp) / "unit.v1.toml"
+            path.write_text(text, encoding="utf-8")
+            return load_contract(path, spec_dir=spec)
+
+        for key in sorted(CONTRACT_KEYS):
+            profile = key.split(".")[0]
+            row = []
+            for major in (1, 2):
+                uses = f'"{profile}.v{major}"' + (', "freshness.v2"' if profile in ("alarms", "health") else "")
+                own = load(head.format(uses=uses) + f'\n[annotations]\n"{key}" = {values[key]}\n' + res.format(ann=""))
+                on = load(head.format(uses=uses) + res.format(ann=f'annotations = {{ "{key}" = {values[key]} }}\n'))
+                row.append([[c for c in own.codes if c.startswith("E")], on.codes.count("E054"),
+                            on.fingerprint])
+            got[key] = row
+        # a requirement's annotation is not E054's; a key of a profile with no vocabulary draws nothing
+        req = load(head.format(uses='"arbitration.v1"') + '\n[requires.cmd]\ninterface = "steer"\nmajor = 1\n'
+                   'annotations = { "arbitration.policy" = "priority" }\n')
+        free = load(head.format(uses='"unit.v9"').replace('name = "unit"', 'name = "other"')
+                    + '\n[annotations]\n"unit.note" = 1\n' + res.format(ann='annotations = { "unit.note" = 2 }\n'))
+        earlier = load(head.format(uses='"redundancy.v1"') + '\n[annotations]\n"redundancy.election" = "external"\n'
+                       + res.format(ann=""))
+    canon = dict(earlier.canonical or {})
+    moved = dict(canon, resources=[dict(r, annotations={"redundancy.election": "external"})
+                                   for r in canon.get("resources", [])])
+    moved.pop("annotations", None)
+    out.append(("each of the five keys of the contract, under each major of its profile: in `[annotations]` no "
+                "error, and on a resource E054 once and no fingerprint; `arbitration.policy` on a requirement and "
+                "a key of a profile with no vocabulary, in either table, draw no E054; and a canonical form of "
+                "the earlier kind, the election on its resource, reads invalid, `misplaced`, where the same "
+                "contract of this form is governed, `external`",
+                [got, "E054" in req.codes, "E054" in free.codes, rd.declaration_of(canon).as_json(),
+                 rd.declaration_of(moved).as_json(), a2.MISPLACED in a2.FINDINGS, h2.MISPLACED],
+                [{k: [[[], 1, None], [[], 1, None]] for k in sorted(CONTRACT_KEYS)}, False, False,
+                 {"declaration": "governed", "election": "external"},
+                 {"declaration": "invalid", "reasons": ["misplaced"]}, True, "misplaced"]))
+    return out
 
 
 def _untrusted_clock_readings(root: Path) -> list[tuple[str, Any, Any]]:
@@ -4944,22 +5190,30 @@ def _defaults_reach_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                 "form (§9.5). An annotation written on one of them there is **E053**",
                           "A defaultable field that is no annotation draws nothing there.",
                           "| E053 | an annotation on `[defaults]` or `[defaults.<kind>]` in a contract that "
-                          "declares no resource (§9.3) | per key, in each table that writes it |"),
+                          "declares no resource (§9.3); a key that draws E054 aside | per key, in each table that "
+                          "writes it |"),
                 [True, True, 327]))
 
     fixture = root / "contracts" / "e053-defaults-no-resource.toml"
     bare = load_contract(fixture, spec_dir=spec)
+    text = fixture.read_text(encoding="utf-8")
+    one = '\n[resources.a]\nkind = "state"\ntype = { raw = "text/plain" }\n'
+    head, _, rest = text.partition('[[defaults.annotations."alarms.rules"]]')
+    no_rules = head + rest[rest.index("[defaults.state.annotations]"):]
     with tempfile.TemporaryDirectory() as tmp:
         held = Path(tmp) / "seed.v1.toml"
-        held.write_text(fixture.read_text(encoding="utf-8")
-                        + '\n[resources.a]\nkind = "state"\ntype = { raw = "text/plain" }\n', encoding="utf-8")
+        held.write_text(text + one, encoding="utf-8")
         with_one = load_contract(held, spec_dir=spec)
-    carried = sorted((with_one.canonical or {}).get("resources", [{}])[0].get("annotations", {}))
-    out.append(("contracts/e053-defaults-no-resource: three keys on two defaults tables and no resource draw E053 "
-                "three times and leave no fingerprint; the same file with one state resource draws nothing, and "
-                "that resource carries `alarms.rules` and `freshness.ttl_s`",
-                [bare.codes, bare.fingerprint, with_one.codes, with_one.fingerprint is not None, carried],
-                [["E053"] * 3, None, [], True, ["alarms.rules", "freshness.ttl_s"]]))
+        held.write_text(no_rules + one, encoding="utf-8")
+        ttl_alone = load_contract(held, spec_dir=spec)
+    carried = sorted((ttl_alone.canonical or {}).get("resources", [{}])[0].get("annotations", {}))
+    out.append(("contracts/e053-defaults-no-resource: `freshness.ttl_s` on two defaults tables and no resource "
+                "draws E053 twice, and `alarms.rules`, the contract's own key (core 0.137, #1248), draws E054 and "
+                "no E053; no fingerprint. The same file with one state resource draws the E054 alone; and without "
+                "its rules it draws nothing, its resource carrying `freshness.ttl_s`",
+                [bare.codes, bare.fingerprint, with_one.codes, with_one.fingerprint, ttl_alone.codes,
+                 ttl_alone.fingerprint is not None, carried],
+                [["E053", "E053", "E054"], None, ["E054"], None, [], True, ["freshness.ttl_s"]]))
     return out
 
 
@@ -5521,8 +5775,8 @@ def _round120_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 [h2.NOT_READ, ("unobservable", "nothing_heard"), h2.AHEAD, ("yes", "ahead"), h2.NOT_READ,
                  ("yes", "ahead")]))
     text = ("[interface]\nname = \"hv1tab\"\nmajor = 1\nminor = 0\nsummary = \"lists health.v1, carries "
-            "health.v2's tables\"\nuses = [\"health.v1\"]\n\n[defaults]\nannotations = { \"health.reasons\" = "
-            "[\"tc_netns_gone\"], \"health.codes\" = [\"tc_restarted\"] }\n\n[resources.rates]\nkind = "
+            "health.v2's tables\"\nuses = [\"health.v1\"]\n\n[annotations]\n\"health.reasons\" = "
+            "[\"tc_netns_gone\"]\n\"health.codes\" = [\"tc_restarted\"]\n\n[resources.rates]\nkind = "
             "\"stream\"\ntype = { raw = \"application/octet-stream\" }\nreliability = \"reliable\"\ncongestion = "
             "\"block\"\n")
     with tempfile.TemporaryDirectory() as tmp:
@@ -5532,11 +5786,12 @@ def _round120_readings(root: Path) -> list[tuple[str, Any, Any]]:
         c3 = load_contract(Path(tmp) / "hv2bad.v1.toml",
                            text=text.replace("hv1tab", "hv2bad").replace('uses = ["health.v1"]', 'uses = ["health.v2"]')
                            .replace("health.codes", "health.words"))
-    out.append(("health.v2 §2.10 (answer 4, F-593): a contract that lists health.v1 and carries health.v2's keys "
-                "loads with no finding, E020 and W105 included, with the reference CLI's fingerprint, and its "
-                "tables read not_used; the text's \"A contract that loads cannot hold it\" stood beside, and 0.3 "
-                "says such a contract \"loads, with no W105 (core Appendix D), and holds none\" (round 125); the "
-                "same under health.v2 holds the tables, and a key outside §4's three draws W105",
+    out.append(("health.v2 §2.10 (answer 4, F-593): a contract that lists health.v1 and writes health.v2's keys, "
+                "in `[annotations]` since 0.6 (#1248), loads with no finding, E020 and W105 included, with the "
+                "reference CLI's fingerprint, and its tables read not_used; the text's \"A contract that loads "
+                "cannot hold it\" stood beside, and 0.3 says such a contract \"loads, with no W105 (core Appendix "
+                "D), and holds none\" (round 125); the same under health.v2 holds the tables, and a key outside "
+                "§4's three draws W105",
                 [c1.valid, c1.codes, c1.fingerprint,
                  {k: d.expect() for k, d in h2.contract_tables(c1.canonical).items()},
                  {k: d.expect() for k, d in h2.contract_tables(c2.canonical).items()}, c2.codes, c3.codes]
@@ -5545,7 +5800,7 @@ def _round120_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "`health.v1` loads, with no W105 (core Appendix D), and holds none;")
                 + missing(core, "so a key `health.<key>` in a contract that lists `health.v1` draws no W105, as "
                                 "before (`health.v1` §1)."),
-                [True, [], "sha256:cddafb46c774b5ba684968e0bcd6418bb741889b95a99ca862f359dfdfd02300",
+                [True, [], "sha256:118d0e29d5980f74326f840293eca82ed9d289acd5fd0d0e2697c1a92b4167ec",
                  {"reason": {"invalid": "not_used"}, "detail": {"table": None}, "code": {"invalid": "not_used"}},
                  {"reason": {"table": ["tc_netns_gone"]}, "detail": {"table": None},
                   "code": {"table": ["tc_restarted"]}}, [], ["W105"]]))
@@ -6549,20 +6804,29 @@ def _round125_readings(root: Path) -> list[tuple[str, Any, Any]]:
     value = load_contract(hdir / "tc.v1.toml", text=tc_text.replace(m.group(0), '"health.reasons" = ["Bad Name"]')
                           if m else tc_text)
     v1tab = load_contract(hdir / "tc.v1.toml", text=tc_text.replace('"health.v2"', '"health.v1"'))
-    out.append(("health.v2 0.3 §2.10 (F-594): in a contract that lists health.v2, a linter reports value and "
-                "disagrees as errors, and the contract still loads with its fingerprint; under health.v1 not_used "
-                "draws no core lint, and zk2py's linter takes the MAY and warns; tc.v1 lints clean",
+    # A canonical form of the earlier kind (before core 0.137): the reasons on a resource.
+    earlier = dict(tc.canonical or {})
+    reasons_ = (earlier.pop("annotations", None) or {}).get("health.reasons")
+    earlier["resources"] = [dict(r, annotations=dict(r.get("annotations") or {}, **{"health.reasons": reasons_}))
+                            for r in earlier.get("resources", [])]
+    out.append(("health.v2 §2.10 (0.3, F-594; 0.6, #1248): in a contract that lists health.v2, a linter reports "
+                "value as an error, and the contract still loads with its fingerprint; misplaced is the core's "
+                "E054 in a file, and zk2py's linter reports it of a canonical form of the earlier kind; under "
+                "health.v1 not_used draws no core lint, and zk2py's linter takes the MAY and warns; tc.v1 lints "
+                "clean",
                 [h2.lint_contract(tc.canonical), h2.lint_contract(value.canonical), [value.valid, value.codes],
-                 h2.lint_contract(v1tab.canonical), [v1tab.valid, v1tab.codes]]
+                 h2.lint_contract(v1tab.canonical), [v1tab.valid, v1tab.codes], h2.lint_contract(earlier)]
                 + missing(hv2, "- **What a linter reports.** In a contract that lists `health.v2`, a linter reports "
-                               "`value` and `disagrees` as errors. `link.v2`'s `packed_required` is one too. The core "
-                               "has no code for them. So the contract still loads, with its fingerprint (core §9.2). "
-                               "Under `health.v1`, `not_used` draws no core lint. A linter MAY warn of it."),
+                               "`value` as an error. `link.v2`'s `packed_required` is one too. The core has no "
+                               "code for it. So the contract still loads, with its fingerprint (core §9.2). "
+                               "`misplaced` is the core's E054 in a file, and that contract does not load. Under "
+                               "`health.v1`, `not_used` draws no core lint. A linter MAY warn of it."),
                 [[], [{"kind": "reason", "key": "health.reasons", "reason": "value", "severity": "error"}],
                  [True, []],
                  [{"kind": "reason", "key": "health.reasons", "reason": "not_used", "severity": "warning"},
                   {"kind": "code", "key": "health.codes", "reason": "not_used", "severity": "warning"}],
-                 [True, []]]))
+                 [True, []],
+                 [{"kind": "reason", "key": "health.reasons", "reason": "misplaced", "severity": "error"}]]))
     from .health_v2_live import unknown_catalog
 
     timed = h2.Read(h2.STATUS, h2.value_of(h2.STATUS, "degraded", 2, 1_800_000_000_000))
@@ -7156,8 +7420,8 @@ def _round128_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  _at_least(at("profiles/redundancy/v2.md"), "0.1"), _at_least(at("profiles/freshness/v2.md"), "0.14"),
                  _at_least(at("profiles/link/v2.md"), "0.29"), _at_least(at("profiles/arbitration/v1.md"), "0.7"),
                  _at_least(at("profiles/hostid/v1.md"), "0.10"),
-                 re.search(r"\| \[`redundancy\.v2`\]\(redundancy/v2\.md\) \| 0\.1 \| experimental \| none \| 0\.119 \|",
-                           index) is not None,
+                 re.search(r"\| \[`redundancy\.v2`\]\(redundancy/v2\.md\) \| 0\.\d+ \| experimental \| none \| "
+                           r"0\.119 \|", index) is not None,
                  len(re.findall(r"## §(\d+) ", (spec / "profiles/redundancy/scenarios-v2.md").read_text()))]
                 + missing(log, "## 0.119 — 2026-11-28: a candidate of either major of `redundancy` draws a 32-bit "
                                "run and is refused a tokenless interface; only `redundancy.v1`'s session stamps, no "
@@ -7205,10 +7469,12 @@ def _round128_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  "its redundancy.v1 declaration is invalid: tokenless"]))
 
     # -- the reference's five new contracts, as zk2py reads them ----------------------------------
-    # The fingerprints are the reference's `zk2 contract fingerprint` of 91c62f0e, run as a black box.
-    ref_fp = {"ledger-run.v1": "a2c4c2ef6b8d67f8", "ledger-run-appendall.v1": "20675b0368a25f31",
-              "beacon-governed-run.v2": "450f61d133e318e4", "steer-governed-run.v1": "7a39c6bfc74b0595",
-              "valve-run.v1": "19a5d56da2d87f84"}
+    # The fingerprints are the reference's `zk2 contract fingerprint` of 91c62f0e, run as a black box. Four
+    # moved with core 0.137 (#1248): they write their election in `[annotations]`. beacon-governed-run.v2
+    # writes none, and kept its own.
+    ref_fp = {"ledger-run.v1": "469a433ad11c94e8", "ledger-run-appendall.v1": "4560264bec8e3f14",
+              "beacon-governed-run.v2": "450f61d133e318e4", "steer-governed-run.v1": "2165a22beef894f1",
+              "valve-run.v1": "6b1309133b5ae52d"}
     got_c = {}
     for name in ref_fp:
         c = load_contract(cdir / f"{name}.toml", spec_dir=spec)
@@ -7225,22 +7491,38 @@ def _round128_readings(root: Path) -> list[tuple[str, Any, Any]]:
                  "valve-run.v1": [True, True, 2, {"declaration": "governed", "election": "external"}, []]}))
 
     # -- redundancy.v2 §2.2's lint, either major ---------------------------------------------------
-    def canon(uses: list[str], election: Any, explicit: bool) -> dict[str, Any]:
-        return {"uses": uses, "resources": [
-            {"kind": "state", "token": "state", "template": "balance", "annotations": {"redundancy.election": election}},
+    def canon(uses: list[str], election: Any, explicit: bool, earlier: bool = False) -> dict[str, Any]:
+        """A canonical form's members a lint reads. ``earlier`` is the form
+        before core 0.137: the election on each resource."""
+        on = {"redundancy.election": election}
+        return {"uses": uses, **({} if earlier else {"annotations": on}), "resources": [
+            {"kind": "state", "token": "state", "template": "balance", "annotations": on if earlier else {}},
             {"kind": "stream", "token": "@stream" if explicit else "stream", "template": "entries",
-             "explicit": explicit, "annotations": {"redundancy.election": election}}]}
+             "explicit": explicit, "annotations": on if earlier else {}}]}
 
     out.append(("redundancy.v2 §2.2: \"A contract linter SHOULD warn of explicit_stream, as v1 §2.2 says of value "
-                "and disagrees\": zk2py's lint, either major, as the reference's `zk2 contract lint` warns (live, "
-                "round 128): an explicit stream under v2 alone; value on each resource under either",
+                "and misplaced\": zk2py's lint, either major, as the reference's `zk2 contract lint` warns: an "
+                "explicit stream under v2 alone; value once, at the contract's own annotations, under either; and "
+                "misplaced on each resource of a canonical form of the earlier kind, whose value is not read "
+                "(redundancy.v1 0.12, #1248)",
                 [r2.lint(canon(["redundancy.v2"], "claim", True)), r2.lint(canon(["redundancy.v1"], "claim", True)),
-                 r2.lint(canon(["redundancy.v2"], "bogus", False)), r2.lint(canon(["redundancy.v1"], "bogus", False))]
+                 r2.lint(canon(["redundancy.v2"], "bogus", False)), r2.lint(canon(["redundancy.v1"], "bogus", False)),
+                 r2.lint(canon(["redundancy.v2"], "bogus", False, earlier=True)),
+                 r2.lint(canon(["redundancy.v1"], "claim", False, earlier=True)),
+                 r2.declaration_of(canon(["redundancy.v1"], "external", False, earlier=True)).as_json()]
                 + missing(r2t, "A contract linter SHOULD warn of `explicit_stream`, as v1 §2.2 says of `value` and "
-                               "`disagrees`."),
+                               "`misplaced`.")
+                + missing(flat("profiles/redundancy/v1.md"),
+                          "a contract linter SHOULD warn of `value`, and of `misplaced` in a contract it reads "
+                          "from a bundle. In a file, `misplaced` is the core's E054.",
+                          "- `misplaced`: a resource carries `redundancy.election`. A contract that loads cannot "
+                          "hold it (core E054). A bundle of the earlier form can, and its election is not read "
+                          "from a resource;"),
                 [[("explicit_stream", "@stream/entries")], [],
-                 [("value", "state/balance"), ("value", "stream/entries")],
-                 [("value", "state/balance"), ("value", "stream/entries")]]))
+                 [("value", "annotations")], [("value", "annotations")],
+                 [("misplaced", "state/balance"), ("misplaced", "stream/entries")],
+                 [("misplaced", "state/balance"), ("misplaced", "stream/entries")],
+                 {"declaration": "not_governed"}]))
 
     # -- link.v2 0.29's case 55 ------------------------------------------------------------------
     plan = _load_json(spec / "profiles" / "link" / "conformance" / "v2" / "plan.json")["cases"]
@@ -7872,7 +8154,8 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     v2_at = re.search(r"\| \*\*Text version\*\* \| (\d+\.\d+) \(", v2t)
     out.append(("health.v2 at text 0.2 or later, still written against core 0.113 and freshness.v2 0.12, its entry "
                 "editorial: no rule, no fixture; the index's row says 0.2, experimental, used by none; 0.3 since "
-                "round 125, its row 0.3; 0.4 since #1272, its row 0.4; 0.5 since #1316, its row 0.5",
+                "round 125, its row 0.3; 0.4 since #1272, its row 0.4; 0.5 since #1316, its row 0.5; 0.6 since "
+                "#1248, its row 0.6",
                 [v2_at is not None and _at_least(v2_at.group(1), "0.2")]
                 + missing(v2t, "| **Written against** | core 0.113 ([`../../core.md`](../../core.md)) |",
                           "[`freshness.v2`](../freshness/v2.md), text 0.12")
@@ -7880,7 +8163,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "found wrong, and who runs the scenarios, no rule changed (#986)",
                           "- **No rule** of `v2.md`, and no fixture of `conformance/v2/`.",
                           "- **The header** is still written against core 0.113 and `freshness.v2` 0.12.")
-                + missing(idx, "| [`health.v2`](health/v2.md) | 0.5 | experimental | none | 0.113 |"),
+                + missing(idx, "| [`health.v2`](health/v2.md) | 0.6 | experimental | none | 0.113 |"),
                 [True]))
     # The fixtures and the contract: the bytes round 120 read at 08f3600a.
     held = {"conformance/v2/clock.json": "01c3a3c5", "conformance/v2/judgements.json": "43d81c8b",
@@ -7894,10 +8177,14 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     held = {**held, "conformance/v2/clock.json": "0e4ed4c3"}
     # health.v2 0.5 (#1316) adds judgements.json's case 61, a revision not in hand.
     held = {**held, "conformance/v2/judgements.json": "8112bcbd"}
+    # health.v2 0.6 (#1248) restates tables.json's declarations: each list on the case's `annotations`,
+    # `misplaced` where `disagrees` was, and two cases more.
+    held = {**held, "conformance/v2/tables.json": "7b858030"}
     out.append(("health.v2 0.2's \"no fixture of conformance/v2/\": every file of it, the packed schema and the "
                 "standard contract are the bytes round 120 read at 08f3600a, and no file was added; since 0.3 (round "
                 "125) judgements.json and tables.json hold one case more each, since 0.4 (#1272) clock.json one "
-                "note reworded, since 0.5 (#1316) judgements.json one more, and the five others are those bytes",
+                "note reworded, since 0.5 (#1316) judgements.json one more, since 0.6 (#1248) tables.json's "
+                "declarations restated, and the five others are those bytes",
                 [{k: hashlib.sha256((here / k).read_bytes()).hexdigest()[:8] for k in held},
                  sorted(p.name for p in (here / "conformance" / "v2").glob("*.json"))],
                 [held, sorted(k.rsplit("/", 1)[1] for k in held if k.startswith("conformance/"))]))
@@ -8003,7 +8290,7 @@ def _round124_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 missing(core, "| `alarms` | none; `alarms.v2` §4 adds `rules` |",
                         "A contract that lists `alarms.v1` and writes `alarms.<key>` draws W105.",
                         "`alarms.v2` publishes one key, `rules`: a service's own table of its alarm rules, which a "
-                        "contract writes once on `[defaults]` (`alarms.v2` §4). W105 reads it for a contract that "
+                        "contract writes in `[annotations]` (`alarms.v2` §4). W105 reads it for a contract that "
                         "lists `alarms.v2`, and any other `alarms.<key>` there draws W105. A contract that lists "
                         "`alarms.v1` and writes `alarms.rules` draws W105 as well.",
                         "`alarms.v1` ([`profiles/alarms/v1.md`](profiles/alarms/v1.md) §2.13) or `alarms.v2` "
@@ -18244,11 +18531,11 @@ def _arbitration_readings(root: Path) -> list[tuple[str, Any, Any]]:
                 [(k, v["delivered"], v["deleted"], v["not_incumbent"], len(v)) for k, v in line["providers"].items()],
                 [("lab/safety", 0, 0, 1, 5), ("lab/autopilot", 0, 1, 0, 5), ("lab/teleop", 1, 0, 0, 5)]))
     gov = load_contract(idir / "steer-governed.v1.toml")
-    out.append((f"{label2} scenarios §11: steer.v1 minor 1, governed (claim on [defaults]), loads with no finding, "
+    out.append((f"{label2} scenarios §11: steer.v1 minor 1, governed (claim in [annotations]), loads with no finding, "
                 f"the reference CLI's fingerprint, and rudder.v1 over it is arbitrated as over minor 0",
                 (gov.valid, gov.codes, gov.fingerprint,
                  ab.declaration(ab.role_of(rudder.canonical, "cmd"), ab.provider_of(gov.canonical)).expect()),
-                (True, [], "sha256:26b19c8cc407214e345624e20424da3be3b6ce761c6e56ceecb1773934d04f9c",
+                (True, [], "sha256:3616eae0123fce1b5421240de0c125f9c4cb771c5171d5c9acd67104109ab637",
                  {**want, "deadline_ms": 300, "period_ms": 50})))
     out += _arbitration_review_readings(root)
     out += _arbitration_tool_readings(root)

@@ -1,0 +1,17 @@
+# core §9.1, §9.5: a contract's own annotations, `[annotations]`. What is
+# written there is the contract's: no default resolves it onto a resource
+# (§9.3), and the canonical form holds it once, as the member
+# `annotations`, under the format tag `zk2-contract/draft-2`. So a
+# contract may declare a table of words and no resource: this one holds
+# `alarms.v2`'s table (§4) and nothing else, and it lints clean.
+[interface]
+name  = "unit"
+major = 1
+minor = 0
+uses  = ["alarms.v2"]
+
+[[annotations."alarms.rules"]]
+name     = "overheat"
+category = "environmental"
+summary  = "The unit is at {argument} C"
+argument = { minimum = "-40", resolution = "0.5" }

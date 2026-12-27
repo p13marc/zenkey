@@ -306,6 +306,10 @@ pub const CODES: &[(&str, &str)] = &[
         "an annotation on a defaults table of a contract that declares no resource",
     ),
     (
+        "E054",
+        "an annotation key in the wrong table: a key of the contract's on a defaults table or a resource, or another key of a vocabulary in `[annotations]`",
+    ),
+    (
         "W101",
         "overlapping templates under one kind token carry different types",
     ),

@@ -1,8 +1,11 @@
 # A default is resolved onto each resource (core §9.3). This contract
-# declares none, so the three annotations its defaults tables write reach
-# nothing: E053, once per key. The first is `alarms.v2`'s table (§4): no
-# service that implements this contract would hold it. `priority` is a
-# default too and no annotation: it draws nothing.
+# declares none, so the annotations its defaults tables write reach
+# nothing: E053 for `freshness.ttl_s`, once in each of the two tables.
+# `alarms.rules` is the contract's own key, and a defaults table is not
+# its place whatever the contract declares: E054, and E053 does not fall
+# on it too. `priority` is a default too and no annotation: it draws
+# nothing. `ok-annotations-no-resource` is this table written in
+# `[annotations]`, where a contract with no resource holds it.
 [interface]
 name  = "seed"
 major = 1

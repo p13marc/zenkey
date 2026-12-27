@@ -5,33 +5,30 @@
 # (§2.5), and none has a label, so each record is the profile's usual 9 B
 # (§3). An index never moves: a deployment appends (core §9.8).
 # measure-w2.sh's V2=1 gives it to the device beside its standard contracts.
+# The table is the contract's own, written in `[annotations]` (core 0.137,
+# #1248). The runs in `results/` were taken with the earlier file, which
+# wrote it on `[defaults]` and declared one stream the device never wrote,
+# to carry it.
 [interface]
 name  = "w2rules"
 major = 1
 minor = 0
 uses  = ["alarms.v2"]
 
-[[defaults.annotations."alarms.rules"]]
+[[annotations."alarms.rules"]]
 name     = "hot"
 category = "sensor_health"
 summary  = "Temperature {argument} C"
 argument = { minimum = "-40", resolution = "0.1" }
 
-[[defaults.annotations."alarms.rules"]]
+[[annotations."alarms.rules"]]
 name    = "battery_low"
 summary = "Battery low"
 
-[[defaults.annotations."alarms.rules"]]
+[[annotations."alarms.rules"]]
 name    = "link_degraded"
 summary = "Link margin low"
 
-[[defaults.annotations."alarms.rules"]]
+[[annotations."alarms.rules"]]
 name    = "door_open"
 summary = "Enclosure door open"
-
-# The table needs a contract, and a contract a resource: one the device never
-# writes, so the table costs the wire nothing but this interface's
-# declarations at a link's open.
-[resources.notes]
-kind = "stream"
-type = { raw = "text/plain" }

@@ -27,6 +27,7 @@ use crate::diag::{Diagnostic, Report};
 use crate::grammar::{IfaceId, KindToken};
 use crate::schema::{Artifact, SchemaSet, TypeId};
 use crate::template::{Segment, Template};
+use crate::words::Lint;
 
 pub use crate::authoring::{
     Congestion, Fanout, HistoryParams, Priority, Reliability, Replies, RequireCardinality, Serving,
@@ -42,6 +43,11 @@ pub struct Contract {
     pub summary: Option<String>,
     /// The profiles used, sorted.
     pub uses: Vec<IfaceId>,
+    /// The contract's own annotations (core §9.1, §9.5): what
+    /// `[annotations]` writes, as written. No default resolves one onto a
+    /// resource, and the canonical form holds them once, at the
+    /// contract's level, only when there is at least one.
+    pub annotations: BTreeMap<String, Value>,
     /// Sorted by (kind token, template).
     pub resources: Vec<Resource>,
     pub requires: BTreeMap<String, Requirement>,
@@ -383,21 +389,53 @@ fn resolve(
         profiles,
         minor: i.minor,
     };
+    // Core §9.1: the contract's own annotations are checked as any
+    // other's (E020, W105), at the place `annotations`.
+    check_annotations(&file.annotations, "annotations", &cx.profiles, cx.report);
     check_defaults(&mut cx);
-    // Core §9.3, E053: a default is resolved onto resources, and this
-    // contract declares none, so an annotation it writes on a defaults
-    // table reaches nothing. Read on the file as written, whatever its
-    // resources would resolve to.
-    if file.resources.is_empty() {
-        let base = std::iter::once(("defaults".to_owned(), &cx.base.annotations));
+    // Core §9.3, E054: a key has one place. The contract's own keys are
+    // read on the file as written, in every table that is not theirs: the
+    // defaults tables here, each resource in `resolve_resource`. Any
+    // other key of a vocabulary is a resource's, or a requirement's, and
+    // in `[annotations]` it would reach none.
+    for key in file.annotations.keys().filter(|k| is_elsewhere_key(k)) {
+        cx.report.push(Diagnostic::error(
+            "E054",
+            Lint::CONTRACT,
+            format!(
+                "annotation {key:?} is not the contract's own: {}",
+                if key.starts_with("arbitration.") {
+                    "write it on the requirement it is of"
+                } else {
+                    "write it on the resource it is of, on `[defaults]` or on `[defaults.<kind>]`"
+                }
+            ),
+        ));
+    }
+    let defaults_tables = |cx: &Ctx<'_>| {
+        let base = std::iter::once(("defaults".to_owned(), cx.base.annotations.clone()));
         let kinds = [Kind::Stream, Kind::State, Kind::Event, Kind::Operation]
             .into_iter()
             .filter_map(|kind| {
                 let block = cx.defaults.for_kind(kind)?;
-                Some((format!("defaults.{}", kind.as_str()), &block.annotations))
+                Some((
+                    format!("defaults.{}", kind.as_str()),
+                    block.annotations.clone(),
+                ))
             });
-        for (at, annotations) in base.chain(kinds) {
-            for key in annotations.keys() {
+        base.chain(kinds).collect::<Vec<_>>()
+    };
+    for (at, annotations) in defaults_tables(&cx) {
+        misplaced_contract_keys(&annotations, &at, cx.report);
+    }
+    // Core §9.3, E053: a default is resolved onto resources, and this
+    // contract declares none, so an annotation it writes on a defaults
+    // table reaches nothing. Read on the file as written, whatever its
+    // resources would resolve to. A key that draws E054 is aside: its
+    // place is `[annotations]`, whatever the contract declares.
+    if file.resources.is_empty() {
+        for (at, annotations) in defaults_tables(&cx) {
+            for key in annotations.keys().filter(|k| !is_contract_key(k)) {
                 cx.report.push(Diagnostic::error(
                     "E053",
                     at.clone(),
@@ -473,6 +511,7 @@ fn resolve(
         minor: i.minor,
         summary: i.summary.clone(),
         uses: uses.into_iter().collect(),
+        annotations: file.annotations.clone(),
         resources,
         requires,
         artifacts: cx.schemas.artifacts().clone(),
@@ -691,6 +730,58 @@ fn vocabulary(name: &str, major: u32) -> Option<&'static [&'static str]> {
         .iter()
         .find(|(n, _)| *n == name)
         .map(|(_, keys)| *keys)
+}
+
+/// The annotation keys that are the contract's own (core §9.3, Appendix
+/// D): each profile's list. A key is the contract's by its name,
+/// whichever major of its profile `uses` lists: under a major with no
+/// table, a key left on `[defaults]` would otherwise load with no word.
+const CONTRACT_KEYS: &[&[&str]] = &[
+    crate::alarms::v2::CONTRACT_KEYS,
+    crate::health::v2::CONTRACT_KEYS,
+    crate::redundancy::CONTRACT_KEYS,
+];
+
+/// Whether `key` is one a profile gives the contract ([`CONTRACT_KEYS`]).
+fn is_contract_key(key: &str) -> bool {
+    CONTRACT_KEYS.iter().any(|keys| keys.contains(&key))
+}
+
+/// Whether `key` is one a published or interim vocabulary gives a
+/// resource, or a requirement: a key of [`VOCABULARIES`] or of a later
+/// major's table, whichever major `uses` lists, that is not the
+/// contract's. A key of a profile with no vocabulary is neither.
+fn is_elsewhere_key(key: &str) -> bool {
+    let Some((profile, name)) = key.rsplit_once('.') else {
+        return false;
+    };
+    let later: [(&str, &[&str]); 4] = [
+        (crate::telemetry::NAME, crate::telemetry::VOCABULARY_V2),
+        (crate::desired::NAME, crate::desired::v2::VOCABULARY),
+        (crate::health::NAME, crate::health::v2::VOCABULARY),
+        (crate::alarms::NAME, crate::alarms::v2::VOCABULARY),
+    ];
+    let listed = VOCABULARIES
+        .iter()
+        .copied()
+        .chain(later)
+        .any(|(p, keys)| p == profile && keys.contains(&name));
+    listed && !is_contract_key(key)
+}
+
+/// Core §9.3, E054: one of the contract's own keys in a table that is
+/// not `[annotations]`, per key.
+fn misplaced_contract_keys(map: &BTreeMap<String, Value>, at: &str, report: &mut Report) {
+    for key in map.keys().filter(|k| is_contract_key(k)) {
+        report.push(Diagnostic::error(
+            "E054",
+            at,
+            format!(
+                "annotation {key:?} is the contract's own, and no default or resource carries \
+                 it: write it once, in `[annotations]`"
+            ),
+        ));
+    }
 }
 
 fn check_annotations(
@@ -922,6 +1013,7 @@ fn resolve_resource(raw: &str, spec: &ResourceSpec, cx: &mut Ctx<'_>) -> Option<
 
     // Annotations: defaults, then the kind's defaults, then the resource's own.
     check_annotations(&spec.annotations, &at, &cx.profiles, cx.report);
+    misplaced_contract_keys(&spec.annotations, &at, cx.report);
     let kd = cx.defaults.for_kind(kind).cloned();
     let kd = kd.as_ref();
     let mut annotations = cx.base.annotations.clone();
@@ -1640,11 +1732,13 @@ mod tests {
     /// (core Appendix D, #984 S1).
     #[test]
     fn alarms_v2_reads_its_own_vocabulary() {
+        // `alarms.rules` is the contract's (§9.3), so it is written in
+        // `[annotations]`; a key of no vocabulary is read where it is.
         let src = |major: u32, key: &str| {
             format!(
                 "[interface]\nname = \"t\"\nmajor = 1\nminor = 0\nuses = [\"alarms.v{major}\"]\n\
-                 [resources.\"a\"]\nkind = \"stream\"\ntype = {{ raw = \"image/jpeg\" }}\n\
-                 annotations = {{ \"alarms.{key}\" = [] }}\n"
+                 [annotations]\n\"alarms.{key}\" = []\n\
+                 [resources.\"a\"]\nkind = \"stream\"\ntype = {{ raw = \"image/jpeg\" }}\n"
             )
         };
         assert_eq!(codes(&src(1, "rules")), ["W105"]);
@@ -1654,6 +1748,96 @@ mod tests {
             codes(&src(2, "rules"))
         );
         assert_eq!(codes(&src(2, "severity_default")), ["W105"]);
+    }
+
+    /// Core §9.3, E054: a key has one place. The contract's five keys on a
+    /// defaults table or a resource, by name whichever major `uses` lists;
+    /// any other key of a vocabulary in `[annotations]`; per key, in each
+    /// table that writes it. A key of no vocabulary draws none, and E053
+    /// does not fall on a key that draws E054.
+    #[test]
+    fn a_key_in_the_wrong_table_is_e054() {
+        let head = |uses: &str| {
+            format!("[interface]\nname = \"t\"\nmajor = 1\nminor = 0\nuses = [{uses}]\n")
+        };
+        let res = "[resources.\"a\"]\nkind = \"state\"\ntype = { raw = \"image/jpeg\" }\n";
+        let own = [
+            ("alarms.v2", "alarms.rules", "[]"),
+            ("alarms.v1", "alarms.rules", "[]"),
+            ("health.v2", "health.reasons", "[]"),
+            ("health.v2", "health.details", "[]"),
+            ("health.v2", "health.codes", "[]"),
+            ("health.v1", "health.reasons", "[]"),
+            ("redundancy.v1", "redundancy.election", "\"claim\""),
+            ("redundancy.v2", "redundancy.election", "\"claim\""),
+        ];
+        for (uses, key, value) in own {
+            let head = head(&format!("{uses:?}"));
+            let line = format!("{key:?} = {value}\n");
+            // In `[annotations]`: no E054 (alarms.v1's key is W105 there).
+            let ok = codes(&format!("{head}[annotations]\n{line}{res}"));
+            assert!(!ok.contains(&"E054"), "{uses} {key}: {ok:?}");
+            // On each table that is not the contract's.
+            for table in ["defaults.annotations", "defaults.state.annotations"] {
+                let got = codes(&format!("{head}[{table}]\n{line}{res}"));
+                assert!(
+                    got.iter().filter(|c| **c == "E054").count() == 1,
+                    "{uses} {key} {table}: {got:?}"
+                );
+            }
+            let got = codes(&format!(
+                "{head}{res}annotations = {{ {key:?} = {value} }}\n"
+            ));
+            assert!(
+                got.iter().filter(|c| **c == "E054").count() == 1,
+                "{uses} {key} on a resource: {got:?}"
+            );
+            // With no resource: E054 alone, never E053 beside it.
+            let got = codes(&format!("{head}[defaults.annotations]\n{line}"));
+            assert!(!got.contains(&"E053"), "{uses} {key}: {got:?}");
+            assert_eq!(got.iter().filter(|c| **c == "E054").count(), 1, "{got:?}");
+        }
+        // A key of a vocabulary that is no contract's, in `[annotations]`.
+        for (uses, key, value) in [
+            ("freshness.v1", "freshness.ttl_s", "30"),
+            ("freshness.v2", "freshness.ttl_s", "30"),
+            ("telemetry.v2", "telemetry.series", "\"a\""),
+            ("arbitration.v1", "arbitration.policy", "\"exclusive\""),
+            ("views.v1", "views.document", "true"),
+        ] {
+            let text = format!(
+                "{}[annotations]\n{key:?} = {value}\n{res}",
+                head(&format!("{uses:?}"))
+            );
+            let l = load_str(&text, Path::new("."), None);
+            let at: Vec<_> = l
+                .report
+                .0
+                .iter()
+                .filter(|d| d.code == "E054")
+                .map(|d| d.at.as_str())
+                .collect();
+            assert_eq!(at, ["annotations"], "{uses} {key}:\n{}", l.report);
+        }
+        // A key of a profile with no vocabulary is neither's.
+        let free = format!(
+            "{}[annotations]\n\"tc.owner\" = \"a\"\n{res}",
+            head("\"tc.v1\"")
+        );
+        assert!(codes(&free).is_empty(), "{:?}", codes(&free));
+        // The message names the table the key goes in.
+        let l = load_str(
+            &format!(
+                "{}[defaults.annotations]\n\"alarms.rules\" = []\n{res}",
+                head("\"alarms.v2\"")
+            ),
+            Path::new("."),
+            None,
+        );
+        assert!(l.contract.is_none());
+        let d = l.report.0.iter().find(|d| d.code == "E054").expect("E054");
+        assert_eq!(d.at, "defaults");
+        assert!(d.message.ends_with("in `[annotations]`"), "{}", d.message);
     }
 
     #[test]

@@ -1,0 +1,26 @@
+# core §9.3, "A key has one place": `alarms.rules` is the contract's own
+# (Appendix D), written in `[annotations]`. Here it is on `[defaults]` and
+# on `[defaults.state]`, where the earlier form wrote it: E054, once in
+# each table that writes it. The contract declares a resource, so E053 has
+# nothing to say; `freshness.ttl_s` beside it is a resource's key, in its
+# place, and draws nothing.
+[interface]
+name  = "seed"
+major = 1
+minor = 0
+uses  = ["alarms.v2", "freshness.v1"]
+
+[defaults.annotations]
+"freshness.ttl_s" = 30
+
+[[defaults.annotations."alarms.rules"]]
+name    = "door_open"
+summary = "Enclosure door open"
+
+[[defaults.state.annotations."alarms.rules"]]
+name    = "door_open"
+summary = "Enclosure door open"
+
+[resources.a]
+kind = "state"
+type = { raw = "text/plain" }

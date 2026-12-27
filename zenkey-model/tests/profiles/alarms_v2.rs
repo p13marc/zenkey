@@ -271,15 +271,23 @@ fn alarms_v2_standard_contract() {
     assert!(!w.express, "the words are not express");
 
     // W105 (§4, core §10), and the table's lint.
-    let contract = |uses: &str, key: &str, value: &str| {
-        let text = format!(
+    // The table is the contract's, written in `[annotations]` (core §9.1);
+    // a key of no vocabulary is written where a resource's is.
+    let text = |uses: &str, table: &str, key: &str, value: &str| {
+        format!(
             "[interface]\nname = \"tc\"\nmajor = 1\nminor = 0\nuses = [\"{uses}\"]\n\n\
-             [defaults]\nannotations = {{ \"alarms.{key}\" = {value} }}\n\n\
+             [{table}]\n\"alarms.{key}\" = {value}\n\n\
              [resources.rates]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n\n\
              [resources.\"links/{{link}}\"]\nkind = \"state\"\ncardinality = 4\n\
              params = {{ link = \"uint\" }}\ntype = {{ raw = \"text/plain\" }}\n"
+        )
+    };
+    let contract_in = |uses: &str, table: &str, key: &str, value: &str| {
+        let l = load_str(
+            &text(uses, table, key, value),
+            &repo_root().join("spec"),
+            None,
         );
-        let l = load_str(&text, &repo_root().join("spec"), None);
         let codes: Vec<String> = l.report.0.iter().map(|d| d.code.to_owned()).collect();
         (
             l.contract
@@ -287,6 +295,8 @@ fn alarms_v2_standard_contract() {
             codes,
         )
     };
+    let contract =
+        |uses: &str, key: &str, value: &str| contract_in(uses, "annotations", key, value);
     let table = "[ { name = \"hot\", summary = \"Temperature {argument} C\", \
                  argument = { minimum = \"-40\", resolution = \"0.1\" } }, \
                  { name = \"link_down\", summary = \"Link to {peer} is down\", \
@@ -297,10 +307,46 @@ fn alarms_v2_standard_contract() {
     let held = v2::table_of(&ok).expect("the contract's table");
     assert_eq!(held.len(), 2);
     assert_eq!(held[1].labels[0].name, "peer");
+    assert!(
+        ok.resources.iter().all(|r| r.annotations.is_empty()),
+        "no resource carries the contract's table"
+    );
     assert_eq!(
-        contract("alarms.v2", "severity_default", "\"warning\"").1,
+        contract_in(
+            "alarms.v2",
+            "defaults.annotations",
+            "severity_default",
+            "\"warning\""
+        )
+        .1,
         ["W105"]
     );
+    // The table on `[defaults]`, where the earlier form wrote it: core
+    // E054, under either major, and no contract.
+    for uses in ["alarms.v2", "alarms.v1"] {
+        let l = load_str(
+            &text(uses, "defaults.annotations", "rules", table),
+            &repo_root().join("spec"),
+            None,
+        );
+        assert!(l.contract.is_none(), "{uses}");
+        assert!(l.report.codes().contains(&"E054"), "{uses}: {}", l.report);
+    }
+    // A contract with a table and no resource (#1246's example, core
+    // §9.3): it loads with no finding, and its service has the table.
+    let fixtures = repo_root().join("spec/conformance/contracts");
+    let bare = load_str(
+        &std::fs::read_to_string(fixtures.join("ok-annotations-no-resource.toml")).unwrap(),
+        &fixtures,
+        None,
+    );
+    assert_eq!(bare.report.codes(), Vec::<String>::new(), "{}", bare.report);
+    let bare = bare.contract.expect("it loads");
+    assert!(bare.resources.is_empty());
+    assert_eq!(v2::lint_contract(&bare), []);
+    let its = v2::table_of(&bare).expect("a table with no resource to carry it");
+    assert_eq!(its.len(), 1);
+    assert_eq!(its[0].name, "overheat");
     assert_eq!(
         contract("alarms.v1", "rules", table).1,
         ["W105"],
@@ -324,7 +370,7 @@ fn alarms_v2_standard_contract() {
     assert_eq!(
         findings[0].to_string(),
         format!(
-            "error[alarms.v2 placeholder] state/links/{{link}}: alarms.rules: {}",
+            "error[alarms.v2 placeholder] annotations: alarms.rules: {}",
             v2::Invalid::Placeholder.says()
         )
     );
@@ -332,6 +378,31 @@ fn alarms_v2_standard_contract() {
         v2::table_of(&bad),
         None,
         "an invalid declaration holds none"
+    );
+    // A contract of the earlier form, as a bundle built before the move
+    // holds it: a resource carries the table. No file loads so (E054);
+    // the reader holds no table and says where the key is.
+    let mut earlier = ok.clone();
+    let rules = earlier
+        .annotations
+        .remove(v2::RULES)
+        .expect("the contract's key");
+    for r in &mut earlier.resources {
+        r.annotations.insert(v2::RULES.to_owned(), rules.clone());
+    }
+    assert_eq!(
+        v2::declaration_of(&earlier),
+        Declared::Invalid(v2::Invalid::Misplaced)
+    );
+    assert_eq!(v2::table_of(&earlier), None, "and it holds no table");
+    let findings = v2::lint_contract(&earlier);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0].to_string(),
+        format!(
+            "error[alarms.v2 misplaced] state/links/{{link}}: alarms.rules: {}",
+            v2::Invalid::Misplaced.says()
+        )
     );
 }
 
@@ -453,7 +524,7 @@ fn alarms_v2_tables() {
     let tables = named_tables();
 
     let declarations = doc["declarations"].as_array().expect("declarations");
-    assert_eq!(declarations.len(), 49, "declarations");
+    assert_eq!(declarations.len(), 51, "declarations");
     let mut findings = BTreeSet::new();
     for case in declarations {
         let note = &case["note"];
@@ -462,12 +533,13 @@ fn alarms_v2_tables() {
             .expect("uses")
             .iter()
             .any(|u| u == v2::PROFILE);
-        let carried = case["resources"]
+        let own = case.get("annotations").and_then(|a| a.get(v2::RULES));
+        let on_a_resource = case["resources"]
             .as_object()
             .expect("resources")
             .values()
-            .filter_map(|a| a.get(v2::RULES));
-        let got = match v2::declaration(uses, carried) {
+            .any(|a| a.get(v2::RULES).is_some());
+        let got = match v2::declaration(uses, own, on_a_resource) {
             Declared::None => Value::Null,
             Declared::Table(t) => v2::table_json(&t),
             Declared::Invalid(why) => {
@@ -480,10 +552,10 @@ fn alarms_v2_tables() {
     assert_eq!(
         findings.into_iter().collect::<Vec<_>>(),
         [
-            "disagrees",
             "host_label",
             "label",
             "labels_width",
+            "misplaced",
             "not_used",
             "placeholder",
             "rule_name",

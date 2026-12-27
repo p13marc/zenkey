@@ -1,12 +1,16 @@
-//! The authoring format, draft 6 (`examples/zk2/README.md`, r3.3): the
+//! The authoring format, draft 7 (`examples/zk2/README.md`, r3.3): the
 //! TOML shape a contract file has, before any validation or defaulting.
 //! Draft 2 is draft 1 plus one spelling, `cardinality = "unbounded"`
 //! ([`Cardinality`], core 0.57, #937). Draft 3 adds `[schemas] packed`
 //! and the `packed:` references (core 0.75, §7.6, #979). Draft 4 adds a
 //! resource's `frame` table ([`FrameSpec`], core 0.83, §7.7, #981). Draft 5
-//! adds an operation's `expires_ms` (core 0.122, §5.1 O8, #1212). None
-//! changed the canonical form of a contract that does not use what it
-//! adds, so its `format` tag is still `zk2-contract/draft-1`.
+//! adds an operation's `expires_ms` (core 0.122, §5.1 O8, #1212). Draft 6
+//! adds `[schemas] standard` (core 0.134, #1271). Draft 7 adds
+//! `[annotations]`, the contract's own annotations (core 0.137, §9.1,
+//! #1248). None changed the canonical form of a contract that does not
+//! use what it adds, so such a contract's `format` tag is still
+//! `zk2-contract/draft-1`. A contract that writes an annotation of its own
+//! is the first whose tag moves: `zk2-contract/draft-2` (core §9.5).
 //!
 //! `spec/contract.schema.json` is generated from these types (schemars) and
 //! committed. A test fails when the two drift.
@@ -69,6 +73,11 @@ fn from_toml(v: toml::Value) -> Value {
 #[serde(deny_unknown_fields)]
 pub struct ContractFile {
     pub interface: InterfaceSection,
+    /// `[annotations]` (core §9.1, draft 7): the contract's own
+    /// annotations, keys `<profile>.<key>`. No default resolves one onto
+    /// a resource (core §9.3), and an empty table is the same as none.
+    #[serde(default, deserialize_with = "annotations")]
+    pub annotations: BTreeMap<String, Value>,
     #[serde(default)]
     pub defaults: Option<DefaultsSection>,
     #[serde(default)]

@@ -7,8 +7,8 @@ minor   = 0
 summary = "a table of reasons whose name is not a name"
 uses    = ["health.v2"]
 
-[defaults]
-annotations = { "health.reasons" = ["Tc-Gone"] }
+[annotations]
+"health.reasons" = ["Tc-Gone"]
 
 [resources.rates]
 kind = "stream"

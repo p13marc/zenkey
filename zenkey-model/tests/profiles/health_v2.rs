@@ -186,18 +186,72 @@ fn health_v2_standard_contract() {
 
     // W105 (§4, core §10): any other `health.<key>` is outside the table
     // of a contract that lists health.v2. health.v1 publishes none.
-    let warned = |uses: &str, key: &str| -> Vec<String> {
+    // The three keys are the contract's, written in `[annotations]` (core
+    // §9.1, Appendix D).
+    let loaded = |uses: &str, table: &str, key: &str| {
         let text = format!(
             "[interface]\nname = \"tc\"\nmajor = 1\nminor = 0\nuses = [\"{uses}\"]\n\n\
-             [defaults]\nannotations = {{ \"health.{key}\" = [\"tc_a\"] }}\n\n\
+             [{table}]\n\"health.{key}\" = [\"tc_a\"]\n\n\
              [resources.rates]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n"
         );
-        let l = load_str(&text, &repo_root().join("spec"), None);
+        load_str(&text, &repo_root().join("spec"), None)
+    };
+    let warned = |uses: &str, key: &str| -> Vec<String> {
+        let l = loaded(uses, "annotations", key);
         assert!(l.contract.is_some(), "{uses}, {key}:\n{}", l.report);
         l.report.0.iter().map(|d| d.code.to_owned()).collect()
     };
-    for key in v2::VOCABULARY {
+    for (key, kind) in v2::VOCABULARY.iter().zip(Kind::ALL) {
         assert_eq!(warned("health.v2", key), Vec::<String>::new(), "{key}");
+        let c = loaded("health.v2", "annotations", key)
+            .contract
+            .expect("it loads");
+        assert_eq!(
+            v2::declaration_of(&c, kind),
+            Declared::Table(vec!["tc_a".to_owned()]),
+            "{key}"
+        );
+        assert!(c.resources[0].annotations.is_empty(), "{key}: once");
+        // On a defaults table, where the earlier form wrote it: core E054
+        // under either major, and no contract.
+        for uses in ["health.v2", "health.v1"] {
+            for table in ["defaults.annotations", "defaults.stream.annotations"] {
+                let l = loaded(uses, table, key);
+                assert!(l.contract.is_none(), "{uses}, {table}, {key}");
+                assert_eq!(l.report.codes(), ["E054"], "{uses}, {table}, {key}");
+            }
+        }
+        // Under health.v1 in `[annotations]` it loads, and holds no table.
+        let v1 = loaded("health.v1", "annotations", key);
+        assert_eq!(v1.report.codes(), Vec::<String>::new(), "{key}");
+        assert_eq!(
+            v2::declaration_of(&v1.contract.expect("it loads"), kind),
+            Declared::Invalid(v2::Invalid::NotUsed),
+            "{key}"
+        );
+        // A contract of the earlier form, as a bundle built before the
+        // move holds it: no table, and the finding names the resource.
+        let mut earlier = c.clone();
+        let own = earlier.annotations.remove(kind.key()).expect("the key");
+        earlier.resources[0]
+            .annotations
+            .insert(kind.key().to_owned(), own);
+        assert_eq!(
+            v2::declaration_of(&earlier, kind),
+            Declared::Invalid(v2::Invalid::Misplaced),
+            "{key}"
+        );
+        assert_eq!(Tables::of(&earlier), Tables::default(), "{key}");
+        let findings = v2::lint_contract(&earlier);
+        assert_eq!(findings.len(), 1, "{key}");
+        assert_eq!(
+            findings[0].to_string(),
+            format!(
+                "error[health.v2 misplaced] stream/rates: {}: {}",
+                kind.key(),
+                v2::Invalid::Misplaced.says()
+            )
+        );
     }
     assert_eq!(warned("health.v2", "words"), ["W105"]);
     assert_eq!(
@@ -460,7 +514,7 @@ fn health_v2_tables() {
     );
 
     let declarations = doc["declarations"].as_array().expect("declarations");
-    assert_eq!(declarations.len(), 23, "declarations");
+    assert_eq!(declarations.len(), 25, "declarations");
     let mut invalid = std::collections::BTreeSet::new();
     for case in declarations {
         let uses_v2 = case["uses"]
@@ -471,8 +525,9 @@ fn health_v2_tables() {
         let resources = case["resources"].as_object().expect("resources");
         let mut got = serde_json::Map::new();
         for k in Kind::ALL {
-            let carried = resources.values().filter_map(|a| a.get(k.key()));
-            let d = v2::declaration(uses_v2, carried);
+            let own = case.get("annotations").and_then(|a| a.get(k.key()));
+            let on_a_resource = resources.values().any(|a| a.get(k.key()).is_some());
+            let d = v2::declaration(uses_v2, own, on_a_resource);
             got.insert(
                 k.table().to_owned(),
                 match &d {
@@ -491,7 +546,7 @@ fn health_v2_tables() {
     }
     assert_eq!(
         invalid.into_iter().collect::<Vec<_>>(),
-        ["disagrees", "not_used", "value"],
+        ["misplaced", "not_used", "value"],
         "every reason pinned"
     );
 

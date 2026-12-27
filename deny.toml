@@ -23,12 +23,6 @@ ignore = [
     # Transitive via iced 0.14's window stack (iced_winit -> winit ->
     # sctk-adwaita -> ab_glyph). Re-check on every iced bump (2026-08-29).
     "RUSTSEC-2026-0192", # ttf-parser unmaintained — author declared no further fixes
-    # iced_winit 0.14 -> mundy 0.2 -> zbus 5: these crates were merged into
-    # zbus 6 (zvariant as its `wire` module), which mundy 0.2 does not use.
-    # Re-check on every iced bump (2026-10-19).
-    "RUSTSEC-2026-0370", # zvariant unmaintained
-    "RUSTSEC-2026-0371", # zbus_names unmaintained
-    "RUSTSEC-2026-0372", # zvariant_derive unmaintained
     # iced_futures 0.14 -> wasmtimer 0.4 -> pin-utils 0.1. Its repository was
     # archived on 2026-10-01; it is unmaintained, not vulnerable, and only
     # zengui pulls it in. Re-check on every iced bump (2026-11-07).

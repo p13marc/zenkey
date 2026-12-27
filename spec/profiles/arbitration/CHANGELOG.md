@@ -3,6 +3,21 @@
 Amendments to [`v1.md`](v1.md). Each entry records what changed, what
 deliberately did not, and why.
 
+## 0.8 — 2026-12-26: editorial: scenarios §11's governed commander writes its election in `[annotations]`, no rule changed (#1248)
+
+**What changed, in `scenarios.md`.** §11's setup said the governed
+`steer.v1` has its election `claim` on `[defaults]`. `redundancy.v1`
+0.12 makes the election the contract's own, written in `[annotations]`
+(core 0.137 §9.3), and the setup says so. The reference's
+`steer-governed.v1.toml` and `steer-governed-run.v1.toml` moved the
+key, so their fingerprints changed.
+
+**Deliberately not changed.**
+- **`v1.md`,** but for its header's version. `arbitration.policy` is a
+  requirement's key, and E054 does not read a requirement.
+- **Every step and every expectation.** The election is `claim` as
+  before, and §11 reads it through `redundancy.v1` §2.2.
+
 ## 0.7 — 2026-11-28: §2.5's outcome 6 reads either major of redundancy (#987)
 
 `redundancy.v2` follows the incumbent by its runs, where `redundancy.v1`

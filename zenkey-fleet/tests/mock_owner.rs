@@ -1030,7 +1030,7 @@ async fn gen_declares_a_governed_member_again_after_a_step_down() {
     let tool = client(&ep).await;
     let l = zenkey_model::contract::load_str(
         "[interface]\nname = \"tank\"\nmajor = 1\nminor = 0\nuses = [\"redundancy.v1\"]\n\
-         [defaults]\nannotations = { \"redundancy.election\" = \"external\" }\n\
+         [annotations]\n\"redundancy.election\" = \"external\"\n\
          [resources.\"level/{tank}\"]\nkind = \"state\"\ntype = { raw = \"text/plain\" }\n\
          params = { tank = \"string\" }\ncardinality = 4\nepoch = \"tank\"\n",
         std::path::Path::new("."),

@@ -54,14 +54,15 @@ fn cases<'a>(doc: &'a Value, member: &str, n: usize) -> &'a [Value] {
     cases
 }
 
-/// `v2/declarations.json`'s `cases`: a contract's `uses` and resources,
-/// and the tokenless set → its declaration (v2 §2.2); and its `addresses`:
+/// `v2/declarations.json`'s `cases`: a contract's `uses`, its own
+/// annotations and its resources, and the tokenless set → its declaration
+/// (v2 §2.2); and its `addresses`:
 /// the revisions of an address's candidates → the governance a tool reads
 /// (v2 §2.2, §2.15).
 #[test]
 fn redundancy_v2_declarations() {
     let doc = read_json(&dir().join("declarations.json"));
-    for case in cases(&doc, "cases", 38) {
+    for case in cases(&doc, "cases", 40) {
         let uses: Vec<IfaceId> = case["contract"]["uses"]
             .as_array()
             .expect("uses")
@@ -82,6 +83,9 @@ fn redundancy_v2_declarations() {
             .collect();
         let d = redundancy::v2::declaration(
             &uses,
+            case["contract"]
+                .get("annotations")
+                .and_then(|a| a.get(redundancy::ELECTION)),
             resources.iter().map(|(a, e)| (a, *e)),
             case["tokenless"] == json!(true),
         );
@@ -383,11 +387,12 @@ fn redundancy_v2_fence_draws() {
     }
 }
 
-/// A contract as a test writes one, loaded with no finding.
-fn contract(uses: &str, defaults: &str, explicit: bool) -> zenkey_model::contract::Contract {
+/// A contract as a test writes one, `own` its `[annotations]` table,
+/// loaded with no finding.
+fn contract(uses: &str, own: &str, explicit: bool) -> zenkey_model::contract::Contract {
     let text = format!(
         "[interface]\nname = \"ledger\"\nmajor = 1\nminor = 1\nuses = [{uses}]\n\n\
-         [defaults]\nannotations = {{ {defaults} }}\n\n\
+         [annotations]\n{own}\n\n\
          [resources.balance]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\n\
          [resources.feed]\nkind = \"stream\"\nexplicit = {explicit}\ntype = {{ raw = \"text/plain\" }}\n"
     );
@@ -456,9 +461,11 @@ fn either_major_is_read_and_v2_states_are_collections() {
 }
 
 /// The linter's warnings (v2 §2.2): `explicit_stream` on each explicit
-/// stream of a `redundancy.v2` contract, `value` on each resource of either
-/// major whose election is outside the vocabulary, and nothing for a
-/// contract governed by neither.
+/// stream of a `redundancy.v2` contract, `value` once at the contract's
+/// own annotations where its election is outside the vocabulary, under
+/// either major, `misplaced` on each resource that carries the key, which
+/// a contract of the earlier form does, and nothing for a contract
+/// governed by neither.
 #[test]
 fn the_linter_warns_of_explicit_stream_and_value() {
     let lines = |c: &zenkey_model::contract::Contract| -> Vec<String> {
@@ -482,20 +489,57 @@ fn the_linter_warns_of_explicit_stream_and_value() {
         r#""redundancy.election" = "quorum""#,
         true,
     ));
-    assert_eq!(value.len(), 3, "{value:?}");
+    assert_eq!(value.len(), 2, "{value:?}");
     assert!(
-        value
-            .iter()
-            .any(|l| l.starts_with("warning[redundancy.v2 value] state/balance: "))
+        value[0].starts_with("warning[redundancy.v2 value] annotations: "),
+        "{value:?}"
     );
     assert!(
-        value
-            .iter()
-            .any(|l| l.starts_with("warning[redundancy.v2 value] @stream/feed: "))
+        value[1].starts_with("warning[redundancy.v2 explicit_stream] @stream/feed: "),
+        "{value:?}"
     );
+    let v1 = lines(&contract(
+        r#""redundancy.v1""#,
+        r#""redundancy.election" = "quorum""#,
+        true,
+    ));
+    assert_eq!(v1.len(), 1, "{v1:?}");
     assert!(
-        value
-            .iter()
-            .any(|l| l.starts_with("warning[redundancy.v2 explicit_stream] @stream/feed: "))
+        v1[0].starts_with("warning[redundancy.v1 value] annotations: "),
+        "{v1:?}"
     );
+    // The earlier form, as a bundle built before the move holds it: the
+    // election on each resource. It is read from none of them.
+    for (uses, major) in [
+        (r#""redundancy.v1""#, "redundancy.v1"),
+        (r#""redundancy.v2""#, "redundancy.v2"),
+    ] {
+        let mut earlier = contract(uses, r#""redundancy.election" = "external""#, false);
+        let own = earlier
+            .annotations
+            .remove(redundancy::ELECTION)
+            .expect("the key");
+        for r in &mut earlier.resources {
+            r.annotations
+                .insert(redundancy::ELECTION.to_owned(), own.clone());
+        }
+        assert_eq!(
+            redundancy::either_declaration_of(&earlier, false),
+            Declaration::Invalid(vec![redundancy::Invalid::Misplaced]),
+            "{major}"
+        );
+        assert_eq!(
+            lines(&earlier),
+            [
+                format!(
+                    "warning[{major} misplaced] state/balance: {}",
+                    redundancy::Invalid::Misplaced.says()
+                ),
+                format!(
+                    "warning[{major} misplaced] stream/feed: {}",
+                    redundancy::Invalid::Misplaced.says()
+                ),
+            ]
+        );
+    }
 }

@@ -131,7 +131,8 @@ def tables(path: Path) -> list[Result]:
                   dict(data["profile"]) | {"numbers": [True, True, True]})]
     for i, c in enumerate(data["declarations"]):
         ann = list(c["resources"].values())
-        got = {name: _declared(h2.contract_table(k, c["uses"], ann)) for name, k in KIND.items()}
+        got = {name: _declared(h2.contract_table(k, c["uses"], c.get("annotations"), ann))
+               for name, k in KIND.items()}
         out.append(_check(f"v2 tables: declaration {i}: {c['note']}", got, c["expect"]))
     for i, c in enumerate(data["instances"]):
         got = {}

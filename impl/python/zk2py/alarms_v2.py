@@ -275,9 +275,9 @@ RULES_MAX = 255
 LABELS_WIDTH_MAX = 24
 #: A contract's declaration is invalid, and it holds none, "for the first of
 #: these" (§4).
-NOT_USED, VALUE, RULE_NAME, LABEL, LABELS_WIDTH, HOST_LABEL, PLACEHOLDER, DISAGREES = (
-    "not_used", "value", "rule_name", "label", "labels_width", "host_label", "placeholder", "disagrees")
-FINDINGS = (NOT_USED, VALUE, RULE_NAME, LABEL, LABELS_WIDTH, HOST_LABEL, PLACEHOLDER, DISAGREES)
+NOT_USED, MISPLACED, VALUE, RULE_NAME, LABEL, LABELS_WIDTH, HOST_LABEL, PLACEHOLDER = (
+    "not_used", "misplaced", "value", "rule_name", "label", "labels_width", "host_label", "placeholder")
+FINDINGS = (NOT_USED, MISPLACED, VALUE, RULE_NAME, LABEL, LABELS_WIDTH, HOST_LABEL, PLACEHOLDER)
 #: An instance's table: "Where two hold two different lists, it has none
 #: (``differ``)".
 DIFFER = "differ"
@@ -414,9 +414,9 @@ def _rule_finding(rules: list[dict[str, Any]], finding: str) -> bool:
 
 @dataclass(frozen=True)
 class Declared:
-    """One contract's table (§4 "A contract's table"): the list its
-    resources carry, or none; and why its declaration is invalid, where it
-    is."""
+    """One contract's table (§4 "A contract's table"): "the table its own
+    ``annotations`` carry (core §9.5), or none"; and why its declaration is
+    invalid, where it is."""
 
     rules: tuple[Any, ...] | None
     invalid: str | None = None
@@ -427,34 +427,41 @@ class Declared:
         return {"table": None if self.rules is None else list(self.rules)}
 
 
-def contract_table(uses: Any, annotations: Any) -> Declared:
-    """A contract's table from its ``uses`` and each resource's resolved
-    annotations (one mapping per resource). "A resource that does not carry
-    the key takes no part." Invalid, holding none, for the first of §4's
-    eight: ``not_used`` (``uses`` does not list ``alarms.v2``), ``value``,
-    ``rule_name``, ``label``, ``labels_width``, ``host_label``,
-    ``placeholder``, ``disagrees`` (two resources carry two different
-    lists). Each of the five between is read over every list carried."""
-    carried = [a[RULES_KEY] for a in annotations if isinstance(a, dict) and RULES_KEY in a]
-    if not carried:
+def contract_table(uses: Any, own: Any, resources: Any) -> Declared:
+    """A contract's table from its ``uses``, its own annotations (a mapping,
+    or none) and each resource's (one mapping per resource). "A contract
+    holds the table its own ``annotations`` carry (core §9.5), or none."
+    Invalid, holding none, for the first of §4's eight: ``not_used`` ("the
+    contract or one of its resources carries the key, and the contract's
+    ``uses`` does not list ``alarms.v2``"), ``misplaced`` ("a resource
+    carries the key"), ``value`` ("the contract's value is not a list of at
+    most 255 rules of the shape above"), then ``rule_name``, ``label``,
+    ``labels_width``, ``host_label`` and ``placeholder``, of the contract's
+    list. "A value on a resource is not read." """
+    written = isinstance(own, dict) and RULES_KEY in own
+    on_a_resource = any(isinstance(a, dict) and RULES_KEY in a for a in resources)
+    if not written and not on_a_resource:
         return Declared(None)
     if PROFILE not in (uses or []):
         return Declared(None, NOT_USED)
-    if not all(isinstance(v, list) and len(v) <= RULES_MAX and all(_rule_shape(r) for r in v) for v in carried):
+    if on_a_resource:
+        return Declared(None, MISPLACED)
+    v = own[RULES_KEY]
+    if not (isinstance(v, list) and len(v) <= RULES_MAX and all(_rule_shape(r) for r in v)):
         return Declared(None, VALUE)
     for finding in (RULE_NAME, LABEL, LABELS_WIDTH, HOST_LABEL, PLACEHOLDER):
-        if any(_rule_finding(v, finding) for v in carried):
+        if _rule_finding(v, finding):
             return Declared(None, finding)
-    if any(v != carried[0] for v in carried[1:]):
-        return Declared(None, DISAGREES)
-    return Declared(tuple(carried[0]))
+    return Declared(tuple(v))
 
 
 def contract_table_of(canonical: dict[str, Any]) -> Declared:
-    """A revision's table, from its canonical form: each resource carries
-    its resolved annotations (core §9.5)."""
+    """A revision's table, from its canonical form: "Its canonical form
+    holds the list once, at the contract's level (core §9.5)." A resource
+    that carries the key there is a bundle of the earlier form's:
+    ``misplaced``."""
     ann = [r.get("annotations") or {} for r in canonical.get("resources", [])]
-    return contract_table(canonical.get("uses"), ann)
+    return contract_table(canonical.get("uses"), canonical.get("annotations"), ann)
 
 
 @dataclass(frozen=True)

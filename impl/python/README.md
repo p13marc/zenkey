@@ -2473,7 +2473,8 @@ cold, and ran the scenarios against the Rust runtime:
 - **`zk2py.arbitration_owner`** also takes the reference owner's
   `commander …` and `arbitrate counts|reads|state` words, in its JSON.
 - **`steer-governed.v1.toml`,** §11's revision, written from its setup
-  (the reference CLI's fingerprint, `sha256:26b19c8c…`).
+  (the reference CLI's fingerprint, `sha256:3616eae0…` since its election
+  moved to `[annotations]`, #1248; `sha256:26b19c8c…` before).
 - **`python -m zk2py.arbitration_scenarios --pair C:A`** runs §1 to §11
   with zk2py's (`py`) or the reference's (`rs`, the black box `owner
   --commander` / `--arbitrate`) commanders and actuators, §10 with zk2py's
@@ -9329,11 +9330,13 @@ put, delete and snapshot entry is the same bytes, run and seq included
 
 **Beyond the scenarios** (`--only words`): five contracts in
 `interop/health-v2/words/`, each owner given each. `not_used` (F-593),
-`differ` (F-599), `value` and `disagrees` (F-594): both owners start,
-both write the word `out_of_range`, and both readers show no name. The
-reference's linter refuses `value` and `disagrees`, exit 1, and its
-owner starts with them all the same. A valid table beside: 32, shown
-`tc_a`. 10 of 10. `--only v1ahead`: a `health.v1` owner example, its
+`differ` (F-599) and `value` (F-594): both owners start, both write the
+word `out_of_range`, and both readers show no name. The reference's
+linter refuses `value`, exit 1, and its owner starts with it all the
+same. `misplaced` (#1248, `disagrees` before health.v2 0.6): a table on
+a resource is core E054, the contract does not load, and neither owner
+starts. A valid table beside: 32, shown `tc_a`. 10 of 10, run again on
+2026-12-26 with the tables in `[annotations]`. `--only v1ahead`: a `health.v1` owner example, its
 guard holding, read by `zenctl health` under `health.v1`'s question
 (F-600): yes, `clock_ahead`, from a fault, never `ahead`.
 
@@ -10468,7 +10471,7 @@ impl/python/
                       and desired-v2-two/ tasking.v2 with two desired resources and worker.v2 whose role
                       names both, §11's two copies (round 121); health-v2/ tc.v1, its earlier revision and
                       tcd.v1 (round 120), and words/ five contracts of tables §2.10 makes not_used, differ,
-                      value, disagrees and valid (round 123)
+                      value, misplaced and valid (round 123; misplaced was disagrees before #1248)
 ```
 
 The JSON schemas are read from `spec/` at run time (`shape.py`), not copied.

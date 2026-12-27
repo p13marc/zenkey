@@ -72,6 +72,32 @@ fn modem_v4_keeps_the_fingerprint_its_catalog_names() {
     );
 }
 
+/// `modem.v4` declares its table of reasons once, and its canonical form
+/// holds it once (core §9.5, zenkey#1248): at the contract's level, on none
+/// of its resources. The earlier form held it on each of them. Read from
+/// the bundle the build generated, as a service holds it.
+#[test]
+fn modem_v4s_canonical_form_holds_its_table_of_reasons_once() {
+    use zenkey::model::canonical::canonical_bytes;
+    use zenkey::model::health::v2::Tables;
+
+    let implementation = zk2::modem_v4::implementation();
+    let c = implementation.contract();
+    assert!(c.resources.len() > 100, "{} resources", c.resources.len());
+    let bytes = canonical_bytes(c);
+    let text = std::str::from_utf8(&bytes).unwrap();
+    assert_eq!(text.matches("\"health.reasons\"").count(), 1);
+    assert_eq!(text.matches("\"modem_no_coverage\"").count(), 1);
+    assert!(text.starts_with("{\"annotations\":{\"health.reasons\":[\"modem_down\","));
+    assert!(text.contains("\"format\":\"zk2-contract/draft-2\""));
+    assert!(
+        c.resources
+            .iter()
+            .all(|r| !r.annotations.contains_key("health.reasons"))
+    );
+    assert_eq!(Tables::of(c).reasons.map(|t| t.len()), Some(13));
+}
+
 /// Every operation answered `unavailable`, as the trait's defaults do.
 struct Unserved;
 

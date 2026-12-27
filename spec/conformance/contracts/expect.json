@@ -177,6 +177,12 @@
       ],
       "fingerprint": null
     },
+    "e020-annotations": {
+      "codes": [
+        "E020"
+      ],
+      "fingerprint": null
+    },
     "e020-datetime": {
       "codes": [
         "E020"
@@ -649,13 +655,40 @@
       "codes": [
         "E053",
         "E053",
-        "E053"
+        "E054"
+      ],
+      "fingerprint": null
+    },
+    "e054-annotations": {
+      "codes": [
+        "E054"
+      ],
+      "fingerprint": null
+    },
+    "e054-defaults": {
+      "codes": [
+        "E054",
+        "E054"
+      ],
+      "fingerprint": null
+    },
+    "e054-resource": {
+      "codes": [
+        "E054"
       ],
       "fingerprint": null
     },
     "ok-alarms-v2-rules": {
       "codes": [],
-      "fingerprint": "sha256:f5f8920ecbec57188db9c0025b0a048ac2eab002c3b7ffc29eacdc7ae84a6584"
+      "fingerprint": "sha256:594a2f353851679a61981e6ce104d7cfe40e177281c298fb1466cb0f84ec72a8"
+    },
+    "ok-annotations-empty": {
+      "codes": [],
+      "fingerprint": "sha256:8c7493396b63865ef028879e04c641c76fd18178f4d6a6cac8c166f7b94c8577"
+    },
+    "ok-annotations-no-resource": {
+      "codes": [],
+      "fingerprint": "sha256:fcc32392493ccd4cbc4b059bdb8a49f4f0d83bd79896f159f5238c32b9865d23"
     },
     "ok-cardinality-no-ceiling": {
       "codes": [],
@@ -779,7 +812,7 @@
       "codes": [
         "W105"
       ],
-      "fingerprint": "sha256:0e6c54c12e27c8e22d222702d2c3023b34091793a7423cf23ed227d71b0fea70"
+      "fingerprint": "sha256:de370f0de3e3fe062d24562776f02037d3d806d7135f801510ccf1e94e761c21"
     },
     "w105-alarms-v2-vocabulary": {
       "codes": [
@@ -815,7 +848,7 @@
       "codes": [
         "W105"
       ],
-      "fingerprint": "sha256:2fa4909975cb88c06a5c5da5bd59e504f37c6d159ce9b93ce4b88773082eafc2"
+      "fingerprint": "sha256:43f4084346ffba5ccbd7cf3c837f8182a9d8e227091dc80b04e91b2c98f907a6"
     },
     "w105-telemetry-series": {
       "codes": [

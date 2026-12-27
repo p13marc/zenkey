@@ -1,6 +1,6 @@
 # zk2 core specification
 
-**Version 0.136** (0.1 accepted on 2026-10-08, #606). Every change goes
+**Version 0.137** (0.1 accepted on 2026-10-08, #606). Every change goes
 through [`CHANGELOG.md`](CHANGELOG.md), amendment-style: each entry records
 what changed, what deliberately did not, and why.
 
@@ -2568,8 +2568,8 @@ has a **type identity**: (kind, name, sha256 of its schema artifact).
 | `raw` | Images, audio, opaque buffers |
 | `packed` | Records of bit fields, sized from declared ranges and resolutions (§7.6) |
 
-`flatbuffer`, `ros2msg` and `cdr` are reserved kinds. Authoring format
-draft 6 has no spelling for them, so a contract declares such payloads as
+`flatbuffer`, `ros2msg` and `cdr` are reserved kinds. The authoring
+format has no spelling for them, so a contract declares such payloads as
 `raw` with a media type. `[Sc: types.md §2]` What a tool that shows or
 judges a payload decodes, these kinds through a plugin included:
 [`observer.md`](observer.md) §7.3.
@@ -4715,6 +4715,7 @@ is not TOML is **E000**, reported once, and it stops the load.
 |---|---|
 | `[interface]` | `name`, `major` (an integer, 0 to 2^32−1), `minor` (W104 when absent), `summary`, `uses` (profile ids) |
 | `[defaults]`, `[defaults.<kind>]` | the defaultable fields of Appendix D, plus `annotations`. `<kind>` is an authoring kind: `stream`, `state`, `event`, `operation`. |
+| `[annotations]` | the contract's own annotations: keys `<profile>.<key>`, as a resource's. No default resolves one onto a resource (§9.3). |
 | `[schemas]` | `protobuf` (files), `proto_include` (import roots), `jsonschema` (files), `packed` (files, §7.6), `standard` (a table: a standard schema's name to a revision's artifact id, §9.4) |
 | `[resources."<template>"]` | `kind` (`stream`, `state`, `event`, `operation`), plus the fields of Appendix D |
 | `[requires.<role>]` | `interface`, `resources`, `cardinality` (`one`, `many`), `optional`, `doc`, `annotations` |
@@ -4814,7 +4815,8 @@ not. An implementation MUST report, for each fixture, exactly the codes
 | E050 | timing a frame resource cannot keep (`timing.v1` §2.3): a `timing.deadline_ms` below its span; a deadband beside a `timing.deadline_ms`, unless its `max_records` × the frame's interval is at most the deadline, an unstated interval never; a `timing.lifespan_ms` | per condition: the deadline once, each deadband once, the lifespan once |
 | E051 | a packed type whose layout tag is 0 (§7.6), the tag a record of any other kind carries (§7.5); a type a profile derives aside | per type |
 | E052 | an operation's `expires_ms` not from 1 to 2^32 − 1 (§5.1) | per resource |
-| E053 | an annotation on `[defaults]` or `[defaults.<kind>]` in a contract that declares no resource (§9.3) | per key, in each table that writes it |
+| E053 | an annotation on `[defaults]` or `[defaults.<kind>]` in a contract that declares no resource (§9.3); a key that draws E054 aside | per key, in each table that writes it |
+| E054 | an annotation key in the wrong table: a key Appendix D gives the contract, on `[defaults]`, `[defaults.<kind>]` or a resource; or another key of a vocabulary, in `[annotations]` (§9.3) | per key, in each table that writes it |
 | W101 | two resolved resources under one token whose templates overlap, with different types (the payload type, or an operation's request and response) | per pair |
 | W102 | an operation's request type has a top-level field named like a template parameter | per resource |
 | W103 | `encoding` or `attachment_encoding` written on a resource where no JSON Schema type takes it, judged on resolved types only (cascade 6) | per field (a defaulted one is silent) |
@@ -4913,16 +4915,24 @@ take no defaults. A lint that reads a defaultable field judges its resolved
 value: `[defaults.operation] idempotent = true` satisfies E018 for every
 operation it reaches. `[F: contracts/ok-resolved-operation]`
 
+**`[annotations]` is no default.** What a contract writes there is the
+contract's own. It is merged onto no resource, and no defaults table adds
+to it. An empty table is the same as none.
+`[F: contracts/ok-annotations-no-resource, ok-annotations-empty]`
+
 **A default reaches resources only.** A contract that declares no
 resource has nothing for one to reach, and nothing of its defaults
 tables is in its canonical form (§9.5). An annotation written on one of
-them there is **E053**: what it says would be lost without a word. That
-matters most for a table a profile reads from a contract's resources,
-such as a service's alarm rules (`alarms.v2` §4) or its health words
-(`health.v2` §2.10): no service that implements such a contract holds
-the table. The contract declares a resource to carry it. A defaultable
-field that is no annotation draws nothing there.
+them there is **E053**: what it says would be lost without a word. A
+defaultable field that is no annotation draws nothing there.
 `[F: contracts/e053-defaults-no-resource]`
+
+**A key has one place.** A profile says which of its keys are the
+contract's (Appendix D). One of those on `[defaults]`, on
+`[defaults.<kind>]` or on a resource is **E054**. So is any other key of
+a published or interim vocabulary in `[annotations]`. The message names
+the table the key goes in. E053 does not fall on a key that draws E054.
+`[F: contracts/e054-defaults, e054-resource, e054-annotations]`
 
 | Field | Built-in default |
 |---|---|
@@ -5072,12 +5082,13 @@ lowercase letter or digit followed by lowercase letters, digits or
 
 ### 9.5 The canonical form and the fingerprint
 
-The canonical form of a valid contract is this JSON object. Every member is
-always present.
+The canonical form of a valid contract is this JSON object. Every member
+but `annotations` is always present.
 
 | Member | Value |
 |---|---|
-| `format` | `"zk2-contract/draft-1"` |
+| `format` | `"zk2-contract/draft-1"`, or `"zk2-contract/draft-2"` for a contract that holds `annotations` |
+| `annotations` | the contract's own annotations (§9.1), as written. Present only when the contract writes at least one. |
 | `interface` | the interface id, `"<name>.v<major>"` |
 | `uses` | the profile ids, deduplicated, sorted by (name as a string, major as a number) |
 | `schemas` | one `{"id", "kind", "name"}` per artifact (§9.4), sorted by `id`. `kind` is `protobuf`, `jsonschema` or `packed`. |
@@ -5135,6 +5146,16 @@ resource has the member:
 A contract with no expiring operation keeps its bytes, and its
 fingerprint. `[F: contracts/ok-expires, ok-resolved-operation]`
 
+**A contract's own annotations.** A contract that writes at least one
+holds the member `annotations`, and its `format` is
+`zk2-contract/draft-2`. A contract that writes none holds no such member
+and keeps `zk2-contract/draft-1`, with its bytes and its fingerprint. The
+two go together. A `draft-1` contract that holds the member is not
+canonical. Neither is a `draft-2` contract without it, or with an empty
+one (§9.6, step 5).
+`[F: contracts/ok-annotations-no-resource, ok-annotations-empty;
+bundles/annotations.bundle.json]`
+
 **A type** is one of these:
 - `{"kind": "protobuf", "name": <fully qualified message>, "schema": <artifact id>}`;
 - `{"kind": "jsonschema", "name": <the $defs key, without any stem>, "schema": <artifact id>}`;
@@ -5148,7 +5169,7 @@ or `null` for "all".
 **Excluded:** `minor`, the interface's `summary`, and every `doc`. An
 operation's `summary` *type* is included, and so is `deprecated.reason`.
 
-**The format tag** is unchanged by authoring drafts 3, 4 and 5. A contract
+**The format tag** is unchanged by authoring drafts 3 to 6. A contract
 that lists no packed file has the canonical bytes, and the fingerprint, it
 had under draft 2. One that lists one holds the kind `packed`, which no
 earlier form holds, so the two cannot be confused. Draft 4 adds `frame`.
@@ -5157,6 +5178,16 @@ frame resource holds a member no earlier form holds. Draft 5 adds
 `expires_ms`, on the same terms: a contract with no expiring operation
 keeps its draft 4 bytes.
 `[F: contracts/ok-packed, ok-frame, ok-expires]`
+
+Draft 7 adds `annotations`, and it is the first to move the tag. A reader
+of `draft-1` alone reads the members it knows. With the tag kept it would
+take such a contract and find no table of words in it. Under `draft-2` it
+refuses the contract by its `format`. The `zk2` of zenkey 0.32.0, run on
+2026-12-26, refuses `bundles/annotations.bundle.json` with
+`the contract's format is "zk2-contract/draft-2", not "zk2-contract/draft-1"`.
+It reads `bundles/valid.bundle.json` as before. It also takes
+`bundles/format-annotations-under-draft-1.bundle.json`, the member under
+the first tag, without a word.
 
 **Restrictions.** Every string, keys included, is printable ASCII
 (0x20–0x7E), and every number is in the **canonical domain**:
@@ -5237,7 +5268,7 @@ in order, and refuse with the given tag at the first failure.
 | 2 | They are JSON with no duplicate member | `json` |
 | 3 | The top level is an object with no member besides `contract`, `schemas`, `extras` | `shape` |
 | 4 | `contract` is present | `shape` |
-| 5 | `contract.format` is `zk2-contract/draft-1` (a `contract` that is not an object fails here) | `format` |
+| 5 | `contract.format` is `zk2-contract/draft-1` and `contract` holds no `annotations`, or it is `zk2-contract/draft-2` and `contract.annotations` is an object with at least one member (a `contract` that is not an object fails here) | `format` |
 | 6 | The contract keeps §9.5's restrictions | `restrictions` |
 | 7 | `schemas` and `extras` are objects when present (absent means empty), and `contract.schemas` is a list of `{id, kind}` | `shape` |
 | 8 | Every key of `schemas` is listed by the contract | `unlisted_schema` |
@@ -5265,6 +5296,8 @@ The steps' details `[F: bundles/*]`:
   produces neither: the `$ref` is E032, or, for two files with one id,
   E024 (§9.4). The classifier reads both as
   `schema_unreadable` (§9.8). `[F: bundles/ref-names-no-artifact]`
+- **The contract's own annotations carry no extras.** Step 11 reads
+  `views.document` on the contract's resources alone.
 - **One id listed twice** in `contract.schemas` is one artifact. A
   conforming builder lists each id once, under one name. Two listed JSON
   Schema files never share an id (E024, §9.4), and two protobuf files share
@@ -5378,6 +5411,7 @@ name, sorted and deduplicated over the whole history.
 |---|---|---|
 | The interface id differs | breaking | `interface_changed` |
 | `uses` changed | review | `uses_changed` |
+| The contract's own `annotations` changed, appeared or went | review | `contract_annotations_changed` |
 | Documentation and `minor` only | compatible | |
 
 **Resources,** paired by kind (`stream`, `state`, `event`, `operation`) and
@@ -5691,7 +5725,9 @@ other:
      its §3). A standard schema adds no interface, and a
      contract that lists it is classified and published as any other
      (§9.7, §9.8).
-2. **An annotation vocabulary.** Keys are `<profile>.<key>`. A contract
+2. **An annotation vocabulary.** Keys are `<profile>.<key>`. A profile
+   says where each key is written: on a resource, on a requirement, or
+   on the contract (§9.1). Appendix D lists the contract's. A contract
    that uses one MUST list the profile in `uses`, which is fingerprinted.
    `[F: contracts/e020-annotation]` Until a profile publishes its
    vocabulary, the interim tables of Appendix D apply, and a key outside
@@ -6925,6 +6961,12 @@ profile's own table replaces its interim one.
 | `timing` | `period_ms`, `deadline_ms`, `lifespan_ms` | [`profiles/timing/v1.md`](profiles/timing/v1.md) §4 |
 | `arbitration` | `policy`, on a requirement | [`profiles/arbitration/v1.md`](profiles/arbitration/v1.md) §4 |
 
+**Keys of the contract** (E054 on a defaults table or on a resource):
+`alarms.rules`; `health.reasons`, `health.details` and `health.codes`;
+`redundancy.election`. They are the contract's whichever major of the
+profile `uses` lists. Every other key of the table is a resource's, and
+`arbitration.policy` a requirement's.
+
 `link.downsample_ms` left with the interim `link` row: a face's
 rate is its face policy's `interval_s` (`link.v1` §2.8), a deployment
 fact, so it is outside `link.v1`'s published table, and a contract that
@@ -6937,11 +6979,10 @@ A contract that lists `alarms.v1` and writes `alarms.<key>` draws W105.
 `[F: contracts/w105-alarms-vocabulary]`
 
 `alarms.v2` publishes one key, `rules`: a service's own table of its
-alarm rules, which a contract writes once on `[defaults]` (`alarms.v2`
+alarm rules, which a contract writes in `[annotations]` (`alarms.v2`
 §4). W105 reads it for a contract that lists `alarms.v2`, and any other
 `alarms.<key>` there draws W105. A contract that lists `alarms.v1` and
-writes `alarms.rules` draws W105 as well. A contract with no resource
-carries no table (§9.3, E053).
+writes `alarms.rules` draws W105 as well.
 `[F: contracts/ok-alarms-v2-rules, w105-alarms-v2-vocabulary, w105-alarms-rules]`
 
 `desired.target` left with the interim `desired` row: the binding
@@ -6950,16 +6991,15 @@ contract wrote it, so it is outside `desired.v1`'s published table, and a
 contract that writes it draws W105. `[F: contracts/w105-desired-target]`
 
 `health.v2` publishes three keys, each a service's own table of words:
-`reasons`, `details` and `codes`, which a contract writes once on
-`[defaults]` (`health.v2` §2.10), and which a contract with no resource
-does not carry (§9.3, E053). W105 reads them for a contract that
+`reasons`, `details` and `codes`, which a contract writes in
+`[annotations]` (`health.v2` §2.10). W105 reads them for a contract that
 lists `health.v2`. `health.v1` publishes no table and had no interim
 one, so a key `health.<key>` in a contract that lists `health.v1` draws
 no W105, as before (`health.v1` §1).
 
 `redundancy.v1` publishes the interim `redundancy` row's one key
 unchanged: `election`, `claim` or `external`, which a contract
-writes once on `[defaults]` (`redundancy.v1` §2.2). A contract that writes
+writes in `[annotations]` (`redundancy.v1` §2.2). A contract that writes
 any other `redundancy.<key>`, a fencing epoch among them, draws W105: the
 profile carries no epoch in a payload at 1.0 (its §2.16).
 `[F: contracts/w105-redundancy-epoch]`

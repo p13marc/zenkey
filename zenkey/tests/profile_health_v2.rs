@@ -1795,7 +1795,7 @@ async fn s9_words_by_table() {
     assert_ne!(tc_v1.fingerprint().hex(), earlier.fingerprint().hex());
 
     // lab/tc implements health.v2, then a contract of its own that lists
-    // health.v2 and declares two tables on [defaults].
+    // health.v2 and declares two tables in [annotations].
     let (mut b, tc) = owner(&tc_session, config("lab/tc"), None).await;
     assert_eq!(tc.tables(), v2::InstanceTables::default(), "none yet");
     b.implement(tc_v1.clone()).unwrap();

@@ -61,13 +61,17 @@ says which, and who wrote each family's expected values.
   bytes, so *verifying* a bundle is portable for every kind (§9.5: bundles
   are built once by the contract's CI and only verified elsewhere).
 
-## The canonical form (draft 1)
+## The canonical form (drafts 1 and 2)
 
 `core.md` §9.5 states it normatively. In brief:
 - **Fully explicit:** every field of every resource is present, `null` when
   absent, with defaults expanded (§9.3).
 - **Documentation and `minor` are excluded.**
-- **Format tag:** `"format": "zk2-contract/draft-1"`.
+- **Format tag:** `"format": "zk2-contract/draft-1"`. A contract that
+  holds `annotations` states `"zk2-contract/draft-2"`.
+- **The contract's own annotations** are the member `annotations`, as
+  written in `[annotations]`. It is present only when the contract
+  writes one. The second tag goes with it.
 - **Ordering:** resources sorted by (kind token, template); gates and
   required resources sorted and deduplicated; objects ordered by JCS.
 - **Every schema artifact is listed** as `{id, kind, name}`, so that a change to any listed

@@ -8,8 +8,8 @@ minor   = 0
 summary = "lists health.v1, carries health.v2's table of reasons"
 uses    = ["health.v1"]
 
-[defaults]
-annotations = { "health.reasons" = ["tc_netns_gone"] }
+[annotations]
+"health.reasons" = ["tc_netns_gone"]
 
 [resources.rates]
 kind = "stream"

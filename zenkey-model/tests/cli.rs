@@ -386,21 +386,21 @@ fn contract_lint_reads_desired_v2s_declarations() {
 
 /// `zk2 contract lint` reads a service's own word tables (health.v2 §2.10,
 /// §4): a contract that lists `health.v2` and writes its three keys once,
-/// on `[defaults]`, has no finding; one whose table is no list of names, or
-/// whose resources carry two lists, exits 1 and names the resource, the key
-/// and the reason.
+/// in `[annotations]`, has no finding; one whose table is no list of names
+/// exits 1 and names the table, the key and the reason; and one that
+/// writes a key on a resource does not load (core E054).
 #[test]
 fn contract_lint_reads_health_v2s_tables() {
     let dir = std::env::temp_dir().join(format!("zk2-cli-health-v2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let contract = |name: &str, defaults: &str, own: &str| {
+    let contract = |name: &str, own: &str, on_loss: &str| {
         let path = dir.join(format!("{name}.toml"));
         let text = format!(
             "[interface]\nname = \"tc\"\nmajor = 1\nminor = 0\nuses = [\"health.v2\"]\n\n\
-             [defaults]\nannotations = {{ {defaults} }}\n\n\
+             [annotations]\n{own}\n\n\
              [resources.rates]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n\n\
-             [resources.loss]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n{own}"
+             [resources.loss]\nkind = \"stream\"\ntype = {{ raw = \"text/plain\" }}\n{on_loss}"
         );
         std::fs::write(&path, text).unwrap();
         path.display().to_string()
@@ -412,44 +412,54 @@ fn contract_lint_reads_health_v2s_tables() {
             .expect("runs");
         (
             out.status.code().expect("exits"),
+            String::from_utf8(out.stdout).expect("UTF-8"),
             String::from_utf8(out.stderr).expect("UTF-8"),
         )
     };
     let ok = contract(
         "ok",
-        r#""health.reasons" = ["tc_netns_gone", "tc_probe_stale"], "health.details" = ["tc_no_route"], "health.codes" = ["tc_netns_restarted"]"#,
+        "\"health.reasons\" = [\"tc_netns_gone\", \"tc_probe_stale\"]\n\
+         \"health.details\" = [\"tc_no_route\"]\n\"health.codes\" = [\"tc_netns_restarted\"]",
         "",
     );
-    let (code, stderr) = lint(&ok);
+    let (code, stdout, stderr) = lint(&ok);
     assert_eq!(code, 0, "{stderr}");
     assert!(!stderr.contains("health.v2"), "{stderr}");
+    assert!(stdout.contains("tc.v1 sha256:"), "{stdout}");
     let value = contract("value", r#""health.reasons" = ["Bad Name"]"#, "");
-    let (code, stderr) = lint(&value);
+    let (code, stdout, stderr) = lint(&value);
     assert_eq!(code, 1, "{stderr}");
     assert!(
-        stderr.contains("error[health.v2 value] stream/loss: health.reasons: "),
+        stderr.contains("error[health.v2 value] annotations: health.reasons: "),
         "{stderr}"
     );
-    let disagrees = contract(
-        "disagrees",
+    assert!(stdout.contains("tc.v1 sha256:"), "it still loads: {stdout}");
+    // Beside the contract's own list, a second on a resource: what the
+    // earlier form read as `disagrees` is now a file that does not load.
+    let misplaced = contract(
+        "misplaced",
         r#""health.codes" = ["tc_a", "tc_b"]"#,
         "annotations = { \"health.codes\" = [\"tc_a\"] }\n",
     );
-    let (code, stderr) = lint(&disagrees);
+    let (code, stdout, stderr) = lint(&misplaced);
     assert_eq!(code, 1, "{stderr}");
     assert!(
-        stderr.contains("error[health.v2 disagrees] stream/rates: health.codes: "),
+        stderr.contains(
+            "error[E054] resources.\"loss\": annotation \"health.codes\" is the contract's own"
+        ),
         "{stderr}"
     );
+    assert!(!stdout.contains("sha256:"), "no fingerprint: {stdout}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `zk2 contract lint` warns of a governed interface's invalid declaration
 /// (redundancy.v1 §2.2, redundancy.v2 §2.2; #987's N1): an explicit stream
 /// under `redundancy.v2` (`explicit_stream`), and an election outside the
-/// vocabulary under either major (`value`). Its runtime refuses to start
-/// it, and the core has no code for either, so they are warnings: the
-/// contract loads, its fingerprint is printed, and the exit is 0.
+/// vocabulary under either major (`value`), which is the contract's own
+/// and is named at `annotations`. Its runtime refuses to start it, and the
+/// core has no code for either, so they are warnings: the contract loads,
+/// its fingerprint is printed, and the exit is 0.
 #[test]
 fn contract_lint_warns_of_a_governed_declaration() {
     let dir = std::env::temp_dir().join(format!("zk2-cli-redundancy-{}", std::process::id()));
@@ -459,7 +469,7 @@ fn contract_lint_warns_of_a_governed_declaration() {
         let path = dir.join(format!("{name}.toml"));
         let text = format!(
             "[interface]\nname = \"ledger\"\nmajor = 1\nminor = 0\nuses = [\"{uses}\"]\n\n\
-             [defaults]\nannotations = {{ \"redundancy.election\" = \"{election}\" }}\n\n\
+             [annotations]\n\"redundancy.election\" = \"{election}\"\n\n\
              [resources.balance]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\n\
              [resources.feed]\nkind = \"stream\"\nexplicit = {explicit}\ntype = {{ raw = \"text/plain\" }}\n"
         );
@@ -502,7 +512,7 @@ fn contract_lint_warns_of_a_governed_declaration() {
         let (code, _, stderr) = lint(&value);
         assert_eq!(code, 0, "{stderr}");
         assert!(
-            stderr.contains(&format!("  warning[{uses} value] state/balance: ")),
+            stderr.contains(&format!("  warning[{uses} value] annotations: ")),
             "{stderr}"
         );
     }

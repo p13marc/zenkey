@@ -1,0 +1,14 @@
+# core §9.3, §9.5: an empty `[annotations]` is the same as none. This is
+# `ok-minimal` with one: its canonical form holds no `annotations`, its
+# format tag stays `zk2-contract/draft-1`, and it has `ok-minimal`'s bytes
+# and fingerprint.
+[interface]
+name = "seed"
+major = 1
+minor = 0
+
+[annotations]
+
+[resources.position]
+kind = "stream"
+type = { raw = "text/plain" }

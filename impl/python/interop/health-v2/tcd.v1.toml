@@ -8,7 +8,7 @@ minor   = 0
 summary = "zk2py's contract with a table of details"
 uses    = ["health.v2"]
 
-[defaults.annotations]
+[annotations]
 "health.details" = ["tcd_slow"]
 
 [resources.rates]

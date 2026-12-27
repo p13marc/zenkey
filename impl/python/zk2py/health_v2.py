@@ -289,7 +289,7 @@ PROFILE_CODE_LEVEL = {"clock_ahead": "failed"}
 #: "A name is [a-z][a-z0-9_]*, as v1 §2.10's codes are."
 NAME = v1.CODE_FORM
 #: a contract's declaration is invalid "for the first of these"
-NOT_USED, VALUE, DISAGREES = "not_used", "value", "disagrees"
+NOT_USED, MISPLACED, VALUE = "not_used", "misplaced", "value"
 #: an instance's table: "Where two hold two different lists, it has none (differ)."
 DIFFER = "differ"
 
@@ -321,48 +321,55 @@ class Declared:
         return {"table": None if self.table is None else list(self.table)}
 
 
-def contract_table(kind: str, uses: Any, annotations: Any) -> Declared:
-    """A contract's table of ``kind``, from its ``uses`` and each resource's
-    resolved annotations (a list of mappings, one per resource). "A resource
-    that does not carry the key takes no part." In the text's order:
+def contract_table(kind: str, uses: Any, own: Any, resources: Any) -> Declared:
+    """A contract's table of ``kind``, from its ``uses``, its own
+    annotations (a mapping, or none) and each resource's (a list of
+    mappings, one per resource). "For each key, a contract holds the table
+    its own ``annotations`` carry (core §9.5), or none." "A value on a
+    resource is not read." In the text's order:
 
-    1. ``not_used``: "a resource carries the key, and the contract's
-       ``uses`` does not list ``health.v2``";
-    2. ``value``: "a resource's value is not a list of at most 31 names,
-       none twice";
-    3. ``disagrees``: "two resources carry two different lists"."""
+    1. ``not_used``: "the contract or one of its resources carries the key,
+       and the contract's ``uses`` does not list ``health.v2``";
+    2. ``misplaced``: "a resource carries the key";
+    3. ``value``: "the contract's value is not a list of at most 31 names,
+       none twice"."""
     key = KEYS[kind]
-    carried = [a[key] for a in annotations if isinstance(a, dict) and key in a]
-    if not carried:
+    written = isinstance(own, dict) and key in own
+    on_a_resource = any(isinstance(a, dict) and key in a for a in resources)
+    if not written and not on_a_resource:
         return Declared(None)
     if PROFILE not in (uses or []):
         return Declared(None, NOT_USED)
-    if not all(is_table(v) for v in carried):
+    if on_a_resource:
+        return Declared(None, MISPLACED)
+    if not is_table(own[key]):
         return Declared(None, VALUE)
-    if any(v != carried[0] for v in carried[1:]):
-        return Declared(None, DISAGREES)
-    return Declared(tuple(carried[0]))
+    return Declared(tuple(own[key]))
 
 
 def contract_tables(canonical: dict[str, Any]) -> dict[str, Declared]:
     """A revision's three tables, read from its canonical form: "The
-    canonical form carries it on each (core §9.5), which is where a reader
-    of a bundle finds it." """
+    canonical form holds it once, at the contract's level (core §9.5),
+    which is where a reader of a bundle finds it." """
     ann = [r.get("annotations") or {} for r in canonical.get("resources", [])]
-    return {k: contract_table(k, canonical.get("uses"), ann) for k in KINDS}
+    own = canonical.get("annotations")
+    return {k: contract_table(k, canonical.get("uses"), own, ann) for k in KINDS}
 
 
 def lint_contract(canonical: dict[str, Any]) -> list[dict[str, Any]]:
-    """What a linter reports of a contract's three tables (§2.10, 0.3,
+    """What a linter reports of a contract's three tables (§2.10, 0.6,
     F-594): "**What a linter reports.** In a contract that lists
-    ``health.v2``, a linter reports ``value`` and ``disagrees`` as errors.
-    ... The core has no code for them. So the contract still loads, with its
-    fingerprint (core §9.2). Under ``health.v1``, ``not_used`` draws no core
-    lint. A linter MAY warn of it. It is what an author writes who leaves
-    ``uses`` unmoved." zk2py takes the MAY: ``not_used`` is a warning, the
-    one an author writes by leaving ``uses`` at ``health.v1`` (F-594's own
+    ``health.v2``, a linter reports ``value`` as an error. ... The core has
+    no code for it. So the contract still loads, with its fingerprint (core
+    §9.2). ``misplaced`` is the core's E054 in a file, and that contract
+    does not load. Under ``health.v1``, ``not_used`` draws no core lint. A
+    linter MAY warn of it. It is what an author writes who leaves ``uses``
+    unmoved." zk2py takes the MAY: ``not_used`` is a warning, the one an
+    author writes by leaving ``uses`` at ``health.v1`` (F-594's own
     reason). One row per kind whose declaration is invalid; the contract's
-    load, its codes and fingerprint, are core §9.2's."""
+    load, its codes and fingerprint, are core §9.2's. ``misplaced`` is an
+    error here too: a canonical form of the earlier form, read from a
+    bundle, is the one place a linter of canonical forms meets it."""
     out: list[dict[str, Any]] = []
     for kind, d in contract_tables(canonical).items():
         if d.invalid is None:

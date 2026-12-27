@@ -7,6 +7,65 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `redundancy.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## 0.12 and redundancy.v2 0.2 — 2026-12-26: §2.2, §4: the election is the contract's, written in `[annotations]` (#1248)
+
+An interface has one election. 0.11 had a contract write it on
+`[defaults]`, which resolved it onto every resource, and read the
+interface's election back as the one every resource resolved to. A
+`[defaults.state]` election then reached the states alone, and the
+contract was invalid.
+
+**What changed, in `v1.md`.**
+- **§2.2, "The election".** `redundancy.election` is the contract's own
+  key. A contract writes it once, in `[annotations]` (core §9.1), and
+  its canonical form holds it once, at the contract's level (core
+  §9.5). The interface's election is that value, or `claim` where the
+  contract writes none. It needs no resource to carry it.
+- **§2.2, the reasons.** `misplaced` is new: a resource carries the
+  key. It stands third, after `value`. `value` is of the contract's
+  value alone, and a resource's value is not read. `disagrees` is gone,
+  since one value cannot disagree.
+- **§2.2, the linter.** It warns of `value`, and of `misplaced` in a
+  contract it reads from a bundle. In a file `misplaced` is the core's
+  E054.
+- **§4's table** and the example at the head.
+
+**What changed, in `v2.md`.** Its header restates `redundancy.v1` at
+text 0.12. §2.2 names `misplaced` where it named `disagrees`, §4 says
+`[annotations]`, and the example writes it there.
+
+**The scenarios.** `scenarios.md`'s `ledger.v1` and `valve.v1`, §11's
+step 2 and `scenarios-v2.md`'s `ledger.v1` write the election in
+`[annotations]`.
+
+**They restate §2.2 and §4 over core 0.137's §9.5.** Each header's core
+stays, 0.73 and 0.119: no other section reads a later core.
+
+**What it breaks.** A contract that writes the key moves it, and its
+fingerprint changes. The core refuses the key on `[defaults]` or on a
+resource (E054). No key on the wire moves, and no published revision
+writes the key, so no new major is made. Zenkey 0.33.0 may break its
+adopters (owner, 2026-12-26). A reader of these texts reads a governed
+bundle built under 0.11 as invalid, `misplaced`, where it wrote the
+election. Its runtime refuses to start it, so the candidates of one
+address are rebuilt together.
+
+**Deliberately not changed.** The vocabulary, `claim` as the default,
+`not_used`, `tokenless`, `majors` and `explicit_stream`, the key on a
+requirement, and everything after the declaration.
+
+**Evidence.**
+- `conformance/declarations.json`: the 26 cases restated by hand, each
+  election moved from the resources to `contract.annotations`. The
+  cases that read an election off a resource became `misplaced` cases,
+  and two were added: 28. The reference's reading matched each before
+  the file was blessed, and the bless changed no byte.
+- `conformance/v2/declarations.json`: its 38 `cases` restated the same
+  way, with two added: 40. No expectation was blessed. The reference
+  and zk2py both run the two files.
+- `core contracts/w105-redundancy-epoch`: the election in
+  `[annotations]`, and another `redundancy` key on a resource.
+
 ## redundancy.v2 0.1 — 2026-11-28: a new major: no session stamp, the fence by the incumbent's run, the state answered by snapshot (#987)
 
 `redundancy.v2` is `redundancy.v1` without the session's HLC. It is a

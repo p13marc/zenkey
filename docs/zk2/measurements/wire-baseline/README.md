@@ -1202,7 +1202,9 @@ v2 profiles (`measure-w2.sh`'s `V2=1`), every owner on a 16-bit run:
   - Its alarms are written by
     [`contracts/w2rules.v1.toml`](contracts/w2rules.v1.toml)'s table
     (alarms.v2 §4): W2's four rules, `hot` with its reading as its argument,
-    none with a label, so each record is the profile's usual 9 B.
+    none with a label, so each record is the profile's usual 9 B. These
+    runs took the file as it was before core 0.137: the table on
+    `[defaults]`, and one stream the device never wrote, to carry it.
   - Each read of its slice waits 15 s, rf0's `reply_timeout_ms`, where the
     1-s default lost 4 of 12 GETs in `zk2c-w2-bare-1` (desired.v2 §2.5).
 - **The author** is `owner --desired-author --desired-v2 --run-file …`, on
@@ -2365,7 +2367,7 @@ lossy-setup runs (`w2-smoke-1`, `w2-smoke-2`, `w2-rf-bare-1`,
 | `wire.sh` | brings a path up (`up <medium> <stack>`), lists it (`status`), stops it (`down`), and tells the relay to `cut`, `restore` or take a `loss` |
 | `measure.sh` | one W1 run: the idle window, W1's setup, the W1 window, `marks.json`; `PERIOD_S` is gen's tick, a face's `every_s` |
 | `measure-w2.sh`, `w2-drive.py` | one W2 run: the device and the author through the owner example, the steady window, the acts, the reconnect, the config changes; `OWNER_HEARTBEAT=1` has the device send owner heartbeats under a catalog the far readers hold, and `WATCH=1` adds the host's `watch` and `health` (#1110); `V2=1` puts the desired target and the alarms on desired.v2 and alarms.v2, with a refresh, a change of document and the host's probes among the acts, and `DESIRED_TTL` the watch (#986's J5, #984's S4); each reads the drivers' readings at `COUNTERS_KEY`, modem.v4's since zenoh-modem#214 (v1's before) |
-| `contracts/w2rules.v1.toml` | the device's alarms.v2 table, `alarms.rules`, W2's four rules (lint clean; #984's S4) |
+| `contracts/w2rules.v1.toml` | the device's alarms.v2 table, `alarms.rules`, W2's four rules (lint clean; #984's S4). Since core 0.137 it writes the table in `[annotations]` and declares no resource (#1248); the runs recorded here took the earlier file |
 | `contracts/gendev.v1.toml`, `gendev.json`, `gendev-frames.json` | W2's device: 8 gauges, 4 counters, `oper_change` (lint clean); since revision 1.1, `frames/sample`, the twelve readings as one packed record, three a frame, for #989's zk2c run (telemetry.v2, #983 T4) |
 | `relay.py` | the userspace netem between the two drivers, and a JSON line per datagram |
 | `stamp.py` | stamps each `zenctl echo` row with the wall clock |

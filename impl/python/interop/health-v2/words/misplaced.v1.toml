@@ -1,0 +1,19 @@
+# Round 123 (F-594), restated when the tables became the contract's (#1248):
+# a table of reasons on a resource, where a contract of the earlier form
+# could write one, and two of them were `disagrees`. health.v2 §2.10 reads
+# it `misplaced`; core E054 refuses the file, so no owner starts with it.
+[interface]
+name    = "misplaced"
+major   = 1
+minor   = 0
+summary = "a table of reasons on a resource, which no contract that loads carries"
+uses    = ["health.v2"]
+
+[resources.rates]
+kind = "stream"
+type = { raw = "application/octet-stream" }
+annotations = { "health.reasons" = ["tc_a"] }
+
+[resources.drops]
+kind = "stream"
+type = { raw = "application/octet-stream" }

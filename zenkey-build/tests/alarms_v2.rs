@@ -9,21 +9,21 @@ use std::path::{Path, PathBuf};
 
 use zenkey_build::{Config, Error};
 
-/// §4's example: a service's own contract, holding its table on
-/// `[defaults]` (`spec/conformance/contracts/ok-alarms-v2-rules.toml`).
+/// §4's example: a service's own contract, holding its table in
+/// `[annotations]` (`spec/conformance/contracts/ok-alarms-v2-rules.toml`).
 const PLANT: &str = r#"[interface]
 name  = "plant"
 major = 1
 minor = 0
 uses  = ["alarms.v2"]
 
-[[defaults.annotations."alarms.rules"]]
+[[annotations."alarms.rules"]]
 name     = "hot"
 category = "sensor_health"
 summary  = "Temperature {argument} C"
 argument = { minimum = "-40", resolution = "0.1" }
 
-[[defaults.annotations."alarms.rules"]]
+[[annotations."alarms.rules"]]
 name    = "link_down"
 summary = "Link to {peer} on {port} is down"
 labels  = [
@@ -31,7 +31,7 @@ labels  = [
   { name = "port", values = ["eth0", "eth1"] },
 ]
 
-[[defaults.annotations."alarms.rules"]]
+[[annotations."alarms.rules"]]
 name    = "sensor_lost"
 summary = "Sensor {sensor} lost"
 labels  = [{ name = "sensor", minimum = 0, maximum = 63 }]
@@ -108,7 +108,7 @@ fn an_invalid_table_fails_the_build() {
         assert!(file.ends_with("plant.v1.toml"), "{file}");
         assert!(
             report.contains(&format!(
-                "error[alarms.v2 {token}] state/level: alarms.rules: "
+                "error[alarms.v2 {token}] annotations: alarms.rules: "
             )),
             "{name}: {report}"
         );
@@ -119,9 +119,10 @@ fn an_invalid_table_fails_the_build() {
         std::fs::remove_dir_all(d).unwrap();
     }
 
-    // `disagrees`: a resource that writes the key again, with another
-    // list. The key is written once, on [defaults].
-    let d = scratch("disagrees", |text| {
+    // A resource that writes the key again, with another list: the
+    // profile's `misplaced`, which is core E054 in a file. The key is
+    // written once, in [annotations].
+    let d = scratch("misplaced", |text| {
         format!(
             "{text}\n[resources.other]\nkind = \"state\"\ntype = {{ raw = \"text/plain\" }}\n\
              annotations = {{ \"alarms.rules\" = [{{ name = \"cold\", summary = \"Cold\" }}] }}\n"
@@ -132,7 +133,27 @@ fn an_invalid_table_fails_the_build() {
         panic!("{e}")
     };
     assert!(
-        report.contains("error[alarms.v2 disagrees] state/") && report.contains("alarms.rules"),
+        report.contains("error[E054] resources.\"other\": annotation \"alarms.rules\""),
+        "{report}"
+    );
+    assert!(!d.join("out/zk2.rs").exists(), "nothing is generated");
+    std::fs::remove_dir_all(d).unwrap();
+
+    // The whole table on [defaults], where the earlier form wrote it: E054
+    // too, and the message names the table it goes in.
+    let d = scratch("on-defaults", |text| {
+        text.replace(
+            "[[annotations.\"alarms.rules\"]]",
+            "[[defaults.annotations.\"alarms.rules\"]]",
+        )
+    });
+    let e = generate(&d).unwrap_err();
+    let Error::Lint { report, .. } = &e else {
+        panic!("{e}")
+    };
+    assert!(
+        report.contains("error[E054] defaults: annotation \"alarms.rules\"")
+            && report.contains("in `[annotations]`"),
         "{report}"
     );
     std::fs::remove_dir_all(d).unwrap();

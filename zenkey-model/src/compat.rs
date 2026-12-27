@@ -256,6 +256,17 @@ pub fn compare(old: &Revision, new: &Revision) -> Verdict {
             "the profiles used changed",
         );
     }
+    // Core §9.8: the contract's own annotations (§9.5), changed, appeared
+    // or gone. A review, as a resource's are: what a key's change means
+    // is its profile's to say, and the core reads no profile's vocabulary.
+    if old.canonical.get("annotations") != new.canonical.get("annotations") {
+        v.push(
+            Class::Review,
+            "contract_annotations_changed",
+            "annotations",
+            "the contract's own `annotations` changed",
+        );
+    }
     let (ro, rn) = (old.resources(), new.resources());
     for (key, o) in &ro {
         let at = format!("resources.{:?}", key.1);

@@ -41,7 +41,7 @@ packed     = ["schemas/modem-readings.json", "schemas/modem-states.json", "schem
 # own, `modem_unknown` is a device that has not said how it is (#372), and the rest are
 # `modem_device::Reason`, in its order. A name is added at the end, never moved.
 # A service has one such table, so a backend's own contract declares none.
-[defaults.annotations]
+[annotations]
 "health.reasons" = [
     "modem_down",
     "modem_impaired",

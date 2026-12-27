@@ -79,20 +79,22 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
 - **health.v2** (#986 Q2): `generate` runs `health::v2::lint_contract`
   beside desired.v2's (`table_lints`, both `zenkey_model::words::Lint`,
   printed by its `Display`): an invalid table of words in a contract
-  that lists `health.v2` (`value`, `disagrees`; v2.md §2.10) is a lint
-  error naming the resource and the key, and nothing is generated. No
+  that lists `health.v2` (`value`; v2.md §2.10) is a lint error naming
+  its place, `annotations`, and the key, and nothing is generated. A table
+  on a resource or on a defaults table is core E054 (#1248). No
   codegen moved: the tables are annotations, read at run time by the
   runtime (`Health::tables`). `tests/health_v2.rs` generates the
   scenarios' `tc.v1` and fails on a table that is no list of names, one
-  with a name twice and two lists that differ.
+  with a name twice, and one on a resource or on a defaults table.
 - **alarms.v2** (#984 S1): `table_lints` runs `alarms::v2::lint_contract`
   too: an invalid `alarms.rules` in a contract that lists `alarms.v2`
-  (§4's findings, `not_used` aside) is a lint error naming the resource
-  and the key, and nothing is generated. Under `alarms.v1` the table is
+  (§4's findings, `not_used` aside) is a lint error naming its place,
+  `annotations`, and the key, and nothing is generated. Under `alarms.v1` the table is
   core W105, a warning, and the build goes on. No codegen moved: the
   table is an annotation the runtime reads. `tests/alarms_v2.rs`
   generates §4's example contract and fails on `rule_name`,
-  `placeholder`, `labels_width`, `host_label`, `value` and `disagrees`.
+  `placeholder`, `labels_width`, `host_label` and `value`, and on E054
+  for a table on a resource or on a defaults table.
 - **link.v2** (#979): `table_lints` runs `link::lint_contract` too: in a
   contract that lists `link.v2`, a resource exposed `link` whose type is
   not packed is a lint error (`packed_required`, v2.md §2.17) naming the
@@ -123,7 +125,9 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   on every contract that loads, and each `Warning` is a `cargo:warning`
   (`<file>: warning[redundancy.vN <token>] <at>: <says>`), never a
   failure: a governed interface's invalid declaration of either major,
-  `value` (each resource), `disagrees` (the interface) and, under
+  `value` (the contract's own annotations), `misplaced` (each resource
+  that carries the key, which a file cannot: core E054 fails the build
+  first) and, under
   `redundancy.v2`, `explicit_stream` (each `@stream`; v2.md §2.2). The
   runtime refuses to start such an interface, and the core has no code
   for any of them, so the text asks a linter to warn (v1 §2.2's SHOULD,
@@ -143,4 +147,7 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   at each release: `scripts/vendor-zenoh-modem.sh <a checkout>`. Its test
   holds `modem.v4`'s fingerprint to the one zenoh-modem's catalog names. A
   failure after a refresh is the adopter's change, and one without a
-  refresh is ours.
+  refresh is ours. Since #1248 the copy's `modem.v4` writes
+  `health.reasons` in `[annotations]`, moved here by hand with its catalog
+  entry, ahead of zenoh-modem: `contracts/README.md` says so, and the next
+  refresh after zenoh-modem adopts 0.33 replaces it.

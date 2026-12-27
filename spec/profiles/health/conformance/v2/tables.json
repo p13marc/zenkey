@@ -1,5 +1,5 @@
 {
-  "description": "health.v2 §2.10, §4: words and their tables. Computed twice by two scripts of the text's drafter that share no code, kept out of the repository, and never blessed. `profile`: the profile's three tables as this text has them, by kind (`reasons`, a status's reason; `details`, a check's detail; `codes`, a fault's code): the name at index i is the word i + 1. `declarations`: a contract's `uses` and each resource's resolved annotations, by kind token and template -> for each kind, the table the contract holds: a list, null where no resource carries the key (`health.reasons`, `health.details`, `health.codes`), or {invalid: reason}, the first of `not_used` (a resource carries the key, and uses does not list health.v2), `value` (a resource's value is not a list of at most 31 names, each [a-z][a-z0-9_]*, none twice) and `disagrees` (two resources carry two different lists). An invalid declaration holds no table. `instances`: the revisions an instance's descriptor `names`, and the tables of each revision the reader `holds` (as declarations reads them, an invalid one null) -> for each kind, the instance's table: the one list among the named revisions the reader holds, null where none holds one, or \"differ\" where two hold two different lists, which is no table. A revision that is held and not named adds nothing. `writes`: a kind, the word an owner has (a name, or null for none) and its instance's `own` table of that kind (null for none) -> the number it writes: 0 for no word, the profile's number, 32 plus the index in its own table, or \"out_of_range\". `reads`: a kind, a number (or \"out_of_range\") and the instance's `own` table as the reader holds it (null for none) -> {none: true} for 0; {name, of: \"profile\"} or {name, of: \"service\"}; {number} where no table in hand names it; {out_of_range: true}. `growth`: a table in one revision and in the next -> `same`, `appended` (the old list is a prefix of the new, so every number keeps its word) or `moved` (some number names another word, or none). Instance 9, of text 0.3, was written by hand from the text and read against the reference's reading, not computed twice.",
+  "description": "health.v2 §2.10, §4: words and their tables. Computed twice by two scripts of the text's drafter that share no code, kept out of the repository, and never blessed. `profile`: the profile's three tables as this text has them, by kind (`reasons`, a status's reason; `details`, a check's detail; `codes`, a fault's code): the name at index i is the word i + 1. `declarations`: a contract's `uses`, its own `annotations` (absent where it writes none, core §9.5) and each resource's annotations, by kind token and template -> for each kind, the table the contract holds: a list, null where neither the contract nor a resource carries the key (`health.reasons`, `health.details`, `health.codes`), or {invalid: reason}, the first of `not_used` (the contract or a resource carries the key, and uses does not list health.v2), `misplaced` (a resource carries the key: no contract that loads can, core E054, and a bundle of the earlier form does; its list is not read) and `value` (the contract's value is not a list of at most 31 names, each [a-z][a-z0-9_]*, none twice). An invalid declaration holds no table. The inputs of `declarations` were restated by hand when the tables became the contract's (#1248): each list moved from the resources to `annotations`, the `disagrees` cases became `misplaced` ones and two cases were added. No expectation was blessed, and both implementations run them. `instances`: the revisions an instance's descriptor `names`, and the tables of each revision the reader `holds` (as declarations reads them, an invalid one null) -> for each kind, the instance's table: the one list among the named revisions the reader holds, null where none holds one, or \"differ\" where two hold two different lists, which is no table. A revision that is held and not named adds nothing. `writes`: a kind, the word an owner has (a name, or null for none) and its instance's `own` table of that kind (null for none) -> the number it writes: 0 for no word, the profile's number, 32 plus the index in its own table, or \"out_of_range\". `reads`: a kind, a number (or \"out_of_range\") and the instance's `own` table as the reader holds it (null for none) -> {none: true} for 0; {name, of: \"profile\"} or {name, of: \"service\"}; {number} where no table in hand names it; {out_of_range: true}. `growth`: a table in one revision and in the next -> `same`, `appended` (the old list is a prefix of the new, so every number keeps its word) or `moved` (some number names another word, or none). Instance 9, of text 0.3, was written by hand from the text and read against the reference's reading, not computed twice.",
   "profile": {
     "reasons": [
       "starting",
@@ -24,54 +24,29 @@
   },
   "declarations": [
     {
-      "note": "a contract that writes the three keys once, on [defaults]: every resource carries them",
+      "note": "a contract that writes the three keys once, in [annotations]: no resource carries them",
       "uses": [
         "health.v2",
         "freshness.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_netns_gone",
+          "tc_qdisc_missing",
+          "tc_probe_stale"
+        ],
+        "health.details": [
+          "tc_no_route",
+          "tc_loss_high"
+        ],
+        "health.codes": [
+          "tc_netns_restarted"
+        ]
+      },
       "resources": {
-        "state/links/{link}": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ],
-          "health.details": [
-            "tc_no_route",
-            "tc_loss_high"
-          ],
-          "health.codes": [
-            "tc_netns_restarted"
-          ]
-        },
-        "stream/rates": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ],
-          "health.details": [
-            "tc_no_route",
-            "tc_loss_high"
-          ],
-          "health.codes": [
-            "tc_netns_restarted"
-          ]
-        },
-        "operation/reset": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ],
-          "health.details": [
-            "tc_no_route",
-            "tc_loss_high"
-          ],
-          "health.codes": [
-            "tc_netns_restarted"
-          ]
-        }
+        "state/links/{link}": {},
+        "stream/rates": {},
+        "operation/reset": {}
       },
       "expect": {
         "reasons": [
@@ -93,21 +68,16 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_netns_gone",
+          "tc_qdisc_missing",
+          "tc_probe_stale"
+        ]
+      },
       "resources": {
-        "state/links/{link}": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ]
-        },
-        "stream/rates": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ]
-        }
+        "state/links/{link}": {},
+        "stream/rates": {}
       },
       "expect": {
         "reasons": [
@@ -137,7 +107,7 @@
       }
     },
     {
-      "note": "the key on one resource only: a resource that does not carry it takes no part",
+      "note": "the key on a resource and not on the contract, as a bundle of the earlier form holds it: misplaced, and no table",
       "uses": [
         "health.v2"
       ],
@@ -152,9 +122,9 @@
       "expect": {
         "reasons": null,
         "details": null,
-        "codes": [
-          "tc_netns_restarted"
-        ]
+        "codes": {
+          "invalid": "misplaced"
+        }
       }
     },
     {
@@ -162,10 +132,11 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.details": []
+      },
       "resources": {
-        "state/a": {
-          "health.details": []
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": null,
@@ -178,42 +149,43 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "w0",
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "w11",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "w0",
-            "w1",
-            "w2",
-            "w3",
-            "w4",
-            "w5",
-            "w6",
-            "w7",
-            "w8",
-            "w9",
-            "w10",
-            "w11",
-            "w12",
-            "w13",
-            "w14",
-            "w15",
-            "w16",
-            "w17",
-            "w18",
-            "w19",
-            "w20",
-            "w21",
-            "w22",
-            "w23",
-            "w24",
-            "w25",
-            "w26",
-            "w27",
-            "w28",
-            "w29",
-            "w30"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": [
@@ -258,43 +230,44 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "w0",
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "w11",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "w0",
-            "w1",
-            "w2",
-            "w3",
-            "w4",
-            "w5",
-            "w6",
-            "w7",
-            "w8",
-            "w9",
-            "w10",
-            "w11",
-            "w12",
-            "w13",
-            "w14",
-            "w15",
-            "w16",
-            "w17",
-            "w18",
-            "w19",
-            "w20",
-            "w21",
-            "w22",
-            "w23",
-            "w24",
-            "w25",
-            "w26",
-            "w27",
-            "w28",
-            "w29",
-            "w30",
-            "w31"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": {
@@ -309,14 +282,15 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_a",
+          "tc_b",
+          "tc_a"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "tc_a",
-            "tc_b",
-            "tc_a"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": {
@@ -331,13 +305,14 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_a",
+          "TC_B"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "tc_a",
-            "TC_B"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": {
@@ -352,12 +327,13 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.details": [
+          "no route"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.details": [
-            "no route"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": null,
@@ -372,12 +348,13 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.codes": [
+          "1st"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.codes": [
-            "1st"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": null,
@@ -392,12 +369,13 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.codes": [
+          ""
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.codes": [
-            ""
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": null,
@@ -412,12 +390,13 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.codes": [
+          "tc_netns_restarted\n"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.codes": [
-            "tc_netns_restarted\n"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": null,
@@ -432,10 +411,11 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": "tc_netns_gone"
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": "tc_netns_gone"
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": {
@@ -450,13 +430,14 @@
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_a",
+          7
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "tc_a",
-            7
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": {
@@ -467,18 +448,19 @@
       }
     },
     {
-      "note": "two resources carry two lists, one a prefix of the other",
+      "note": "the contract writes the key and a resource carries another list: misplaced, and the resource's list is not read",
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_netns_gone",
+          "tc_qdisc_missing",
+          "tc_probe_stale"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ]
-        },
+        "state/a": {},
         "state/b": {
           "health.reasons": [
             "tc_netns_gone",
@@ -488,44 +470,50 @@
       },
       "expect": {
         "reasons": {
-          "invalid": "disagrees"
+          "invalid": "misplaced"
         },
         "details": null,
         "codes": null
       }
     },
     {
-      "note": "two resources carry the same names in another order",
+      "note": "the contract and a resource carry the same list: misplaced all the same",
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.details": [
+          "tc_no_route",
+          "tc_loss_high"
+        ]
+      },
       "resources": {
-        "state/a": {
+        "state/a": {},
+        "stream/b": {
           "health.details": [
             "tc_no_route",
             "tc_loss_high"
-          ]
-        },
-        "stream/b": {
-          "health.details": [
-            "tc_loss_high",
-            "tc_no_route"
           ]
         }
       },
       "expect": {
         "reasons": null,
         "details": {
-          "invalid": "disagrees"
+          "invalid": "misplaced"
         },
         "codes": null
       }
     },
     {
-      "note": "value before disagrees: one resource's list is no table, and the two differ",
+      "note": "misplaced before value: the contract's value is no table, and a resource carries the key",
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "Bad Name"
+        ]
+      },
       "resources": {
         "state/a": {
           "health.reasons": [
@@ -534,15 +522,11 @@
             "tc_probe_stale"
           ]
         },
-        "state/b": {
-          "health.reasons": [
-            "Bad Name"
-          ]
-        }
+        "state/b": {}
       },
       "expect": {
         "reasons": {
-          "invalid": "value"
+          "invalid": "misplaced"
         },
         "details": null,
         "codes": null
@@ -553,14 +537,15 @@
       "uses": [
         "freshness.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_netns_gone",
+          "tc_qdisc_missing",
+          "tc_probe_stale"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": {
@@ -575,12 +560,13 @@
       "uses": [
         "health.v1"
       ],
+      "annotations": {
+        "health.codes": [
+          "tc_netns_restarted"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.codes": [
-            "tc_netns_restarted"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": null,
@@ -593,10 +579,11 @@
     {
       "note": "not_used before value",
       "uses": [],
+      "annotations": {
+        "health.reasons": "x y"
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": "x y"
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": {
@@ -607,21 +594,42 @@
       }
     },
     {
+      "note": "not_used before misplaced: the key on a resource of a contract that does not list health.v2",
+      "uses": [
+        "freshness.v2"
+      ],
+      "resources": {
+        "state/a": {
+          "health.details": [
+            "tc_no_route"
+          ]
+        }
+      },
+      "expect": {
+        "reasons": null,
+        "details": {
+          "invalid": "not_used"
+        },
+        "codes": null
+      }
+    },
+    {
       "note": "each key is read alone: one valid, one invalid, one absent",
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "tc_netns_gone",
+          "tc_qdisc_missing",
+          "tc_probe_stale"
+        ],
+        "health.details": [
+          "Bad"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "tc_netns_gone",
-            "tc_qdisc_missing",
-            "tc_probe_stale"
-          ],
-          "health.details": [
-            "Bad"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": [
@@ -636,17 +644,49 @@
       }
     },
     {
+      "note": "each key is read alone: one the contract's, one on a resource",
+      "uses": [
+        "health.v2"
+      ],
+      "annotations": {
+        "health.reasons": [
+          "tc_netns_gone",
+          "tc_qdisc_missing",
+          "tc_probe_stale"
+        ]
+      },
+      "resources": {
+        "state/a": {
+          "health.codes": [
+            "tc_netns_restarted"
+          ]
+        }
+      },
+      "expect": {
+        "reasons": [
+          "tc_netns_gone",
+          "tc_qdisc_missing",
+          "tc_probe_stale"
+        ],
+        "details": null,
+        "codes": {
+          "invalid": "misplaced"
+        }
+      }
+    },
+    {
       "note": "a name of the profile's own table is a valid name: a writer still writes the profile's number for it",
       "uses": [
         "health.v2"
       ],
+      "annotations": {
+        "health.reasons": [
+          "starting",
+          "tc_netns_gone"
+        ]
+      },
       "resources": {
-        "state/a": {
-          "health.reasons": [
-            "starting",
-            "tc_netns_gone"
-          ]
-        }
+        "state/a": {}
       },
       "expect": {
         "reasons": [

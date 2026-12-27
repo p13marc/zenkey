@@ -91,7 +91,7 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   the rule its tags when it has none of its own, as the header now
   says; S7's MUST to accept another run shows §4.3's MAY for a profile's
   stricter order after it (0.69, F-394), and a bracket may also give a
-  verb the sentence omits. 327 rules at core 0.136, 9 citing none, each a
+  verb the sentence omits. 327 rules at core 0.137, 9 citing none, each a
   SHOULD, 8 of the core's and observer §7.4's (#965: §0 asks evidence of a
   MUST only, so a SHOULD is cited only where a scenario step or a fixture
   already checks it; §11.3's two MUSTs under `allow` cite `security.md`
@@ -479,6 +479,10 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   (§9.3: a default reaches resources only, so a table a profile reads
   from them, `alarms.rules` or `health.reasons`, was lost without a
   word); no fingerprint moves, `contracts/e053-defaults-no-resource`.
+  Core 0.137 (#1248): `[annotations]`, the contract's own annotations, a
+  member of the canonical form under a second tag, `zk2-contract/draft-2`,
+  which a contract that writes none never states; five keys are the
+  contract's (Appendix D), and E054 is a key in the wrong table.
   Core 0.92 (#985 C4a, for #980): §7.5 defines a call's forms,
   a request `CH · record` (`request_run`), a value and an error (the
   error byte, a message of up to 255 bytes cut at a character, a detail;
@@ -1009,8 +1013,8 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   reads the last read heartbeat, never a fault), §2.6 (`unknown` and a
   refused record are unknown) and §2.10 (words: 0 none, 1–31 the
   profile's tables, 32–62 the service's own
-  `health.reasons`/`details`/`codes` on `[defaults]` of a contract that
-  lists `health.v2`, 63 `out_of_range`), and restates §2.2 by seq (one
+  `health.reasons`/`details`/`codes` in `[annotations]` of a contract that
+  lists `health.v2` (0.6, #1248; on `[defaults]` before), 63 `out_of_range`), and restates §2.2 by seq (one
   instant: both snapshots complete, one run, one asof, no entry above
   it). `judgements.json` takes the status's freshness as judged, where
   v1's states the observations. Core Appendix D publishes the
@@ -1047,7 +1051,8 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   `snapshot_incomplete`, `snapshot_run`), and adds §2.17 (one major per
   instance, readers first). Its vocabulary is `alarms.rules` (§4), a
   list of at most 255 rules written as TOML tables of an array (an
-  inline table spans no line in TOML 1.0), with eight findings; a
+  inline table spans no line in TOML 1.0), written in `[annotations]`
+  (0.4, #1248), with eight findings; a
   linter's errors only where the contract lists `alarms.v2`, since under
   `alarms.v1` the table loads with W105 and is `not_used`. `key` is a
   64-bit `counter` (E028) and a table's strings printable ASCII (E027).
@@ -1254,7 +1259,8 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   written by hand), an incumbent of unknown major read by run, a held
   member kept at an equal seq and every other sample held alone, a token
   deciding no held sample, and the entry read. A linter's `value` and
-  `disagrees`, v1 §2.2's SHOULD, were warned of by no linter before N1.
+  `disagrees` (`misplaced` since 0.12, #1248), v1 §2.2's SHOULD, were
+  warned of by no linter before N1.
   N2 (the runtime, #987): scenarios-v2.md's "Who runs them" names
   `zenkey/tests/profile_redundancy_v2.rs` (§1–§11, §13–§15; §12 waits for
   N3's tools), and `arbitration.v1` 0.7 reads §2.5's outcome 6 by either

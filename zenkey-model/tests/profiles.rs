@@ -4349,9 +4349,9 @@ fn rd_why(why: &redundancy::Why, mut out: Value) -> Value {
     out
 }
 
-/// `redundancy/conformance/declarations.json`: a contract's `uses` and its
-/// resources' resolved annotations, and the tokenless set → the declaration
-/// (redundancy.v1 §2.2).
+/// `redundancy/conformance/declarations.json`: a contract's `uses`, its
+/// own annotations and its resources', and the tokenless set → the
+/// declaration (redundancy.v1 §2.2).
 #[test]
 fn redundancy_declarations() {
     let path = profiles().join("redundancy/conformance/declarations.json");
@@ -4374,7 +4374,10 @@ fn redundancy_declarations() {
             .iter()
             .map(|r| annotations(&r["annotations"]))
             .collect();
-        let d = redundancy::declaration(&uses, &anns, case["tokenless"] == json!(true));
+        let own = case["contract"]
+            .get("annotations")
+            .and_then(|a| a.get(redundancy::ELECTION));
+        let d = redundancy::declaration(&uses, own, &anns, case["tokenless"] == json!(true));
         let got = match &d {
             redundancy::Declaration::Governed(e) => {
                 json!({"declaration": d.as_str(), "election": e.as_str()})

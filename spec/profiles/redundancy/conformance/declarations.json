@@ -34,23 +34,20 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "claim"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "claim"
-            },
+            "annotations": {},
             "template": "balance"
           },
           {
-            "annotations": {
-              "redundancy.election": "claim"
-            },
+            "annotations": {},
             "template": "entries"
           },
           {
-            "annotations": {
-              "redundancy.election": "claim"
-            },
+            "annotations": {},
             "template": "append"
           }
         ],
@@ -62,22 +59,21 @@
         "declaration": "governed",
         "election": "claim"
       },
-      "note": "the election written once on [defaults], resolved onto every resource: claim",
+      "note": "the election written once, in [annotations]: claim, and no resource carries it",
       "tokenless": false
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "external"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "external"
-            },
+            "annotations": {},
             "template": "position"
           },
           {
-            "annotations": {
-              "redundancy.election": "external"
-            },
+            "annotations": {},
             "template": "set"
           }
         ],
@@ -89,7 +85,7 @@
         "declaration": "governed",
         "election": "external"
       },
-      "note": "external on every resource: an outside lock elects (§2.11)",
+      "note": "external, written on the contract: an outside lock elects (§2.11)",
       "tokenless": false
     },
     {
@@ -104,6 +100,23 @@
         "election": "claim"
       },
       "note": "an interface with no resource is claim",
+      "tokenless": false
+    },
+    {
+      "contract": {
+        "annotations": {
+          "redundancy.election": "external"
+        },
+        "resources": [],
+        "uses": [
+          "redundancy.v1"
+        ]
+      },
+      "expect": {
+        "declaration": "governed",
+        "election": "external"
+      },
+      "note": "an interface with no resource that writes external is external: the election needs no resource to carry it",
       "tokenless": false
     },
     {
@@ -162,11 +175,12 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "quorum"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "quorum"
-            },
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -182,11 +196,12 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "claim"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "claim"
-            },
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -208,8 +223,33 @@
         "resources": [
           {
             "annotations": {
-              "redundancy.election": "vote"
+              "redundancy.election": "claim"
             },
+            "template": "a"
+          }
+        ],
+        "uses": [
+          "freshness.v1"
+        ]
+      },
+      "expect": {
+        "declaration": "invalid",
+        "reasons": [
+          "not_used",
+          "misplaced"
+        ]
+      },
+      "note": "not_used and misplaced, each checked alone: the election on a resource, uses naming no major of redundancy",
+      "tokenless": false
+    },
+    {
+      "contract": {
+        "annotations": {
+          "redundancy.election": "vote"
+        },
+        "resources": [
+          {
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -227,11 +267,12 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "vote"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "vote"
-            },
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -250,11 +291,12 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "Claim"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "Claim"
-            },
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -273,11 +315,12 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": true
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": true
-            },
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -296,13 +339,14 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": [
+            "external"
+          ]
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": [
-                "external"
-              ]
-            },
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -321,11 +365,12 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": ""
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": ""
-            },
+            "annotations": {},
             "template": "a"
           }
         ],
@@ -363,19 +408,20 @@
       "expect": {
         "declaration": "invalid",
         "reasons": [
-          "disagrees"
+          "misplaced"
         ]
       },
-      "note": "disagrees: a [defaults.state] election reaches only the state resources, the rest read as claim",
+      "note": "misplaced: an election on a resource, as a bundle of the earlier form holds it; it is not read",
       "tokenless": false
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "claim"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "claim"
-            },
+            "annotations": {},
             "template": "a"
           },
           {
@@ -392,10 +438,10 @@
       "expect": {
         "declaration": "invalid",
         "reasons": [
-          "disagrees"
+          "misplaced"
         ]
       },
-      "note": "disagrees: claim and external written apart",
+      "note": "misplaced: the contract writes claim and a resource writes external",
       "tokenless": false
     },
     {
@@ -417,19 +463,22 @@
         ]
       },
       "expect": {
-        "declaration": "governed",
-        "election": "claim"
+        "declaration": "invalid",
+        "reasons": [
+          "misplaced"
+        ]
       },
-      "note": "no disagreement: a resource carrying none reads as claim, beside one writing claim",
+      "note": "misplaced whatever the value: a resource writes claim, the election the interface has with none written",
       "tokenless": false
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "external"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "external"
-            },
+            "annotations": {},
             "template": "a"
           },
           {
@@ -446,14 +495,17 @@
       "expect": {
         "declaration": "invalid",
         "reasons": [
-          "value"
+          "misplaced"
         ]
       },
-      "note": "a resource found value takes no part in disagrees",
+      "note": "a resource's value is not read: a number on a resource is misplaced, never value",
       "tokenless": false
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": null
+        },
         "resources": [
           {
             "annotations": {
@@ -466,9 +518,7 @@
             "template": "b"
           },
           {
-            "annotations": {
-              "redundancy.election": null
-            },
+            "annotations": {},
             "template": "c"
           }
         ],
@@ -480,10 +530,10 @@
         "declaration": "invalid",
         "reasons": [
           "value",
-          "disagrees"
+          "misplaced"
         ]
       },
-      "note": "value and disagrees together: the valid resources still disagree",
+      "note": "value and misplaced together: the contract writes null, which is carried and is no string, and a resource carries the key",
       "tokenless": false
     },
     {
@@ -509,11 +559,12 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "external"
+        },
         "resources": [
           {
-            "annotations": {
-              "redundancy.election": "external"
-            },
+            "annotations": {},
             "template": "position"
           }
         ],
@@ -532,6 +583,9 @@
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "x"
+        },
         "resources": [
           {
             "annotations": {
@@ -544,9 +598,7 @@
             "template": "b"
           },
           {
-            "annotations": {
-              "redundancy.election": "x"
-            },
+            "annotations": {},
             "template": "c"
           }
         ],
@@ -558,19 +610,21 @@
         "declaration": "invalid",
         "reasons": [
           "value",
-          "disagrees",
+          "misplaced",
           "tokenless"
         ]
       },
-      "note": "value, disagrees and tokenless together: not_used and tokenless exclude each other, so three is the most",
+      "note": "value, misplaced and tokenless together: not_used and tokenless exclude each other, so three is the most",
       "tokenless": true
     },
     {
       "contract": {
+        "annotations": {
+          "redundancy.election": "claim"
+        },
         "resources": [
           {
             "annotations": {
-              "redundancy.election": "claim",
               "redundancy.epoch": 1
             },
             "template": "a"
@@ -629,5 +683,5 @@
       "tokenless": false
     }
   ],
-  "description": "redundancy.v1 §2.2: a contract's uses and each resource's resolved annotations (core §9.3, any order), and whether the deployment's tokenless set names the interface -> its declaration. contract.uses lists profile ids as <name>.v<major>; contract.resources[].annotations is the resource's merged annotations. expect.declaration is one of: \"not_governed\" (uses lists no redundancy.v1 and no resource carries redundancy.election; or uses lists another major of redundancy and not v1, that major's text then governing its keys); \"governed\", with election, \"claim\" or \"external\": the one election every resource resolves to, a resource carrying none read as claim, an interface with no resource claim; or \"invalid\", with reasons, in this order, each checked alone: not_used (a resource carries redundancy.election, and uses names no major of redundancy: core E020's), value (a resource's redundancy.election is not the string claim or external), disagrees (two resources resolve to two elections, each valid, one carrying none read as claim; a resource found value takes no part), tokenless (governed, and the tokenless set names the interface). Another redundancy.<key> makes nothing invalid (it is W105's), and annotations on requirements are not read."
+  "description": "redundancy.v1 §2.2: a contract's uses, its own annotations (core §9.5) and each resource's annotations (any order), and whether the deployment's tokenless set names the interface -> its declaration. contract.uses lists profile ids as <name>.v<major>; contract.annotations is the contract's own, absent where it writes none; contract.resources[].annotations is the resource's merged annotations. expect.declaration is one of: \"not_governed\" (uses lists no redundancy.v1 and neither the contract nor a resource carries redundancy.election; or uses lists another major of redundancy and not v1, that major's text then governing its keys); \"governed\", with election, \"claim\" or \"external\": the election the contract writes, claim where it writes none, with or without a resource; or \"invalid\", with reasons, in this order, each checked alone: not_used (the contract or a resource carries redundancy.election, and uses names no major of redundancy: core E020's), value (the contract's redundancy.election is not the string claim or external), misplaced (a resource carries redundancy.election, whatever its value: no contract that loads can, core E054, and a bundle of the earlier form does; it is not read), tokenless (governed, and the tokenless set names the interface). Another redundancy.<key> makes nothing invalid (it is W105's), and annotations on requirements are not read. The cases were restated by hand when the election became the contract's (#1248): each election moved from the resources to contract.annotations, and the disagrees cases became misplaced ones."
 }
