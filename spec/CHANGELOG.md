@@ -62,10 +62,10 @@ unchanged, but the three that wrote one of the keys:
 
 **The profiles' texts move in place:** `alarms.v2` 0.4, `health.v2` 0.6,
 `redundancy.v1` 0.12 and `redundancy.v2` 0.2. Each is experimental or a
-draft, no record and no key on the wire moves, and no new major is made
-(owner, 2026-12-26). Each one's changelog says what its readers do with
-a contract of the earlier form. `arbitration.v1` 0.8 is editorial: its
-scenario §11 names the place.
+draft, no record and no key on the wire moves, and no new major is made.
+Zenkey 0.33.0 may break its adopters (owner, 2026-12-26). Each one's
+changelog says what its readers do with a contract of the earlier form.
+`arbitration.v1` 0.8 is editorial: its scenario §11 names the place.
 
 **Why a second tag.** A reader of `draft-1` alone reads the members it
 knows and refuses none. With the tag kept, it would take a contract that

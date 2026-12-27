@@ -36,9 +36,9 @@ stays 0.113: no other section reads a later core.
 fingerprint changes. The core refuses the key on `[defaults]` or on a
 resource (E054), under `health.v1` too. No record and no key on the
 wire moves, and no published revision writes a key, so no new major is
-made (owner, 2026-12-26). A reader of this text holds no table from a
-bundle built under 0.5: it reads the key there as `misplaced`, and
-shows numbers until the owner is rebuilt.
+made. Zenkey 0.33.0 may break its adopters (owner, 2026-12-26). A reader
+of this text holds no table from a bundle built under 0.5: it reads the
+key there as `misplaced`, and shows numbers until the owner is rebuilt.
 
 **Deliberately not changed.** A name's form, the 31, an instance's
 table across revisions, the numbers a word is written as, and every

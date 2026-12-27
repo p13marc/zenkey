@@ -44,10 +44,11 @@ stays, 0.73 and 0.119: no other section reads a later core.
 **What it breaks.** A contract that writes the key moves it, and its
 fingerprint changes. The core refuses the key on `[defaults]` or on a
 resource (E054). No key on the wire moves, and no published revision
-writes the key, so no new major is made (owner, 2026-12-26). A reader
-of these texts reads a governed bundle built under 0.11 as invalid,
-`misplaced`, where it wrote the election. Its runtime refuses to start
-it, so the candidates of one address are rebuilt together.
+writes the key, so no new major is made. Zenkey 0.33.0 may break its
+adopters (owner, 2026-12-26). A reader of these texts reads a governed
+bundle built under 0.11 as invalid, `misplaced`, where it wrote the
+election. Its runtime refuses to start it, so the candidates of one
+address are rebuilt together.
 
 **Deliberately not changed.** The vocabulary, `claim` as the default,
 `not_used`, `tokenless`, `majors` and `explicit_stream`, the key on a

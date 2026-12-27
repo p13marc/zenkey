@@ -32,10 +32,10 @@ resource could hold none (core E053, #1246).
 **What it breaks.** A contract that writes the key moves it, and its
 fingerprint changes. The core refuses the key on `[defaults]` or on a
 resource (E054). No record and no key on the wire moves, and no
-published revision writes the key, so no new major is made (owner,
-2026-12-26). A reader of this text holds no table from a bundle built
-under 0.3: it reads the key there as `misplaced`, and shows numbers
-until the owner is rebuilt.
+published revision writes the key, so no new major is made. Zenkey
+0.33.0 may break its adopters (owner, 2026-12-26). A reader of this text
+holds no table from a bundle built under 0.3: it reads the key there as
+`misplaced`, and shows numbers until the owner is rebuilt.
 
 **Deliberately not changed.** A rule's shape, the five findings of a
 list, an instance's table across revisions, and every record.
