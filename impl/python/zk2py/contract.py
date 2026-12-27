@@ -151,9 +151,9 @@ VOCABULARY_BY_MAJOR = {"telemetry.v2": {"kind", "unit", "buckets", "semantic", "
                        "health.v2": {"reasons", "details", "codes"},
                        "alarms.v2": {"rules"}}
 
-#: Appendix D (core 0.137, #1248), "Keys of the contract (E054 anywhere
-#: else)": "They are the contract's whichever major of the profile `uses`
-#: lists."
+#: Appendix D (core 0.137, #1248), "Keys of the contract (E054 on a
+#: defaults table or on a resource)": "They are the contract's whichever
+#: major of the profile `uses` lists."
 CONTRACT_KEYS = frozenset({"alarms.rules", "health.reasons", "health.details", "health.codes",
                            "redundancy.election"})
 
