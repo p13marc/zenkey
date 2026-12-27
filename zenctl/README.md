@@ -91,13 +91,19 @@ git nor an archive behind it says `unknown`. Put that line in a bug report: it
 is the one fact that tells two builds apart.
 
 **Supported routers.** zenctl is built on zenoh **1.10.2**, from the owner's
-[fork](https://git.marcpardo.eu/marcpardo/zenoh) at `zm-1.10.2-r8`, whose
+[fork](https://git.marcpardo.eu/marcpardo/zenoh) at `zm-1.10.2-r10`, whose
 patches [zenoh-modem lists](https://git.marcpardo.eu/marcpardo/zenoh-modem/src/branch/main/docs/upstream/README.md).
 None of them changes zenoh's wire protocol. The test suites, the live suite
 included, run that zenoh on both ends of every session, and a nightly run
 puts crates.io's 1.10.2 on both. That makes **zenohd 1.10.x** the tested line.
 Other zenohd versions are zenoh's own wire-compatibility question, and nothing
 here tests them.
+
+A router's file is read by that zenoh when its policy names a stock `binding`.
+The fork takes three keys that a stock router refuses: `keep_last` on a
+`downsampling` rule, `transport/link/tls/use_public_pki`, and
+`transport/link/unixsock_stream`. So `check face` and `acl gen --check` say
+nothing of such a key in a stock router's file, and that router does not start.
 
 ## Production quickstart
 
