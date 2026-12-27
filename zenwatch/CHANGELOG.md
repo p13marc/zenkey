@@ -7,7 +7,10 @@ names where its question went, or that nothing on `main` asks it yet. No
 aliases and no shims, except where the two spellings were always one fact
 (`base` and `namespace`).
 
-## Unreleased
+## 0.33.0 (2026-12-27)
+
+Released with zenkey 0.33.0 at the `0.33.0` tag, on its libraries. No rule
+and no key of its configuration changes.
 
 - **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
   `zm-1.10.2-r8`.
@@ -24,6 +27,8 @@ aliases and no shims, except where the two spellings were always one fact
   - The status's reason is the profile's `serving`.
 - **`binding` takes `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), read through `zenkey-model`,
   with `zm-1.10.2-r3`'s defaults. A later release reads as it.
+- **A TLS 1.3 handshake offers P-384 first**, where it offered X25519
+  (rustls 0.23.49, [#31](https://git.marcpardo.eu/marcpardo/zenkey/issues/31)): a link's, and a sink's over HTTPS or SMTP.
 
 ## 0.32.0 (2026-12-23)
 

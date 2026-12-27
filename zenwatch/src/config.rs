@@ -60,13 +60,14 @@ pub struct Config {
     /// The operator's word that this host's clock and the owners' agree
     /// within the HLC delta (500 ms), as the deployment keeps them
     /// (`freshness.v1` §2.6): the doctor — scheduled, or a `doctor` rule's —
-    /// then ages a `health.v1` status reply's stamp against this clock.
-    /// It listens to no status, so without it the `health-*` checks of
-    /// every service implementing `health.v1` are unobservable. The alarm
-    /// rules (`alerts`, `alert-firing`; #800, AD) age an owner's GET reply
-    /// on it too: without it, an alarm read only by its owner's GET is not
-    /// yet established until a live put of its owner's clock measures that
-    /// clock (at most 450 s, alarms.v1 §2.7). Default off.
+    /// then ages a status reply of either major, `health.v1` or
+    /// `health.v2`, against this clock. It listens to no status, so without
+    /// it the `health-*` checks of every service implementing one of them
+    /// are unobservable. The alarm rules (`alerts`, `alert-firing`; #800,
+    /// AD) age an owner's GET reply on it too: without it, an alarm read
+    /// only by its owner's GET is not yet established until a live put of
+    /// its owner's clock measures that clock (at most 450 s, alarms.v1
+    /// §2.7). Default off.
     #[serde(default)]
     pub clocks_synced: bool,
     /// The zenoh the deployment's routers run, by its `link.v2` name (§2.4):

@@ -32,7 +32,15 @@
 #     and "Experimental: no adopter yet", and the rows of both count.
 #     Who uses each, and the status that follows, are
 #     zenkey-model/tests/profiles.rs's to check, since they read the
-#     contracts.
+#     contracts;
+#   * the front pages name the release that is current (#1333): it is
+#     Cargo.toml's `[workspace.package] version`. README.md says "latest
+#     release", and each `M.N.P` beside the word "latest" (after it with no
+#     digit between, or right before it) is that version. Each
+#     `zenkey = "M.N"` line, any crate of the family's, in README.md and in
+#     the two crate READMEs crates.io shows, is its `M.N`. The authoring
+#     format's draft in README.md and spec/README.md is the one
+#     examples/zk2/README.md's heading states.
 #
 # Same shape as v1's check-rfc-status.sh, which keeps v1's RFC headers on
 # the `v1` branch (#925 took both off main).
@@ -44,11 +52,14 @@ chlog=spec/CHANGELOG.md
 observer=spec/observer.md
 ochlog=spec/observer-CHANGELOG.md
 index=spec/profiles/README.md
+manifest=Cargo.toml
+format=examples/zk2/README.md
 fail=0
 
 # Every input must exist: a renamed or missing file would otherwise read as
 # "nothing stated" and pass (review-bot on PR #943).
-for f in "$core" "$chlog" "$observer" "$ochlog" "$index" README.md spec/README.md; do
+for f in "$core" "$chlog" "$observer" "$ochlog" "$index" "$manifest" "$format" \
+    README.md spec/README.md zenkey/README.md zenkey-build/README.md; do
     if [ ! -f "$f" ]; then
         echo "spec-status: $f is missing; the check reads it." >&2
         exit 2
@@ -229,8 +240,66 @@ for text in spec/profiles/*/v[0-9]*.md; do
     esac
 done
 
+# --- 4. the front pages name the current release (#1333) --------------------
+# Prints `<line> <match>` for each match of $1 in the file $2, a match that
+# spans a line break on one line.
+matches() {
+    local rc=0 hits
+    hits=$(grep -zobE "$1" "$2" | tr '\0\n' '\n '; exit "${PIPESTATUS[0]}") || rc=$?
+    if [ "$rc" -gt 1 ]; then
+        echo "spec-status: grep could not read $2 (exit $rc)." >&2
+        exit 2
+    fi
+    while IFS= read -r hit; do
+        [ -z "$hit" ] && continue
+        echo "$(( $(head -c "${hit%%:*}" "$2" | wc -l) + 1 )) ${hit#*:}"
+    done <<< "$hits"
+}
+release=$(awk '/^\[/ { inside = ($0 == "[workspace.package]") } inside' "$manifest" \
+    | grep -oE '^version = "[0-9]+\.[0-9]+\.[0-9]+"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+draft=$(grep -oE '^## The authoring format \(draft [0-9]+' "$format" | grep -oE '[0-9]+$' || true)
+if [ -z "$release" ] || [ -z "$draft" ]; then
+    echo "spec-status: $manifest states no '[workspace.package] version' of three parts ('$release')," >&2
+    echo "  or $format no heading '## The authoring format (draft N' ('$draft')." >&2
+    exit 2
+fi
+three='[0-9]+\.[0-9]+\.[0-9]+'
+latest=$(matches "\<latest\>[^0-9]{0,40}$three|$three[^0-9A-Za-z]{0,3}(is )?(the )?latest\>" README.md)
+if ! grep -q 'latest release' <<< "$latest"; then
+    echo "spec-status: README.md names no latest release ('The latest release is $release')." >&2
+    fail=1
+fi
+while read -r line text; do
+    [ -z "$line" ] && continue
+    if [ "$(grep -oE "$three" <<< "$text")" != "$release" ]; then
+        echo "spec-status: README.md:$line gives another release as the latest: '$text'; $manifest is at $release." >&2
+        fail=1
+    fi
+done <<< "$latest"
+for doc in README.md zenkey/README.md zenkey-build/README.md; do
+    hits=$(matches '\<zenkey(-[a-z]+)? = (\{ *version = )?"[0-9]+(\.[0-9]+)+"?' "$doc")
+    while read -r line text; do
+        [ -z "$line" ] && continue
+        asked=$(grep -oE '[0-9]+(\.[0-9]+)+' <<< "$text")
+        if [ "$asked" != "${release%.*}" ] && [ "$asked" != "$release" ]; then
+            echo "spec-status: $doc:$line asks for $text; the current release is ${release%.*}." >&2
+            fail=1
+        fi
+    done <<< "$hits"
+done
+for doc in README.md spec/README.md; do
+    hits=$(matches 'authoring[[:space:]]format,?[[:space:]]\(?draft[[:space:]][0-9]+' "$doc")
+    while read -r line text; do
+        [ -z "$line" ] && continue
+        if [ "$(grep -oE '[0-9]+$' <<< "$text")" != "$draft" ]; then
+            echo "spec-status: $doc:$line states '$text'; $format's heading says draft $draft." >&2
+            fail=1
+        fi
+    done <<< "$hits"
+done
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi
 count=$(printf '%s\n' "$listed" | wc -w)
-echo "spec-status: core.md's header names the newest amendment, $newest, and observer.md's its newest text, $obs_newest; README.md and spec/README.md state neither version; the profiles index lists all $count profile texts."
+echo "spec-status: core.md's header names the newest amendment, $newest, and observer.md's its newest text, $obs_newest; README.md and spec/README.md state neither version; the profiles index lists all $count profile texts; the front pages name the release $release and the authoring format's draft $draft."

@@ -251,8 +251,8 @@ keys.
 
 ### Applications adopt through contracts
 
-An adopter writes interface contracts (`examples/zk2/`, authoring format
-draft 2), runs `zenkey-build` from its build script (lints, the history
+An adopter writes interface contracts (`examples/zk2/` holds the authoring
+format), runs `zenkey-build` from its build script (lints, the history
 gate, embedded bundles, one generated module per interface), and starts a
 service with `zenkey::ServiceBuilder`. v1's `AppProfile`, origin salt and
 registry TOML live on the `v1` branch.

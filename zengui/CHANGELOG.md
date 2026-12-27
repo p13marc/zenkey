@@ -4,12 +4,19 @@
 What it reads off a bus is the contract with its users, so a change to a
 flag, a badge, a file or a surface is written down here, old beside new.
 
-## Unreleased
+## 0.33.0 (2026-12-27)
+
+Released with zenkey 0.33.0 at the `0.33.0` tag, on its libraries.
 
 - **Built on the owner's zenoh fork at `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), from
   `zm-1.10.2-r8`.
 - **`--binding` takes `zm-1.10.2-r10`** ([#1332](https://git.marcpardo.eu/marcpardo/zenkey/issues/1332)), read through `zenkey-model`,
   with `zm-1.10.2-r3`'s defaults. A later release reads as it.
+- **It no longer asks the desktop for its colour scheme over D-Bus.** It
+  never used the answer: its theme is its own preference. zbus 5 goes with
+  it, which RUSTSEC-2026-0724 affects.
+- **A TLS 1.3 handshake offers P-384 first**, where it offered X25519
+  (rustls 0.23.49, [#31](https://git.marcpardo.eu/marcpardo/zenkey/issues/31)).
 
 ## 0.32.0 (2026-12-23)
 

@@ -80,7 +80,7 @@ The toolchain is **Rust 1.98** (the workspace `rust-version`, pinned by
 
 ```console
 $ zenctl --version
-zenctl 0.32.0 (0.32.0)
+zenctl 0.33.0 (0.33.0)
 ```
 
 The first number is the crate's own version; the parenthesis is `git describe
@@ -231,14 +231,14 @@ esac
 # The deployment against the core: exit 1 on an error-severity finding.
 zenctl doctor --namespace prod --fail-on error
 zenctl doctor --namespace prod --deep --skip storage-on-state   # + whose clock stamps state, and populations over their bounds; no admin space here
-zenctl doctor --namespace prod --clocks-synced         # + health.v1's checks, on the word that the clocks agree
+zenctl doctor --namespace prod --clocks-synced         # + the health checks, on the word that the clocks agree
 zenctl check conform host-a/tc tc.netif.v1 --namespace prod --skip budget-window   # a suite in CI; a stream's population needs an hour's window
 
-# Every service's health.v1: exit 1 on unhealthy, stale, a status better than its checks.
+# Every service's health, health.v1 or health.v2: exit 1 on unhealthy, stale, a status better than its checks.
 zenctl health --namespace prod --clocks-synced
 zenctl health host-a/tc --namespace prod               # one service, its clock measured over a 31 s window
 
-# Is anything firing? alarms.v1, exit 1 on an alarm at or above the floor, 2 when an owner cannot be read whole.
+# Is anything firing? alarms.v1 and alarms.v2, exit 1 on an alarm at or above the floor, 2 when an owner cannot be read whole.
 zenctl alarms --namespace prod --clocks-synced --at-least critical
 zenctl alarms 'zk2/lab/**' --namespace prod --clocks-synced --for 905   # an owner with nothing firing, known whole by a window
 
@@ -431,11 +431,11 @@ service's silence, rung by rung — namespace, presence, descriptor, contract,
 the owner's answer, an archive's last-known — stopped at the first cause:
 exit 1 on a cause, 0 when it answers, 2 when a rung cannot be observed) ·
 `zenctl doctor` (a zk2 deployment against the core, one verdict per check) ·
-`zenctl health [SYSTEM/SERVICE]` (each service's `health.v1`: healthy,
+`zenctl health [SYSTEM/SERVICE]` (each service's `health.v1` or `health.v2`: healthy,
 unhealthy at its level, stale — never a level, never down — unobservable or
 not asked, with whether its status agrees with its checks, whether its clock
 is ahead, and the roll-up; exit 1 on a finding, 2 when one cannot be read) ·
-`zenctl alarms [SELECTOR]` (the `alarms.v1` alarms a selector reaches: each
+`zenctl alarms [SELECTOR]` (the alarms a selector reaches, of `alarms.v1` and `alarms.v2`: each
 firing, resolved, stale or not asked, with whether its key re-derives and
 whether it is past its horizon; each owner known whole or not; and "is
 anything firing at or above `--at-least`?" — exit 1 on yes, 0 on no, 2 when
@@ -640,8 +640,8 @@ zenctl replay bus.zrec --dry-run        # ALWAYS preview first — replay is pub
 zenctl get '@/**' --zenoh-config tls.json5       # your JSON5 as the base layer — TLS/QUIC/usrpwd reachable
 zenctl admin graph --dot | dot -Tsvg > mesh.svg  # the mesh, labeled: heard-of nodes dashed, you bold
 zenctl admin graph --namespace acme     # …with each zk2 instance on the router that lists its session, or unattached
-zenctl doctor --namespace acme          # nineteen checks; 1 on a finding, 2 if one could not be judged
-zenctl health --namespace acme --clocks-synced   # every service's health.v1, and the worst level among them
+zenctl doctor --namespace acme          # every check; 1 on a finding, 2 if one could not be judged
+zenctl health --namespace acme --clocks-synced   # every service's health, and the worst level among them
 zenctl why acme/zk2/host-a/tc/tc.netif.v1/state/interfaces/default/eth0 --namespace acme  # why silent: the first rung with a cause
 zenctl doctor --check split-brain --grace 3   # one question, presence read twice 3 s apart
 zenctl context create lab --base acme -c tcp/…   # named contexts; completions <shell>
@@ -848,10 +848,11 @@ green), or a run that could not start. A check you cannot judge here —
 left to read 2: not asked neither passes nor fails. `--check` asks one alone,
 and `--transitions` re-runs and prints only what changed.
 
-The `health-*` checks (#721) read every owner's `health.v1/state/**` with
-each presence read. The doctor listens to no status long enough to measure a
+The `health-*` checks (#721) read every owner's `health.v1/state/**` and
+`health.v2/state/**` with each presence read, each service by the major its
+descriptor lists. The doctor listens to no status long enough to measure a
 clock, so a status reply's age rests on the deployment's word,
-`--clocks-synced`: without it, every service implementing `health.v1` is
+`--clocks-synced`: without it, every service implementing either major is
 unjudged, and the reason says so. `zenctl health` measures one over its
 window instead.
 
@@ -933,17 +934,18 @@ The v1 doctor — `introspect` fanned across the fleet and diffed against the
 
 ## `health` — how well each service says it serves
 
-`health` (#721) reads `health.v1` (`spec/profiles/health/v1.md`) as its
-§2.11 reader does: every service presence shows in the namespace, or one. A
-service implements `health.v1` when its descriptor lists it, token or not —
-never by its interface token. Two readings, each one GET of the owners'
-`health.v1/state/**` that answers a status and its checks together, after a
+`health` (#721) reads `health.v1` and `health.v2` (`spec/profiles/health/`)
+as the profile's §2.11 reader does: every service presence shows in the
+namespace, or one, each by the major its descriptor lists. A service
+implements a major when its descriptor lists it, token or not — never by its
+interface token. Two readings, each a GET of the owners' `state/**` under
+each major that answers a status and its checks together, after a
 window's subscription to every status and to the faults. Per service, §5's
 questions:
 
 | question | the finding | unestablished |
 |---|---|---|
-| is it healthy? | `unhealthy` at its level (its status, or a current check worse than it), and `stale` — its own verdict, never FAILED, never down | `unobservable` (a reply's age with no trusted clock, a silent GET, an unknown level); `not_asked` (absent: presence's word, not a level; not listing `health.v1`) |
+| is it healthy? | `unhealthy` at its level (its status, or a current check worse than it), and `stale` — its own verdict, never FAILED, never down | `unobservable` (a reply's age with no trusted clock, a silent GET, an unknown level); `not_asked` (absent: presence's word, not a level; listing neither major) |
 | does its status agree with its checks? | a check worse than a fresh status in **both** readings: the owner breaks §2.2 | one reading's break; a status not fresh |
 | is its clock ahead? | a `clock_ahead` fault no heartbeat with its time known followed | nothing heard in the window, or the last heartbeat's time unknown |
 | how healthy are they? | the roll-up: the worst established level, every verdict counted apart | no established verdict, no worst level |
@@ -972,16 +974,17 @@ Exit 0 when every service asked is healthy; 1 on a finding (unhealthy,
 stale, a break of §2.2 in both readings, a clock ahead); 2 is no verdict — a
 service unobservable, none asked (an absent service is not asked), or a run
 that could not start. `check conform` asks the first two questions of a
-service implementing `health.v1` as its `health` and `health-aggregation`
+service implementing either major as its `health` and `health-aggregation`
 cases.
 
 ## `alarms` — is anything firing?
 
-`alarms` (#800) reads `alarms.v1` (`spec/profiles/alarms/v1.md`) as its
-§2.14 and §2.15 reader does, over the alarms a selector reaches: a key
+`alarms` (#800) reads `alarms.v1` and `alarms.v2` (`spec/profiles/alarms/`)
+as the profile's §2.14 and §2.15 reader does, whichever major the selector
+spells, over the alarms a selector reaches: a key
 expression, base-relative (`zk2/…`), read in the namespace — one alarm, one
 owner's (`zk2/lab/svc/**`), a system's, or every one (the default). An owner
-implements `alarms.v1` when its descriptor lists it, token or not. One GET of
+implements a major when its descriptor lists it, token or not. One GET of
 the owners' alarms (S4), merged by the owner's stamp with a subscription
 when `--for` listens; then every archive's last-known documents, shown and
 never current. Per alarm, §5's questions; over the scope, the one the run
@@ -989,7 +992,7 @@ exits by:
 
 | question | yes | no | unestablished |
 |---|---|---|---|
-| is this alarm firing? | a fresh firing document of the present instance (the finding) | resolved, a delete, a key its owner's alarms, known whole, do not hold | `not_asked` (its owner absent, not listing alarms.v1, an archive alone, an earlier instance's put); `unobservable` (stale, a loss no GET has healed, nothing read, undecodable, a reply's age with no trusted clock) |
+| is this alarm firing? | a fresh firing document of the present instance (the finding) | resolved, a delete, a key its owner's alarms, known whole, do not hold | `not_asked` (its owner absent, listing neither major, an archive alone, an earlier instance's put); `unobservable` (stale, a loss no GET has healed, nothing read, undecodable, a reply's age with no trusted clock) |
 | is anything firing at or above `--at-least`? | an alarm firing at or above it, whatever else is known (the finding, exit 1) | the presence read that found the owners complete, every owner asked known whole, none of its alarms that may be at or above it unobservable (exit 0) | an owner or an alarm unobservable; a presence read possibly incomplete, which may have missed an owner (`scope_incomplete`); no owner asked (exit 2) |
 | does its key re-derive from its document? | `strict`; `sanitized` names §2.3's SHOULD broken | `mismatch`: a phantom (the doctor's `alarm-key`) | a delete; undecodable |
 | is it past its horizon, its owner present? | stale: about the owner (the doctor's `alarm-stale`) | fresh | its owner absent, not firing, across a face |

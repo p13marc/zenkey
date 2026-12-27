@@ -67,7 +67,9 @@ jobs:
       # header names the CHANGELOG's newest amendment, observer.md's its
       # changelog's newest text (#925), README.md and spec/README.md state
       # neither version, and the profiles index lists
-      # every spec/profiles/<name>/v<N>.md. Doc-only pushes are
+      # every spec/profiles/<name>/v<N>.md. README.md names the current
+      # release (#1333), so a commit that moves the workspace's version moves
+      # the front pages too. Doc-only pushes are
       # `paths-ignore`d here and run this same gate on the Docs lane
       # (docs.yml, #420); it stays here too so a code push that also touches
       # the spec runs it in the same status set.

@@ -21,12 +21,12 @@ calls v1's `zenkey_build` from its build script, and declares an
 |---|---|---|
 | Branch | `v1` | `main` |
 | Rules | [`rfcs/`](https://git.marcpardo.eu/marcpardo/zenkey/src/branch/v1/rfcs), frozen at v1.50: errata only | [`spec/core.md`](../../spec/core.md), its version in its header, and the profiles of [the index](../../spec/profiles/README.md#index) |
-| Libraries | `zenkey` and `zenkey-build` 0.11.x, `zenkey-fleet` 0.18.x, on crates.io | `zenkey`, `zenkey-build` and `zenkey-fleet` 0.20.0, and the new `zenkey-model`: all `publish = false`, waiting on the maintainer's call (#585, #929) |
-| Tools | zenctl, zengui and zenwatch, released as 0.14.x | the same three, ported. No release carries them yet: the last tag, 0.14.0, predates the port. |
+| Libraries | `zenkey` and `zenkey-build` 0.11.x, `zenkey-fleet` 0.18.x, on crates.io | `zenkey`, `zenkey-build`, `zenkey-fleet` and the new `zenkey-model`, on crates.io at one version, from 0.20.0 on. [`CHANGELOG.md`](../../CHANGELOG.md) opens with the latest. |
+| Tools | zenctl, zengui and zenwatch, released as 0.14.x | the same three, ported, in every release from 0.23.0 on |
 | Also | v1's sources and the `fixture-tests` corpus | a second implementation of the spec, [`impl/python/`](../../impl/python/README.md) |
 
-- **One line per consumer.** zk2 reuses the crate names. `zenkey = "0.11"`
-  from crates.io is v1, and zk2 builds from `main`. A finished port links
+- **One line per consumer.** zk2 reuses the crate names. On crates.io,
+  `zenkey = "0.11"` is v1, and 0.20 and later are zk2. A finished port links
   one line. While a port is under way, Cargo's `package =` rename can hold
   both: zengui ported pane by pane beside
   `zenkey-fleet-v1 = { package = "zenkey-fleet", version = "=0.18.0" }`,
@@ -48,14 +48,14 @@ calls v1's `zenkey_build` from its build script, and declares an
 | Classes `telemetry`, `state`, `events`; planes `@rpc`, `@media`, `@blob` | Kind tokens `stream`, `state` and `events`, and the verbatim `@stream`, `@state` and `@op`, which no ambient selector reaches. A profile's verbatim kind, such as `@blob`, is reserved and refused for now. | core §1.2, §1.3 |
 | An origin: a host (`h-<12hex>`) or a service origin (`@catalog`, `@desired`) | An address, `<system>/<service>`, plus an instance id per run, which is the continuity epoch. A service origin becomes a plain system: `fleet/catalog`. | core §1.5; [zensight](../../examples/zk2/zensight/README.md), "Shape" |
 | A producer and its subjects; a device as a key chunk | A service that implements interfaces. Resources are templates with typed `{param}` and rest `{param...}` chunks. A device becomes a service of its own (device-as-service), or a template parameter. | core §1.5, §2.2 |
-| The registry (RFC 08 §2), its slices, and `deprecated.lock` | Contracts in the authoring format (draft 2), one file per interface major. Each has a canonical form, whose sha256 is its fingerprint, and ships as a bundle. Published bundles go in an append-only `.history`. Revisions inside a major are FULL_TRANSITIVE compatible, and a resource can be marked `deprecated`. | core §9; [`examples/zk2/README.md`](../../examples/zk2/README.md) |
+| The registry (RFC 08 §2), its slices, and `deprecated.lock` | Contracts in the [authoring format](../../examples/zk2/README.md), one file per interface major. Each has a canonical form, whose sha256 is its fingerprint, and ships as a bundle. Published bundles go in an append-only `.history`. Revisions inside a major are FULL_TRANSITIVE compatible, and a resource can be marked `deprecated`. | core §9; [`examples/zk2/README.md`](../../examples/zk2/README.md) |
 | `AppProfile` and its salt, one per application (RFC 06 §1) | `hostid.v1`: one salt for every application, `zk2-hostid-v1`. A system is minted only when the configuration asks for one (`address = "@hostid.v1/<service>"`). The construction is v1's, but the salt is not, so every minted name changes. | hostid.v1 §2.1–§2.3, Appendix A |
 | Five named QoS profiles: `sampled`, `refreshed`, `transition`, `alert`, `frame` (RFC 04 §3) | Four wire axes on each resource (`reliability`, `congestion`, `priority`, `express`), with defaults per kind. They are fingerprinted, and the generated writer applies them. | core §2.4 |
 | `ttl_s` required on every state subject | `freshness.ttl_s`, optional, on streams too. A re-put is a mutation with a fresh stamp. | freshness.v1 §2.3, §2.4, Appendix A |
 | `cardinality`, judged by tools | `cardinality` is required on every templated resource. The population budget is core, and the runtime refuses a new member past the bound. | core §2.2, §2.7 |
 | The framework state set (`common = "…"`, RFC 04 §1.4): health, alerts, evidence | Profiles' standard contracts, `health.v1`'s among them, and the application's own interfaces, found through descriptors. A deployment may leave them tokenless. | core §8.1; health.v1 Appendix A |
 | `@rpc` procedures and `error/*` replies (RFC 05) | Operations on `@op`, under rules O1–O8: a concrete, `complete` queryable, and fan-out only where `fanout = "allowed"` (the default is forbidden; v1's reads defaulted to allowed). Failures carry the error envelope, whose `unavailable` names its cause: `build`, `config` or `capability`. A read that returns a document becomes state. | core §5; [tcgui](../../examples/zk2/tcgui/README.md), "Decisions recorded here" |
-| Configuration (RFC 05 §5.1) | [`config.v1`](../../spec/profiles/config/v1.md) (#768). zenoh-modem's binding was its reference. | [`config.v1-binding.md`](../../examples/zk2/zenoh-modem/config.v1-binding.md) |
+| Configuration (RFC 05 §5.1) | [`config.v1`](../../spec/profiles/config/v1.md) (#768), and [`config.v2`](../../spec/profiles/config/v2.md) (#985) on a smaller wire. zenoh-modem's binding was their reference. | [`config.v1-binding.md`](../../examples/zk2/zenoh-modem/config.v1-binding.md) |
 | A storage on `state/**` as the late joiner's seed (RFC 04 §3.5) | The owner answers, with S4's GET (target `All`, consolidation `Latest`). A deployment MUST NOT run a storage that answers on an owner's `state/**` or `@state/**` keys. A late joiner subscribes first, then GETs, and merges by the owner's stamp. Last-known state comes from an `archive.v1`, read explicitly and never shown as current. Union storages on `events/**` stay. | core §4.2, §4.4, §2.6 |
 | `alive` tokens (RFC 04 §5), the `sensor` document, and the roster built from them and `@catalog` | An instance token for every instance, pure consumers included, and an interface token per interface it exposes something of. The descriptor lists exposure, capabilities, bindings and profiles. Bring-up follows a fixed order, so alive means callable. | core §3.3, §8.1, §8.2 |
 | `introspect` and `describe` (RFC 08 §6, §7) | The descriptor, and each contract's bundle, retrieved by fingerprint and verified by its hash. | core §3.3, §8.4 |
@@ -85,7 +85,7 @@ calls v1's `zenkey_build` from its build script, and declares an
 
      `contract compat` and `contract check-history` gate later revisions
      against the history.
-2. **Generate code with `zenkey-build` 0.20** ([`codegen.md`](codegen.md)).
+2. **Generate code with `zenkey-build`** ([`codegen.md`](codegen.md)).
 
    ```rust
    // build.rs
@@ -142,8 +142,8 @@ calls v1's `zenkey_build` from its build script, and declares an
 6. **Check it.**
    - `zenctl service list` and `service show <system>/<service>` show what
      presence and the descriptors say.
-   - `zenctl doctor --namespace <ns>` judges the deployment: nineteen
-     checks, among them `split-brain`, `binding-unsatisfied`,
+   - `zenctl doctor --namespace <ns>` judges the deployment, one verdict a
+     check: among them `split-brain`, `binding-unsatisfied`,
      `token-missing` and `storage-on-state`.
    - `zenctl check conform <system>/<service> <iface>` judges one service
      against its contract: the contract and resources served, payload
@@ -208,7 +208,7 @@ rules become `instance-gone <system>/<service>`.
 zk2's profiles are listed, each with its text version and status, in
 [the profiles index](../../spec/profiles/README.md#index). Archives have
 their core rules (core §4.4) and a minimal runtime (`zenkey::archive`),
-while the `archive.v1` text is #613's. The rest of #613 is not written:
+while the `archive.v1` text is #613's. These have no text yet either:
 
 | Profile | What waits on it |
 |---|---|
@@ -219,24 +219,27 @@ while the `archive.v1` text is #613's. The rest of #613 is not written:
 | `jobs.v1` | work that outlives a query timeout |
 
 Of the profiles specified, what zk2 has for these, and what still waits
-on each:
+on each. **Eight have a second major.** It keeps what the first promises, on a
+smaller wire. An owner implements one major, and the tools read both, but
+where the table names one:
 
 | Profile | What zk2 has | Still waiting |
 |---|---|---|
-| `config.v1` (#768) | The owner (`zenkey::config_v1`), zenctl's `config` verbs, the doctor's `config-*` checks, `check conform`'s `config-*` cases, zengui's Config tool | zenoh-modem's configuration plane |
-| `link.v1` (#769) | A router's block compiled from a face policy (`zenctl acl gen --face-policy`) and judged (`zenctl check face`) | zenoh-modem's RF and SBD faces |
-| `alarms.v1` (#800) | The owner (`zenkey::alarms`), zenctl's `alarms`, the watchdog's and `record --on`'s `alert-firing`, the doctor's `alarm-key` and `alarm-stale`, zenwatch's `alerts` and `alert-firing` | ZenSight's alerts |
-| `telemetry.v1` (#819) | Its standard schema, `telemetry.v1.Point`; writers that refuse what a metric's declaration refuses and write its epoch (`zenkey::telemetry`); `zenctl telemetry`, the doctor's `telemetry-*` checks and `check conform`'s `telemetry-*` cases, in place of `kind-mismatch`, and a metric sample read by the profile wherever a payload is checked; zengui's metric kind, unit and rate | — |
-| `desired.v1` (#840) | The author and the target (`zenkey::desired`), `zenctl desired`, the doctor's `desired-*` checks, `check conform`'s `desired-*` cases | ZenSight's desired state |
-| `redundancy.v1` (#841) | The candidate (`ServiceBuilder::redundancy()`), `zenctl redundancy`, the doctor reading the standby mark and its `redundancy-vacancy`, `check conform`'s `redundancy-*` cases, `zenctl gen` and `serve` as candidates, zengui's Workbench | ZenSight's catalog and desired singletons |
+| `freshness.v1` (#720), `freshness.v2` (#978) | Every state is confirmed: by re-puts under the first, by one heartbeat an interface under the second (`zenkey::heartbeat`). A subscription says how old a value is. | — |
+| `health.v1` (#721), `health.v2` (#986) | The owner (`ServiceBuilder::health()` for the second, `health_v1()` for the first), a reader (`zenkey::health::v2::Reader`), zenctl's `health`, the doctor's `health-*` checks, zengui's nodes | tcgui's and ZenSight's health |
+| `config.v1` (#768), `config.v2` (#985) | The owner (`zenkey::config_v1`, `zenkey::config_v2`), a client for the second (`config_v2::Client`), zenctl's `config` verbs, the doctor's `config-*` checks, `check conform`'s `config-*` cases, zengui's Config tool | — |
+| `link.v1` (#769), `link.v2` (#988) | A router's block compiled from a face policy (`zenctl acl gen --face-policy`) and judged (`zenctl check face`). The second also states the routers' transport settings. | — |
+| `alarms.v1` (#800), `alarms.v2` (#984) | The owner (`ServiceBuilder::alarms()` for the second, `alarms_v1()` for the first), a reader (`zenkey::alarms::v2::Reader`), zenctl's `alarms`, the watchdog's and `record --on`'s `alert-firing`, the doctor's `alarm-key` and `alarm-stale` on the first major, zenwatch's `alerts` and `alert-firing` | ZenSight's alerts |
+| `telemetry.v1` (#819), `telemetry.v2` (#983) | Its standard schema, `telemetry.v1.Point`; writers that refuse what a metric's declaration refuses and write its epoch (`zenkey::telemetry`); `zenctl telemetry`, the doctor's `telemetry-*` checks and `check conform`'s `telemetry-*` cases, in place of `kind-mismatch`, and a metric sample read by the profile wherever a payload is checked; zengui's metric kind, unit and rate. The second reads a frame's fields as metric series. | ZenSight's readings per core, disk or interface: a frame has no templated series (#1336) |
+| `desired.v1` (#840), `desired.v2` (#986) | The author and the target (`zenkey::desired`), each in the major the author's contract lists; `zenctl desired`, the doctor's `desired-*` checks, `check conform`'s `desired-*` cases | ZenSight's desired state |
+| `redundancy.v1` (#841), `redundancy.v2` (#987) | The candidate (`ServiceBuilder::redundancy()`), `zenctl redundancy`, the doctor reading the standby mark and its `redundancy-vacancy`, `check conform`'s `redundancy-*` cases, `zenctl gen` and `serve` as candidates, zengui's Workbench | ZenSight's catalog and desired singletons |
 | `timing.v1` (#908) | A consumer's deadline events and a sample's lifespan (`zenkey::timing`), `zenctl timing`, the doctor's `timing-declaration`, `check conform`'s `timing-period` and `timing-deadline`, zengui's Inspector | a zenwatch rule (`silent-for` watches a selector's silence meanwhile) |
 | `arbitration.v1` (#909) | `ServiceBuilder::arbitrate` and `Consumer::arbitrate` (`zenkey::arbitration`), `zenctl arbitration`, the doctor's `arbitration-declaration`, zengui's Workbench | a zenwatch rule |
 
-- **Writing against them already works.** A contract may list one of these
-  in `uses` and use draft 1's interim vocabulary for it (core §10,
-  Appendix D), so tcgui's, zenoh-modem's and ZenSight's contracts load
-  today. What the profile itself defines, its rules and its standard
-  contract, is not there to rely on.
+- **Writing against `media.v1` and `views.v1` already works.** A contract may
+  list one in `uses` and write its interim keys (core §10, Appendix D). What
+  the profile itself defines, its rules and its standard contract, is not
+  there to rely on.
 - **Dark in the tools until their profiles exist:** `blob` and `export`.
   `config` came back with `config.v1` (#768), the alert rules with
   `alarms.v1` (#800): the watchdog's `alert-firing`, and zenwatch's
@@ -264,24 +267,28 @@ of a system minted by `hostid.v1`. The frontend is a pure consumer that
 binds each interface to `*/tc`. It needs only `hostid.v1`,
 `freshness.v2` and `health.v2`. Its planned blob tier is out of the pilot.
 Its contracts already generate in `zenkey-build/fixtures/codegen-test`,
-and zengui's test scenes and demo traffic run them. The port is tcgui's own, in its repository; the
-mapping's gap 4 asks it to drop the identity fields its payloads duplicate
+and zengui's test scenes and demo traffic run them. The port is tcgui's own,
+in its repository, and is not started (#614). The mapping's gap 4 asks it to drop the identity fields its payloads duplicate
 ([README](../../examples/zk2/tcgui/README.md)).
 
-**zenoh-modem.** One service per device (`rf0`, `sat0`, `wwan0`) on a
-system that is the host id, implementing `modem.v3`: 86 resources, 80 of
-them optional with their v1 gates. `modem-contract` becomes a zk2 contract
-crate, without zenoh by default, and out-of-tree backends keep depending
-on `modem-device` unchanged ([`contract-crate.md`](../../examples/zk2/zenoh-modem/contract-crate.md)).
-The profiles it needs are specified: `config.v1` for its configuration
-plane, whose types the crate depends on; `telemetry.v2` and
-`freshness.v2` for its frames and states; and `link.v2` for its faces
-([`link.md`](../../examples/zk2/zenoh-modem/link.md)). Whether to split the
-SDU plane out of `modem.v3` must be decided before it freezes (the
-mapping's gap 6). Its constrained faces are core §8.5 and the constrained
-level of core §12. Its port onto zk2c, step by step, with what is landed,
-drafted and missing, is
-[`MIGRATION.md`](../../examples/zk2/zenoh-modem/MIGRATION.md).
+**zenoh-modem runs zk2,** since zenkey 0.23.0 (2026-11-28).
+- **It moved in one step.** No v1 key, registry or lock was kept, and v1 and
+  zk2 never ran side by side
+  ([zenoh-modem#214](https://git.marcpardo.eu/marcpardo/zenoh-modem/issues/214)).
+- **What it runs.** Each device is a service (`rf0`, `sat0`, `wwan0`) on a
+  system that is the host id, and implements `modem.v4`. Each node's agent
+  implements `node.v1`. The configuration is contracts of its own under
+  `config.v2`. The services serve `health.v2` and `alarms.v2`, and the slow
+  links are `link.v2` face policies.
+- **`modem-contract` is a zk2 contract crate**, without zenoh by default, on
+  which out-of-tree backends build.
+- **Where.** In its CI and in a lab of network namespaces, over simulated
+  links. Nothing has run on hardware yet.
+
+[`examples/zk2/zenoh-modem/`](../../examples/zk2/zenoh-modem/README.md) is the
+record of the draft, `modem.v3`, and
+[`MIGRATION.md`](../../examples/zk2/zenoh-modem/MIGRATION.md) that of the
+port's steps.
 
 **ZenSight, the largest.** Its 22 registries (813 subjects, 200
 procedures) are mapped on paper, with twelve representative contracts and

@@ -12,6 +12,8 @@ Claude Code loads this file when working in `spec/`; the root `CLAUDE.md` is the
   (`CHANGELOG.md`, `observer-CHANGELOG.md`), and
   `scripts/check-spec-status.sh` keeps each header naming its changelog's
   newest entry and README.md and spec/README.md stating neither number.
+  It also holds README.md to the release that is current (#1333): Cargo.toml's
+  version, and the authoring format's draft.
   A rule states itself and cites its evidence, and nothing more (#935,
   core 0.60, observer text 0.4): the amendment that made it and the
   finding that caused it are its changelog's, and measurements and one
