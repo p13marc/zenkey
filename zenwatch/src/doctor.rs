@@ -146,8 +146,9 @@ pub fn established(report: &DoctorReport, check: CheckId) -> bool {
 
 /// What the run covered, with every not-asked pole said out loud
 /// (observer §1): the presence read and whether it completed, the routers'
-/// admin space, the `health.v1` reading and its clock, and how many checks
-/// were established, unobservable or not asked — never a silent zero.
+/// admin space, how many services implement `health.v1` or `health.v2` and
+/// the clock their health was read by, and how many checks were
+/// established, unobservable or not asked — never a silent zero.
 pub fn coverage(r: &DoctorReport) -> String {
     let presence = match r.scope.presence.as_option() {
         None => "not asked".to_string(),
