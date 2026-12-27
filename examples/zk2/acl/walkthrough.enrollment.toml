@@ -122,13 +122,15 @@ providers = ["vehicle-01/*"]
 # zenwatch (#614, FL3) is one principal that runs a service and inspects the
 # others, two roles one principal plays (core §11.1, 0.27). As the service
 # `vehicle-01/zenwatch` it owns its prefix
-# (zenwatch.v1, and health.v1 through the runtime). As the tool `zenwatch`
+# (zenwatch.v1, and health.v2 through the runtime). As the tool `zenwatch`
 # it reads what its rules and its scheduled doctor read: every service's
-# presence and health.v1 state, on the doctor's own selectors
-# (`zk2/*/*/@zk/**`, `zk2/*/*/health.v1/state/**`), so the binding names
-# `*/*`; and the routers' admin space, which the doctor reads for S4 (core
-# §11.1 Tool, 0.15). A rule over a stream's traffic would bind that
-# interface here too.
+# presence and its health's state, on the doctor's own selectors
+# (`zk2/*/*/@zk/**`, `zk2/*/*/health.v1/state/**`, `…/health.v2/state/**`),
+# so its bindings name `*/*`; and the routers' admin space, which the doctor
+# reads for S4 (core §11.1 Tool, 0.15). The doctor reads a service's health
+# under the major its descriptor lists. Here `vehicle-01/navigation` lists
+# health.v1 and zenwatch itself health.v2, so the tool binds both. A rule over
+# a stream's traffic would bind that interface here too.
 
 [[principal]]
 user     = "zenwatch"
@@ -137,13 +139,17 @@ tools    = ["zenwatch"]
 
 [[service]]
 address    = "vehicle-01/zenwatch"
-implements = ["zenwatch.v1", "health.v1"]
+implements = ["zenwatch.v1", "health.v2"]
 
 [[tool]]
 name  = "zenwatch"
 admin = true
 
 [tool.bindings.health]
+interface = "health.v2"
+providers = ["*/*"]
+
+[tool.bindings.health_v1]
 interface = "health.v1"
 providers = ["*/*"]
 

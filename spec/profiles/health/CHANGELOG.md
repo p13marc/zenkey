@@ -7,6 +7,42 @@ file, never an entry here ([`../README.md`](../README.md)). An entry
 headed `health.v2 0.N` is `v2.md`'s, and one headed `0.N` alone is
 `v1.md`'s.
 
+## health.v2 0.7 — 2026-12-27: §2.8, Appendix C: the reference's default is this major, and who uses it (#1335)
+
+The reference's owner implemented `health.v1` unless its code asked for
+this major. The readers of both have been released since zenkey 0.23, so
+the default moves.
+
+**What changed.**
+- **Appendix C** says so: `ServiceBuilder::health()` implements
+  `health.v2`, and `health_v1()` the first major. It said that no adopter
+  used this one. zenoh-modem's devices serve it and declare their own
+  reasons, zenwatch publishes it, and tcgui's mapping names it. A table
+  gives each. ZenSight's mapping still names `health.v1`, and is #1149's.
+- **§2.8's last item.** zenoh-modem's shipped `modem.v4` lists
+  `health.v2`, where the item said its mapping waits. Nothing of it
+  crosses its faces, as before.
+
+**Deliberately not changed.**
+- **No rule, no fixture and no scenario.** No byte on the wire moves, and
+  the standard contract stays revision 2.0. The header's core stays 0.113.
+- **`health.v1`'s Appendix B** says how a document of v1's is mapped onto
+  `health.v1`, for tcgui and zenwatch too. Its rows are not wrong, and
+  stay.
+
+## health.v2 draft — 2026-12-27: used by zenwatch and tcgui's mapping (#1335)
+
+The text's status moves from `experimental` to `draft`, the status of a
+profile an adopter's mapping or a shipped service uses
+([`../README.md`](../README.md), "The process"). zenwatch implements it,
+and its `zenwatch.v1` 1.3 names its checks' own words in
+`health.details`. tcgui's mapping names it for the service `tc`. The
+index lists it in its first table, and `health.v1` loses both.
+
+**Deliberately not changed: no rule.** The index's zenoh-modem column is
+computed from `examples/zk2/zenoh-modem/`, the record of `modem.v3`,
+which names `health.v1`. #1334 has it follow what zenoh-modem ships.
+
 ## health.v2 0.6 — 2026-12-26: §2.10, §4: a service's tables are the contract's, written in `[annotations]` (#1248)
 
 A service has one table of each kind. 0.5 had a contract write each key

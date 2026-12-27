@@ -8211,7 +8211,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
     out.append(("health.v2 at text 0.2 or later, still written against core 0.113 and freshness.v2 0.12, its entry "
                 "editorial: no rule, no fixture; the index's row says 0.2, experimental, used by none; 0.3 since "
                 "round 125, its row 0.3; 0.4 since #1272, its row 0.4; 0.5 since #1316, its row 0.5; 0.6 since "
-                "#1248, its row 0.6",
+                "#1248, its row 0.6; 0.7 since #1335, its row 0.7, draft, used by tcgui's mapping and zenwatch",
                 [v2_at is not None and _at_least(v2_at.group(1), "0.2")]
                 + missing(v2t, "| **Written against** | core 0.113 ([`../../core.md`](../../core.md)) |",
                           "[`freshness.v2`](../freshness/v2.md), text 0.12")
@@ -8219,7 +8219,7 @@ def _round123_readings(root: Path) -> list[tuple[str, Any, Any]]:
                                "found wrong, and who runs the scenarios, no rule changed (#986)",
                           "- **No rule** of `v2.md`, and no fixture of `conformance/v2/`.",
                           "- **The header** is still written against core 0.113 and `freshness.v2` 0.12.")
-                + missing(idx, "| [`health.v2`](health/v2.md) | 0.6 | experimental | none | 0.113 |"),
+                + missing(idx, "| [`health.v2`](health/v2.md) | 0.7 | draft | tcgui; zenwatch | 0.113 |"),
                 [True]))
     # The fixtures and the contract: the bytes round 120 read at 08f3600a.
     held = {"conformance/v2/clock.json": "01c3a3c5", "conformance/v2/judgements.json": "43d81c8b",

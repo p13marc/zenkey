@@ -105,7 +105,7 @@ pub struct Config {
     /// sinks, the last report published. Absent: not scheduled — nothing
     /// runs, and the service lists `state/doctor` unavailable.
     pub doctor: Option<DoctorConfig>,
-    /// The daemon as a zk2 service (#614, FL3): `health.v1` and its own
+    /// The daemon as a zk2 service (#614, FL3): `health.v2` and its own
     /// `zenwatch.v1`. Absent (or `{}`): at `@hostid.v1/zenwatch`, refusing
     /// to start on a host with no id (`hostid.v1` §2.6); `false`: no
     /// service at all.

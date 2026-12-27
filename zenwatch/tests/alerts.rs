@@ -465,7 +465,7 @@ async fn alert_firing_runs_as_the_watchdog_runs_it() {
 }
 
 /// Until the daemon at `address` says its alarms' reader reads whole: its
-/// `health.v1` `alarms` check, read through `tool` (#1028). A first look
+/// `health.v2` `alarms` check, read through `tool` (#1028). A first look
 /// whose GET ran to its timeout leaves it unobservable until a tick's read
 /// heals it, and `engine::start` returns either way.
 async fn reads_whole(tool: &zenoh::Session, address: &str) {
@@ -492,7 +492,7 @@ async fn reads_whole(tool: &zenoh::Session, address: &str) {
             .and_then(|row| row.checks.iter().find(|c| c.check == "alarms"))
             .is_some_and(|c| {
                 c.level == zenkey_fleet::report::LevelRead::Token("ok")
-                    && c.detail.contains("a complete read")
+                    && c.detail == zenwatch::publish::word::OK
             })
     })
     .await;
@@ -658,7 +658,7 @@ async fn a_lost_reading_is_said_once_by_the_observer_and_the_get_after_it_heals_
 
 /// A daemon with an `alerts` rule is the zk2 service it always is: its
 /// `firing/{rule_id}` names the alarm that fires, under its identity and
-/// its document's severity, and its `health.v1` carries an `alarms` check,
+/// its document's severity, and its `health.v2` carries an `alarms` check,
 /// OK while its reader reads whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_daemon_with_alerts_publishes_the_alarm_and_its_alarms_check() {
@@ -744,8 +744,9 @@ async fn a_daemon_with_alerts_publishes_the_alarm_and_its_alarms_check() {
         zenkey_fleet::report::LevelRead::Token("ok"),
         "{alarms_check:?}"
     );
-    assert!(
-        alarms_check.detail.contains("a complete read"),
+    assert_eq!(
+        alarms_check.detail,
+        zenwatch::publish::word::OK,
         "{alarms_check:?}"
     );
     running.stop().await;

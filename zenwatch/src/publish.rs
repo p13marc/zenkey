@@ -10,16 +10,21 @@
 //! exposure checked, the descriptor and both bundles served, then the
 //! instance token and the interface tokens. Two interfaces:
 //!
-//! - **`health.v1`**, through [`zenkey::health`]: the status says whether
-//!   zenwatch can do its job, declared `OK` and raised by the runtime to
-//!   its worst check (§2.2). The checks are the parts of the job, at most
-//!   seven of the profile's 64 ([`checks`]): `sinks` (the last delivery of
-//!   each), `presence`, `tokens` and `alarms` (what the observers' basis
-//!   lets the rules conclude: a monitor's `Dropped(n)`, an alarm reader's
-//!   lost delivery or stall, is `DEGRADED` until a complete re-read; #800
-//!   AD for `alarms`), `doctor` (a scheduled run that could not happen),
-//!   `state-file` (a ledger that did not save) and `firing` (rules the
-//!   bound refused). The runtime re-puts the status every 28.5 s.
+//! - **`health.v2`** (#1335), through [`zenkey::health`]: the status says
+//!   whether zenwatch can do its job, declared `ok` with the profile's word
+//!   `serving` and raised by the runtime to its worst check (§2.2). The
+//!   checks are the parts of the job, at most seven of the profile's 64
+//!   ([`checks`]): `sinks` (the last delivery of each), `presence`,
+//!   `tokens` and `alarms` (what the observers' basis lets the rules
+//!   conclude: a monitor's `Dropped(n)`, an alarm reader's lost delivery or
+//!   stall, is `degraded` until a complete re-read; #800 AD for `alarms`),
+//!   `doctor` (a scheduled run that could not happen), `state-file` (a
+//!   ledger that did not save) and `firing` (rules the bound refused). A
+//!   check's detail is a word ([`word`]), its own ones named by
+//!   `zenwatch.v1`'s `health.details`; the sentence with the names, the
+//!   counts and the errors is in the daemon's log. The status and the
+//!   checks are put on change, and the heartbeat covering `health.v2`
+//!   confirms the status every 28.5 s.
 //! - **`zenwatch.v1`** (`contracts/zenwatch.v1.toml`), through the
 //!   generated [`zenwatch_v1::Server`]:
 //!   - `state/firing/{rule_id}` — one [`FiringRule`] per rule with
@@ -36,8 +41,8 @@
 //!     descriptor when no `doctor` block is configured;
 //!   - `state/counters` — [`ZenwatchCounters`], what the daemon's bounds
 //!     cost (tooling guide O6), put on change at most once per tick. These are
-//!     not health.v1 checks: a count is not a level, and health.v1 carries
-//!     no application field (its Appendix A).
+//!     not health checks: a count is not a level, and health carries no
+//!     application field (`health.v1`'s Appendix A).
 //!
 //!   `firing` and `counters` declare a horizon, so the runtime's state
 //!   writers re-put them every ttl/2 and this module has no refresh code;
@@ -46,7 +51,7 @@
 //! **Shutdown** ([`SelfService::shutdown`]) deletes every `firing/*`
 //! document, then closes the service: the tokens go, then the queryables.
 //! The doctor's last report is not deleted (an archive keeps it as
-//! last-known), and the health status is left as `health.v1` §2.3 asks. The
+//! last-known), and the health status is left as `health.v2` §2.3 asks. The
 //! engine stops its observers and drains its sinks first, so the daemon
 //! never pages about its own clean stop.
 
@@ -81,7 +86,7 @@ pub enum DoctorOutcome {
     Failed,
 }
 
-/// Where the scheduled doctor stands, for its `health.v1` check (#390).
+/// Where the scheduled doctor stands, for its health check (#390).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DoctorStatus {
     /// Scheduled; the first run has not happened yet.
@@ -246,9 +251,9 @@ pub fn unminted(e: &zenkey::HostIdError) -> String {
     )
 }
 
-// ── health.v1 ─────────────────────────────────────────────────────────────
+// ── health.v2 ─────────────────────────────────────────────────────────────
 
-/// The checks' names (`health.v1` §2.3: `{check}`, slugged in the key).
+/// The checks' names (`health.v2` §2.3: `{check}`, slugged in the key).
 pub mod check {
     pub const SINKS: &str = "sinks";
     pub const PRESENCE: &str = "presence";
@@ -259,13 +264,52 @@ pub mod check {
     pub const FIRING: &str = "firing";
 }
 
-/// One part of the daemon's job, as a `health.v1` check (§2.2, §2.3).
+/// The words a check's detail is (`health.v2` §2.10): the profile's where
+/// one says it, else zenwatch's own, which `contracts/zenwatch.v1.toml`
+/// names in `health.details`. A word the contract did not name would be
+/// published `out_of_range`: a test holds the two together.
+pub mod word {
+    /// The profile's: the check passed.
+    pub const OK: &str = "ok";
+    /// The profile's: what it probes could not be reached.
+    pub const UNREACHABLE: &str = "unreachable";
+    /// The profile's: the probe ended at its timeout.
+    pub const TIMEOUT: &str = "timeout";
+    /// Nothing has been read yet.
+    pub const NOT_READ: &str = "zenwatch_not_read";
+    /// Events were lost since the last complete read.
+    pub const LOST: &str = "zenwatch_lost";
+    /// The watch session's transport moved, and what it held is not
+    /// confirmed yet.
+    pub const MOVED: &str = "zenwatch_moved";
+    /// The monitor stopped: its rules see nothing more.
+    pub const STOPPED: &str = "zenwatch_stopped";
+    /// No sink has been delivered to yet.
+    pub const NO_DELIVERY: &str = "zenwatch_no_delivery";
+    /// A sink's last delivery failed: every sink's, where the level is
+    /// `failed`.
+    pub const SINK_FAILED: &str = "zenwatch_sink_failed";
+    /// The scheduled doctor has not run yet.
+    pub const NO_RUN: &str = "zenwatch_no_run";
+    /// The scheduled doctor's last run could not happen.
+    pub const RUN_FAILED: &str = "zenwatch_run_failed";
+    /// The state file's last save failed.
+    pub const SAVE_FAILED: &str = "zenwatch_save_failed";
+    /// The contract's bound refuses a firing rule's document.
+    pub const BOUND: &str = "zenwatch_bound";
+}
+
+/// One part of the daemon's job, as a `health.v2` check (§2.2, §2.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
     pub name: &'static str,
-    /// `None`: `UNSPECIFIED`, a check that cannot run yet (§2.6), which
-    /// bounds nothing.
+    /// `None`: unknown, a check that cannot run yet (§2.6), which bounds
+    /// nothing.
     pub level: Option<Level>,
+    /// The detail as published, one of [`word`]'s.
+    pub word: &'static str,
+    /// What the word stands for here, with the names, the counts and the
+    /// errors: said in the log, never published.
     pub detail: String,
 }
 
@@ -378,14 +422,20 @@ fn short(s: &str) -> String {
 }
 
 fn observer_check(name: &'static str, o: Observer, what: &str) -> Check {
-    let (level, detail) = match o {
+    let (level, word, detail) = match o {
         Observer::Complete => (
             Some(Level::Ok),
+            word::OK,
             format!("a complete read of {what} stands, and nothing was lost since"),
         ),
-        Observer::Unseeded => (None, format!("{what} not read yet")),
+        Observer::Unseeded => (None, word::NOT_READ, format!("{what} not read yet")),
         Observer::Incomplete { cut_off_during } => (
             Some(Level::Degraded),
+            if cut_off_during {
+                word::UNREACHABLE
+            } else {
+                word::TIMEOUT
+            },
             format!(
                 "the last read of {what} {}: what it did not show may be held, so nothing is \
                  judged gone (core §8.1)",
@@ -399,6 +449,7 @@ fn observer_check(name: &'static str, o: Observer, what: &str) -> Check {
         ),
         Observer::Lost { dropped } => (
             Some(Level::Degraded),
+            word::LOST,
             format!(
                 "{dropped} event(s) of {what} lost since the last complete read: every \
                  identity its rules watch is unobservable until a complete re-read \
@@ -407,6 +458,7 @@ fn observer_check(name: &'static str, o: Observer, what: &str) -> Check {
         ),
         Observer::CutOff => (
             Some(Level::Degraded),
+            word::UNREACHABLE,
             format!(
                 "this daemon's session reaches no router and no peer, so no read of {what} is \
                  made: every identity its rules watch is unobservable until a complete read \
@@ -415,6 +467,7 @@ fn observer_check(name: &'static str, o: Observer, what: &str) -> Check {
         ),
         Observer::Moved => (
             Some(Level::Degraded),
+            word::MOVED,
             format!(
                 "the transport of the watch session that follows {what} moved: what it held is \
                  unconfirmed, and every identity its rules watch is unobservable until a \
@@ -423,26 +476,30 @@ fn observer_check(name: &'static str, o: Observer, what: &str) -> Check {
         ),
         Observer::Stopped => (
             Some(Level::Degraded),
+            word::STOPPED,
             format!("the monitor of {what} stopped: its rules see nothing more"),
         ),
     };
     Check {
         name,
         level,
+        word,
         detail,
     }
 }
 
-/// The checks one tick's state calls for (`health.v1` §2.3), in a stable
+/// The checks one tick's state calls for (`health.v2` §2.3), in a stable
 /// order; a part of the job the configuration does not have is no check.
 ///
-/// | Check | `OK` | `DEGRADED` | `FAILED` | `UNSPECIFIED` |
+/// | Check | `ok` | `degraded` | `failed` | unknown |
 /// |---|---|---|---|---|
 /// | `sinks` | no sink's last delivery failed | some sinks' last delivery failed | every sink's last delivery failed: no notification can go out | — |
-/// | `presence`, `tokens` | a complete read, nothing lost | a read that timed out, events dropped, or the monitor stopped | — | not read yet |
+/// | `presence`, `tokens`, `alarms` | a complete read, nothing lost | a read that timed out, events dropped, or the monitor stopped | — | not read yet |
 /// | `doctor` | scheduled and not run yet, or the last run happened | the last run could not happen | — | — |
 /// | `state-file` | the last save went through | the last save failed | — | — |
 /// | `firing` | every rule with something announced is published | the bound refuses some | — | — |
+///
+/// Its detail is a [`word`], and [`Check::detail`] the sentence for the log.
 pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
     let mut out = Vec::new();
 
@@ -456,19 +513,20 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
                 .map(|e| format!("{name} (at {}: {})", o.at, short(e)))
         })
         .collect();
-    let (level, detail) = if failing.is_empty() {
-        let tried = i.sinks.values().any(Option::is_some);
-        (
-            Level::Ok,
-            if tried {
-                "no sink's last delivery failed".to_string()
-            } else {
-                "no delivery yet".to_string()
-            },
-        )
+    let (level, word, detail) = if failing.is_empty() {
+        if i.sinks.values().any(Option::is_some) {
+            (
+                Level::Ok,
+                word::OK,
+                "no sink's last delivery failed".to_string(),
+            )
+        } else {
+            (Level::Ok, word::NO_DELIVERY, "no delivery yet".to_string())
+        }
     } else if failing.len() == i.sinks.len() {
         (
             Level::Failed,
+            word::SINK_FAILED,
             format!(
                 "every sink's last delivery failed, so no notification can go out: {}",
                 failing.join("; ")
@@ -477,6 +535,7 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
     } else {
         (
             Level::Degraded,
+            word::SINK_FAILED,
             format!(
                 "the last delivery failed on {} of {} sink(s): {}",
                 failing.len(),
@@ -488,6 +547,7 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
     out.push(Check {
         name: check::SINKS,
         level: Some(level),
+        word,
         detail,
     });
 
@@ -510,9 +570,10 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
     }
 
     if let Some(d) = i.doctor {
-        let (level, detail) = match (d.status, d.last) {
+        let (level, word, detail) = match (d.status, d.last) {
             (DoctorStatus::Ok, Some(doc)) => (
                 Level::Ok,
+                word::OK,
                 format!(
                     "the last run, at {}, found {} finding(s); the next is due at {}",
                     doc.ran_at, doc.findings, doc.next_at
@@ -520,6 +581,7 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
             ),
             (DoctorStatus::Failed, Some(doc)) => (
                 Level::Degraded,
+                word::RUN_FAILED,
                 format!(
                     "the last run, at {}, could not happen: {}; {}",
                     doc.ran_at,
@@ -532,12 +594,14 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
             ),
             _ => (
                 Level::Ok,
+                word::NO_RUN,
                 format!("scheduled every {}; no run yet", d.every),
             ),
         };
         out.push(Check {
             name: check::DOCTOR,
             level: Some(level),
+            word,
             detail,
         });
     }
@@ -547,11 +611,13 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
             None => Check {
                 name: check::STATE_FILE,
                 level: Some(Level::Ok),
+                word: word::OK,
                 detail: "the ledger's last save went through".into(),
             },
             Some(why) => Check {
                 name: check::STATE_FILE,
                 level: Some(Level::Degraded),
+                word: word::SAVE_FAILED,
                 detail: format!(
                     "the ledger's last save failed: {}; a restart would re-announce what is \
                      firing",
@@ -565,12 +631,14 @@ pub fn checks(i: &HealthInputs<'_>) -> Vec<Check> {
         Check {
             name: check::FIRING,
             level: Some(Level::Ok),
+            word: word::OK,
             detail: "every rule with something announced has its firing document".into(),
         }
     } else {
         Check {
             name: check::FIRING,
             level: Some(Level::Degraded),
+            word: word::BOUND,
             detail: format!(
                 "{} rule(s) with something announced have no firing document: the bound of \
                  {FIRING_CARDINALITY} refuses them (core §2.7)",
@@ -620,15 +688,15 @@ pub struct SelfService {
     firing: BTreeMap<String, Firing>,
     firing_refused: u64,
     counters: Option<ZenwatchCounters>,
-    /// The checks as last put, by name.
-    checks: BTreeMap<&'static str, (Option<Level>, String)>,
+    /// The checks as last put and said, by name.
+    checks: BTreeMap<&'static str, Check>,
 }
 
 impl SelfService {
     /// Brings the service up on `session` (spec §8.2): `config`'s address
-    /// resolved through `hostid` (`hostid.v1` §2.7), `health.v1` and
-    /// `zenwatch.v1` declared, the status declared `OK` and `checks` put
-    /// before the tokens (`health.v1` §2.3), and so are `counters` (§8.2,
+    /// resolved through `hostid` (`hostid.v1` §2.7), `health.v2` and
+    /// `zenwatch.v1` declared, the status declared `ok` and `checks` put
+    /// before the tokens (`health.v2` §2.3), and so are `counters` (§8.2,
     /// "State values": a GET made when the tokens appear finds them), then
     /// started.
     pub async fn start(
@@ -643,7 +711,7 @@ impl SelfService {
         if let Err(zenkey::Error::HostId(e)) = b.address() {
             return Err(StartError::Unminted(e));
         }
-        let health = b.health_v1().await?;
+        let health = b.health().await?;
         let iface = zenwatch_v1::iface();
         b.implement(zenwatch_v1::implementation())?;
         if !plan.doctor {
@@ -655,21 +723,20 @@ impl SelfService {
             )?;
         }
         let server = zenwatch_v1::Server::declare(&mut b).await?;
-        health
-            .set_status(
-                Level::Ok,
-                format!("watching {} rule(s), {} sink(s)", plan.rules, plan.sinks),
-            )
-            .await?;
+        // Both contracts are implemented by here, so a word of zenwatch's
+        // own is written by its number (health.v2 §2.10).
+        health.set_status(Level::Ok, SERVING).await?;
         let mut applied = BTreeMap::new();
         for c in checks {
             put_check(&health, c).await?;
-            applied.insert(c.name, (c.level, c.detail.clone()));
+            say_check(c, true);
+            applied.insert(c.name, c.clone());
         }
         server.counters.put(counters).await?;
         let svc = b.start().await?;
         tracing::info!(address = %svc.address(), instance = %svc.instance(),
-            "zenwatch is up as a zk2 service");
+            "zenwatch is up as a zk2 service: watching {} rule(s), {} sink(s)",
+            plan.rules, plan.sinks);
         Ok(SelfService {
             svc,
             server,
@@ -686,7 +753,7 @@ impl SelfService {
         self.svc.address()
     }
 
-    /// Its `health.v1` handle.
+    /// Its `health.v2` handle.
     pub fn health(&self) -> &Health {
         &self.health
     }
@@ -781,17 +848,22 @@ impl SelfService {
         }
     }
 
-    /// Brings the `health.v1` checks to `checks`: a changed one put (the
-    /// runtime orders the status's put around it, §2.2), a vanished one
-    /// retired. Each call is one put per change, never a re-put.
+    /// Brings the `health.v2` checks to `checks`: one whose level or word
+    /// changed put (the runtime orders the status's put around it, §2.2), a
+    /// vanished one retired. Each call is one put per change, never a
+    /// re-put. A sentence that changes is said in the log, and is no put.
     pub async fn set_checks(&mut self, checks: &[Check]) -> zenkey::Result<()> {
         for c in checks {
-            let now = (c.level, c.detail.clone());
-            if self.checks.get(c.name) == Some(&now) {
+            let held = self.checks.get(c.name);
+            if held == Some(c) {
                 continue;
             }
-            put_check(&self.health, c).await?;
-            self.checks.insert(c.name, now);
+            let moved = held.is_none_or(|h| (h.level, h.word) != (c.level, c.word));
+            if moved {
+                put_check(&self.health, c).await?;
+            }
+            say_check(c, moved);
+            self.checks.insert(c.name, c.clone());
         }
         let gone: Vec<&'static str> = self
             .checks
@@ -820,13 +892,26 @@ impl SelfService {
     }
 }
 
+/// The status's reason (`health.v2` §2.10, the profile's): zenwatch serves
+/// its contracts as configured, unless a check says otherwise.
+const SERVING: &str = "serving";
+
 async fn put_check(h: &Health, c: &Check) -> zenkey::Result<()> {
     match c.level {
-        Some(l) => h.set_check(c.name, l, c.detail.clone()).await.map(|_| ()),
-        None => h
-            .set_check_unknown(c.name, c.detail.clone())
-            .await
-            .map(|_| ()),
+        Some(l) => h.set_check(c.name, l, c.word).await.map(|_| ()),
+        None => h.set_check_unknown(c.name, c.word).await.map(|_| ()),
+    }
+}
+
+/// The sentence behind a check's word, in the log: what the bus no longer
+/// carries. A check whose level or word `moved` at `info`, and one whose
+/// sentence alone did at `debug`: a count that grows would say it each tick.
+fn say_check(c: &Check, moved: bool) {
+    let level = c.level.map_or("unknown", |l| l.as_str());
+    if moved {
+        tracing::info!(check = c.name, level, word = c.word, "health: {}", c.detail);
+    } else {
+        tracing::debug!(check = c.name, level, word = c.word, "health: {}", c.detail);
     }
 }
 
@@ -1057,7 +1142,7 @@ mod tests {
 
     /// The mapping of the module doc's table, pole by pole: a part the
     /// configuration does not have is no check, and nothing here is ever
-    /// more than seven of health.v1's 64.
+    /// more than seven of the profile's 64.
     #[test]
     fn each_part_of_the_job_maps_onto_a_check() {
         let none = sinks(&[("ops", None), ("mail", None)]);
@@ -1076,6 +1161,7 @@ mod tests {
             [check::SINKS, check::FIRING]
         );
         assert_eq!(cs[0].level, Some(Level::Ok));
+        assert_eq!(cs[0].word, word::NO_DELIVERY);
         assert_eq!(cs[0].detail, "no delivery yet");
 
         let one = sinks(&[("ops", Some(Some("HTTP 500: down"))), ("mail", Some(None))]);
@@ -1198,6 +1284,55 @@ mod tests {
         });
         assert_eq!(every.len(), 7);
         assert!(every.len() as u64 <= zenkey_model::health::MAX_CHECKS);
+    }
+
+    /// Every word a check may carry is one a reader can name (health.v2
+    /// §2.10): the profile's, or one of the contract's `health.details`,
+    /// which holds zenwatch's own and nothing else. A word of neither would
+    /// be published `out_of_range`.
+    #[test]
+    fn every_word_of_a_check_is_in_a_table() {
+        use zenkey_model::health::v2::{DETAILS, Kind, Tables};
+
+        let contract = zenwatch_v1::contract();
+        let tables = Tables::of(&contract);
+        let own = tables.get(Kind::Detail).expect("health.details");
+        let words = [
+            word::NOT_READ,
+            word::LOST,
+            word::MOVED,
+            word::STOPPED,
+            word::NO_DELIVERY,
+            word::SINK_FAILED,
+            word::NO_RUN,
+            word::RUN_FAILED,
+            word::SAVE_FAILED,
+            word::BOUND,
+        ];
+        assert_eq!(own, words, "in the contract's order: an index is a word");
+        assert!(own.iter().all(|w| w.starts_with("zenwatch_")));
+        for w in [word::OK, word::UNREACHABLE, word::TIMEOUT] {
+            assert!(DETAILS.contains(&w), "{w} is the profile's");
+        }
+    }
+
+    /// The word of each case an observer's check reports.
+    #[test]
+    fn each_observers_state_has_its_word() {
+        let cut = |cut_off_during| Observer::Incomplete { cut_off_during };
+        for (o, want) in [
+            (Observer::Complete, word::OK),
+            (Observer::Unseeded, word::NOT_READ),
+            (cut(false), word::TIMEOUT),
+            (cut(true), word::UNREACHABLE),
+            (Observer::Lost { dropped: 3 }, word::LOST),
+            (Observer::CutOff, word::UNREACHABLE),
+            (Observer::Moved, word::MOVED),
+            (Observer::Stopped, word::STOPPED),
+        ] {
+            let c = observer_check(check::PRESENCE, o, "the deployment's presence");
+            assert_eq!(c.word, want, "{o:?}");
+        }
     }
 
     /// The doctor document's wire shape (#390): the report rides verbatim,

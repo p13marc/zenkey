@@ -1,6 +1,8 @@
 # zenwatch's own interface (#614, FL3): what the notifier publishes about
-# itself beside health.v1, which carries its level (the status, and a check
+# itself beside health.v2, which carries its level (the status, and a check
 # per part of its job: its sinks, its observers, its doctor, its state file).
+# health.v2 writes a check's detail as a number, and this contract names
+# zenwatch's own ([annotations]).
 #
 #   zk2/<system>/zenwatch/zenwatch.v1/state/firing/{rule_id}   one per rule with something announced
 #   zk2/<system>/zenwatch/zenwatch.v1/state/doctor             the scheduled doctor's last report
@@ -16,12 +18,29 @@
 [interface]
 name    = "zenwatch"
 major   = 1
-minor   = 2
+minor   = 3
 summary = "A notifier's announced rules, its scheduled doctor's last report, and what its bounds cost"
-uses    = ["freshness.v2"]
+uses    = ["freshness.v2", "health.v2"]
 
 [schemas]
 jsonschema = ["schemas/zenwatch.json"]
+
+# The details zenwatch gives its health checks beside the profile's
+# (health.v2 §2.10): the name at index i is the word 32 + i. A name is
+# appended, never moved, removed or renamed.
+[annotations]
+"health.details" = [
+    "zenwatch_not_read",     # presence, tokens, alarms: nothing read yet
+    "zenwatch_lost",         # presence, tokens, alarms: events lost since the last complete read
+    "zenwatch_moved",        # presence, tokens: the watch session's transport moved
+    "zenwatch_stopped",      # presence, tokens, alarms: the monitor stopped
+    "zenwatch_no_delivery",  # sinks: none delivered to yet
+    "zenwatch_sink_failed",  # sinks: a last delivery failed; every one, where the level is failed
+    "zenwatch_no_run",       # doctor: scheduled, and not run yet
+    "zenwatch_run_failed",   # doctor: the last run could not happen
+    "zenwatch_save_failed",  # state-file: the last save failed
+    "zenwatch_bound",        # firing: the bound refuses a rule's document
+]
 
 # State, reliable and blocking (core §2.4's SHOULD): a reader must not lose
 # the put that says a rule fired, nor the delete that says it went quiet,

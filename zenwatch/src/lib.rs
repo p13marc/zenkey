@@ -18,7 +18,7 @@
 //! the doctor — runs on the in-tree fleet, on two sessions, one in the
 //! deployment's namespace and one in none ([`bus`], FL2). The write side
 //! (FL3) makes the daemon a zk2 service on the namespaced session
-//! ([`publish`]): `health.v1` through the runtime, and its own `zenwatch.v1`
+//! ([`publish`]): `health.v2` through the runtime, and its own `zenwatch.v1`
 //! contract (`contracts/`), whose typed server the build script generates
 //! ([`zk2`]). Nothing here links v1's libraries.
 //!

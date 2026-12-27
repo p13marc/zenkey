@@ -306,7 +306,7 @@ impl Schedule {
         self.last.as_ref()
     }
 
-    /// For the `health.v1` check: not yet run, the last run ok, or failed.
+    /// For the health check: not yet run, the last run ok, or failed.
     pub fn status(&self) -> DoctorStatus {
         match (&self.last, &self.failed) {
             (None, _) => DoctorStatus::Pending,

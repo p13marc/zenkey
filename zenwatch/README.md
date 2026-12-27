@@ -13,7 +13,7 @@ zenwatch test-sink --config zenwatch.json5 <NAME>
 
 On `main`, zk2 throughout (#614): the rules, presence, contracts and the
 doctor read a zk2 deployment through the in-tree engine (FL2), and the
-daemon is a zk2 service of its own, `health.v1` and its own `zenwatch.v1`
+daemon is a zk2 service of its own, `health.v2` and its own `zenwatch.v1`
 (FL3). What changed from the v1 notifier is in
 [`CHANGELOG.md`](CHANGELOG.md), old spelling by old spelling.
 
@@ -272,7 +272,7 @@ doctor: { every_h: 6, deep: false, sinks: ["ops"], severity_floor: "warning" },
 
 - **Hours, not seconds.** A run is a fan-in sweep — two presence reads a
   grace apart, a descriptor per instance, the bundles they name, the
-  admin space, each `health.v1` status — not a tick. It runs *beside* the
+  admin space, each service's health status — not a tick. It runs *beside* the
   drain, the first run one interval after start (`--once` runs it at
   once), and a tick that lands while a run is in flight waits for it.
   `every_s` exists **for tests and demos only** — exactly one of the two.
@@ -281,7 +281,7 @@ doctor: { every_h: 6, deep: false, sinks: ["ops"], severity_floor: "warning" },
 - **`clocks_synced`** (top level, default `false`) is the operator's word
   that this host's clock and the owners' agree within the HLC delta
   (`freshness.v1` §2.6). The doctor listens to no status, so without it the
-  `health-*` checks of every service implementing `health.v1` are
+  `health-*` checks of every service implementing health are
   unobservable. A `doctor health-*` rule reads it too, and so do the alarm
   rules, which age an owner's GET reply on it.
 - **Baseline, then deltas.** The first run is the baseline: **one** `info`
@@ -302,7 +302,7 @@ doctor: { every_h: 6, deep: false, sinks: ["ops"], severity_floor: "warning" },
   previous report is **retained**; the run after it is `observable_again`.
   Every message ends with a coverage line: the namespace, the presence
   read (`complete` or `possibly incomplete`, services, instances, tokens,
-  revisions held), the routers that answered, the `health.v1` reading and
+  revisions held), the routers that answered, the health reading and
   its clock, and how many checks were established, unobservable (named)
   or not asked — never a silent zero.
 - **`severity_floor`** keeps `info` (or `warning`) findings out of the
@@ -341,19 +341,29 @@ publish: { ephemeral: true },            // or allow an ephemeral system on a ho
 publish: false,                          // or run no service at all
 ```
 
-**`health.v1`** (`spec/profiles/health/v1.md`, through the runtime): the
-status says whether zenwatch can do its job — declared `OK`, raised by the
-runtime to its worst check, re-put every 28.5 s. One check per part of the
-job, at most seven of the profile's 64:
+**`health.v2`** (`spec/profiles/health/v2.md`, through the runtime): the
+status says whether zenwatch can do its job — declared `ok`, its reason the
+profile's `serving`, and raised by the runtime to its worst check. Both are
+put on change, and the heartbeat covering `health.v2` confirms the status
+every 28.5 s. One check per part of the job, at most seven of the profile's
+64:
 
-| Check | `OK` | `DEGRADED` | `FAILED` | `UNSPECIFIED` |
+| Check | `ok` | `degraded` | `failed` | unknown |
 |---|---|---|---|---|
-| `sinks` | no sink's last delivery failed | some sinks' last delivery failed | every sink's: no notification can go out | — |
-| `presence`, `tokens` (when a rule reads them) | a complete read, nothing lost | a read that timed out, events dropped (`Dropped(n)`) until a complete re-read, or the monitor stopped | — | not read yet |
-| `alarms` (when an `alerts` rule reads them) | a complete presence read and GET, nothing lost since | a read that timed out or could not be made, deliveries lost or a stall until a GET heals it, or a reader that stopped | — | not read yet |
-| `doctor` (when scheduled) | not run yet, or the last run happened | the last run could not happen | — | — |
-| `state-file` (when configured) | the last save went through | the last save failed | — | — |
-| `firing` | every rule with something announced is published | the bound refuses some | — | — |
+| `sinks` | no sink's last delivery failed (`ok`), or none yet (`zenwatch_no_delivery`) | some sinks' last delivery failed (`zenwatch_sink_failed`) | every sink's: no notification can go out (`zenwatch_sink_failed`) | — |
+| `presence`, `tokens` (when a rule reads them) | a complete read, nothing lost (`ok`) | a read that timed out (`timeout`), a session that reaches no router (`unreachable`), a transport that moved (`zenwatch_moved`), events dropped (`Dropped(n)`) until a complete re-read (`zenwatch_lost`), or the monitor stopped (`zenwatch_stopped`) | — | not read yet (`zenwatch_not_read`) |
+| `alarms` (when an `alerts` rule reads them) | a complete presence read and GET, nothing lost since (`ok`) | a read that timed out or could not be made, deliveries lost or a stall until a GET heals it, or a reader that stopped, with the same words | — | not read yet (`zenwatch_not_read`) |
+| `doctor` (when scheduled) | the last run happened (`ok`), or none yet (`zenwatch_no_run`) | the last run could not happen (`zenwatch_run_failed`) | — | — |
+| `state-file` (when configured) | the last save went through (`ok`) | the last save failed (`zenwatch_save_failed`) | — | — |
+| `firing` | every rule with something announced is published (`ok`) | the bound refuses some (`zenwatch_bound`) | — | — |
+
+A check's detail is a word on the wire (health.v2 §2.10): the profile's
+`ok`, `timeout` and `unreachable`, or one of zenwatch's own, which
+`zenwatch.v1`'s `health.details` names. `zenctl health` and `zengui` read
+the names from the contract the daemon serves. The sentence behind a word,
+with the sinks, the counts and the errors, is in zenwatch's log: at `info`
+when the check's level or word changes, and at `debug` when the sentence
+alone does.
 
 **`zenwatch.v1`** ([`contracts/zenwatch.v1.toml`](contracts/zenwatch.v1.toml),
 its own append-only [`.history`](contracts/.history)), Rust-first: its types
