@@ -1,6 +1,6 @@
 # zenoh-modem's Iridium SBD terminal, configured under config.v2.
 #
-# sbd-medium's `Configure::schema` (sbd-medium/src/lib.rs), as a contract: its four groups,
+# sbd-medium's `Configure::schema` (sbd-medium/src/lib.rs), as a contract: its five groups,
 # their classes and their parameters' names, kinds, units and bounds. The owner compares the
 # two at start and refuses a difference, so a bound moves in both or in neither. A bound is
 # the wire (config.v2 §2.2): moving one is a breaking revision.
@@ -11,34 +11,39 @@
 #   a breaking revision: the catalog and every face policy name the new fingerprint;
 # - alerts (hot): ring_alerts and auto_registration (a bit each);
 # - terminal (contract): port, at most 127 bytes of text; baud 1,200 to 115,200 (17 bits);
-#   imei, its fifteen digits as a number (50 bits). It has no `set` (config.v2 §2.4).
+#   imei, its fifteen digits as a number (50 bits). It has no `set` (config.v2 §2.4);
+# - budget (hot): messages 0 to 1,000,000 (20 bits), how many billed messages the file's
+#   message budget allows a period. A raise lets more be billed, so it is a group of its own, as
+#   `mail` is. It reads 0 where the file has no budget, and no write is taken there. The group
+#   is the last, so no other group's number moved; the record grew, a breaking revision.
 #
 # Keys, for sat0 on host h-3fa9c2d41b7e (the device is the service, as in modem.v4):
 #   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/state/config            the record; a GET is the read
-#   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/@op/set/{poll,mail,alerts}   one per hot group
+#   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/@op/set/{poll,mail,alerts,budget}   one per hot group
 #   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/@op/{confirm,cancel,extend,persist}
 #   zk2/h-3fa9c2d41b7e/sat0/sbd_config.v1/events/change/<occurrence>  JSON
 #
-# Nothing here is exposed to a link. The record is at most 187 bytes, most of it the port's
+# Nothing here is exposed to a link. The record is at most 190 bytes, most of it the port's
 # text at its bound, and a message across SBD is billed: the terminal is configured from its
 # own host. So this contract does not list link.v2.
 #
-# schemas/sbd_config.json holds the four group types, then the six types `zk2 config
-# derive` writes from them: Record, SetPoll, SetMail, SetAlerts, Control and Error.
-# schemas/config.v2.json is the profile's standard schema, its second revision (a text
-# parameter needs it), copied from zenkey's spec/profiles/config/, so that this crate
-# packages whole.
+# schemas/sbd_config.json holds the five group types, then the seven types `zk2 config
+# derive` writes from them: Record, SetPoll, SetMail, SetAlerts, SetBudget, Control and Error.
+# `[schemas.standard]` names the profile's own schema, its second revision (a text
+# parameter needs it), which zenkey holds.
 
 [interface]
 name    = "sbd_config"
 major   = 1
 minor   = 0
-summary = "The Iridium SBD terminal's configuration: how often it is asked, how often it fetches mail at a billed session each, its ring alerts and the terminal it was started against"
+summary = "The Iridium SBD terminal's configuration: how often it is asked, how often it fetches mail at a billed session each, its ring alerts, the terminal it was started against and how many messages its budget allows"
 uses    = ["config.v2", "freshness.v2"]
 
 [schemas]
-packed     = ["schemas/sbd_config.json"]
-jsonschema = ["schemas/config.v2.json"]
+packed = ["schemas/sbd_config.json"]
+
+[schemas.standard]
+"config.v2" = "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
 
 # No operation is idempotent, and none fans out (config.v2 §3).
 [defaults.operation]
@@ -57,6 +62,7 @@ doc  = "The record: the running values, the pending change, the last change and 
   { name = "mail",     class = "hot",      type = "packed:Mail",     units = { mailbox_poll_s = "s" } },
   { name = "alerts",   class = "hot",      type = "packed:Alerts" },
   { name = "terminal", class = "contract", type = "packed:Terminal", units = { baud = "bit/s" } },
+  { name = "budget",   class = "hot",      type = "packed:Budget" },
 ]
 
 [resources."set/poll"]
@@ -79,6 +85,13 @@ request  = "packed:SetAlerts"
 response = "packed:Record"
 error    = "packed:Error"
 doc      = "Move what the terminal does on a ring alert and when it registers again: applied at once"
+
+[resources."set/budget"]
+kind     = "operation"
+request  = "packed:SetBudget"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move how many billed messages the file's message budget allows a period: a raise lets more be billed, a lower figure may hold the link at once; applied at once"
 
 [resources.confirm]
 kind     = "operation"

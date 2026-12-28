@@ -40,7 +40,8 @@ packed     = ["schemas/modem-readings.json", "schemas/modem-states.json", "schem
 # are the names of 32 and up (health.v2 §2.10). The first two are a status with no reason of its
 # own, `modem_unknown` is a device that has not said how it is (#372), and the rest are
 # `modem_device::Reason`, in its order. A name is added at the end, never moved.
-# A service has one such table, so a backend's own contract declares none.
+# A service has one such table, so a backend's own contract declares none. The table is the
+# contract's, not a resource's, so it is in `[annotations]` (core §9.3).
 [annotations]
 "health.reasons" = [
     "modem_down",
@@ -451,7 +452,7 @@ type        = "json:Counter"
 optional    = true
 gate        = "capability:layer_compress"
 annotations = { "telemetry.kind" = "counter" }
-doc         = "SDUs the `compress` layer sent compressed: it won by more than its header (#163)"
+doc         = "SDUs the `compress` layer sent compressed: the whole frame, header and all, was no longer than the SDU (#163)"
 
 # gate: a device with a compress layer configured (#163)
 [resources."layer/compress/stored_total"]
@@ -460,7 +461,7 @@ type        = "json:Counter"
 optional    = true
 gate        = "capability:layer_compress"
 annotations = { "telemetry.kind" = "counter" }
-doc         = "SDUs sent as they were, because compression did not win — keepalives, and anything already dense; one byte of header each"
+doc         = "SDUs sent as they were, one byte of header each: compression did not win, as on keepalives and anything already dense, or, with the predict coder, the SDU was over 4,096 bytes"
 
 # gate: a device with a compress layer configured (#163)
 [resources."layer/compress/bytes_saved_total"]
@@ -469,7 +470,7 @@ type        = "json:Counter"
 optional    = true
 gate        = "capability:layer_compress"
 annotations = { "telemetry.kind" = "counter" }
-doc         = "bytes the layer kept off the air, headers counted: what the dictionary is worth on this traffic"
+doc         = "bytes the compressed SDUs kept off the air, their headers counted: what the dictionary, or the model, is worth on this traffic. An SDU sent as it was cost a byte more, which stored_total counts"
 
 # gate: a device with a compress layer configured (#163)
 [resources."layer/compress/dictionary_mismatch_total"]
@@ -478,7 +479,7 @@ type        = "json:Counter"
 optional    = true
 gate        = "capability:layer_compress"
 annotations = { "telemetry.kind" = "counter" }
-doc         = "frames compressed with a dictionary this node does not hold — the two ends have different files — refused, never mis-decoded"
+doc         = "frames refused as made with a dictionary, or a model, this node does not hold: the two ends have different files. Two dictionaries share the id a frame carries once in 65,536, and two models once in 256: such frames are not counted here and may decode to wrong bytes. With `learn`, the frames of a link from the first compressed one that did not check, where no earlier link had been read: a damaged one looks the same, and at most one in 256 passes. After a link that was read, such a frame counts in `layer/compress/out_of_step_total`"
 
 # gate: a device with a compress layer configured (#163)
 [resources."layer/compress/malformed_total"]
@@ -487,7 +488,25 @@ type        = "json:Counter"
 optional    = true
 gate        = "capability:layer_compress"
 annotations = { "telemetry.kind" = "counter" }
-doc         = "frames the layer could not decode: not its header, or a body zstd refused within the mtu"
+doc         = "frames the layer could not decode: not its header, a body zstd refused within the mtu, or one that is not the exact code of a message of its length. With `learn` only an empty frame is counted here: any other is out of step, or another model's. It is no check for damage: a damaged frame may decode to wrong bytes"
+
+# gate: a device whose compress layer learns from its link: `learn = true` (#483)
+[resources."layer/compress/learn_streams_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_compress_learn"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "links this end sent something on, over every lane, where the `compress` layer learns: the first message of each starts it from the file's model again. One that grows fast beside `compressed_total` says that links end too soon for it to learn much (#483)"
+
+# gate: a device whose compress layer learns from its link: `learn = true` (#483)
+[resources."layer/compress/out_of_step_total"]
+kind        = "stream"
+type        = "json:Counter"
+optional    = true
+gate        = "capability:layer_compress_learn"
+annotations = { "telemetry.kind" = "counter", "link.exposure" = "host" }
+doc         = "frames refused because they do not follow what this end has read of the link, where the `compress` layer learns: they, or one before them, arrived damaged. What `arq` gave up is not counted here, since it hands up nothing more of that link. A stored frame is not checked, and of the compressed ones that do not follow at most one in 256 passes (#483)"
 
 # gate: a device with an arq layer configured (#211)
 [resources."layer/arq/retransmits_total"]

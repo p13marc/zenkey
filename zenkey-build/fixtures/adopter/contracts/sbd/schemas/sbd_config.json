@@ -1,5 +1,5 @@
 {
-  "description": "The Iridium SBD terminal's configuration under config.v2: its four group types, then the types config.v2 derives from them",
+  "description": "The Iridium SBD terminal's configuration under config.v2: its five group types, then the types config.v2 derives from them",
   "types": {
     "Poll": {
       "description": "How often the terminal is asked, at no cost",
@@ -69,6 +69,18 @@
           "minimum": 0,
           "maximum": 999999999999999,
           "description": "The terminal expected on the port, its fifteen digits as a number"
+        }
+      ]
+    },
+    "Budget": {
+      "description": "How many billed messages a period may hold, where the terminal's file has a message budget",
+      "fields": [
+        {
+          "name": "messages",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "How many billed messages a period may hold, from now: the count and the period are kept. Raised, more is billed before the alarms and before the stop. Lowered to what is spent or under it, the budget is spent at once, and with stop what the link would send waits. 0 where the file has no message_budget: a budget is begun in the file, and no write is taken there. A write of 0 is refused"
         }
       ]
     },
@@ -376,6 +388,40 @@
           "maximum": 999999999999999,
           "optional": true
         },
+        {
+          "name": "budget__writable",
+          "type": "bool"
+        },
+        {
+          "name": "budget__pending",
+          "type": "bool"
+        },
+        {
+          "name": "budget__last",
+          "type": "bool"
+        },
+        {
+          "name": "budget__messages__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "budget__messages__differs",
+          "type": "bool"
+        },
+        {
+          "name": "budget__messages",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 1000000,
+          "optional": true
+        },
         "..."
       ]
     },
@@ -485,6 +531,50 @@
         {
           "name": "auto_registration",
           "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "SetBudget": {
+      "description": "set/budget's request, derived from Budget (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "messages",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 1000000,
           "optional": true
         },
         {

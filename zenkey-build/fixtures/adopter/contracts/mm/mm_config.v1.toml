@@ -26,9 +26,8 @@
 #
 # schemas/mm_config.json holds the five group types, then the types `zk2 config derive`
 # writes from them: Record, a Set per settable group, Control and Error.
-# schemas/config.v2.json is the profile's standard schema, its second revision (a text
-# parameter needs it), copied from zenkey's spec/profiles/config/, so that this crate
-# packages whole.
+# `[schemas.standard]` names the profile's own schema, its second revision (a text
+# parameter needs it), which zenkey holds.
 
 [interface]
 name    = "mm_config"
@@ -38,8 +37,10 @@ summary = "A cellular modem's configuration: its interface's MTU and transmit qu
 uses    = ["config.v2", "freshness.v2"]
 
 [schemas]
-packed     = ["schemas/mm_config.json"]
-jsonschema = ["schemas/config.v2.json"]
+packed = ["schemas/mm_config.json"]
+
+[schemas.standard]
+"config.v2" = "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
 
 # No operation is idempotent, and none fans out (config.v2 §3).
 [defaults.operation]

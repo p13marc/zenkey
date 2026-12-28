@@ -1,5 +1,5 @@
 //! Every contract zenoh-modem ships, generated together (#1271): `modem.v4`,
-//! `node.v1` and the six `config.v2` contracts of its backends, as
+//! `node.v1` and the seven `config.v2` contracts of its backends, as
 //! `scripts/vendor-zenoh-modem.sh` copied them. A change to the codegen that
 //! breaks the adopter fails here, not when the adopter takes the release.
 //!

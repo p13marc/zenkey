@@ -19,8 +19,8 @@
 #   zk2/h-3fa9c2d41b7e/hub/cell_config.v1/events/change/<occurrence>  host only: JSON
 #
 # schemas/cell_config.json holds the group type, then the four types `zk2 config derive` writes
-# from it: Record, SetRadio, Control and Error. schemas/config.v2.json is the profile's standard
-# schema, as sim_config.v1 uses it.
+# from it: Record, SetRadio, Control and Error. `[schemas.standard]` names the profile's own
+# schema, which zenkey holds.
 
 [interface]
 name    = "cell_config"
@@ -30,8 +30,10 @@ summary = "The simulated radio cell's configuration: the channel a member listen
 uses    = ["config.v2", "freshness.v2"]
 
 [schemas]
-packed     = ["schemas/cell_config.json"]
-jsonschema = ["schemas/config.v2.json"]
+packed = ["schemas/cell_config.json"]
+
+[schemas.standard]
+"config.v2" = "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
 
 # No operation is idempotent, and none fans out (config.v2 §3).
 [defaults.operation]
