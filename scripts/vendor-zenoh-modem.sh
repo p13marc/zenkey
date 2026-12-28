@@ -10,10 +10,8 @@
 # adds in a new crate needs a line in the fixture's build.rs, and the
 # fixture's test says so.
 #
-# The copy in the tree holds one edit made by hand (zenkey#1248): `modem.v4`
-# writes `health.reasons` in `[annotations]`. A run from a checkout that has
-# not made that move (zenoh-modem#515) brings back a file the build refuses
-# with E054, and a README that no longer says what was edited.
+# A checkout from before zenoh-modem's move to zenkey 0.33 (zenoh-modem#515)
+# brings a `modem.v4` that the build refuses with E054.
 set -euo pipefail
 
 from=${1:?usage: scripts/vendor-zenoh-modem.sh <a zenoh-modem checkout>}

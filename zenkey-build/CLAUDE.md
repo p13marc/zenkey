@@ -142,12 +142,9 @@ v1's `zenkey-build` (0.11.x on crates.io) is the `v1` branch's, and that branch'
   runtime's to state.
 - **A second fixture, what an adopter ships** (#1271):
   `zenkey-build/fixtures/adopter` generates `modem.v4`, `node.v1` and the
-  six config contracts of zenoh-modem from a copy,
+  seven config contracts of zenoh-modem from a copy,
   `fixtures/adopter/contracts/`, whose README names the commit. Refresh it
   at each release: `scripts/vendor-zenoh-modem.sh <a checkout>`. Its test
   holds `modem.v4`'s fingerprint to the one zenoh-modem's catalog names. A
   failure after a refresh is the adopter's change, and one without a
-  refresh is ours. Since #1248 the copy's `modem.v4` writes
-  `health.reasons` in `[annotations]`, moved here by hand with its catalog
-  entry, ahead of zenoh-modem: `contracts/README.md` says so, and the next
-  refresh after zenoh-modem adopts 0.33 replaces it.
+  refresh is ours.

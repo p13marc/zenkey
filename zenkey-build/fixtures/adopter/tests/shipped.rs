@@ -23,6 +23,7 @@ fn implementations() -> Vec<zenkey::Implementation> {
         zk2::mm_config_v1::implementation(),
         zk2::netdev_config_v1::implementation(),
         zk2::sbd_config_v1::implementation(),
+        zk2::sbd_gateway_config_v1::implementation(),
         zk2::cell_config_v1::implementation(),
         zk2::sim_config_v1::implementation(),
         zk2::sx1262_config_v1::implementation(),

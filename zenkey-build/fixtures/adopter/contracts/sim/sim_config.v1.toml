@@ -22,8 +22,8 @@
 # config.v1's JSON view was several hundred. The change event is JSON, and stays home.
 #
 # schemas/sim_config.json holds the group type, then the four types `zk2 config derive` writes
-# from it: Record, SetDuty, Control and Error. schemas/config.v2.json is the profile's standard
-# schema, copied from zenkey's spec/profiles/config/, so that this crate packages whole.
+# from it: Record, SetDuty, Control and Error. `[schemas.standard]` names the profile's own
+# schema, which zenkey holds.
 
 [interface]
 name    = "sim_config"
@@ -33,8 +33,10 @@ summary = "The simulated radio medium's configuration: its duty budget"
 uses    = ["config.v2", "freshness.v2"]
 
 [schemas]
-packed     = ["schemas/sim_config.json"]
-jsonschema = ["schemas/config.v2.json"]
+packed = ["schemas/sim_config.json"]
+
+[schemas.standard]
+"config.v2" = "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
 
 # No operation is idempotent, and none fans out (config.v2 §3).
 [defaults.operation]

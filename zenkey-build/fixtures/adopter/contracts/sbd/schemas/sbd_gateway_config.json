@@ -1,0 +1,227 @@
+{
+  "description": "The Iridium SBD ground host's configuration under config.v2: its one group type, then the types config.v2 derives from it",
+  "types": {
+    "Budget": {
+      "description": "How many billed messages a period may hold for each terminal",
+      "fields": [
+        {
+          "name": "messages",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "How many billed messages a period may hold for each terminal, from now: the counts and the period are kept. Raised, more is billed to each terminal before the alarms and before the stop. Lowered to what a terminal has spent or under it, that terminal's budget is spent at once, and with stop what this host would send it waits"
+        }
+      ]
+    },
+    "Record": {
+      "description": "config.v2's record, derived (v2.md 2.3, 3): state/config, every reply",
+      "fields": [
+        {
+          "name": "instance",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "name": "revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "name": "floor_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        {
+          "name": "would_be",
+          "type": "bool"
+        },
+        {
+          "name": "pending_token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "pending_apply_at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "pending_deadline",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "last_token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "desired",
+          "type": "enum",
+          "values": [
+            "converged",
+            "refused",
+            "failed"
+          ],
+          "escape": true,
+          "optional": true
+        },
+        {
+          "name": "desired_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "desired_code",
+          "type": "enum",
+          "values": [
+            "reach",
+            "contract",
+            "sensitive",
+            "not_found",
+            "invalid_request",
+            "unavailable",
+            "busy",
+            "device_refused"
+          ],
+          "escape": true,
+          "optional": true
+        },
+        {
+          "name": "desired_group",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 15,
+          "optional": true
+        },
+        {
+          "name": "desired_parameter",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 15,
+          "optional": true
+        },
+        {
+          "name": "budget__writable",
+          "type": "bool"
+        },
+        {
+          "name": "budget__pending",
+          "type": "bool"
+        },
+        {
+          "name": "budget__last",
+          "type": "bool"
+        },
+        {
+          "name": "budget__messages__source",
+          "type": "enum",
+          "values": [
+            "default",
+            "file",
+            "overlay",
+            "runtime"
+          ],
+          "optional": true
+        },
+        {
+          "name": "budget__messages__differs",
+          "type": "bool"
+        },
+        {
+          "name": "budget__messages",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 1000000,
+          "optional": true
+        },
+        "..."
+      ]
+    },
+    "SetBudget": {
+      "description": "set/budget's request, derived from Budget (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "messages",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 1000000,
+          "optional": true
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        },
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655,
+          "optional": true
+        },
+        {
+          "name": "expected_revision",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "optional": true
+        },
+        {
+          "name": "dry_run",
+          "type": "bool"
+        }
+      ]
+    },
+    "Control": {
+      "description": "confirm, cancel, extend and persist's request, derived (v2.md 2.10, 3)",
+      "fields": [
+        {
+          "name": "token",
+          "type": "int",
+          "minimum": 0,
+          "maximum": 281474976710655
+        },
+        {
+          "name": "confirm_s",
+          "type": "int",
+          "minimum": 1,
+          "maximum": 65535,
+          "optional": true
+        }
+      ]
+    },
+    "Error": {
+      "description": "Every operation's error detail, derived (v2.md 2.5, 3)",
+      "fields": [
+        {
+          "name": "code",
+          "type": "enum",
+          "values": [
+            "device_refused"
+          ],
+          "escape": true,
+          "width": 4
+        }
+      ]
+    }
+  }
+}

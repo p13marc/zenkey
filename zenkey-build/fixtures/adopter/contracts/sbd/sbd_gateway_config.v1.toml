@@ -1,0 +1,98 @@
+# zenoh-modem's Iridium SBD ground host, configured under config.v2.
+#
+# sbd-gateway's `Configure::schema` (sbd-gateway/src/lib.rs), as a contract: its one group, its
+# class and its parameter's name, kind and bounds. The owner compares the two at start and
+# refuses a difference, so a bound moves in both or in neither. A bound is the wire (config.v2
+# §2.2): moving one is a breaking revision.
+# - budget (hot): messages 1 to 1,000,000 (20 bits), how many billed messages the file's
+#   message budget allows a period, for each terminal. A raise lets more be billed to every
+#   terminal, so it is the operator's to grant, by name.
+#
+# The daemon gives this contract to a ground host whose file has a message budget
+# (`modem_driver::DeviceConfig::config_contract`). A host with none declares no configuration
+# plane and serves no configuration, as before there was a budget.
+#
+# Keys, for a host sat0 on host h-9d2e61f0a7c4 (the device is the service, as in modem.v4):
+#   zk2/h-9d2e61f0a7c4/sat0/sbd_gateway_config.v1/state/config         the record; a GET is the read
+#   zk2/h-9d2e61f0a7c4/sat0/sbd_gateway_config.v1/@op/set/budget       the one settable group
+#   zk2/h-9d2e61f0a7c4/sat0/sbd_gateway_config.v1/@op/{confirm,cancel,extend,persist}
+#   zk2/h-9d2e61f0a7c4/sat0/sbd_gateway_config.v1/events/change/<occurrence>  JSON
+#
+# Nothing here is exposed to a link: the ground host is configured from its own side, and a
+# message across SBD is billed. So this contract does not list link.v2.
+#
+# schemas/sbd_gateway_config.json holds the group type, then the four types `zk2 config derive`
+# writes from it: Record, SetBudget, Control and Error. `[schemas.standard]` names the profile's
+# own schema, which zenkey holds.
+
+[interface]
+name    = "sbd_gateway_config"
+major   = 1
+minor   = 0
+summary = "The Iridium SBD ground host's configuration: how many messages its budget allows each terminal"
+uses    = ["config.v2", "freshness.v2"]
+
+[schemas]
+packed = ["schemas/sbd_gateway_config.json"]
+
+[schemas.standard]
+"config.v2" = "sha256:6819fbf04ab3a42f44164e8496d72ffa62469fd11e47b47574ab66ba20513dd0"
+
+# No operation is idempotent, and none fans out (config.v2 §3).
+[defaults.operation]
+idempotent = false
+fanout     = "forbidden"
+
+[resources.config]
+kind = "state"
+type = "packed:Record"
+doc  = "The record: the running values, the pending change, the last change and the floor (config.v2 2.3)"
+
+[resources.config.annotations]
+"freshness.ttl_s" = 300
+"config.groups"   = [
+  { name = "budget", class = "hot", type = "packed:Budget" },
+]
+
+[resources."set/budget"]
+kind     = "operation"
+request  = "packed:SetBudget"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move how many billed messages the file's message budget allows each terminal a period: a raise lets more be billed, a lower figure may hold a terminal's messages at once; applied at once"
+
+[resources.confirm]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Keep the pending change"
+
+[resources.cancel]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Undo the pending change now"
+
+[resources.extend]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+doc      = "Move the pending change's deadline"
+
+[resources.persist]
+kind     = "operation"
+request  = "packed:Control"
+response = "packed:Record"
+error    = "packed:Error"
+optional = true
+doc      = "Make the last change survive a restart; a grant of its own"
+
+[resources.change]
+kind      = "event"
+type      = "json:ConfigChangeEvent"
+rate      = "burst(600/h)"
+retention = "7d"
+doc       = "One change, as it ended"
